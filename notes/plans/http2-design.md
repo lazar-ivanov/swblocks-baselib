@@ -686,6 +686,10 @@ All of this is `bl::http2`, sans-I/O, role-neutral. RFC 9113 throughout, RFC 754
   `http2-l7-execution-plan.md` §3, taken 2026-09-30: a per-block cap on what a block inserts. A block
   over the cap is a connection error with `ENHANCE_YOUR_CALM`. The fix lands in its own core change-set,
   CS-11.
+  *2026-12-20, found by CS-11's lane:* nor does the bound limit the work. Past it, the decoder still
+  copies each field it then drops, so a block's work grows with its size times the table's capacity.
+  By Decision 4 as refined, CS-11 also stops building those fields, so the work per block grows only
+  with the block's size.
 - Encoder: a policy object decides per field between indexed, incremental-indexed, literal and
   never-indexed, and whether Huffman is shorter. Cookie crumbling (RFC 9113 section 8.2.3) is a
   profile switch, since browsers do it.

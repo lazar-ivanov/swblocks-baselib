@@ -385,6 +385,15 @@ recommendation below, as recommended.** In the order of what lands first:
   - **Taken 2026-09-30: (ii), in a dedicated core change-set, CS-11, first after the pause**, gated on
     the whole suite. `Fingerprint.h` inherits the bound, so its own pre-check is not needed.
     `c34a7ac`'s paragraph on its memory bound is rewritten when CS-11 lands.
+  - **Refined 2026-12-20, put again and taken: (c).** CS-11's lane found that (ii) bounds memory only.
+    - Past the decoded bound, the decoder still copies every field it then drops (`HpackDecoder.h:465-468`,
+      `:514-519`, `:554`). A 256 KB block could still cost about 16 GiB of copying at a 64 KB table.
+    - When this decision was put on 2026-09-30, the orchestrator said (ii) bounds memory and CPU together.
+      That was wrong.
+    - Taken: CS-11 also stops building, past the decoded bound, the fields that would be dropped. The work
+      per block then grows only with the block's size.
+    - It is proven by a deterministic test, preferably without production API: allocations counted in the
+      test binary. The fallback is a small read-only counter on the decoder.
 - **Decision 3 (lane 1): `data/DataModelObjectDefs.h:456` uses `bl::utils::lexical_cast` without
   including `core/Utils.h`.** A file that includes a data model first does not compile, and
   `ServicesConfig.h` fails the same way.
