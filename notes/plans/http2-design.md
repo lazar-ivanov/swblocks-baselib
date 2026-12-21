@@ -1625,6 +1625,21 @@ records the raw ClientHello and the opening HTTP/2 frames, for a navigation, a `
 subresource. Store the raw bytes beside the profile JSON. Derive the profile from the bytes, never from
 memory or from another tool's tables.
 
+*Revised 2026-12-20 by the maintainer (D-L7-1 of `http2-l7-execution-plan.md` §3).*
+- **The source is another tool's data.** Profiles are derived from curl-impersonate's published data,
+  which is MIT-licensed:
+  - its signatures recorded from real browsers, for the ClientHello;
+  - its profiles, for the HTTP/2 opening and the default headers.
+
+  Each profile cites one release and commit, and stores its source data beside the profile JSON.
+- **The trade-off was accepted knowingly.** The rule above existed for independence, and a wrong value in
+  the source would now pass unseen. The hand capture's trusted local CA and hosts-file entry were judged
+  too intrusive.
+- **The capture endpoint stays, as a diagnostic.** It is used for a profile that misbehaves against a real
+  site.
+- **Headers per request kind** that the source lacks are derived from the Fetch Metadata rules, and
+  listed.
+
 **Test vectors, per profile.** Exact opening bytes from `http2::Session`; the HTTP/2 fingerprint
 string; header order for each request kind; and the *effective* JA3 and JA4 pinned against OpenSSL
 3.5.x - a regression guard on what we send, distinct from the browser's own values, which are recorded

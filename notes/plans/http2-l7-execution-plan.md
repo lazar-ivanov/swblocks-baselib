@@ -79,8 +79,9 @@ Every item below was read at the source on 2026-09-29.
 
 - A capture endpoint for real browsers. *Landed 2026-09-30 in L7-A, merge `0219b6b`:
   `scripts/impersonation/`. Its README is the capture-day procedure (D-L7-1), which comes next on the
-  captures' path.*
-- The four profiles' content, derived from captures, with grades and deviations.
+  captures' path.* *Since 2026-12-20 the tool is the diagnostic, not the source (D-L7-1, revised).*
+- The four profiles' content, derived from captures, with grades and deviations. *Revised 2026-12-20:
+  derived from curl-impersonate's cited data (D-L7-1).*
 - A JSON loader that validates untrusted input, and the `BrowserProfiles` registry. *Landed
   2026-09-30 in L7-C, merge `05b6ab6`.*
 - The browser-profile API on the session, `session -> profile( BrowserProfiles::get( "chrome" ) )`
@@ -237,6 +238,46 @@ gated on the whole suite.
   - **A fresh browser profile, visited twice a few minutes apart.** Chrome fetches its field-trial
     settings soon after first start, and the two captures must agree.
   - **The browser's exact version recorded.**
+- **Revised 2026-12-20 by the maintainer: there is no hand capture. The ground truth is curl-impersonate's
+  published data.**
+  - **Why.** The hand capture needs a trusted local CA and a hosts-file entry on each machine, which the
+    maintainer judged too intrusive.
+    - The profiles already exist as open source. `lexiforest/curl-impersonate` is the maintained fork of
+      curl-impersonate. It is MIT-licensed, and Python's `curl_cffi` packages it. Upstream curl ships no
+      browser profiles.
+    - Its `tests/signatures/` holds signatures recorded from real browsers: Chrome 152 and 154, Firefox
+      144 and Safari 26.0, among others.
+    - Its tests check its own ClientHello and HTTP/2 headers against those signatures.
+  - **The source.** Each profile is derived from one cited release and commit of curl-impersonate:
+    - its recorded signature, for the TLS ClientHello;
+    - its profile, for the HTTP/2 opening and the default headers.
+
+    Its MIT notice is kept beside anything copied from it.
+  - **What it does not supply.** This is INFERRED from its documentation, and is checked in its files at
+    L7-E:
+    - headers per request kind (script, image, `fetch`), which are then derived from the Fetch Metadata
+      rules;
+    - HPACK representation choices;
+    - HTTP/1.1 header casing.
+
+    Whatever cannot be sourced is listed among the profile's deviations.
+  - **The source's caveats**, from its own documentation:
+    - Its Edge targets are stale (99 and 101), so Edge is derived from Chrome's data with Edge's own
+      brand headers.
+    - Its Firefox impersonation runs on BoringSSL, not NSS. Its recorded Firefox signature is still the
+      real browser's.
+    - Its first Safari profiles were wrong, and were fixed later.
+    - Some Chrome targets are A/B-test variants.
+    - Its tests do not yet check HTTP/2 SETTINGS.
+  - **What it gives up: an independent check of the source.** Its tests compare its output with its own
+    signatures, so a wrong signature would not show there. Against that, these profiles are widely used to
+    pass bot detection, so errors tend to be found and fixed upstream.
+  - **The capture tool stays, as the diagnostic.** If a profile misbehaves against a real site, one capture
+    with `scripts/impersonation/` (L7-A) shows what the browser really sends. It is off the critical path.
+    - For Chrome and Edge, launch flags could replace the CA and the hosts entry:
+      `--host-resolver-rules` and `--ignore-certificate-errors-spki-list`.
+    - INFERRED, not checked: that those flags do not change what the browser sends.
+  - **Platform.** Each profile's version strings name the platform of its cited signature.
 
 ### D-L7-2 — where the capture endpoint lives
 
@@ -438,11 +479,11 @@ recommendation below, as recommended.** In the order of what lands first:
 
 | Change-set | Slice | Delivers | Depends on | Design note | Tests |
 |---|---|---|---|---|---|
-| **L7-A** | §6.7 | The capture endpoint (D-L7-2), its README and self-test; the capture procedure. **Acceptance includes the review's controls (F5):** tickets off, and no hello with `pre_shared_key` (41) taken as a source; every connection recorded, with the navigation's marked; GREASE stripped; the extension *set* derived, with JA4 identical across hellos; SNI by hosts-file name; the build and field-trial-visible extensions recorded, twice; ALPN shown as `h2`; each HPACK field's representation recorded, and a cookie set so crumbling shows; two subresource destinations; a typed navigation; an interpreter check; **and the tool never closes a connection on its own initiative while a browser may still be sending** (the Windows round's G4). One connection carries the navigation, the subresource and the `fetch`, and every close it makes is a lingering one: GOAWAY (on the HTTP/1.1 pass, `Connection: close`), `shutdown( SHUT_WR )`, reads discarded until the browser's end of stream or a short bound, then `close`. The capture browsers run on Windows (D-L7-1), where a segment meeting a closed socket draws a reset that discards what the browser has not yet read (owed list W11) | D-L7-2 | no | the tool's own, with RFC 7541 Appendix C; JA3 and JA4 equal to baselib's on `TestTlsClientHello.h`'s vectors; HPACK checked against baselib's by transitivity through `TestHpack.h`; a `hello FILE` subcommand in `enableClientHelloCapture( )`'s format. *(2026-09-30, lane 2's Q1: the byte-level self-check on our own client's hello needs a C++ build, so it moved to L7-B's part 2, and to L7-E on browser bytes.)* *Landed 2026-09-30: merge `0219b6b`, after three review rounds. The gate is green on the integrated tree: the whole Python suite (749 passed; 2 skipped, Windows-only) and the end-to-end file. The tool also checks that two visits, on connections of their own, agree on the HTTP/2 opening. It checks how the navigation was reached, from its Sec-Fetch headers, and it signals interception by antivirus or a proxy. What only capture day can test is in the README's troubleshooting table: the Windows and Mac commands, and browser prerendering and quitting* |
-| **L7-B** | S7.1 | The TLS spike, **and the builder change it pins** (F1): `createAsioSslClientContext( )` applies the groups and key shares, signature algorithms, `status_request`, SCT and padding, with the name allowlist extended to groups and signature algorithms through the shared rule header L7-C introduces. Each 3.5.4 knob is verified from our own captured hello. Each family's extension set is diffed against ours **both ways**, and every surplus or missing extension is named with its switch; a switch found, such as `encrypt_then_mac`, is added to `TlsClientProfile` and the data model (F7). JA3/JA4 per family against the browser's. The decoy ECH and ALPS are checked against this host's OpenSSL servers only, and all left off (D-L7-4). `delegated_credentials` is never emulated. A spike record goes under `issues/`. It also runs the capture tool's parser, `capture.py hello <file>`, on our own captured hello, and records that its JA3 string, JA3 hash and JA4 equal `TlsClientHello.h`'s (lane 2's Q1, after L7-A merges). **Every addition stays inside the fake templates** (`CryptoInitT`, `AsioSslStreamWrapperT`), with no table or function at namespace scope. `utf_baselib_io` compiles these headers, and sits at 74.34 of 75 MB on `win-x86-ccl16-debug` (W16). The lane reports `io`'s a64 object delta, which should be about zero, and the Windows section builds `win-x86-ccl16-debug` whole (G8) | captures for the comparison (D-L7-1); L7-C's rule header for the builder change; none for the knob checks | its evaluation method, reviewed first | `utf_baselib_h2profiles`, pinning each verified knob. **Gate: every OpenSSL-linked module**; lands before L7-F |
+| **L7-A** | §6.7 | The capture endpoint (D-L7-2), its README and self-test; the capture procedure. **Acceptance includes the review's controls (F5):** tickets off, and no hello with `pre_shared_key` (41) taken as a source; every connection recorded, with the navigation's marked; GREASE stripped; the extension *set* derived, with JA4 identical across hellos; SNI by hosts-file name; the build and field-trial-visible extensions recorded, twice; ALPN shown as `h2`; each HPACK field's representation recorded, and a cookie set so crumbling shows; two subresource destinations; a typed navigation; an interpreter check; **and the tool never closes a connection on its own initiative while a browser may still be sending** (the Windows round's G4). One connection carries the navigation, the subresource and the `fetch`, and every close it makes is a lingering one: GOAWAY (on the HTTP/1.1 pass, `Connection: close`), `shutdown( SHUT_WR )`, reads discarded until the browser's end of stream or a short bound, then `close`. The capture browsers run on Windows (D-L7-1), where a segment meeting a closed socket draws a reset that discards what the browser has not yet read (owed list W11) | D-L7-2 | no | the tool's own, with RFC 7541 Appendix C; JA3 and JA4 equal to baselib's on `TestTlsClientHello.h`'s vectors; HPACK checked against baselib's by transitivity through `TestHpack.h`; a `hello FILE` subcommand in `enableClientHelloCapture( )`'s format. *(2026-09-30, lane 2's Q1: the byte-level self-check on our own client's hello needs a C++ build, so it moved to L7-B's part 2, and to L7-E on browser bytes.)* *Landed 2026-09-30: merge `0219b6b`, after three review rounds. The gate is green on the integrated tree: the whole Python suite (749 passed; 2 skipped, Windows-only) and the end-to-end file. The tool also checks that two visits, on connections of their own, agree on the HTTP/2 opening. It checks how the navigation was reached, from its Sec-Fetch headers, and it signals interception by antivirus or a proxy. What only capture day can test is in the README's troubleshooting table: the Windows and Mac commands, and browser prerendering and quitting* *Since 2026-12-20 (D-L7-1, revised) the tool is the diagnostic for a misbehaving profile, not the profiles' source* |
+| **L7-B** | S7.1 | The TLS spike, **and the builder change it pins** (F1): `createAsioSslClientContext( )` applies the groups and key shares, signature algorithms, `status_request`, SCT and padding, with the name allowlist extended to groups and signature algorithms through the shared rule header L7-C introduces. Each 3.5.4 knob is verified from our own captured hello. Each family's extension set is diffed against ours **both ways** *(since 2026-12-20, the family's set comes from its cited curl-impersonate signature, D-L7-1)*, and every surplus or missing extension is named with its switch; a switch found, such as `encrypt_then_mac`, is added to `TlsClientProfile` and the data model (F7). JA3/JA4 per family against the browser's. The decoy ECH and ALPS are checked against this host's OpenSSL servers only, and all left off (D-L7-4). `delegated_credentials` is never emulated. A spike record goes under `issues/`. It also runs the capture tool's parser, `capture.py hello <file>`, on our own captured hello, and records that its JA3 string, JA3 hash and JA4 equal `TlsClientHello.h`'s (lane 2's Q1, after L7-A merges). **Every addition stays inside the fake templates** (`CryptoInitT`, `AsioSslStreamWrapperT`), with no table or function at namespace scope. `utf_baselib_io` compiles these headers, and sits at 74.34 of 75 MB on `win-x86-ccl16-debug` (W16). The lane reports `io`'s a64 object delta, which should be about zero, and the Windows section builds `win-x86-ccl16-debug` whole (G8) | curl-impersonate's cited signatures for the comparison (D-L7-1, revised 2026-12-20); L7-C's rule header for the builder change; none for the knob checks | its evaluation method, reviewed first | `utf_baselib_h2profiles`, pinning each verified knob. **Gate: every OpenSSL-linked module**; lands before L7-F |
 | **L7-C** | S7.2a | `httpclient/BrowserProfiles.h`: JSON to `BrowserProfile` to the three typed profiles, validating untrusted input (design §6.2); `get( id )` and `load( json )`; the version strings composed into the per-kind header lists (§4.3 item 7). **The name rule** moves to an OpenSSL-free header, shared by the loader and the builder: extended to groups and signature algorithms, anonymous and NULL suites refused, every list bounded (F8). The header is chosen to keep this change-set's gate narrow (§5). Once `CryptoBase.h` includes it, it reaches `utf_baselib_io`, so its rule lives inside a fake template, not at namespace scope (G8). **Decides** how HTTP/1.1-only headers and the `Host` position are represented (F6). Compiles without OpenSSL (F14). *(Corrected 2026-09-30 by lane 1's Q1. The data model itself reaches OpenSSL, through `DataModelObject.h`'s `crypto/HashCalculator.h`, so a loader built on it cannot be OpenSSL-free. The rule header is OpenSSL-free. `BrowserProfiles.h` adds no OpenSSL edge beyond the data model's, names no OpenSSL identifier, and enters no `PreCompiled.h`. That is shown by include graph.)* *Landed 2026-09-30: merge `05b6ab6`, tier 1 `79d3d3d`. The gate is green: `utf_baselib_h2profiles` at clang release and gcc debug. It also delivers `httpclient/BrowserProfile.h`, the typed profile for L7-F, free of OpenSSL and JSON. Every list and every string is bounded. SETTINGS ids 1 and 6 are held to 65536 and 262144, because the session adopts both as its own HPACK bounds. F6 is decided: one default list per kind, with `host` a computed marker (§4.3 item 7a). A JSON `null` for a known property is refused with the data model's message, "Unrecognized property". Refusing it is right, and that core message is not changed on its own (review O-6)* | — | no | `utf_baselib_h2profiles`, fixtures only |
 | **L7-D** | S7.4a | `http2/Fingerprint.h`, rendering the frames a `Session` produced. OpenSSL-free. *Landed 2026-09-30: merge `5fcb700`, tier 1 `e514fe2`. The gate is green: `utf_baselib_h2core2` at clang release and gcc debug, and `utf_baselib_h2core`'s objects byte-identical in both across the comment edits to `FrameCodec.h` and `Session.h`. Its line in `http2/PreCompiled.h` moves to L7-B's part 2. Its memory bound on a hostile first block comes from CS-11, by Decision 4 (§3, taken 2026-09-30); `Fingerprint.h` inherits it from the shared decoder.* *Corrected 2026-12-20: this said "waits on Decision 4 (§3, pending)" after the decision was taken, which the 2026-09-30 sweep missed.* | — | no | `utf_baselib_h2profiles` or an h2core sibling, by headroom. *It went to a new sibling, `utf_baselib_h2core2`, 22.9 MB at clang debug a64, since h2core is past the target* |
-| **L7-E** | S7.2b | The four built-in profiles as JSON literals, derived from the captures, each with its grade and deviations. *By Decision 2 (§3, taken 2026-09-30), all four are `Approximate` on this build. A captured suite the linked OpenSSL lacks is left out and listed as a deviation (Q2's (b))*. The raw captures are stored beside them as test data, read before they are committed. Chrome first. **Acceptance (F5):** every connection recorded; the profile derived from the navigation's connection; JA4 identical across all hellos; no extension 41; no GREASE value in the profile; the tool's summary agrees with `TlsClientHello.h` on the browser bytes (lane 2's Q1); every captured SETTINGS id 1 and id 6 within the loader's ceilings of 65536 and 262144, or that ceiling raised in this change-set with the capture as its evidence and the decoder's cost re-assessed (L7-C's review, C1-1). A header a capture sends only over HTTP/2, such as Firefox's `te: trailers`, reverses F6's one list per kind (L7-C's review, O-4) | L7-A, L7-B (grades), L7-C, captures | no | `utf_baselib_h2profiles`: each loads and validates, and each matches its capture |
+| **L7-E** | S7.2b | The four built-in profiles as JSON literals, each with its grade and deviations. *Revised 2026-12-20 (D-L7-1): derived from one cited release and commit of curl-impersonate, from its recorded signature for the ClientHello and its profile for the HTTP/2 opening and the default headers, not from captures.* *By Decision 2 (§3, taken 2026-09-30), all four are `Approximate` on this build. A source suite the linked OpenSSL lacks is left out and listed as a deviation (Q2's (b))*. The source data is stored beside them as test data, with curl-impersonate's MIT notice, its release and its commit, and is read before it is committed. Headers per request kind that the source does not supply are derived from the Fetch Metadata rules, each listed as derived. Edge is Chrome's data with Edge's brand headers. Chrome first. **Acceptance:** each profile cites its source file, release and commit; no extension 41; no GREASE value in the profile; where the source records the hello as bytes, the capture tool's summary agrees with `TlsClientHello.h` on them (lane 2's Q1); every SETTINGS id 1 and id 6 within the loader's ceilings of 65536 and 262144, or that ceiling raised in this change-set with the source as its evidence and the decoder's cost re-assessed (L7-C's review, C1-1); everything not sourced is in the deviations. A header the source sends only over HTTP/2, such as Firefox's `te: trailers`, reverses F6's one list per kind (L7-C's review, O-4) | L7-B (grades), L7-C, the cited source | no | `utf_baselib_h2profiles`: each loads and validates, and each matches its cited source |
 | **L7-F** | S7.3 | The wiring (§4.3) and `session -> profile( BrowserProfile )`, gated to 3.5 | L7-B (builder), L7-C | **yes** | a new module, `utf_baselib_h2profiles2`, reserved |
 | **L7-G** | S7.4b | The report on the response **and on the connection** (design §6.6), with the once-per-profile-and-backend debug log. Its note chooses between two shapes (F4). **(a)** An accessor on `ClientConnection`, which changes both drivers and the seven test stubs implementing it: `Http2DriverTestUtils.h:514` (twelve modules), `utf_baselib_httpclient/TestClientContracts.h:387`, `…/TestHttpClientRequestTask.h:102` and `:528`, `utf_baselib_h2client/TestClientConnectionTaskBase.h:405`, `utf_baselib_h2client4/TestConnectionPool.h:365` — W18's file, whose fix at `:82-270` must survive — and `utf_baselib_h2client11/TestNegotiatedPublication.h:715`. Its Windows section then runs `h2client4` through tier 3's runner, where W18's harness race alone reproduced (G5). **(b)** A carrier in the connection task, published the way CS-9 publishes the negotiated protocol: written once on the strand, behind an atomic flag, readable from any thread. That shape was settled on Windows (handoff D1), and V01's lesson applies: a test waits for the publication, then reads (G6). The `accept-encoding` deviation is computed per request, from what was sent (F17). *From L7-D's merge, 2026-09-30: the fingerprint refuses our own session's opening in five named cases (`Fingerprint.h`'s class note), and the report reads such a refusal as "fingerprint not available", never as a connection failure. fingerproxy and the nginx module put HEADERS priority fields into the P part, so their strings differ from ours on Chrome-like profiles* | L7-D, L7-F | yes, for the report's shape | `utf_baselib_h2profiles2` |
 | **L7-H** | S7.5 | The vectors per profile, in two decoder states, pinning the profile's order whatever the registration order (F17). The `NotSupportedException` rule asserted at version numbers either side of 3.5, as S3.4's test does, and the 1.1.1w run itself owed (F14). **The version-string refresh procedure**: what is re-captured, which JSON fields change, which vectors re-pin; a refresh must not move the TLS or HTTP/2 vectors (F15) | L7-E, L7-G | no | `utf_baselib_h2profiles` and `…2`; captures and vectors in `…3` if headroom requires |
@@ -515,15 +556,17 @@ recommendation below, as recommended.** In the order of what lands first:
 | Phase | Lanes | Runs |
 |---|---|---|
 | **1** | L7-A, L7-C and L7-D in parallel, on disjoint files. L7-B's knob checks alongside them, on `CryptoBase.h` and `TlsClientProfile.h`, which no other Phase 1 lane touches. L7-C owns the new name-rule header; L7-B's builder commit consumes it once L7-C has merged. Three lanes' worth on two build slots, as in L0 to L6 | once the plan is approved |
-| **2** | L7-F, once L7-C and L7-B's builder change land. L7-E, family by family, as captures arrive, with L7-B's comparison beside it | captures gate L7-E and L7-B's second half |
+| **2** | L7-F, once L7-C and L7-B's builder change land. L7-E, family by family, from curl-impersonate's cited data, with L7-B's comparison beside it | nothing outside our control, since 2026-12-20 (D-L7-1, revised); it said "captures gate L7-E and L7-B's second half" |
 | **3** | L7-G once L7-F lands. L7-H last | — |
 
 **Two paths run side by side:**
-- **The captures:** D-L7-1, then L7-A, then Chrome's capture, then L7-E, then L7-H.
+- **The profiles:** curl-impersonate's cited data, then L7-E, then L7-H. *Revised 2026-12-20 (D-L7-1):
+  this path was D-L7-1's captures, then L7-A, then Chrome's capture.*
 - **The wiring:** L7-C and L7-B's builder, then L7-F, then L7-G.
 
 L7-F carries a design note, its review, possibly a core change-set with a whole-suite gate, and its own
 gate. So the wiring is the critical path, unless the captures take more than about three days (F16).
+*Since 2026-12-20 there are no captures, so the wiring is the critical path outright.*
 
 ---
 
@@ -555,9 +598,12 @@ Specific to L7:
     release. A second policy's instantiation of every layer, in a module already near 55 MB, is what
     could reach the 75 MB ceiling.
   - **`utf_baselib_h2profiles3` is reserved** for the captures and vectors, if headroom requires.
+    *Since 2026-12-20 it is for the source data and the vectors (D-L7-1, revised).*
   - `data/` cannot be shared, so a module reading a capture holds its own copy.
   - **Captures are read before they are committed.** `accept-language` names the operator's locale,
-    and the tool's cookie is the only one a fresh profile should carry.
+    and the tool's cookie is the only one a fresh profile should carry. *Since 2026-12-20 the same
+    applies to the source data: it is read before it is committed, for its licence notice and anything
+    machine-specific.*
 - **The gate's reach** (F9).
   - A core change in `tasks/` gates on the whole suite.
   - A change to `crypto/CryptoBase.h` or `crypto/TlsClientProfile.h` reaches every OpenSSL-linked
@@ -614,11 +660,13 @@ week".*
 - **Phase 2 takes four to five days.**
   - L7-F: a design note and its review, possibly a core change-set with a whole-suite gate, then its own
     gate.
-  - L7-E: about half a day per family, once the captures are in.
+  - L7-E: about half a day per family, once the captures are in. *Since 2026-12-20, from the cited
+    source, with no wait.*
 - **Phase 3 takes two to three days.**
 
 The captures are the one thing outside our control. The wiring path is the critical path unless they
-take more than about three days.
+take more than about three days. *Revised 2026-12-20 (D-L7-1): there are no captures, so nothing outside
+our control is left on the path.*
 
 **The Windows sections run as each change-set lands** (the Windows round's G12). A section the size of
 `f481a2d`'s took the Windows agent about a day, and the agent is free. That is scheduling, and the

@@ -662,3 +662,5 @@ cases, over loopback only.
   - the tool's `SO_LINGER` packing.
 
   Record the result per file. A failure there is a capture-day failure found early.
+  *Since 2026-12-20 no capture day is planned (D-L7-1, revised): the tool is kept as the diagnostic for
+  a misbehaving profile, so this run still matters.*
