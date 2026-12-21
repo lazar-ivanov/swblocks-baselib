@@ -714,3 +714,36 @@ the result.
   It is 24,529,640 bytes (23.4 MB) at a64 clang debug, about 26.9 to 29.2 MB on x86 by the measured
   1.15 to 1.25 ratio: inferred, not measured.
 - **H5. Whether it builds at x86 `ccl16` release.** As D3 above, only the build can tell.
+
+## The shared HTTP/2 error raiser, 2026-12-21 — what it owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains the unit's commit, and record the tip
+in the result.
+
+**What the unit changed** (`http2-error-raiser-consolidation-record.md`, "As built"):
+- `http2/Globals.h` gains the shared raisers of an RFC 9113 section 7 error. The raisers in
+  `FrameCodec.h`, `FlowControlWindow.h`, `StreamStateMachine.h` and `Session.h` forward to them, and
+  so does the HPACK cap in `HpackDecoder.h`, which no longer includes `FrameCodec.h`. Every message is
+  byte-identical. A comment in `Fingerprint.h` changed with it.
+- `utf_baselib_h2core2` gains two cases, `TestHttp2ErrorRaisers.h`. They pin each raiser's exact
+  message, its error code, and its stream identifier or the absence of one.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- Both new cases are green on the parent's raisers and after the change, at clang debug. The run on the
+  parent's raisers predates the stream case's array growing from four octets to five, which changes no path
+  the case takes.
+- Each header the unit touched compiles on its own, at clang debug.
+- The whole-suite gate is green at gcc debug and clang release against the parent, except for
+  `utf_baselib_jni`'s exit 200 at teardown, as at the parent. Its only differences are the two new
+  cases.
+- The 19 modules that include a header the unit changes are green at clang debug and gcc release.
+
+**What Linux cannot settle:**
+- **R1. Run the 19 modules that include a header the unit changes**, on every flavor:
+  `utf_baselib_h2client` and `h2client2` to `h2client11`, `utf_baselib_h2core` and `h2core2`, and
+  `utf_baselib_httpclient`, `httpclient4`, `5`, `6`, `9` and `10`. Nothing in the unit is
+  platform-specific, so every case is expected green. If either new case fails, record its output: a
+  message that differs on one flavor is a finding.
+- **R2. H4 and H5 above, measured from a tip that contains this unit, include its two cases.**
+  `utf_baselib_h2core2`'s main object is now 24,649,768 bytes (23.5 MB) at a64 clang debug, which is
+  about 27.0 to 29.4 MB on x86 by the same ratio: inferred, not measured.

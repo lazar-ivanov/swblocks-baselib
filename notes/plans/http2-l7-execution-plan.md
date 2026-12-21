@@ -449,7 +449,8 @@ recommendation below, as recommended.** In the order of what lands first:
     (`issues/cs11-hpack-block-insertion-cap-design.md`, agreed 2026-12-21):
     - the cap, in `HpackDecoder.h`: a block which inserts more than the larger of the decoded bound and twice
       the table's capacity is a connection error with `ENHANCE_YOUR_CALM`, raised through
-      `FrameCodec::throwConnectionError`, and `Fingerprint.h` keeps that code. `c34a7ac`'s paragraph on
+      `FrameCodec::throwConnectionError` (since the shared raiser's unit, also 2026-12-21, through
+      `Globals::throwConnectionError`), and `Fingerprint.h` keeps that code. `c34a7ac`'s paragraph on
       `Fingerprint.h`'s memory bound is rewritten to state it;
     - past the decoded bound, no field built that would be dropped, shown by allocations counted in the test
       binary (`utf_baselib_h2core2/AllocationCounter.cpp`), so no production API was added;
@@ -499,10 +500,16 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
 - **Design notes stay** for CS-11, L7-F and L7-G, each agreed before any code.
 - **Validation:** clang debug while the review loop runs. Before each commit, the affected modules at gcc and
   clang, debug and release, and for a core change the whole-suite gate.
+  - *Refined 2026-12-21 by the maintainer, from the unit after the shared raiser's on:* each module whose tests
+    a unit adds or changes is also built once at gcc release before the first review round, and the matrix
+    before the commit runs its gcc release cell first. Two units in a row had a gcc release break that only
+    that matrix found: CS-11's, in a test it did not touch, and the shared raiser's, in its own new case.
 - **The order:** CS-11; then the two decided consolidations that were on no owed list, each its own unit,
   queued 2026-12-21 - the shared HTTP/2 error raiser (`issues/http2-error-raiser-consolidation-record.md`)
   and the ASCII fold (`issues/ascii-fold-consolidation-record.md`); then L7-B's part 2, L7-F, L7-E, L7-G and
   L7-H; then L8, confirmed the same day.
+  - **Landed 2026-12-21:** CS-11, and then the shared raiser, each in its own unit's commit. The ASCII fold is
+    next.
 
 ---
 
@@ -561,7 +568,7 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
 2. **The HTTP/2 profile per connection.** The connection factory resolves `key.http2ProfileId`, through
    `http2ProfileIdOf( key )`, into the driver config's `profile`.
    - **A HEADERS dependency on an odd idle stream depends on itself** (L7-C's review, O-2, INFERRED).
-     Request streams are 1, 3, 5 and so on (`StreamStateMachine.h:1028`, `:1146-1148`). So a profile
+     Request streams are 1, 3, 5 and so on (`StreamStateMachine.h:1026`, `:1144-1146`). So a profile
      whose HEADERS priority depends on an idle stream D, with D odd, makes request (D+1)/2 open stream D
      depending on itself. That is PROTOCOL_ERROR (RFC 9113 §5.3.1). The loader admits such a profile.
      A characterization case establishes it first: idle priorities {3} and a HEADERS dependency of 3.

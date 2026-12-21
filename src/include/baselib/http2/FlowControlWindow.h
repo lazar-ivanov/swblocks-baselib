@@ -80,22 +80,18 @@ namespace bl
                         std::to_string( m_streamId.value() );
             }
 
+            /*
+             * Through Globals' shared raisers. A window supplies its stream identifier, and
+             * attaches it even to a connection error: a window knows which level it belongs to
+             */
+
             SAA_noreturn
             void throwConnectionError(
                 SAA_in          const std::uint32_t                  errorCode,
                 SAA_in          const std::string&                   reason
                 ) const
             {
-                BL_THROW(
-                    Http2ProtocolException()
-                        << eh::errinfo_http2_error_code( errorCode )
-                        << eh::errinfo_http2_stream_id( m_streamId.value() ),
-                    BL_MSG()
-                        << "HTTP/2 connection error "
-                        << Globals::errorCodeToString( errorCode )
-                        << " - "
-                        << reason
-                    );
+                Globals::throwConnectionError( errorCode, m_streamId.value(), reason );
             }
 
             SAA_noreturn
@@ -104,16 +100,7 @@ namespace bl
                 SAA_in          const std::string&                   reason
                 ) const
             {
-                BL_THROW(
-                    Http2StreamException()
-                        << eh::errinfo_http2_error_code( errorCode )
-                        << eh::errinfo_http2_stream_id( m_streamId.value() ),
-                    BL_MSG()
-                        << "HTTP/2 stream error "
-                        << Globals::errorCodeToString( errorCode )
-                        << " - "
-                        << reason
-                    );
+                Globals::throwStreamError( errorCode, m_streamId.value(), reason );
             }
 
             /**

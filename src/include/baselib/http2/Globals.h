@@ -27,7 +27,7 @@ namespace bl
     namespace http2
     {
         /**
-         * @brief class GlobalsT - the HTTP/2 wire constants and the client's default limits
+         * @brief class GlobalsT - the HTTP/2 wire constants, default limits and error raisers
          *
          * Every value here is either defined by RFC 9113 or is a default of the design's limits
          * table (notes/plans/http2-design.md 4.6). Each group names the RFC section it comes
@@ -432,6 +432,78 @@ namespace bl
                     << ")";
 
                 return oss.str();
+            }
+
+            /*************************************************************************************
+             * Raising an RFC 9113 section 7 error - the only renderer of its two formats in http2/
+             *
+             * Every layer of the core raises through these, directly or through a thin forwarder
+             * of its own which supplies the state it holds (a flow-control window its stream, a
+             * stream's state machine its stream and its state), so that one error is never
+             * formatted two ways. HPACK's decoding errors are the one exception: HpackErrorT
+             * (HpackHuffman.h) raises their COMPRESSION_ERROR in a third format of its own. The
+             * error code travels on the exception as eh::errinfo_http2_error_code, which is what
+             * the session engine puts into its GOAWAY or RST_STREAM, and a stream identifier as
+             * eh::errinfo_http2_stream_id when there is one - a connection error may carry one
+             * too, naming the stream it arose on
+             *
+             * A reason names the rule that was broken and never copies what arrived on the wire,
+             * because an exception message reaches logs. Numbers, such as lengths, are safe
+             */
+
+            SAA_noreturn
+            static void throwConnectionError(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::string&                   reason
+                )
+            {
+                BL_THROW(
+                    Http2ProtocolException()
+                        << eh::errinfo_http2_error_code( errorCode ),
+                    BL_MSG()
+                        << "HTTP/2 connection error "
+                        << errorCodeToString( errorCode )
+                        << " - "
+                        << reason
+                    );
+            }
+
+            SAA_noreturn
+            static void throwConnectionError(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::uint32_t                  streamId,
+                SAA_in          const std::string&                   reason
+                )
+            {
+                BL_THROW(
+                    Http2ProtocolException()
+                        << eh::errinfo_http2_error_code( errorCode )
+                        << eh::errinfo_http2_stream_id( streamId ),
+                    BL_MSG()
+                        << "HTTP/2 connection error "
+                        << errorCodeToString( errorCode )
+                        << " - "
+                        << reason
+                    );
+            }
+
+            SAA_noreturn
+            static void throwStreamError(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::uint32_t                  streamId,
+                SAA_in          const std::string&                   reason
+                )
+            {
+                BL_THROW(
+                    Http2StreamException()
+                        << eh::errinfo_http2_error_code( errorCode )
+                        << eh::errinfo_http2_stream_id( streamId ),
+                    BL_MSG()
+                        << "HTTP/2 stream error "
+                        << errorCodeToString( errorCode )
+                        << " - "
+                        << reason
+                    );
             }
         };
 

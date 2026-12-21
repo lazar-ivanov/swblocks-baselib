@@ -502,19 +502,9 @@ namespace bl
                 checkViewIsConsistent( frame );
             }
 
-        public:
-
             /*************************************************************************************
-             * Raising an RFC 9113 section 7 error
-             *
-             * Public because the incremental reader below raises errors of its own and because
-             * every layer of the core should raise them identically - a second helper which
-             * formats the same error differently is the drift Globals.h exists to prevent. The
-             * error code travels on the exception as eh::errinfo_http2_error_code, which is what
-             * the session engine puts into its GOAWAY or RST_STREAM
-             *
-             * Neither ever echoes a peer-controlled byte: the reason is a fixed string the
-             * library wrote, because an exception message reaches logs
+             * Raising an RFC 9113 section 7 error - forwarders to Globals' shared raisers, so that
+             * the codec's own call sites stay short
              */
 
             SAA_noreturn
@@ -523,15 +513,7 @@ namespace bl
                 SAA_in          const std::string&                   reason
                 )
             {
-                BL_THROW(
-                    Http2ProtocolException()
-                        << eh::errinfo_http2_error_code( errorCode ),
-                    BL_MSG()
-                        << "HTTP/2 connection error "
-                        << Globals::errorCodeToString( errorCode )
-                        << " - "
-                        << reason
-                    );
+                Globals::throwConnectionError( errorCode, reason );
             }
 
             SAA_noreturn
@@ -541,17 +523,10 @@ namespace bl
                 SAA_in          const std::string&                   reason
                 )
             {
-                BL_THROW(
-                    Http2StreamException()
-                        << eh::errinfo_http2_error_code( errorCode )
-                        << eh::errinfo_http2_stream_id( streamId ),
-                    BL_MSG()
-                        << "HTTP/2 stream error "
-                        << Globals::errorCodeToString( errorCode )
-                        << " - "
-                        << reason
-                    );
+                Globals::throwStreamError( errorCode, streamId, reason );
             }
+
+        public:
 
             /*************************************************************************************
              * The nine octet header - RFC 9113 section 4.1
@@ -1549,7 +1524,7 @@ namespace bl
                         m_header.streamId != m_headerBlockStreamId
                         )
                     {
-                        FrameCodec::throwConnectionError(
+                        Globals::throwConnectionError(
                             Globals::ERROR_CODE_PROTOCOL_ERROR,
                             "a header block is open and what followed it is not a CONTINUATION "
                                 "frame on the same stream"
@@ -1558,7 +1533,7 @@ namespace bl
                 }
                 else if( m_header.type == Globals::FRAME_TYPE_CONTINUATION )
                 {
-                    FrameCodec::throwConnectionError(
+                    Globals::throwConnectionError(
                         Globals::ERROR_CODE_PROTOCOL_ERROR,
                         "a CONTINUATION frame arrived while no header block was open"
                         );

@@ -165,24 +165,21 @@ namespace bl
             cpp::ScalarTypeIniter< StreamState >                                m_state;
             cpp::ScalarTypeIniter< StreamCloseCause >                           m_closeCause;
 
+            /*
+             * Through Globals' shared raisers - the stream's identifier attached, and its state
+             * appended to the reason
+             */
+
             SAA_noreturn
             void throwConnectionError(
                 SAA_in          const std::uint32_t                  errorCode,
                 SAA_in          const std::string&                   reason
                 ) const
             {
-                BL_THROW(
-                    Http2ProtocolException()
-                        << eh::errinfo_http2_error_code( errorCode )
-                        << eh::errinfo_http2_stream_id( m_streamId.value() ),
-                    BL_MSG()
-                        << "HTTP/2 connection error "
-                        << Globals::errorCodeToString( errorCode )
-                        << " - "
-                        << reason
-                        << " (stream is "
-                        << stateToString( m_state.value() )
-                        << ")"
+                Globals::throwConnectionError(
+                    errorCode,
+                    m_streamId.value(),
+                    reason + " (stream is " + stateToString( m_state.value() ) + ")"
                     );
             }
 
@@ -881,21 +878,22 @@ namespace bl
             cpp::ScalarTypeIniter< std::uint32_t >                              m_drainingReserve;
             cpp::ScalarTypeIniter< bool >                                       m_isDrainingExplicitly;
 
+            /*
+             * A frame on a stream identifier which cannot be - PROTOCOL_ERROR with that identifier
+             * attached, through Globals' shared raisers. The rule is this class's; only the
+             * rendering is shared
+             */
+
             SAA_noreturn
             void throwUnexpectedStreamId(
                 SAA_in          const std::uint32_t                  streamId,
                 SAA_in          const std::string&                   reason
                 ) const
             {
-                BL_THROW(
-                    Http2ProtocolException()
-                        << eh::errinfo_http2_error_code( Globals::ERROR_CODE_PROTOCOL_ERROR )
-                        << eh::errinfo_http2_stream_id( streamId ),
-                    BL_MSG()
-                        << "HTTP/2 connection error "
-                        << Globals::errorCodeToString( Globals::ERROR_CODE_PROTOCOL_ERROR )
-                        << " - "
-                        << reason
+                Globals::throwConnectionError(
+                    Globals::ERROR_CODE_PROTOCOL_ERROR,
+                    streamId,
+                    reason
                     );
             }
 

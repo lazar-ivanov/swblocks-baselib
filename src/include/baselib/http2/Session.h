@@ -1534,7 +1534,7 @@ namespace bl
                 SAA_in          const std::string&                   reason
                 )
             {
-                FrameCodec::throwConnectionError( errorCode, reason );
+                Globals::throwConnectionError( errorCode, reason );
             }
 
             static std::uint32_t errorCodeOf(

@@ -578,8 +578,8 @@ namespace bl
              * @brief A refusal the frame codec or HPACK raised, as the one exception this class
              * throws
              *
-             * The codec's message is kept, since it names the rule and is itself a fixed string
-             * (FrameCodecT::throwConnectionError, HpackErrorT::throwCompressionError). Two read
+             * The codec's message is kept, since it names the rule and copies nothing off the wire
+             * (GlobalsT's raisers, HpackErrorT::throwCompressionError). Two read
              * oddly here. HPACK's "more than was advertised as SETTINGS_HEADER_TABLE_SIZE" means
              * more than HPACK_TABLE_SIZE_CEILING, which stands in for the server's SETTINGS; and
              * HPACK's insertion cap is a limit, under a prefix that says "not well formed"

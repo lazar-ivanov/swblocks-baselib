@@ -22,3 +22,7 @@
 --log_level=message --run_test=HpackBlockBounds_FingerprintRefusalTests
 --log_level=message --run_test=HpackBlockBounds_PastTheBoundBehaviourTests
 --log_level=message --run_test=HpackBlockBounds_DroppedFieldsAreNotBuiltTests
+
+# The shared HTTP/2 error raiser - every raiser's message pinned (its consolidation record)
+--log_level=message --run_test=Http2ErrorRaisers_ConnectionErrorsTests
+--log_level=message --run_test=Http2ErrorRaisers_StreamErrorsTests

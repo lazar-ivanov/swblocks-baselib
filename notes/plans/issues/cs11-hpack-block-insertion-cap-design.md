@@ -188,6 +188,10 @@ The decoder raises it through `FrameCodec::throwConnectionError( Globals::ERROR_
 `SessionT::throwConnectionError` (`Session.h:1532-1538`, `:2087-2091`, `:2112-2116`). So the exception is exactly
 theirs: `Http2ProtocolException` carrying `eh::errinfo_http2_error_code`, with the message
 "HTTP/2 connection error ENHANCE_YOUR_CALM - <reason>".
+*As built, since the shared raiser's unit (2026-12-21, right after CS-11): the decoder calls
+`Globals::throwConnectionError`, to which `FrameCodec`'s raisers and the session's now forward, and the include below
+is gone. The exception and its message are unchanged
+([`http2-error-raiser-consolidation-record.md`](http2-error-raiser-consolidation-record.md), "As built").*
 - **The reason** is "a header block inserts more than <limit> octets into the HPACK dynamic table". That is a fixed
   string plus our own number and no peer byte, as `HpackErrorT::throwCompressionError`'s rule asks
   (`HpackHuffman.h:63-70`).
@@ -204,7 +208,8 @@ theirs: `Http2ProtocolException` carrying `eh::errinfo_http2_error_code`, with t
   (`FlowControlWindow.h:94`, `:112`; `FrameCodec.h:530`, `:549`; `StreamStateMachine.h:179`, `:895`).
   - The maintainer's decided consolidation
     ([`http2-error-raiser-consolidation-record.md`](http2-error-raiser-consolidation-record.md), DECIDED 2026-09-19,
-    not implemented) moves the shared pair into `Globals.h` and makes `FrameCodec`'s two private.
+    not implemented at this note's date) moves the shared pair into `Globals.h` and makes `FrameCodec`'s two private.
+    *Implemented 2026-12-21, as above.*
   - Reusing `FrameCodec`'s adds a call site, not a seventh copy. It is a call site the consolidation must move to the
     shared pair, and this include goes with it.
   - The record gains the call site in the unit's commit (§11).
@@ -825,7 +830,8 @@ After the agreement line:
 
 - **The records change in the unit's commit** (§10's step 12). They were found by searching `notes/plans/` for
   `CS-11`, `Decision 3` and `Decision 4`. The search for the two consolidations used their records' names, `raiser`,
-  `str::ascii` and `ASCII fold`.
+  `str::ascii` and `ASCII fold`. *The texts below are those records as CS-11's commit left them. The raiser's moved
+  on with its own unit, on 2026-12-21: its record, its owed list entry and the plan now say that it landed.*
   - The plan, `http2-l7-execution-plan.md`:
     - `:400-402`, "each as its own commit", is superseded by the maintainer's one commit per unit (2026-12-20). The
       plan records that decision there, with the rest of the 2026-12-20 workflow change: sequential units, one

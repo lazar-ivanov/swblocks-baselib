@@ -7523,6 +7523,30 @@
    "namespaces": []
   },
   {
+   "body_sha": "a78ce5de2a58015775b761506b4fd4f9",
+   "doc_sha": "7968d851bada05d2ed3026a79e816913",
+   "file": "utf_baselib_h2core2/TestHttp2ErrorRaisers.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 136,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ErrorRaisers_ConnectionErrorsTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "f09787d2f9ff402661875a55bcbca0fe",
+   "doc_sha": "8129320513fa9a593edafd3664334595",
+   "file": "utf_baselib_h2core2/TestHttp2ErrorRaisers.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 325,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ErrorRaisers_StreamErrorsTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "f2f821ae0e91086cdbee262252e06d56",
    "doc_sha": "6a23e8ca0b16738cdd4d407cd012478d",
    "file": "utf_baselib_h2core2/TestHttp2Fingerprint.h",
@@ -19475,6 +19499,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_h2core2/TestHttp2ErrorRaisers.h",
+   "guards": [],
+   "label": "namespace raisers",
+   "line": 57,
+   "module": "utf_baselib_h2core2",
+   "ns": "utest",
+   "sha": "b7cc88c2c73764a4a57c8b122a35d69a"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_h2core2/TestHttp2Fingerprint.h",
    "guards": [],
    "label": "namespace h2fingerprint",
@@ -24875,6 +24909,25 @@
     },
     {
      "includes": [
+      "<baselib/http2/FlowControlWindow.h>",
+      "<baselib/http2/FrameCodec.h>",
+      "<baselib/http2/HpackDecoder.h>",
+      "<baselib/http2/Session.h>",
+      "<baselib/http2/StreamStateMachine.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<cstddef>",
+      "<cstdint>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Utf.h>",
+      "\"TestHttp2Fingerprint.h\"",
+      "\"TestHpackBlockBounds.h\""
+     ],
+     "path": "utf_baselib_h2core2/TestHttp2ErrorRaisers.h"
+    },
+    {
+     "includes": [
       "<baselib/http2/Fingerprint.h>",
       "<baselib/http2/Session.h>",
       "<baselib/core/BaseIncludes.h>",
@@ -24894,7 +24947,8 @@
       "<utests/baselib/UtfMain.h>",
       "<baselib/http2/PreCompiled.h>",
       "\"TestHttp2Fingerprint.h\"",
-      "\"TestHpackBlockBounds.h\""
+      "\"TestHpackBlockBounds.h\"",
+      "\"TestHttp2ErrorRaisers.h\""
      ],
      "path": "utf_baselib_h2core2/UtfBaselibH2Core2Main.cpp"
     }
@@ -24909,6 +24963,8 @@
     "HpackBlockBounds_PastTheBoundBehaviourTests",
     "HpackBlockBounds_RollbackOnRefusalTests",
     "HpackBlockBounds_SessionConnectionErrorTests",
+    "Http2ErrorRaisers_ConnectionErrorsTests",
+    "Http2ErrorRaisers_StreamErrorsTests",
     "Http2Fingerprint_BoundsAreEnforcedAtTheirEdgesTests",
     "Http2Fingerprint_ContinuationPaddingAndPriorityFlagsTests",
     "Http2Fingerprint_FramesSplitAcrossReadsTests",
@@ -28644,6 +28700,13 @@
    "module": "utf_baselib_h2core2",
    "name": "utest",
    "sha": "34468df6a9efa733296e5921eb4dcc26"
+  },
+  {
+   "file": "utf_baselib_h2core2/TestHttp2ErrorRaisers.h",
+   "line": 55,
+   "module": "utf_baselib_h2core2",
+   "name": "utest",
+   "sha": "2af1bf2f16394e6682756b1bacb38e48"
   },
   {
    "file": "utf_baselib_h2core2/TestHttp2Fingerprint.h",

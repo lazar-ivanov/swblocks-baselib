@@ -20,7 +20,6 @@
 #include <baselib/http2/HpackDynamicTable.h>
 #include <baselib/http2/HpackHuffman.h>
 #include <baselib/http2/Globals.h>
-#include <baselib/http2/FrameCodec.h>
 
 #include <baselib/core/BaseIncludes.h>
 #include <baselib/core/ErrorHandling.h>
@@ -514,7 +513,7 @@ namespace bl
 
                 if( state.insertedSize > limit || entrySize > limit - state.insertedSize )
                 {
-                    FrameCodec::throwConnectionError(
+                    Globals::throwConnectionError(
                         Globals::ERROR_CODE_ENHANCE_YOUR_CALM,
                         "a header block inserts more than " +
                             std::to_string( limit ) +
