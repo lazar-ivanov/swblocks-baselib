@@ -2905,10 +2905,8 @@ namespace bl
             }
 
             /**
-             * @brief An ASCII case-insensitive comparison against a lowercase literal
-             *
-             * Hand-rolled and local: the shared str::ascii fold this wants lives in core and is a
-             * change-set of its own
+             * @brief An ASCII case-insensitive comparison against a lowercase literal, through
+             * str::ascii's fold
              */
 
             static bool equalsAsciiToken(
@@ -2920,10 +2918,7 @@ namespace bl
 
                 for( ; i < value.size(); ++i )
                 {
-                    const auto ch = value[ i ];
-
-                    const char folded = ( ch >= 'A' && ch <= 'Z' ) ?
-                        static_cast< char >( ch - 'A' + 'a' ) : ch;
+                    const char folded = str::ascii::to_lower_copy( value[ i ] );
 
                     if( lowercase[ i ] == '\0' || folded != lowercase[ i ] )
                     {
@@ -3212,11 +3207,6 @@ namespace bl
                 return std::string();
             }
 
-            static bool isSpaceOrTab( SAA_in const char ch ) NOEXCEPT
-            {
-                return ch == ' ' || ch == '\t';
-            }
-
             static bool hasEdgeWhitespace( SAA_in const std::string& value ) NOEXCEPT
             {
                 if( value.empty() )
@@ -3225,8 +3215,8 @@ namespace bl
                 }
 
                 return
-                    isSpaceOrTab( value[ 0 ] ) ||
-                    isSpaceOrTab( value[ value.size() - 1U ] );
+                    str::ascii::is_ws( value[ 0 ] ) ||
+                    str::ascii::is_ws( value[ value.size() - 1U ] );
             }
 
             static bool parseContentLength(

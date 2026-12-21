@@ -799,8 +799,8 @@ in `core/StringUtils.h` ([`ascii-fold-consolidation-record.md`](ascii-fold-conso
 DECIDED 2026-09-19, each as its own change-set, "scheduled after L4", which has landed. Both were queued on
 2026-12-21 as units of their own, right after CS-11.
 - **The raiser landed 2026-12-21**, in its unit's commit. Its record's "As built" says what landed.
-- **The ASCII fold is still owed**, as core work the maintainer requires as its own change-set, and is the next
-  unit. Not done.
+- **The ASCII fold landed 2026-12-21**, in its own unit's commit, on the whole suite at gcc debug against the
+  parent and at clang debug, as its record's "Validation" says. Its record's "As built" says what landed.
 
 ## Review of `tier1-filescope` (`9c029df`..`c1689ca`), 2026-09-24 — the third blind spot closed, and what closing it turned up
 

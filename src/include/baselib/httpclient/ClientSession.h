@@ -450,7 +450,7 @@ namespace bl
                 {
                     const auto end = value.find( ';', pos );
 
-                    const auto piece = trimOws(
+                    const auto piece = str::ascii::trim_ws_copy(
                         value.substr(
                             pos,
                             std::string::npos == end ? std::string::npos : end - pos
@@ -598,7 +598,7 @@ namespace bl
                             if( ! value.empty() )
                             {
                                 result.append( cpp::copy( header.name ), cpp::copy( value ) );
-                                placed.push_back( toLowerAsciiCopy( header.name ) );
+                                placed.push_back( str::ascii::to_lower_copy( header.name ) );
                             }
 
                             continue;
@@ -611,7 +611,7 @@ namespace bl
                             callerValue ? cpp::copy( *callerValue ) : cpp::copy( header.value )
                             );
 
-                        placed.push_back( toLowerAsciiCopy( header.name ) );
+                        placed.push_back( str::ascii::to_lower_copy( header.name ) );
                     }
                 }
 
@@ -636,7 +636,7 @@ namespace bl
                         continue;
                     }
 
-                    if( contains( placed, toLowerAsciiCopy( header.name() ) ) )
+                    if( contains( placed, str::ascii::to_lower_copy( header.name() ) ) )
                     {
                         continue;
                     }
@@ -663,23 +663,6 @@ namespace bl
 
         private:
 
-            static char toLowerAsciiChar( SAA_in const char ch ) NOEXCEPT
-            {
-                return ( ch >= 'A' && ch <= 'Z' ) ? static_cast< char >( ch - 'A' + 'a' ) : ch;
-            }
-
-            static std::string toLowerAsciiCopy( SAA_in const std::string& text )
-            {
-                std::string result( text );
-
-                for( std::size_t i = 0U; i < result.size(); ++i )
-                {
-                    result[ i ] = toLowerAsciiChar( result[ i ] );
-                }
-
-                return result;
-            }
-
             static bool equalsIgnoreCase(
                 SAA_in          const std::string&                              lhs,
                 SAA_in          const std::string&                              rhs
@@ -692,7 +675,8 @@ namespace bl
 
                 for( std::size_t i = 0U; i < lhs.size(); ++i )
                 {
-                    if( toLowerAsciiChar( lhs[ i ] ) != toLowerAsciiChar( rhs[ i ] ) )
+                    if( str::ascii::to_lower_copy( lhs[ i ] ) !=
+                        str::ascii::to_lower_copy( rhs[ i ] ) )
                     {
                         return false;
                     }
@@ -736,24 +720,6 @@ namespace bl
                 }
 
                 return false;
-            }
-
-            static std::string trimOws( SAA_in const std::string& text )
-            {
-                std::size_t begin = 0U;
-                std::size_t end = text.size();
-
-                while( begin < end && ( ' ' == text[ begin ] || '\t' == text[ begin ] ) )
-                {
-                    ++begin;
-                }
-
-                while( end > begin && ( ' ' == text[ end - 1U ] || '\t' == text[ end - 1U ] ) )
-                {
-                    --end;
-                }
-
-                return text.substr( begin, end - begin );
             }
 
             static void appendCookiePair(
@@ -1331,12 +1297,12 @@ namespace bl
                         auto first = pos;
                         auto last = end;
 
-                        while( first < last && ( ' ' == value[ first ] || '\t' == value[ first ] ) )
+                        while( first < last && str::ascii::is_ws( value[ first ] ) )
                         {
                             ++first;
                         }
 
-                        while( last > first && ( ' ' == value[ last - 1U ] || '\t' == value[ last - 1U ] ) )
+                        while( last > first && str::ascii::is_ws( value[ last - 1U ] ) )
                         {
                             --last;
                         }

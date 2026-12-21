@@ -830,8 +830,9 @@ After the agreement line:
 
 - **The records change in the unit's commit** (§10's step 12). They were found by searching `notes/plans/` for
   `CS-11`, `Decision 3` and `Decision 4`. The search for the two consolidations used their records' names, `raiser`,
-  `str::ascii` and `ASCII fold`. *The texts below are those records as CS-11's commit left them. The raiser's moved
-  on with its own unit, on 2026-12-21: its record, its owed list entry and the plan now say that it landed.*
+  `str::ascii` and `ASCII fold`. *The texts below are those records as CS-11's commit left them. The raiser's and the
+  ASCII fold's moved on with their own units, on 2026-12-21: their records, their owed list entries, the locale record
+  and the plan now say that both landed.*
   - The plan, `http2-l7-execution-plan.md`:
     - `:400-402`, "each as its own commit", is superseded by the maintainer's one commit per unit (2026-12-20). The
       plan records that decision there, with the rest of the 2026-12-20 workflow change: sequential units, one

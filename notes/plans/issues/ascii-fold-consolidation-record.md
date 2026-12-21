@@ -1,8 +1,11 @@
 # The ASCII fold and whitespace trim go in `core/StringUtils.h`, as `str::ascii`
 
-**Decided:** 2026-09-19, by the maintainer. **Status:** DECIDED, **not yet implemented.** It is its
-own change-set, gated on the whole suite. It was scheduled after L4, which has landed. On 2026-12-21 it
-was queued as its own unit, right after CS-11. Nothing is blocked on it.
+**Decided:** 2026-09-19, by the maintainer. **Status:** IMPLEMENTED 2026-12-21, as its own unit after
+the shared error raiser's, in that unit's one commit, on the whole suite at gcc debug against the
+parent and at clang debug, as its "Validation" says; what landed is under "As built" at the end. It
+was scheduled after L4, which had landed, and on 2026-12-21 it was queued as its own unit. Nothing
+was blocked on it. The sections before "As built" are the record as decided, and describe the code
+before it.
 
 Companion to `notes/plans/issues/http2-error-raiser-consolidation-record.md`, which settles the same
 kind of question inside `http2/`. This one is the seam recorded in
@@ -91,3 +94,95 @@ recorded rather than fixed in the first place because closing it mid-layer would
 with lanes writing in neighbouring code for no gain.
 *2026-12-21: that window is open - L4 has landed, and since 2026-12-20 the units run one at a time with
 no lanes - and the change-set is queued as its own unit, right after CS-11 (the status line above).*
+
+## As built, 2026-12-21
+
+**The shared functions** are `str::ascii` in `core/StringUtils.h:59-129`, directly after
+`using boost::to_lower_copy` and its siblings, with a comment saying why they exist:
+
+- `to_lower_copy( char )`, in the `unsigned char` form, and `to_lower_copy( const std::string& )`;
+- `is_ws( char )`, SP and HTAB only;
+- `trim_ws_copy( const std::string& )`.
+
+All four are `inline` at namespace scope, like the rest of `StringUtils.h`'s functions.
+
+**The copies were twelve headers, not six.** Five came after this record was written, with L4 to L7:
+
+- `httpclient/BrowserProfiles.h`, whose copy nothing called;
+- `httpclient/ClientSession.h`, a char fold, a string fold and a trim;
+- `crypto/TlsNameRules.h`, a char fold;
+- `httpclient/Http1ConnectionTask.h` and `http2/Http2ConnectionTask.h`, an `isOws` each.
+
+`http/HeaderList.h` also had `isSpaceOrTab`, and `http2/Session.h`, the twelfth, had both an
+`isSpaceOrTab` and an inline fold, whose comment said it was waiting for this change-set. All of
+them are gone. Each call site calls `str::ascii` directly, and no class keeps an `isOws` alias. The
+other inline copies went the same way:
+
+- `Http1Codec`'s obsolete-folding scanner tested SP and HTAB by hand;
+- `ClientSession`'s Content-Encoding count trimmed by hand.
+
+Three of the copies were not private: `HpackEncoderT::toLowerAsciiCopy` and
+`Http2ConnectionTaskT::isOws` were public, and `Http1ConnectionTaskT::isOws` protected. None had a
+caller outside its own header, so they went with the rest.
+
+**Left as it was:**
+
+- the class-specific comparisons, `HeaderList::equalsIgnoreCase` and `lessIgnoreCase`, `CookieJar`'s
+  `equalsIgnoreCaseAscii`, `ClientSession::equalsIgnoreCase` and `Session::equalsAsciiToken`, which
+  now fold through `str::ascii`;
+- `ContentDecoderRegistry::normalizeCoding`, which is public and now forwards;
+- `hasUpperAscii` (`HpackEncoder.h`, `Session.h`), a test and not a fold;
+- `isDigitsOnly`, as decided;
+- the test tree's own copies, in `src/utests/`.
+
+**The record's "zero new include edges" was wrong, and the maintainer kept the decision.**
+`http/HeaderList.h` and `http2/HpackEncoder.h` did not reach `StringUtils.h` - their `str::` was in
+comments - and neither did `crypto/TlsNameRules.h`. Put to the maintainer on 2026-12-21:
+
+- the measured cost was about 17,600 preprocessed lines, or 9%, for a translation unit including one
+  of the three alone;
+- it was nothing in this repository's builds, where every translation unit that includes one of the
+  three already reached it.
+
+**Taken: (A)**. The three include `core/StringUtils.h`. The other nine, `Session.h` among them,
+reach it through headers they already include.
+
+**The two cases the record names** are unchanged, and still exercise the fold and the trim through
+their classes: `Http1Codec_LocaleIndependenceTests` and `Uri_LocaleIndependenceTests`. The shared
+functions have their own two cases, in `utf_baselib_utils/TestStringUtilsAscii.h`:
+
+- `StringUtilsAscii_FoldAndTrimTests`, over every octet;
+- `StringUtilsAscii_LocaleIndependenceTests`, under a hostile facet built the way those two build
+  theirs. Its negative control requires that `str::to_lower_copy` and `str::trim_copy` are
+  perturbed before it asserts that `str::ascii` is not.
+
+Both are green at clang debug, which uses libc++, and at gcc release, which uses libstdc++. The
+module was 26.0 MB at a64 gcc debug before them, and is 26.3 MB with them (27,585,688 bytes), well
+under the target.
+
+**The cost** is 72 lines in `core/StringUtils.h`, against the roughly 40 estimated, and the twelve
+headers are 208 lines shorter, against the roughly 60 estimated.
+
+**Validation, before the commit.** Every module has an object that includes `core/StringUtils.h` (the
+build's `.d` files), so the plan was the whole suite in every cell. On 2026-12-21 the maintainer cut
+it, for this change only, to what had run by then, and the unit commits on that:
+
+- **the whole suite at gcc debug**, the gate's first half, against the parent `9820246`. Its only
+  differences are the two new cases, registered and run, and two assertion counts that vary from run
+  to run at the parents too: `BaseLib_Base64UrlTests` and
+  `IO_MessagingClientObjectDispatchTcpDispatcherTests`, which pass in every capture;
+- **the whole suite at clang debug**, run while the review went on: 58 of 59 modules exit 0, and
+  `utf_baselib_jni` has its exit 200 at teardown, as at the parent. The one `src/` change after it
+  is a comment, two lines for two;
+- **`utf_baselib_utils` and `utf_baselib2` at gcc release**, the two modules whose tests the unit
+  changes;
+- **Tier 1**, `utf_inventory.py --compare` against the committed baseline. It reported the two new
+  cases and the test's helper namespace, which a new test file adds by construction, and nothing
+  else. The baseline is refreshed with them, in this commit.
+
+Not run, by that decision: the gate's clang release half and the whole suite at gcc release, each
+stopped part-way through its build, and a second run at clang debug. Before it was stopped, the gcc
+release build had compiled and linked 28 of the 29 modules that include one of the twelve headers,
+with no error or warning line. The 29th, `utf_baselib2`, had been built and run whole at gcc release
+above. So every module the change can affect compiled at `-O3 -Werror`; only the runs of 28 of them
+at gcc release are missing.

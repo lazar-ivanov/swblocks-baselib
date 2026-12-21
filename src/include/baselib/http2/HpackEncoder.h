@@ -22,6 +22,7 @@
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/Globals.h>
 
+#include <baselib/core/StringUtils.h>
 #include <baselib/core/BaseIncludes.h>
 #include <baselib/core/ErrorHandling.h>
 
@@ -296,32 +297,6 @@ namespace bl
                 buffer.append( value );
             }
 
-            /**
-             * @brief The ASCII-only lowercase fold RFC 9113 section 8.2.1 asks for
-             *
-             * ASCII only and not str::to_lower_copy, for the reason http::HeaderList gives for
-             * its own: a field name is a token and so is ASCII by construction, and a fold which
-             * takes std::locale( ) can be changed out from under it by any caller which installs
-             * a different global locale
-             */
-
-            static std::string toLowerAsciiCopy( SAA_in const std::string& value )
-            {
-                std::string result( value );
-
-                for( std::size_t i = 0U; i < result.size(); ++i )
-                {
-                    const auto octet = static_cast< unsigned char >( result[ i ] );
-
-                    if( octet >= 'A' && octet <= 'Z' )
-                    {
-                        result[ i ] = static_cast< char >( octet - 'A' + 'a' );
-                    }
-                }
-
-                return result;
-            }
-
         private:
 
             static const std::string                            g_cookieName;
@@ -375,7 +350,12 @@ namespace bl
 
                 if( hasUpperAscii( field.name() ) )
                 {
-                    lowered = toLowerAsciiCopy( field.name() );
+                    /*
+                     * RFC 9113 section 8.2.1's lowercase, and ASCII only: a field name is a token,
+                     * so it is ASCII by construction - see str::ascii in core/StringUtils.h
+                     */
+
+                    lowered = str::ascii::to_lower_copy( field.name() );
 
                     name = &lowered;
                 }

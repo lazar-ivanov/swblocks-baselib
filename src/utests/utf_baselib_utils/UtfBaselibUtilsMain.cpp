@@ -18,3 +18,4 @@
 #include <utests/baselib/UtfMain.h>
 
 #include "TestBaselibUtils.h"
+#include "TestStringUtilsAscii.h"

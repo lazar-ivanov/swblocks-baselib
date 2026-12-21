@@ -108,11 +108,11 @@ Items 1 to 5 were left for S7.3 by the layer reviews. Items 6 to 9 were found by
 3. **The HTTP/1.1 case map reaches no wire.**
    - `applyHttp1Casing( )` was deleted, by the second review's C1, "S7.3 can route through
      `Http1Codec`".
-   - `Http1Codec::renderName( )` already takes a profile (`Http1Codec.h:1297`). The HTTP/1.1 driver
+   - `Http1Codec::renderName( )` already takes a profile (`Http1Codec.h:1269`). The HTTP/1.1 driver
      passes none.
 4. **The ALPN offer is per connection** (`ClientConnectionConfig::alpnOffer`, `h2, http/1.1` by default
    at `ClientConnectionTaskBase.h:132`, applied per attempt at `:605`; the session narrows it for the
-   h2-only key at `ClientSession.h:1968`), and the preference is per context (the L4 review). A profile
+   h2-only key at `ClientSession.h:1934`), and the preference is per context (the L4 review). A profile
    shapes the offer through the first.
 5. **The session's configuration contract** (second review, C2): configured before requests are made or
    between them, never concurrently with `createRequestTask( )`. The browser-profile setter follows it.
@@ -126,8 +126,8 @@ Items 1 to 5 were left for S7.3 by the layer reviews. Items 6 to 9 were found by
    per-kind lists (`BrowserProfiles.h`). Computing the `host` marker, rendering `accept-language`, the
    `priority` header and `sec-fetch-*` remain L7-F's (§4.3 items 7a to 10).*
 8. **A profile set after construction cannot reach the connection factory.** The session builds the
-   pool's factory in its constructor, from values it captures by copy (`ClientSession.h:1864-1873`,
-   `:1976-1992`). The pool holds it `const` (`ConnectionPool.h:887`). The L6 review said the factory
+   pool's factory in its constructor, from values it captures by copy (`ClientSession.h:1830-1839`,
+   `:1942-1958`). The pool holds it `const` (`ConnectionPool.h:887`). The L6 review said the factory
    would have to capture a profile registry (`issues/http2-l6-review-record.md:460-462`).
 9. **The connection has no report.** `impersonationReport( )` is on the response only. Design §6.6 puts
    the report on the connection too, and logs it once per profile and backend. So L7 changes the
@@ -504,12 +504,21 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
     a unit adds or changes is also built once at gcc release before the first review round, and the matrix
     before the commit runs its gcc release cell first. Two units in a row had a gcc release break that only
     that matrix found: CS-11's, in a test it did not touch, and the shared raiser's, in its own new case.
+  - *Refined again 2026-12-21 by the maintainer, for these sequential units, from the unit after the ASCII
+    fold's on:* the affected modules are those whose objects include a header whose existing code changed,
+    so whose behaviour can move. A header that only gains new API nothing calls is covered by a compile.
+    The whole-suite gate runs only when the unit's record or the core rule calls for it. The ASCII fold had
+    read "affected" as every module that includes a changed header, and so planned the whole suite in every
+    cell. Its record says what it ran instead, which the maintainer cut for that change only.
+  - *Refined a third time 2026-12-21 by the maintainer, for these sequential units:* before the commit the
+    affected modules run in two cells only, gcc release first and then clang debug, and not in all four.
+    gcc debug and clang release are the whole-suite gate's, when the record or the core rule calls for one.
 - **The order:** CS-11; then the two decided consolidations that were on no owed list, each its own unit,
   queued 2026-12-21 - the shared HTTP/2 error raiser (`issues/http2-error-raiser-consolidation-record.md`)
   and the ASCII fold (`issues/ascii-fold-consolidation-record.md`); then L7-B's part 2, L7-F, L7-E, L7-G and
   L7-H; then L8, confirmed the same day.
-  - **Landed 2026-12-21:** CS-11, and then the shared raiser, each in its own unit's commit. The ASCII fold is
-    next.
+  - **Landed 2026-12-21:** CS-11, then the shared raiser, then the ASCII fold, each in its own unit's commit.
+    L7-B's part 2 is next.
 
 ---
 

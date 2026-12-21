@@ -360,11 +360,6 @@ namespace bl
              * Reuse - derived HERE and not reported by the codec
              */
 
-            static bool isOws( SAA_in const char ch ) NOEXCEPT
-            {
-                return ' ' == ch || '\t' == ch;
-            }
-
             /**
              * @brief Whether a Connection field carries the given token
              *
@@ -404,12 +399,12 @@ namespace bl
                         auto first = begin;
                         auto last = end;
 
-                        while( first < last && isOws( value[ first ] ) )
+                        while( first < last && str::ascii::is_ws( value[ first ] ) )
                         {
                             ++first;
                         }
 
-                        while( last > first && isOws( value[ last - 1U ] ) )
+                        while( last > first && str::ascii::is_ws( value[ last - 1U ] ) )
                         {
                             --last;
                         }

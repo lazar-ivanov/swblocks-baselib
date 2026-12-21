@@ -10,8 +10,8 @@
   maintainer took, each recorded (`issues/astra-remediation-owed-work.md`).
 - **L7 (impersonation, §9):** under way, by its own plan, `http2-l7-execution-plan.md`. L7-A, L7-C
   and L7-D landed on 2026-09-30. CS-11, that plan's Decision 4, landed on 2026-12-21, and the shared
-  error raiser after it the same day. The rest runs as sequential units, in the order that plan's §3
-  gives ("Taken on 2026-12-20").
+  error raiser and the ASCII fold after it the same day. The rest runs as sequential units, in the
+  order that plan's §3 gives ("Taken on 2026-12-20").
 - **L8 (facade, tooling, verification, §10):** not started.
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written

@@ -56,6 +56,78 @@ namespace bl
         using boost::to_upper;
         using boost::to_upper_copy;
 
+        /**
+         * @brief str::ascii - the ASCII-only forms of to_lower_copy above and of trim_copy below
+         *
+         * Those two are boost's, and fold and trim through std::locale( ), a process-wide global
+         * any embedder may replace: in a Turkish locale 'I' does not lower to 'i', and a locale
+         * may call some other octet a space. Text a protocol defines - a token, a field name, a
+         * scheme, a host, a cookie domain, OWS - is ASCII by construction, so how it folds and
+         * trims must be a property of the text and not of a global, which is what these give
+         *
+         * The qualifier is the point: str::ascii::to_lower_copy( s ) differs from
+         * str::to_lower_copy( s ) by exactly that, so a call site shows which one it chose
+         */
+
+        namespace ascii
+        {
+            /**
+             * @brief 'A' to 'Z' become 'a' to 'z', and every other octet is returned as it is
+             */
+
+            inline char to_lower_copy( SAA_in const char ch ) NOEXCEPT
+            {
+                const auto octet = static_cast< unsigned char >( ch );
+
+                return ( octet >= 'A' && octet <= 'Z' ) ?
+                    static_cast< char >( octet - 'A' + 'a' ) : ch;
+            }
+
+            inline std::string to_lower_copy( SAA_in const std::string& text )
+            {
+                std::string result( text );
+
+                for( std::size_t i = 0U; i < result.size(); ++i )
+                {
+                    result[ i ] = to_lower_copy( result[ i ] );
+                }
+
+                return result;
+            }
+
+            /**
+             * @brief SP and HTAB, and nothing else - RFC 9110's OWS and RFC 6265's WSP
+             */
+
+            inline bool is_ws( SAA_in const char ch ) NOEXCEPT
+            {
+                return ' ' == ch || '\t' == ch;
+            }
+
+            /**
+             * @brief The text with its leading and trailing SP and HTAB removed, and nothing else
+             */
+
+            inline std::string trim_ws_copy( SAA_in const std::string& text )
+            {
+                std::size_t begin = 0U;
+                std::size_t end = text.size();
+
+                while( begin < end && is_ws( text[ begin ] ) )
+                {
+                    ++begin;
+                }
+
+                while( end > begin && is_ws( text[ end - 1U ] ) )
+                {
+                    --end;
+                }
+
+                return text.substr( begin, end - begin );
+            }
+
+        } // ascii
+
         using boost::regex;
         using boost::regex_match;
         using boost::regex_search;

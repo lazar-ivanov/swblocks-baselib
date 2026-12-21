@@ -898,10 +898,10 @@ UTF_AUTO_TEST_CASE( Uri_OriginRequiresAbsoluteUriTests )
 }
 
 /*
- * Section 6.2.2.1 lower-cases the scheme and the host, and the parser does it with its own ASCII
- * fold rather than with str::to_lower_copy, which folds through std::locale( ) - a process-wide
- * global any embedder may replace. The case below installs one which is wrong on purpose and
- * asserts that the parse does not move, which is the property the fold exists for
+ * Section 6.2.2.1 lower-cases the scheme and the host, and the parser does it with the ASCII fold
+ * str::ascii::to_lower_copy rather than with str::to_lower_copy, which folds through std::locale( )
+ * - a process-wide global any embedder may replace. The case below installs one which is wrong on
+ * purpose and asserts that the parse does not move, which is the property the fold exists for
  */
 
 namespace utest

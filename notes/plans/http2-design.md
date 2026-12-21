@@ -404,7 +404,7 @@ states what was *sent*, not what was *requested*.
 - Normalization: scheme and host case, dot-segment removal, percent-encoding of unreserved characters.
 - `origin()` (scheme, host, effective port) for pool keys, cookie scoping and cross-origin checks;
   `authority()` and `pathAndQuery()` for `:authority` and `:path`.
-- Complements, does not replace, `str::uriEncode` / `uriDecode` (`core/StringUtils.h:183`).
+- Complements, does not replace, `str::uriEncode` / `uriDecode` (`core/StringUtils.h:255`).
 
 **Strictness (D24).** RFC 3986, strict: control characters, whitespace and backslashes are errors. The
 WHATWG leniency browsers apply is a known source of parser differentials between a validator and a

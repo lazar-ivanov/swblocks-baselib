@@ -17,6 +17,7 @@
 #ifndef __BL_CRYPTO_TLSNAMERULES_H_
 #define __BL_CRYPTO_TLSNAMERULES_H_
 
+#include <baselib/core/StringUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <cstddef>
@@ -68,11 +69,6 @@ namespace bl
 
         private:
 
-            static char toLowerAscii( SAA_in const char ch ) NOEXCEPT
-            {
-                return ( ch >= 'A' && ch <= 'Z' ) ? static_cast< char >( ch - 'A' + 'a' ) : ch;
-            }
-
             static bool isComponentSeparator( SAA_in const char ch ) NOEXCEPT
             {
                 return '-' == ch || '_' == ch;
@@ -118,7 +114,8 @@ namespace bl
 
                 for( std::size_t i = 0U; i < size; ++i )
                 {
-                    if( toLowerAscii( name[ begin + i ] ) != toLowerAscii( word[ i ] ) )
+                    if( str::ascii::to_lower_copy( name[ begin + i ] ) !=
+                        str::ascii::to_lower_copy( word[ i ] ) )
                     {
                         return false;
                     }

@@ -169,9 +169,9 @@ namespace bl
          * hold, so that a reader of this file cannot mistake the two rules above for full
          * protection.
          *
-         * ASCII ONLY, DELIBERATELY. The case folding and the whitespace trimming below are written
-         * out rather than taken from str::to_lower_copy or boost::trim, for the reason the header
-         * of http::HeaderList gives: those take std::locale(), so a caller which installs a
+         * ASCII ONLY, DELIBERATELY. The case folding and the whitespace trimming below are
+         * str::ascii's and not str::to_lower_copy or boost::trim, for the reason the header of
+         * http::HeaderList gives: those take std::locale(), so a caller which installs a
          * different global locale can change what a security check compares. A host name is an
          * A-label and a cookie name is a token, so both are ASCII by construction.
          *
@@ -222,25 +222,8 @@ namespace bl
             cpp::ScalarTypeIniter< std::size_t >                                m_maxTotal;
 
             /*************************************************************************************
-             * ASCII helpers - see the header note on why these are not the str:: ones
+             * ASCII helpers - see the header note on why these are str::ascii's
              */
-
-            static char toLowerAscii( SAA_in const char ch ) NOEXCEPT
-            {
-                return ( ch >= 'A' && ch <= 'Z' ) ? static_cast< char >( ch - 'A' + 'a' ) : ch;
-            }
-
-            static std::string toLowerAsciiCopy( SAA_in const std::string& text )
-            {
-                std::string result( text );
-
-                for( std::size_t pos = 0U; pos < result.size(); ++pos )
-                {
-                    result[ pos ] = toLowerAscii( result[ pos ] );
-                }
-
-                return result;
-            }
 
             static bool equalsIgnoreCaseAscii(
                 SAA_in          const std::string&                              lhs,
@@ -254,36 +237,14 @@ namespace bl
 
                 for( std::size_t pos = 0U; pos < lhs.size(); ++pos )
                 {
-                    if( toLowerAscii( lhs[ pos ] ) != toLowerAscii( rhs[ pos ] ) )
+                    if( str::ascii::to_lower_copy( lhs[ pos ] ) !=
+                        str::ascii::to_lower_copy( rhs[ pos ] ) )
                     {
                         return false;
                     }
                 }
 
                 return true;
-            }
-
-            /**
-             * @brief Removes leading and trailing SP and HTAB - the OWS of RFC 6265 section 5.2
-             */
-
-            static std::string trimOws( SAA_in const std::string& text )
-            {
-                std::size_t first = 0U;
-
-                while( first < text.size() && ( ' ' == text[ first ] || '\t' == text[ first ] ) )
-                {
-                    ++first;
-                }
-
-                std::size_t last = text.size();
-
-                while( last > first && ( ' ' == text[ last - 1U ] || '\t' == text[ last - 1U ] ) )
-                {
-                    --last;
-                }
-
-                return text.substr( first, last - first );
             }
 
             /*************************************************************************************
@@ -409,9 +370,9 @@ namespace bl
                 for( unsigned index = 0U; index < 12U; ++index )
                 {
                     if(
-                        toLowerAscii( token[ 0 ] ) == names[ index ][ 0 ] &&
-                        toLowerAscii( token[ 1 ] ) == names[ index ][ 1 ] &&
-                        toLowerAscii( token[ 2 ] ) == names[ index ][ 2 ]
+                        str::ascii::to_lower_copy( token[ 0 ] ) == names[ index ][ 0 ] &&
+                        str::ascii::to_lower_copy( token[ 1 ] ) == names[ index ][ 1 ] &&
+                        str::ascii::to_lower_copy( token[ 2 ] ) == names[ index ][ 2 ]
                         )
                     {
                         month = index + 1U;
@@ -573,8 +534,8 @@ namespace bl
                 SAA_in          const std::string&                              domain
                 )
             {
-                const auto hostLower = toLowerAsciiCopy( host );
-                const auto domainLower = toLowerAsciiCopy( domain );
+                const auto hostLower = str::ascii::to_lower_copy( host );
+                const auto domainLower = str::ascii::to_lower_copy( domain );
 
                 if( hostLower == domainLower )
                 {
@@ -775,7 +736,7 @@ namespace bl
 
                 const auto when = effectiveNow( now );
 
-                const auto host = toLowerAsciiCopy( requestUri.host() );
+                const auto host = str::ascii::to_lower_copy( requestUri.host() );
 
                 Cookie cookie;
 
@@ -842,7 +803,7 @@ namespace bl
                 }
                 else
                 {
-                    const auto domain = toLowerAsciiCopy(
+                    const auto domain = str::ascii::to_lower_copy(
                         ( '.' == domainAttribute[ 0 ] )
                             ? domainAttribute.substr( 1U )
                             : domainAttribute
@@ -950,7 +911,7 @@ namespace bl
 
                 const auto when = effectiveNow( now );
 
-                const auto host = toLowerAsciiCopy( requestUri.host() );
+                const auto host = str::ascii::to_lower_copy( requestUri.host() );
                 const auto path = requestUri.path().empty()
                     ? std::string( "/" )
                     : requestUri.path();
@@ -1158,7 +1119,7 @@ namespace bl
                      * differ here, and so do ::1 and 0:0:0:0:0:0:0:1. That is the safe direction:
                      * an unfamiliar spelling costs a cookie, it can never widen one. The store and
                      * the match sides cannot drift apart either, because both compare
-                     * toLowerAsciiCopy( net::Uri::host() ) against the same stored string - so
+                     * str::ascii::to_lower_copy( net::Uri::host() ) to the same stored string - so
                      * whatever net::Uri does or does not canonicalize is applied identically to
                      * both. Two spellings ARE reconciled, by that shared fold and by the parser:
                      * hex case in an IPv6 literal, and a percent-encoded unreserved octet in the
@@ -1213,8 +1174,8 @@ namespace bl
                     return false;
                 }
 
-                cookie.name = trimOws( pair.substr( 0U, equals ) );
-                cookie.value = trimOws( pair.substr( equals + 1U ) );
+                cookie.name = str::ascii::trim_ws_copy( pair.substr( 0U, equals ) );
+                cookie.value = str::ascii::trim_ws_copy( pair.substr( equals + 1U ) );
 
                 if( cookie.name.empty() )
                 {
@@ -1238,7 +1199,7 @@ namespace bl
 
                     const auto attributeEquals = attribute.find( '=' );
 
-                    const auto name = trimOws(
+                    const auto name = str::ascii::trim_ws_copy(
                         ( std::string::npos == attributeEquals )
                             ? attribute
                             : attribute.substr( 0U, attributeEquals )
@@ -1246,7 +1207,7 @@ namespace bl
 
                     const auto value = ( std::string::npos == attributeEquals )
                         ? std::string()
-                        : trimOws( attribute.substr( attributeEquals + 1U ) );
+                        : str::ascii::trim_ws_copy( attribute.substr( attributeEquals + 1U ) );
 
                     applyAttribute(
                         name,

@@ -747,3 +747,46 @@ in the result.
 - **R2. H4 and H5 above, measured from a tip that contains this unit, include its two cases.**
   `utf_baselib_h2core2`'s main object is now 24,649,768 bytes (23.5 MB) at a64 clang debug, which is
   about 27.0 to 29.4 MB on x86 by the same ratio: inferred, not measured.
+
+## The ASCII fold, 2026-12-21 — what `str::ascii` owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains the unit's commit, and record the
+tip in the result.
+
+**What the unit changed** (`ascii-fold-consolidation-record.md`, "As built"):
+- `core/StringUtils.h` gains `str::ascii`: `to_lower_copy` for a char and for a string, `is_ws` and
+  `trim_ws_copy`, four `inline` functions. Every translation unit compiles that header.
+- Twelve headers drop their private copies of the fold and the trim, and eleven of them call
+  `str::ascii` instead: `httpclient/BrowserProfiles.h`'s copy had no caller. Three of the twelve,
+  `http/HeaderList.h`, `http2/HpackEncoder.h` and `crypto/TlsNameRules.h`, now include
+  `core/StringUtils.h`. Behaviour is unchanged.
+- `utf_baselib_utils` gains two cases, `TestStringUtilsAscii.h`. One runs under a hostile `ctype`
+  facet built the way `utf_baselib_httpclient`'s and `utf_baselib2`'s locale cases build theirs.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- Both new cases are green at clang debug (libc++) and at gcc release (libstdc++). The hostile
+  facet's negative control holds on both: `str::to_lower_copy` and `str::trim_copy` are perturbed,
+  and `str::ascii` is not.
+- Each header the unit touched compiles on its own, at clang debug.
+- The whole suite at gcc debug, against the parent, differs only in the two new cases, and in two
+  assertion counts that vary from run to run at the parents too. The whole suite at clang debug is
+  green, except for `utf_baselib_jni`'s exit 200 at teardown, as at the parent.
+- Not run, by the maintainer's decision for this change only: the whole suite at clang release and at
+  gcc release. A1's release flavors are the first to run it optimized. Every module that includes one
+  of the twelve headers did compile at gcc release, with no error or warning.
+
+**What Linux cannot settle:**
+- **A1. Run the whole suite on every flavor.** `core/StringUtils.h` reaches every translation unit.
+  Four cases are the ones to watch: the three locale cases, `StringUtilsAscii_LocaleIndependenceTests`,
+  `Http1Codec_LocaleIndependenceTests` and `Uri_LocaleIndependenceTests`, and
+  `StringUtilsAscii_FoldAndTrimTests` beside them. MSVC's standard library is the third whose
+  `ctype` the facet meets. If a negative control fails there, the facet does not bite on that
+  library: record the output, because that is a fact about the library, not a defect of
+  `str::ascii`. *Kept whole by the maintainer on 2026-12-21, although later units define "affected"
+  by behaviour.*
+- **A2. `utf_baselib_io` on `win-x86-ccl16-debug`.** `crypto/TlsNameRules.h` records that this
+  module sits within a megabyte of its 75 MB ceiling there. The four functions are `inline` at
+  namespace scope, like the rest of `StringUtils.h`'s, and every translation unit now sees them.
+  Record the module's object size, and say if it crossed the ceiling. It is expected not to move:
+  the module includes `core/StringUtils.h` but none of the eleven headers that call `str::ascii`, so
+  it never uses the four. A growth is a finding.

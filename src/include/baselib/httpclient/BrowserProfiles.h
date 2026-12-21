@@ -308,11 +308,6 @@ namespace bl
              * Character rules
              */
 
-            static char toLowerAscii( SAA_in const char ch ) NOEXCEPT
-            {
-                return ( ch >= 'A' && ch <= 'Z' ) ? static_cast< char >( ch - 'A' + 'a' ) : ch;
-            }
-
             static bool equalsIgnoreCase(
                 SAA_in          const std::string&                              lhs,
                 SAA_in          const std::string&                              rhs

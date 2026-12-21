@@ -19,6 +19,7 @@
 
 #include <baselib/http/Globals.h>
 
+#include <baselib/core/StringUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <algorithm>
@@ -52,9 +53,9 @@ namespace bl
          * encoder lowercases as it encodes, because RFC 9113 section 8.2.1 requires it, and
          * the HTTP/1.1 serializer keeps the case given. Lookup is case-insensitive over
          * ASCII only - a field name is a token, so it is ASCII by construction, and an
-         * ASCII-only fold cannot be changed out from under the lookup by a caller which
-         * installs a different global locale ( which str::iequals and str::to_lower_copy are
-         * subject to, as they take std::locale() ).
+         * ASCII-only fold ( str::ascii::to_lower_copy ) cannot be changed out from under the
+         * lookup by a caller which installs a different global locale ( which str::iequals and
+         * str::to_lower_copy are subject to, as they take std::locale() ).
          *
          * VALIDATION HERE IS A SECURITY BOUNDARY, NOT A CONVENIENCE. append( ... ),
          * set( ... ) and fromMap( ... ) validate and throw, and there is no unchecked way in.
@@ -215,19 +216,6 @@ namespace bl
                 return octet >= 0x21U && octet != 0x7FU;
             }
 
-            static bool isSpaceOrTab( SAA_in const char ch ) NOEXCEPT
-            {
-                return ch == ' ' || ch == '\t';
-            }
-
-            static char toLowerAsciiChar( SAA_in const char ch ) NOEXCEPT
-            {
-                const auto octet = static_cast< unsigned char >( ch );
-
-                return ( octet >= 'A' && octet <= 'Z' ) ?
-                    static_cast< char >( octet - 'A' + 'a' ) : ch;
-            }
-
             static bool lessIgnoreCase(
                 SAA_in          const std::string&                  lhs,
                 SAA_in          const std::string&                  rhs
@@ -237,8 +225,10 @@ namespace bl
 
                 for( std::size_t i = 0U; i < size; ++i )
                 {
-                    const auto left = static_cast< unsigned char >( toLowerAsciiChar( lhs[ i ] ) );
-                    const auto right = static_cast< unsigned char >( toLowerAsciiChar( rhs[ i ] ) );
+                    const auto left =
+                        static_cast< unsigned char >( str::ascii::to_lower_copy( lhs[ i ] ) );
+                    const auto right =
+                        static_cast< unsigned char >( str::ascii::to_lower_copy( rhs[ i ] ) );
 
                     if( left != right )
                     {
@@ -253,7 +243,7 @@ namespace bl
             {
                 return
                     ! value.empty() &&
-                    ( isSpaceOrTab( value.front() ) || isSpaceOrTab( value.back() ) );
+                    ( str::ascii::is_ws( value.front() ) || str::ascii::is_ws( value.back() ) );
             }
 
             /*
@@ -304,7 +294,7 @@ namespace bl
                 {
                     const auto ch = value[ i ];
 
-                    if( ! isFieldVChar( ch ) && ! isSpaceOrTab( ch ) )
+                    if( ! isFieldVChar( ch ) && ! str::ascii::is_ws( ch ) )
                     {
                         return false;
                     }
@@ -381,7 +371,8 @@ namespace bl
 
                 for( std::size_t i = 0U; i < lhs.size(); ++i )
                 {
-                    if( toLowerAsciiChar( lhs[ i ] ) != toLowerAsciiChar( rhs[ i ] ) )
+                    if( str::ascii::to_lower_copy( lhs[ i ] ) !=
+                        str::ascii::to_lower_copy( rhs[ i ] ) )
                     {
                         return false;
                     }

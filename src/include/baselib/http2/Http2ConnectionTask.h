@@ -1902,8 +1902,8 @@ namespace bl
                      * completed after requestCancel( ) set the flag, but before the posted socket
                      * shutdown lands, would drain events and schedule one more write instead of
                      * ending at once - bounded, since the shutdown runs next on the strand, but a
-                     * silent change to a handler's contract. Http1ConnectionTask.h:703 spells it
-                     * out the same way for the same reason
+                     * silent change to a handler's contract. Http1ConnectionTask.h:932-937 spells
+                     * it out the same way for the same reason
                      */
 
                     BL_TASKS_HANDLER_CHK_CANCEL_IMPL()
@@ -3183,11 +3183,6 @@ namespace bl
                     hostPort == url.effectivePort();
             }
 
-            static bool isOws( SAA_in const char ch ) NOEXCEPT
-            {
-                return ' ' == ch || '\t' == ch;
-            }
-
             /**
              * @brief Every element of every field with this name, trimmed, in field order - D6
              *
@@ -3230,12 +3225,12 @@ namespace bl
                         auto first = begin;
                         auto last = end;
 
-                        while( first < last && isOws( value[ first ] ) )
+                        while( first < last && str::ascii::is_ws( value[ first ] ) )
                         {
                             ++first;
                         }
 
-                        while( last > first && isOws( value[ last - 1U ] ) )
+                        while( last > first && str::ascii::is_ws( value[ last - 1U ] ) )
                         {
                             --last;
                         }

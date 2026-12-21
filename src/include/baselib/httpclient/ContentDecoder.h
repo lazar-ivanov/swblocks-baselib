@@ -477,11 +477,6 @@ namespace bl
 
             DecoderLimits                                                       m_limits;
 
-            static char toLowerAscii( SAA_in const char ch ) NOEXCEPT
-            {
-                return ( ch >= 'A' && ch <= 'Z' ) ? static_cast< char >( ch - 'A' + 'a' ) : ch;
-            }
-
         public:
 
             /**
@@ -490,14 +485,7 @@ namespace bl
 
             static std::string normalizeCoding( SAA_in const std::string& coding )
             {
-                std::string result( coding );
-
-                for( std::size_t pos = 0U; pos < result.size(); ++pos )
-                {
-                    result[ pos ] = toLowerAscii( result[ pos ] );
-                }
-
-                return result;
+                return str::ascii::to_lower_copy( coding );
             }
 
             const DecoderLimits& limits() const NOEXCEPT

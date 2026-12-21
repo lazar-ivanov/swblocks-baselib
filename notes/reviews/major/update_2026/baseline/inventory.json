@@ -11269,6 +11269,30 @@
    "namespaces": []
   },
   {
+   "body_sha": "732cbe50598ed472fc37de2608bd4ddf",
+   "doc_sha": "7a5978eb7cdcef6951be29d60e5ed6ac",
+   "file": "utf_baselib_utils/TestStringUtilsAscii.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 191,
+   "module": "utf_baselib_utils",
+   "name": "StringUtilsAscii_FoldAndTrimTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "986a33e5cbe7a35a8db7669b9fa1dc62",
+   "doc_sha": "f3eadfc4fea3b0727013e4844b57c9f7",
+   "file": "utf_baselib_utils/TestStringUtilsAscii.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 260,
+   "module": "utf_baselib_utils",
+   "name": "StringUtilsAscii_LocaleIndependenceTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "56c70498c3a1b2f0b04e3b951b397d14",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks.h",
@@ -23000,6 +23024,16 @@
    "module": "utf_baselib_tasks4",
    "ns": "utest",
    "sha": "60fc87c0da4523bc771f8d04e2f790b6"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_utils/TestStringUtilsAscii.h",
+   "guards": [],
+   "label": "namespace ascii",
+   "line": 39,
+   "module": "utf_baselib_utils",
+   "ns": "utest",
+   "sha": "5433f7bbd2bf2ecc05b18d61b058af2d"
   }
  ],
  "modules": {
@@ -27848,14 +27882,29 @@
     },
     {
      "includes": [
+      "<baselib/core/StringUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<locale>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_utils/TestStringUtilsAscii.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
-      "\"TestBaselibUtils.h\""
+      "\"TestBaselibUtils.h\"",
+      "\"TestStringUtilsAscii.h\""
      ],
      "path": "utf_baselib_utils/UtfBaselibUtilsMain.cpp"
     }
    ],
    "notes_cases": [
-    "StringTemplateTests"
+    "StringTemplateTests",
+    "StringUtilsAscii_FoldAndTrimTests",
+    "StringUtilsAscii_LocaleIndependenceTests"
    ],
    "notes_index": false
   }
@@ -29484,6 +29533,13 @@
    "module": "utf_baselib_tasks4",
    "name": "utest",
    "sha": "342ae93f6be0be45e932f0cdc44c1ca6"
+  },
+  {
+   "file": "utf_baselib_utils/TestStringUtilsAscii.h",
+   "line": 37,
+   "module": "utf_baselib_utils",
+   "name": "utest",
+   "sha": "8fe9e875256dade5e396197c0e9e7e7c"
   }
  ],
  "shared": {

@@ -35,8 +35,10 @@ Three reasons, all of which still hold:
 
 The same shape as the one applied to `Http1Codec.h`: an ASCII-only OWS trim and an ASCII-only fold,
 plus a digits-only check before converting `Content-Length` rather than handing it to `lexical_cast`.
-`http::HeaderList` already exposes `equalsIgnoreCase`, and `Http1Codec.h` now has `isOws`,
-`trimOwsCopy`, `toLowerAsciiCopy` and `isDigitsOnly` to copy the shape from.
+`http::HeaderList` already exposes `equalsIgnoreCase`, `core/StringUtils.h` has the fold and the trim as
+`str::ascii` (`to_lower_copy`, `is_ws`, `trim_ws_copy`), and `Http1Codec.h` has `isDigitsOnly` to copy the shape
+from. *Corrected 2026-12-21, in the ASCII fold's unit: it had named `Http1Codec.h`'s own `isOws`, `trimOwsCopy`
+and `toLowerAsciiCopy`, which are `str::ascii` now.*
 
 **Whoever takes this should read the negative control in `Http1Codec_LocaleIndependenceTests`
 first.** It shows how to install a hostile `ctype` facet, prove it actually perturbs the functions
@@ -54,7 +56,8 @@ public surface or a small ASCII companion beside `str`. Consolidating touches he
 slices are writing in, so it belongs to a quiet moment rather than to a layer in flight.
 *Decided 2026-09-19: `str::ascii` in `core/StringUtils.h`
 ([`ascii-fold-consolidation-record.md`](ascii-fold-consolidation-record.md)), which rules out `HeaderList`'s
-surface. Queued 2026-12-21 as its own unit, right after CS-11. Not done.*
+surface. Queued 2026-12-21 as its own unit, right after CS-11. Landed 2026-12-21, in that unit's commit,
+across twelve headers by then; the record's "As built" says what landed.*
 
 **Addendum, L2 second pass (2026-09-19), and its correction.** The second pass found that `Uri`
 carried the ASCII fold for its reg-name host but still folded the scheme (`Uri.h:850`) and an IP
