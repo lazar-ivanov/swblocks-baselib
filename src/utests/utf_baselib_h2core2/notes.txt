@@ -11,3 +11,14 @@
 --log_level=message --run_test=Http2Fingerprint_BoundsAreEnforcedAtTheirEdgesTests
 --log_level=message --run_test=Http2Fingerprint_TruncatedOpeningsAreRefusedTests
 --log_level=message --run_test=Http2Fingerprint_ReaderContractAndRenderingTests
+
+# CS-11 - what one HPACK header block may insert, and the work it may cost (its design note, 7)
+--log_level=message --run_test=HpackBlockBounds_InsertionHeavyBlocksDecodeTests
+--log_level=message --run_test=HpackBlockBounds_OverDecodedBoundWithinCapTests
+--log_level=message --run_test=HpackBlockBounds_EnormousCapacityTests
+--log_level=message --run_test=HpackBlockBounds_InsertionCapEdgesTests
+--log_level=message --run_test=HpackBlockBounds_RollbackOnRefusalTests
+--log_level=message --run_test=HpackBlockBounds_SessionConnectionErrorTests
+--log_level=message --run_test=HpackBlockBounds_FingerprintRefusalTests
+--log_level=message --run_test=HpackBlockBounds_PastTheBoundBehaviourTests
+--log_level=message --run_test=HpackBlockBounds_DroppedFieldsAreNotBuiltTests

@@ -6185,13 +6185,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2590,
+   "line": 2599,
    "module": "utf_baselib_h2client4",
    "name": "H2Pool_ACompletedRequestSparesTheRetireTests",
    "namespaces": []
   },
   {
-   "body_sha": "2be37380a5b2524ad266bb6ae065bb91",
+   "body_sha": "79c3d905396100f7e1000fbd3dd791ee",
    "doc_sha": "df1a4461215448689e22fbff32da44ef",
    "file": "utf_baselib_h2client4/TestConnectionPool.h",
    "fixture": null,
@@ -6644,6 +6644,114 @@
    "line": 357,
    "module": "utf_baselib_httpclient",
    "name": "HeaderList_ValueInjectionRejectionTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "9806d75e6c2f83ee773874ed5e0e57cb",
+   "doc_sha": "5170563c69571fdabc8fe6cb34a80154",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1620,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_DroppedFieldsAreNotBuiltTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "51d58e7b433afae9da1a80f15c959116",
+   "doc_sha": "e8eeedeafd872bcf0b9330ee05e84c56",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 710,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_EnormousCapacityTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2edc15b10fecf93f207cfbe55b723a3e",
+   "doc_sha": "779700a2c249b0a9d650e4e634a3d431",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1253,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_FingerprintRefusalTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "faf8c0d6ca32534df18c72e371cb3e20",
+   "doc_sha": "12139d1db6096a194e5560eb073f3e78",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 976,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_InsertionCapEdgesTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "9c240981d54b0195f903c5a3b5c2fbf3",
+   "doc_sha": "ca1f2b369533009c19c19f508b321e88",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 338,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_InsertionHeavyBlocksDecodeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "3f6c0de66bf3e77818f3b0dcf0247507",
+   "doc_sha": "25d9d39d95f698817ab287f891ba95ae",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 551,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_OverDecodedBoundWithinCapTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "31d7c7f2b4c8ef172b218090416aa33e",
+   "doc_sha": "f632d18a593b215eb21307b532eec661",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1389,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_PastTheBoundBehaviourTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "9568d3c34891a14033ac961a481b2675",
+   "doc_sha": "b9335d186e0d5a7b4116c04ef0c869c9",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1126,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_RollbackOnRefusalTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "c058bc50653bd71a9178960e64cfdd15",
+   "doc_sha": "75f6e6eb0ac48ae83a42cd18afcadf6f",
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1194,
+   "module": "utf_baselib_h2core2",
+   "name": "HpackBlockBounds_SessionConnectionErrorTests",
    "namespaces": []
   },
   {
@@ -14865,6 +14973,57 @@
    "sha": "88d16e873405a3b17a6bbaa34ad113ba"
   },
   {
+   "file": "utf_baselib_h2core2/AllocationCounter.cpp",
+   "guards": [
+    "if defined( __SANITIZE_ADDRESS__ ) || defined( __SANITIZE_THREAD__ )"
+   ],
+   "label": "#define UTF_ALLOCATION_COUNT_AVAILABLE 0",
+   "line": 57,
+   "module": "utf_baselib_h2core2",
+   "sha": "ebdbf1441264b57071ac46e1e2041125"
+  },
+  {
+   "file": "utf_baselib_h2core2/AllocationCounter.cpp",
+   "guards": [
+    "if defined( __SANITIZE_ADDRESS__ ) || defined( __SANITIZE_THREAD__ ) | elif defined( __has_feature )",
+    "if __has_feature( address_sanitizer ) || __has_feature( thread_sanitizer ) || \\"
+   ],
+   "label": "#define UTF_ALLOCATION_COUNT_AVAILABLE 0",
+   "line": 61,
+   "module": "utf_baselib_h2core2",
+   "sha": "ebdbf1441264b57071ac46e1e2041125"
+  },
+  {
+   "file": "utf_baselib_h2core2/AllocationCounter.cpp",
+   "guards": [
+    "if ! defined( UTF_ALLOCATION_COUNT_AVAILABLE )"
+   ],
+   "label": "#define UTF_ALLOCATION_COUNT_AVAILABLE 1",
+   "line": 66,
+   "module": "utf_baselib_h2core2",
+   "sha": "a11aea3e78c6477f06d146cdcde45b28"
+  },
+  {
+   "file": "utf_baselib_h2core2/AllocationCounter.cpp",
+   "guards": [
+    "if UTF_ALLOCATION_COUNT_AVAILABLE"
+   ],
+   "label": "void* operator new( std::size_t size )",
+   "line": 114,
+   "module": "utf_baselib_h2core2",
+   "sha": "700b46736475824478b467419d9bb4e9"
+  },
+  {
+   "file": "utf_baselib_h2core2/AllocationCounter.cpp",
+   "guards": [
+    "if UTF_ALLOCATION_COUNT_AVAILABLE"
+   ],
+   "label": "void operator delete( void* p ) NOEXCEPT",
+   "line": 135,
+   "module": "utf_baselib_h2core2",
+   "sha": "54bc20704274ff2a1d1a202bc04d91f2"
+  },
+  {
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
    "guards": [],
    "label": "template class bl::om::ObjectImpl",
@@ -19263,6 +19422,56 @@
    "module": "utf_baselib_h2core",
    "ns": "utest",
    "sha": "cbf0014cebdee2130b6a2f421805786e"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2core2/AllocationCounter.cpp",
+   "guards": [],
+   "label": "namespace hpackbounds",
+   "line": 71,
+   "module": "utf_baselib_h2core2",
+   "ns": "utest",
+   "sha": "b4de259ddda3a38cfc162888d1f112ba"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "guards": [],
+   "label": "namespace hpackbounds",
+   "line": 56,
+   "module": "utf_baselib_h2core2",
+   "ns": "utest",
+   "sha": "d7eb7223cf9d59d38407a8534eefedce"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "guards": [],
+   "label": "namespace hpackbounds",
+   "line": 738,
+   "module": "utf_baselib_h2core2",
+   "ns": "utest",
+   "sha": "2518263d6a024991fa3a30c5b24baece"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "guards": [],
+   "label": "namespace hpackbounds",
+   "line": 1316,
+   "module": "utf_baselib_h2core2",
+   "ns": "utest",
+   "sha": "1339d1e51de79b8513d807d12bc2d044"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "guards": [],
+   "label": "namespace hpackbounds",
+   "line": 1522,
+   "module": "utf_baselib_h2core2",
+   "ns": "utest",
+   "sha": "3e7b0645e83d4b90ba473b5b64a01728"
   },
   {
    "conditional_only": false,
@@ -23722,6 +23931,13 @@
     },
     {
      "includes": [
+      "<baselib/data/models/ServicesConfig.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_data/TestDataModelSelfContainment.cpp"
+    },
+    {
+     "includes": [
       "<baselib/core/PreCompiled.h>",
       "<baselib/data/PreCompiled.h>",
       "<utests/baselib/PreCompiled.h>"
@@ -24634,6 +24850,31 @@
    "files": [
     {
      "includes": [
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<cstdlib>",
+      "<new>"
+     ],
+     "path": "utf_baselib_h2core2/AllocationCounter.cpp"
+    },
+    {
+     "includes": [
+      "<baselib/http2/Fingerprint.h>",
+      "<baselib/http2/HpackDecoder.h>",
+      "<baselib/http2/Session.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<cstdint>",
+      "<limits>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Utf.h>",
+      "\"TestHttp2Fingerprint.h\""
+     ],
+     "path": "utf_baselib_h2core2/TestHpackBlockBounds.h"
+    },
+    {
+     "includes": [
       "<baselib/http2/Fingerprint.h>",
       "<baselib/http2/Session.h>",
       "<baselib/core/BaseIncludes.h>",
@@ -24652,12 +24893,22 @@
      "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/http2/PreCompiled.h>",
-      "\"TestHttp2Fingerprint.h\""
+      "\"TestHttp2Fingerprint.h\"",
+      "\"TestHpackBlockBounds.h\""
      ],
      "path": "utf_baselib_h2core2/UtfBaselibH2Core2Main.cpp"
     }
    ],
    "notes_cases": [
+    "HpackBlockBounds_DroppedFieldsAreNotBuiltTests",
+    "HpackBlockBounds_EnormousCapacityTests",
+    "HpackBlockBounds_FingerprintRefusalTests",
+    "HpackBlockBounds_InsertionCapEdgesTests",
+    "HpackBlockBounds_InsertionHeavyBlocksDecodeTests",
+    "HpackBlockBounds_OverDecodedBoundWithinCapTests",
+    "HpackBlockBounds_PastTheBoundBehaviourTests",
+    "HpackBlockBounds_RollbackOnRefusalTests",
+    "HpackBlockBounds_SessionConnectionErrorTests",
     "Http2Fingerprint_BoundsAreEnforcedAtTheirEdgesTests",
     "Http2Fingerprint_ContinuationPaddingAndPriorityFlagsTests",
     "Http2Fingerprint_FramesSplitAcrossReadsTests",
@@ -28358,6 +28609,41 @@
    "module": "utf_baselib_h2core",
    "name": "utest",
    "sha": "60091bbb3792d118d935dcdd54eabff3"
+  },
+  {
+   "file": "utf_baselib_h2core2/AllocationCounter.cpp",
+   "line": 69,
+   "module": "utf_baselib_h2core2",
+   "name": "utest",
+   "sha": "24b31488e13503a2098298802fbdd415"
+  },
+  {
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "line": 54,
+   "module": "utf_baselib_h2core2",
+   "name": "utest",
+   "sha": "31be019f02807472f0dbd92269fe39fd"
+  },
+  {
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "line": 736,
+   "module": "utf_baselib_h2core2",
+   "name": "utest",
+   "sha": "55911f491135708cc47d84540e70b8f9"
+  },
+  {
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "line": 1314,
+   "module": "utf_baselib_h2core2",
+   "name": "utest",
+   "sha": "79f7a4c4bbc55b6ee1069c3b878e89c2"
+  },
+  {
+   "file": "utf_baselib_h2core2/TestHpackBlockBounds.h",
+   "line": 1520,
+   "module": "utf_baselib_h2core2",
+   "name": "utest",
+   "sha": "34468df6a9efa733296e5921eb4dcc26"
   },
   {
    "file": "utf_baselib_h2core2/TestHttp2Fingerprint.h",

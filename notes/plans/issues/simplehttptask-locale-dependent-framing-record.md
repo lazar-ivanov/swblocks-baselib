@@ -52,6 +52,9 @@ Six classes now carry a private copy of the same ASCII fold — `HeaderList`, `C
 each is correct, but the duplication is the kind that drifts. The generic home is `HeaderList`'s
 public surface or a small ASCII companion beside `str`. Consolidating touches headers that several
 slices are writing in, so it belongs to a quiet moment rather than to a layer in flight.
+*Decided 2026-09-19: `str::ascii` in `core/StringUtils.h`
+([`ascii-fold-consolidation-record.md`](ascii-fold-consolidation-record.md)), which rules out `HeaderList`'s
+surface. Queued 2026-12-21 as its own unit, right after CS-11. Not done.*
 
 **Addendum, L2 second pass (2026-09-19), and its correction.** The second pass found that `Uri`
 carried the ASCII fold for its reg-name host but still folded the scheme (`Uri.h:850`) and an IP

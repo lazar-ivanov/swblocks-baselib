@@ -1,7 +1,8 @@
 # The ASCII fold and whitespace trim go in `core/StringUtils.h`, as `str::ascii`
 
 **Decided:** 2026-09-19, by the maintainer. **Status:** DECIDED, **not yet implemented.** It is its
-own change-set, gated on the whole suite, scheduled **after L4**. Nothing is blocked on it.
+own change-set, gated on the whole suite. It was scheduled after L4, which has landed. On 2026-12-21 it
+was queued as its own unit, right after CS-11. Nothing is blocked on it.
 
 Companion to `notes/plans/issues/http2-error-raiser-consolidation-record.md`, which settles the same
 kind of question inside `http2/`. This one is the seam recorded in
@@ -88,3 +89,5 @@ headers.
 Same window as the error raiser: **after L4**, when no lane is writing in these files. The seam was
 recorded rather than fixed in the first place because closing it mid-layer would have conflicted
 with lanes writing in neighbouring code for no gain.
+*2026-12-21: that window is open - L4 has landed, and since 2026-12-20 the units run one at a time with
+no lanes - and the change-set is queued as its own unit, right after CS-11 (the status line above).*

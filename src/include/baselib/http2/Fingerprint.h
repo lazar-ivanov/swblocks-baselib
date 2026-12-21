@@ -181,7 +181,7 @@ namespace bl
          *    Length field can say, and the reader accepts every such size, since only the
          *    server's SETTINGS, which are not in these bytes, decide what a client may send.
          *    What is accumulated is bounded by the limits below, each breach a refusal naming
-         *    its bound - yet the first block's HPACK decode can hold gigabytes before refusing
+         *    its bound - and HPACK caps what the first block may insert at 128 KB (see below)
          *
          * THE BOUNDS ARE THE SESSION'S RECEIVE-SIDE DEFAULTS, and nothing holds what the session
          * SENDS to them - it treats SETTINGS_MAX_HEADER_LIST_SIZE as advisory (Session.h,
@@ -291,11 +291,11 @@ namespace bl
                  * differently, since a block inserts no more than it emits. What this costs is
                  * the update itself - a first block which asks for more than 64 KB is refused
                  *
-                 * IT BOUNDS THE LIVE TABLE, NOT MEMORY. HPACK keeps every entry a block inserts
-                 * until the block ends, and goes on decoding past the decoded bound, so a hostile
-                 * first block within the bounds above can hold up to about 8 GB before it is
-                 * refused. The fix belongs in the HTTP/2 core's decoder; until it lands, that is
-                 * the fingerprint's bound too
+                 * IT BOUNDS THE LIVE TABLE, AND HPACK BOUNDS THE REST. HPACK keeps every entry a
+                 * block inserts until the block ends, so the first block's table can hold more
+                 * than this - but the decoder refuses, with ENHANCE_YOUR_CALM, a block inserting
+                 * more than the larger of the decoded bound and twice the capacity: 128 KB at
+                 * most here. refuseFromCodec( ) keeps that code
                  */
 
                 HPACK_TABLE_SIZE_CEILING                = 64U * 1024U,
@@ -579,10 +579,10 @@ namespace bl
              * throws
              *
              * The codec's message is kept, since it names the rule and is itself a fixed string
-             * (FrameCodecT::throwConnectionError, HpackErrorT::throwCompressionError). One of its
-             * phrasings reads oddly here - HPACK's "more than was advertised as
-             * SETTINGS_HEADER_TABLE_SIZE" means more than HPACK_TABLE_SIZE_CEILING, which plays
-             * that part for a reader who never saw the server's SETTINGS
+             * (FrameCodecT::throwConnectionError, HpackErrorT::throwCompressionError). Two read
+             * oddly here. HPACK's "more than was advertised as SETTINGS_HEADER_TABLE_SIZE" means
+             * more than HPACK_TABLE_SIZE_CEILING, which stands in for the server's SETTINGS; and
+             * HPACK's insertion cap is a limit, under a prefix that says "not well formed"
              */
 
             SAA_noreturn

@@ -20,6 +20,7 @@
 #include <baselib/data/DataModelObject.h>
 
 #include <baselib/core/EnumUtils.h>
+#include <baselib/core/Utils.h>
 #include <baselib/core/BaseIncludes.h>
 
 /*

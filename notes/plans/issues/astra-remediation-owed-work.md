@@ -792,6 +792,14 @@ request.
 layer, and astra's **C01** — the design specifies `inline constexpr`, which is C++17, while baselib
 compiles `-std=c++11` — must be resolved before any of it is attempted.
 
+**Added 2026-12-21, by CS-11's sweep: two decided consolidations that were on no owed list.** They are the
+shared HTTP/2 error raiser in `Globals.h`
+([`http2-error-raiser-consolidation-record.md`](http2-error-raiser-consolidation-record.md)) and `str::ascii`
+in `core/StringUtils.h` ([`ascii-fold-consolidation-record.md`](ascii-fold-consolidation-record.md)). Both were
+DECIDED 2026-09-19, each as its own change-set, "scheduled after L4", which has landed. Each is owed as core work
+the maintainer requires as its own change-set, and is queued 2026-12-21 as its own unit, right after CS-11. Not
+done.
+
 ## Review of `tier1-filescope` (`9c029df`..`c1689ca`), 2026-09-24 — the third blind spot closed, and what closing it turned up
 
 This is finding 4 of the `tier1-modules` review above, implemented. Every number here was re-measured

@@ -664,3 +664,53 @@ cases, over loopback only.
   Record the result per file. A failure there is a capture-day failure found early.
   *Since 2026-12-20 no capture day is planned (D-L7-1, revised): the tool is kept as the diagnostic for
   a misbehaving profile, so this run still matters.*
+
+## CS-11, 2026-12-21 — what the HPACK insertion cap owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-11's commit, and record the tip in
+the result.
+
+**What CS-11 changed** (`cs11-hpack-block-insertion-cap-design.md`):
+- `http2/HpackDecoder.h` caps what one header block may insert into the dynamic table - beyond the
+  larger of the decoded bound and twice the table's capacity the connection ends with
+  `ENHANCE_YOUR_CALM` - and builds no field past the decoded bound that it would drop. Comments in
+  `Fingerprint.h`, `Globals.h` and `HpackDynamicTable.h` changed with it.
+- `data/DataModelObjectDefs.h` includes `core/Utils.h` (Decision 3), guarded by a compile-only
+  translation unit in `utf_baselib_data`; `httpclient/BrowserProfiles.h` drops its workaround include.
+- `utf_baselib_h2core2` gains nine cases, `TestHpackBlockBounds.h`, and a second translation unit,
+  `AllocationCounter.cpp`, which replaces the scalar `operator new( std::size_t )` and
+  `operator delete( void* )` to count what one thread requests.
+- `utf_baselib_h2client4/TestConnectionPool.h:2547`: `H2Pool_ADrainingAtBirthOriginIsBoundedTests`
+  checks each task before it sets the task's state. That is the fold for gcc 15's release build, which
+  CS-11's matrix found broken at the parent. The case counts 18 assertions where it counted 15, and
+  nothing else in the module changed.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- The whole-suite gate is green at gcc debug and clang release against the parent. Its only differences
+  are the nine new cases and, at clang release, the parent's own `Tasks_SimpleTimerTests` failure from a
+  clock step of this VM, which passed in the parent's second capture and passes here.
+- The 44 modules that include a header the unit changes are green at clang debug and gcc release;
+  `utf_baselib_jni`'s exit 200 at teardown is the one exception, as at the parent.
+- 50 runs of `utf_baselib_h2core2` are clean at clang debug, with
+  `HpackBlockBounds_DroppedFieldsAreNotBuiltTests` run, not skipped, in every one.
+- Each red case is red against the unfixed code and green after it, at clang debug.
+- A pre-existing gcc release build break in `utf_baselib_h2client4`'s pool test, reproduced at the
+  parent, is folded into the unit; that module is green in all four cells.
+
+**What Linux cannot settle:**
+- **H1. Run `utf_baselib_h2core2` whole**, and record per flavor whether
+  `HpackBlockBounds_DroppedFieldsAreNotBuiltTests` RAN or is listed under SKIPPED CASES. MSVC compiles
+  at C++14, where its STL frees through the sized `operator delete( void*, std::size_t )`; the case
+  relies on the CRT's default of that operator forwarding to the replaced unsized one, which is
+  INFERRED. If the case fails, or the module does not link, record the output and stop: that is the
+  trigger for the design note's candidate 2 (§5.3), not something to work around.
+- **H2. `HpackBlockBounds_EnormousCapacityTests` on x86.** §2.1's doubling saturates rather than wrap,
+  which is a 32-bit concern: on x86 the case's capacity is 2^31, where a doubling that wrapped would
+  refuse the first insertion. Record its result there.
+- **H3. Decision 3's guard builds.** `utf_baselib_data` must compile on every flavor. Under cl.exe
+  without `/permissive-`, and under clang-cl below C++20, the guard is inert - a template's member
+  bodies are parsed only when one is instantiated - so it needs only to build there.
+- **H4. `utf_baselib_h2core2`'s x86 debug size.** Record it, and `AllocationCounter.obj`'s beside it.
+  It is 24,529,640 bytes (23.4 MB) at a64 clang debug, about 26.9 to 29.2 MB on x86 by the measured
+  1.15 to 1.25 ratio: inferred, not measured.
+- **H5. Whether it builds at x86 `ccl16` release.** As D3 above, only the build can tell.

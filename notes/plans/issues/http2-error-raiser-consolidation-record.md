@@ -1,21 +1,24 @@
 # The shared HTTP/2 error raiser goes in `Globals.h`
 
 **Decided:** 2026-09-19, by the maintainer. **Status:** DECIDED, **not yet implemented.** It is its
-own change-set, scheduled **after L4**. Nothing is blocked on it.
+own change-set. It was scheduled after L4, which has landed. On 2026-12-21 it was queued as its own
+unit, right after CS-11, whose decoder now calls `FrameCodec`'s raiser. Nothing is blocked on it.
 
 ## What is duplicated
 
-Five headers in `http2/` carry error raisers, and all of them render one of two message formats -
-`"HTTP/2 connection error <code> - <reason>"` and the stream equivalent - each attaching
-`Http2ProtocolException` or `Http2StreamException` plus the same `errinfo` pair:
+Five headers in `http2/` carry error raisers, and all of them but `HpackHuffman.h` render one of two
+message formats - `"HTTP/2 connection error <code> - <reason>"` and the stream equivalent - each
+attaching `Http2ProtocolException` or `Http2StreamException` plus the same `errinfo` pair.
+`HpackHuffman.h:79` renders a third, `"HPACK decoding error - <reason>"` (*corrected 2026-12-21, CS-11:
+this said "all of them"*):
 
 | Header | Helpers |
 |---|---|
-| `FrameCodec.h:521` | `throwConnectionError`, `throwStreamError` - static, and public **only** because `FrameReaderT` in the same header uses them |
+| `FrameCodec.h:521` | `throwConnectionError`, `throwStreamError` - static, and public because `FrameReaderT` in the same header uses them, and, since CS-11, `HpackDecoderT` in `HpackDecoder.h` calls `throwConnectionError` |
 | `FlowControlWindow.h:84` | `throwConnectionError`, `throwStreamError`, `throwAtThisLevel` |
 | `StreamStateMachine.h:169` | `throwConnectionError`, `throwUnexpectedStreamId` |
 | `HpackHuffman.h:56` | `HpackErrorT::throwCompressionError`, already shared with `HpackDecoder.h` |
-| `Session.h:1337` | `throwConnectionError` |
+| `Session.h:1337` | `throwConnectionError` - since then a forwarder to `FrameCodec`'s (`Session.h:1532-1538` at `ac729c4`) |
 
 ## They are not interchangeable, and that shapes the fix
 
@@ -32,7 +35,9 @@ forwarder wherever a class supplies its own state.
   a fault belongs to.
 - `StreamStateMachine::throwUnexpectedStreamId`.
 
-`FrameCodec`'s two become **private** once `FrameReaderT` calls the shared pair instead.
+`FrameCodec`'s two become **private** once `FrameReaderT`, and since CS-11 `HpackDecoderT`, call the
+shared pair instead - so `HpackDecoderT`'s call must move to the shared pair before they do, and the
+`FrameCodec.h` include it brought into `HpackDecoder.h` can then go.
 
 ## Why `Globals.h` and not a new `Http2Errors.h`
 

@@ -413,6 +413,11 @@ namespace bl
          * commit. Undoing a block is then popping the entries it pushed and restoring four
          * scalars, all of which are noexcept, and no allocation is needed on the failure path
          *
+         * WHAT THAT COSTS: while a block is open this table holds everything the block inserted,
+         * on top of what it held when the block began, and the capacity bounds only the live
+         * part. The bound on the rest is the decoder's - HpackDecoderT refuses a block which
+         * inserts more than the larger of its decoded header list size and twice the capacity
+         *
          * To be clear about what this does NOT claim: a COMPRESSION_ERROR is a connection error
          * (RFC 9113 section 4.3), so rolling back does not resynchronize us with the peer's
          * encoder - nothing can, since the peer applied the whole block. What it guarantees is

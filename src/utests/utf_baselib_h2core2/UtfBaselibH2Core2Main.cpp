@@ -34,10 +34,10 @@
  * the Session engine which two of the cases drive - and the fingerprint over it. No socket, no
  * driver and no OpenSSL code of its own
  *
- * SIZE, WITH THE REASON RECORDED, as src/utests/AGENTS.md asks: 22.9 MB clang debug (a64),
- * 24,009,840 bytes at 8061a3e, with its ten cases. Its x86 size is the Windows section's to
- * measure; an a64-to-x86 estimate by the measured 1.15 to 1.25 puts it at 26.3 to 28.6 MB -
- * inferred, not measured. Under the 40 MB target: room for further cases of the protocol core
+ * SIZE, WITH THE REASON RECORDED, as src/utests/AGENTS.md asks: 23.4 MB clang debug (a64),
+ * 24,529,640 bytes with its nineteen cases, nine of them CS-11's (ten were 24,009,840 at 8061a3e).
+ * Its x86 size is the Windows section's to measure; by the measured 1.15 to 1.25 it is 26.9 to
+ * 29.2 MB - inferred, not measured. Under the 40 MB target: room for further cases of the core
  *
  * The module is devenv7+ only, as utf_baselib_h2core is: the devenv7_only marker next to this
  * file is what keeps it out of the build on devenv2-6 (projects/make/common.mk). Headers never
@@ -57,3 +57,4 @@
  */
 
 #include "TestHttp2Fingerprint.h"
+#include "TestHpackBlockBounds.h"

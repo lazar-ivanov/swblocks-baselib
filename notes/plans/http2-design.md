@@ -690,6 +690,12 @@ All of this is `bl::http2`, sans-I/O, role-neutral. RFC 9113 throughout, RFC 754
   copies each field it then drops, so a block's work grows with its size times the table's capacity.
   By Decision 4 as refined, CS-11 also stops building those fields, so the work per block grows only
   with the block's size.
+  *Landed 2026-12-21, CS-11:* a block which inserts more into the dynamic table than the larger of the
+  decoded bound and twice the table's capacity is a connection error with `ENHANCE_YOUR_CALM`, so while a
+  block is open the table holds at most that much beyond what it held when the block began; and past the
+  decoded bound the decoder builds no field it would drop, so the work per block is linear in the block
+  and the two limits (`issues/cs11-hpack-block-insertion-cap-design.md`). The cap is §4.6's one derived
+  bound.
 - Encoder: a policy object decides per field between indexed, incremental-indexed, literal and
   never-indexed, and whether Huffman is shorter. Cookie crumbling (RFC 9113 section 8.2.3) is a
   profile switch, since browsers do it.
@@ -758,7 +764,7 @@ A client needs fewer defenses than a server, not none. All are configurable, wit
 
 | Limit | Default | On breach |
 |---|---|---|
-| Decoded header list size | 64 KB, or our `SETTINGS_MAX_HEADER_LIST_SIZE` when the profile advertises more | stream reset; block still consumed |
+| Decoded header list size | 64 KB, or our `SETTINGS_MAX_HEADER_LIST_SIZE` when the profile advertises more | stream reset; block still consumed, unless it also passes the insertion cap below |
 | Compressed header block bytes | 256 KB | connection error, `ENHANCE_YOUR_CALM` |
 | `CONTINUATION` frames per block | 64 | connection error |
 | Queued control-frame bytes (acks owed to a peer that will not read) | 64 KB | connection error |
@@ -766,6 +772,11 @@ A client needs fewer defenses than a server, not none. All are configurable, wit
 | Remembered closed streams | 1000 or 30 s | oldest forgotten |
 | Response body, buffered mode | 64 MB, matching `SimpleHttpTask.h:83` | stream `CANCEL`, exception |
 | Retries of one request (D6) | 3 | fail with the last error |
+
+One bound is derived rather than configured: the octets one header block inserts into the HPACK dynamic
+table, at most the larger of the decoded bound and twice the table's capacity. Beyond it the connection ends
+with `ENHANCE_YOUR_CALM`. At the default profile, which advertises no `SETTINGS_MAX_HEADER_LIST_SIZE`, a
+conformant peer can reach it (CS-11, C1-6).
 
 ### 4.7 Deliberately absent
 

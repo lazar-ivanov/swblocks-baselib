@@ -2544,7 +2544,16 @@ UTF_AUTO_TEST_CASE( H2Pool_ADrainingAtBirthOriginIsBoundedTests )
     {
         UTF_REQUIRE( factory -> waitForCalls( i + 1U ) );
 
-        factory -> taskAt( i ) -> setState( httpclient::ConnectionState::Draining );
+        /*
+         * Held and checked before it is used: gcc 15 at release, inlining this loop, cannot rule
+         * out a null task, and its -Wstringop-overflow on the store through it fails the build
+         */
+
+        const auto task = factory -> taskAt( i );
+
+        UTF_REQUIRE( nullptr != task );
+
+        task -> setState( httpclient::ConnectionState::Draining );
     }
 
     UTF_REQUIRE( answers -> waitFor( 1U ) );

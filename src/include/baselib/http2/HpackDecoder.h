@@ -20,11 +20,14 @@
 #include <baselib/http2/HpackDynamicTable.h>
 #include <baselib/http2/HpackHuffman.h>
 #include <baselib/http2/Globals.h>
+#include <baselib/http2/FrameCodec.h>
 
 #include <baselib/core/BaseIncludes.h>
 #include <baselib/core/ErrorHandling.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 namespace bl
@@ -45,27 +48,35 @@ namespace bl
          * the STREAM, where a validating container could only have thrown and taken the whole
          * connection with it
          *
-         * THE TWO FAILURE MODES ARE DIFFERENT AND ARE REPORTED DIFFERENTLY, which is the thing
-         * to understand before changing anything here:
+         * THE THREE FAILURE MODES ARE DIFFERENT AND ARE REPORTED DIFFERENTLY, which is the
+         * thing to understand before changing anything here:
          *
          *  - a block which cannot be decoded - a bad index, a truncated representation, a size
          *    update in the wrong place, an ill-formed Huffman string - THROWS. RFC 9113 section
          *    4.3 makes that a connection error of type COMPRESSION_ERROR, and there is no
          *    lesser answer, because the dynamic table is shared by every stream
          *  - a block which decodes but comes to more than the caller's decoded header list size
-         *    RETURNS Outcome::ExceededDecodedSizeLimit with an empty list. The block is still
-         *    consumed to the last octet so that the dynamic table tracks the peer's encoder, and
-         *    the caller resets that one stream and leaves the connection alone (design 4.6,
-         *    first row). Checking it only at the end would mean buffering a list the peer chose
-         *    the size of, so it is checked as each field is decoded
+         *    RETURNS Outcome::ExceededDecodedSizeLimit with an empty list, provided it stays
+         *    within the cap below. The block is still consumed to the last octet so that the
+         *    dynamic table tracks the peer's encoder, and the caller resets that one stream and
+         *    leaves the connection alone (design 4.6, first row). Checking it only at the end
+         *    would mean buffering a list the peer chose the size of, so it is checked as each
+         *    field is decoded
+         *  - a block which inserts more into the dynamic table than the larger of the caller's
+         *    decoded header list size and twice the table's capacity also THROWS: a connection
+         *    error, ENHANCE_YOUR_CALM, since until a block ends the table holds all it inserted.
+         *    A block within its decoded bound never gets there, because a block inserts no more
+         *    than it emits - but at the default profile, which advertises no
+         *    SETTINGS_MAX_HEADER_LIST_SIZE, a conformant peer may send one over the bound that
+         *    does, and it then loses the connection rather than the one stream
          *
          * THE DECODED SIZE LIMIT IS A PARAMETER OF decode( ), not a constant of this library.
          * RFC 9113 section 6.5.2 gives SETTINGS_MAX_HEADER_LIST_SIZE no numeric initial value at
          * all - "the initial value of this setting is unlimited" - so what to pass is the caller's
          * to decide: SessionT passes the larger of its own limits row and what the active profile
          * advertises, from construction. A caller with no limit passes the largest std::size_t,
-         * which bounds nothing - the frame layer's compressed-block cap does not bound this one,
-         * because HPACK expands
+         * which bounds nothing and makes the insertion cap above the largest std::size_t too -
+         * the frame layer's compressed-block cap does not bound this one, because HPACK expands
          *
          * A MID-BLOCK FAILURE LEAVES THE DYNAMIC TABLE EXACTLY AS THE BLOCK FOUND IT. Every
          * decode( ) runs inside an HpackDynamicTable::Transaction, so a throw from anywhere -
@@ -186,9 +197,9 @@ namespace bl
              * indices past isValidIndex( ) - so the enforcement would manufacture a
              * COMPRESSION_ERROR on a peer we decode perfectly well today, and buy no correctness
              * for it. 4.3.1's own note that "reducing the value of SETTINGS_HEADER_TABLE_SIZE is
-             * not widely interoperable" points the same way. The table stays bounded by what we
-             * once advertised either way, because decodeSizeUpdate( ) refuses an update above the
-             * ceiling this setter holds.
+             * not widely interoperable" points the same way. The live table stays bounded by
+             * what we once advertised either way, because decodeSizeUpdate( ) refuses an update
+             * above the ceiling this setter holds.
              *
              * WHEN TO REOPEN IT. Either a profile which advertises a header table size BELOW the
              * live table size, which is the only way 4.3.1 arms at all and which nothing does today
@@ -233,6 +244,7 @@ namespace bl
                 state.maxDecodedSize = maxDecodedHeaderListSize;
                 state.exceeded = false;
                 state.sawField = false;
+                state.insertedSize = 0U;
 
                 typename HpackDynamicTable::Transaction transaction( m_dynamicTable );
 
@@ -444,18 +456,82 @@ namespace bl
                 std::size_t                                     maxDecodedSize;
                 bool                                            exceeded;
                 bool                                            sawField;
+
+                /*
+                 * The octets this block's literals with incremental indexing have asked the
+                 * table to add, each entry at its full RFC 7541 4.1 size whether the table keeps
+                 * it or not - what the insertion cap below counts
+                 */
+
+                std::size_t                                     insertedSize;
             };
 
             HpackDynamicTable                                   m_dynamicTable;
             std::size_t                                         m_maxDynamicTableSize;
 
             /**
+             * @brief The most one block may insert into the dynamic table: the larger of the
+             * caller's decoded header list size and twice the table's capacity
+             *
+             * A block within its decoded bound is always within this, since every entry a block
+             * inserts it also emits at the same size. The second term keeps a small decoded
+             * bound from refusing a block a real encoder writes. The doubling saturates at the
+             * largest std::size_t rather than wrap, which on a 32-bit build a capacity of 2^31 or
+             * more would otherwise do
+             */
+
+            static std::size_t insertionLimit(
+                SAA_in          const std::size_t               maxDecodedSize,
+                SAA_in          const std::size_t               capacity
+                ) NOEXCEPT
+            {
+                const std::size_t doubled =
+                    capacity > std::numeric_limits< std::size_t >::max() / 2U ?
+                        std::numeric_limits< std::size_t >::max() :
+                        capacity * 2U;
+
+                return std::max( maxDecodedSize, doubled );
+            }
+
+            /**
+             * @brief Counts one insertion against the block's limit, and raises the connection
+             * error before an entry which would cross it reaches the table
+             *
+             * While a block is open the table keeps every entry the block inserted, so that a
+             * failure can roll the block back - so this, and not the capacity, bounds what one
+             * block makes the table hold. Exceeding it is ENHANCE_YOUR_CALM through the raiser
+             * the session's other per-block caps reach, and the transaction of decode( ) rolls
+             * the block back on the way out
+             */
+
+            void countInsertion(
+                SAA_inout       BlockState&                     state,
+                SAA_in          const std::size_t               entrySize
+                ) const
+            {
+                const auto limit =
+                    insertionLimit( state.maxDecodedSize, m_dynamicTable.capacity() );
+
+                if( state.insertedSize > limit || entrySize > limit - state.insertedSize )
+                {
+                    FrameCodec::throwConnectionError(
+                        Globals::ERROR_CODE_ENHANCE_YOUR_CALM,
+                        "a header block inserts more than " +
+                            std::to_string( limit ) +
+                            " octets into the HPACK dynamic table"
+                        );
+                }
+
+                state.insertedSize += entrySize;
+            }
+
+            /**
              * @brief Adds a decoded field to the list, unless the block has already gone past
              * the caller's decoded header list size
              *
-             * Once the bound is broken nothing more is kept - but the caller of this keeps
-             * decoding, because the dynamic table has to end the block where the peer's encoder
-             * ended it
+             * Once the bound is broken nothing more is kept or built - but the block is decoded to
+             * its end, or until its insertions pass the cap, because the dynamic table has to end
+             * the block where the peer's encoder ended it
              */
 
             static void emit( SAA_inout BlockState& state, SAA_in HpackField&& field )
@@ -511,6 +587,19 @@ namespace bl
                         );
                 }
 
+                /*
+                 * Past the decoded bound emit( ) would drop the field, so it is not built: the
+                 * index was still validated above, and the block has still seen a field, which is
+                 * what keeps a size update after it a decoding error
+                 */
+
+                if( state.exceeded )
+                {
+                    state.sawField = true;
+
+                    return;
+                }
+
                 const auto& entry = m_dynamicTable.fieldAtIndex( index );
 
                 emit(
@@ -549,9 +638,16 @@ namespace bl
                     /*
                      * Copied, not referenced - section 4.4 warns that the entry this name comes
                      * from may be the one evicted to make room for the field being built
+                     *
+                     * Not copied at all past the decoded bound by a literal which inserts nothing,
+                     * since emit( ) would only drop the field it names. One which inserts still
+                     * needs the name for the table
                      */
 
-                    name = m_dynamicTable.fieldAtIndex( nameIndex ).name();
+                    if( ! state.exceeded || indexing == INDEXING_INCREMENTAL )
+                    {
+                        name = m_dynamicTable.fieldAtIndex( nameIndex ).name();
+                    }
                 }
 
                 std::string value;
@@ -560,6 +656,11 @@ namespace bl
 
                 if( indexing == INDEXING_INCREMENTAL )
                 {
+                    countInsertion(
+                        state,
+                        name.size() + value.size() + HpackField::ENTRY_SIZE_OVERHEAD
+                        );
+
                     m_dynamicTable.insert(
                         HpackField( cpp::copy( name ), cpp::copy( value ) )
                         );

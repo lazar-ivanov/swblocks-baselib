@@ -251,9 +251,9 @@ namespace bl
             enum : std::uint32_t
             {
                 /*
-                 * Decoded header-list octets - the sum of every field's name, value and the 32
-                 * octets of overhead RFC 9113 6.5.2 defines. Exceeding it is a STREAM reset with
-                 * ENHANCE_YOUR_CALM, because the block was still decoded to the last octet
+                 * Decoded header-list octets - name, value and 32 per field (RFC 9113 6.5.2).
+                 * Exceeding it is a STREAM reset with ENHANCE_YOUR_CALM, the block decoded to
+                 * its end - unless it also passes HpackDecoder's insertion cap: a connection error
                  *
                  * The number is a defense and not a promise: HPACK expands, so a compressed block
                  * well within the row below can decode to a thousand times its size, and that is

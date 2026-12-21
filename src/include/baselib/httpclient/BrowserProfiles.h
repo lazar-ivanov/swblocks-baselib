@@ -27,13 +27,13 @@
 #include <baselib/crypto/TlsClientProfile.h>
 
 /*
- * core/Utils.h before the data model: the property macros of data/DataModelObjectDefs.h use
- * bl::utils::lexical_cast without including the header which declares it, so a translation unit
- * which includes a data model first does not compile - until data/DataModelObjectDefs.h includes
- * it itself, which is the maintainer's to decide
+ * No core/Utils.h ahead of the data model any more. Until CS-11 the property
+ * macros of data/DataModelObjectDefs.h used bl::utils::lexical_cast without including
+ * core/Utils.h, so a translation unit which included a data model first did not compile, and
+ * this header included core/Utils.h first to work around it. DataModelObjectDefs.h includes it
+ * now, utf_baselib_data/TestDataModelSelfContainment.cpp keeps it so, and nothing here uses
+ * core/Utils.h itself - so the include went with the workaround
  */
-
-#include <baselib/core/Utils.h>
 
 #include <baselib/data/models/HttpClientProfiles.h>
 #include <baselib/data/DataModelObject.h>
