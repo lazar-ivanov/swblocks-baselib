@@ -323,7 +323,7 @@ The plan review's F5 (a)-(k) and the Windows round's G4:
   (41) is refused as a profile source.
 - **(b) Every connection** is recorded, a failed handshake's hello included, and the navigation's
   connection is marked.
-- **(c) GREASE** is stripped by the rule `crypto/TlsClientHello.h` uses, and counted.
+- **(c) GREASE** is stripped by the rule `httpclient/impersonation/TlsClientHello.h` uses, and counted.
 - **(d) The extension order** is kept, the extension set is derived, and JA4 is checked identical across
   every hello of the run.
 - **(e) The host** is a hosts-file name: `--host` refuses IP literals, names ending in a number, and

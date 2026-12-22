@@ -179,7 +179,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
      * by a loader from a document which may name any subset of them
      */
 
-    const crypto::TlsClientProfile tls;
+    const httpclient::impersonation::TlsClientProfile tls;
 
     UTF_REQUIRE( tls.cipherSuitesTls12.empty() );
     UTF_REQUIRE( tls.cipherSuitesTls13.empty() );
@@ -192,7 +192,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE_EQUAL( tls.padding.value(), false );
     UTF_REQUIRE_EQUAL( tls.encryptThenMac.value(), false );
 
-    const crypto::TlsGroup group;
+    const httpclient::impersonation::TlsGroup group;
 
     UTF_REQUIRE( group.name.empty() );
     UTF_REQUIRE_EQUAL( group.keyShare.value(), false );

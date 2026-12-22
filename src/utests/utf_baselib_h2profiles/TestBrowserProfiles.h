@@ -36,8 +36,9 @@
 #include <vector>
 
 /*
- * L7-C - the browser profile loader and registry (httpclient/BrowserProfiles.h) and the TLS
- * profile name rule (crypto/TlsNameRules.h); notes/plans/http2-l7-execution-plan.md 4.2 and
+ * L7-C - the browser profile loader and registry (httpclient/impersonation/BrowserProfiles.h) and
+ * the TLS profile name rule (httpclient/impersonation/TlsNameRules.h);
+ * notes/plans/http2-l7-execution-plan.md 4.2 and
  * notes/plans/http2-design.md 6.2
  *
  * Every document here is a synthetic fixture. The TLS names are real OpenSSL and IANA names,
@@ -307,9 +308,9 @@ namespace utest
                 );
         }
 
-        inline bl::httpclient::BrowserProfile requireLoads( SAA_in const ProfileDocument& document )
+        inline bl::httpclient::impersonation::BrowserProfile requireLoads( SAA_in const ProfileDocument& document )
         {
-            return bl::httpclient::BrowserProfiles::load( document.json() );
+            return bl::httpclient::impersonation::BrowserProfiles::load( document.json() );
         }
 
         /**
@@ -322,7 +323,7 @@ namespace utest
             )
         {
             UTF_REQUIRE_THROW_MESSAGE(
-                bl::httpclient::BrowserProfiles::load( json ),
+                bl::httpclient::impersonation::BrowserProfiles::load( json ),
                 bl::InvalidDataFormatException,
                 "Invalid browser profile: " + expected
                 );
@@ -358,7 +359,7 @@ namespace utest
 
             try
             {
-                ( void ) bl::httpclient::BrowserProfiles::load( json );
+                ( void ) bl::httpclient::impersonation::BrowserProfiles::load( json );
             }
             catch( bl::InvalidDataFormatException& e )
             {
@@ -370,7 +371,7 @@ namespace utest
         }
 
         inline const bl::httpclient::HeaderProfileForKind& kindOf(
-            SAA_in              const bl::httpclient::BrowserProfile&           profile,
+            SAA_in              const bl::httpclient::impersonation::BrowserProfile&           profile,
             SAA_in              const bl::httpclient::HttpRequestKind           kind
             )
         {
@@ -403,10 +404,9 @@ UTF_AUTO_TEST_CASE( TlsNameRules_PlainNameRuleIsTheBuildersRuleTests )
     using namespace bl;
 
     /*
-     * The shared rule must be the context builder's own, exactly, so that the builder can move to
-     * it without refusing or admitting anything it did not before. So each name's verdict is
-     * pinned, and pinned against CryptoBase::isCipherSuiteNameSafe( ) as well - the first is what
-     * makes this case fail if both rules were wrong the same way
+     * The shared rule is the context builder's own - TlsProfileContext calls it for every name, as
+     * the loader does - so each name's verdict is pinned here, which is what makes this case fail
+     * if the rule were to refuse or admit anything it did not before
      */
 
     const std::vector< std::pair< std::string, bool > > names =
@@ -449,18 +449,14 @@ UTF_AUTO_TEST_CASE( TlsNameRules_PlainNameRuleIsTheBuildersRuleTests )
     {
         const auto& name = entry.first;
 
-        UTF_REQUIRE_EQUAL( crypto::TlsNameRules::isNameSafe( name ), entry.second );
-        UTF_REQUIRE_EQUAL(
-            crypto::TlsNameRules::isNameSafe( name ),
-            crypto::CryptoBase::isCipherSuiteNameSafe( name )
-            );
+        UTF_REQUIRE_EQUAL( httpclient::impersonation::TlsNameRules::isNameSafe( name ), entry.second );
 
         /*
          * Groups and signature algorithms are judged by the same rule and nothing more
          */
 
-        UTF_REQUIRE_EQUAL( crypto::TlsNameRules::isGroupNameAllowed( name ), entry.second );
-        UTF_REQUIRE_EQUAL( crypto::TlsNameRules::isSignatureAlgorithmNameAllowed( name ), entry.second );
+        UTF_REQUIRE_EQUAL( httpclient::impersonation::TlsNameRules::isGroupNameAllowed( name ), entry.second );
+        UTF_REQUIRE_EQUAL( httpclient::impersonation::TlsNameRules::isSignatureAlgorithmNameAllowed( name ), entry.second );
     }
 }
 
@@ -468,7 +464,7 @@ UTF_AUTO_TEST_CASE( TlsNameRules_AnonymousAndNullSuitesAreRefusedTests )
 {
     using namespace bl;
 
-    typedef crypto::TlsNameRules rules;
+    typedef httpclient::impersonation::TlsNameRules rules;
 
     /*
      * Anonymous, in both spellings, and the OpenSSL aliases for the class; case does not matter
@@ -560,7 +556,7 @@ UTF_AUTO_TEST_CASE( TlsNameRules_AgreesWithTheLinkedOpenSslTests )
 {
     using namespace bl;
 
-    typedef crypto::TlsNameRules rules;
+    typedef httpclient::impersonation::TlsNameRules rules;
 
     /*
      * The rule reads names; OpenSSL knows what each suite is. Every suite the linked OpenSSL
@@ -703,7 +699,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
     UTF_REQUIRE_EQUAL( profile.id, "test-profile" );
     UTF_REQUIRE_EQUAL( profile.family, "TestFamily" );
-    UTF_REQUIRE( profile.grade.value() == httpclient::BrowserProfileGrade::Ja4Candidate );
+    UTF_REQUIRE( profile.grade.value() == httpclient::impersonation::BrowserProfileGrade::Ja4Candidate );
     UTF_REQUIRE_EQUAL( profile.deviations.size(), 2U );
     UTF_REQUIRE_EQUAL( profile.deviations[ 1 ], "second deviation" );
 
@@ -868,7 +864,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
     approximate.grade = R"json("Approximate")json";
 
-    UTF_REQUIRE( requireLoads( approximate ).grade.value() == httpclient::BrowserProfileGrade::Approximate );
+    UTF_REQUIRE( requireLoads( approximate ).grade.value() == httpclient::impersonation::BrowserProfileGrade::Approximate );
 }
 
 UTF_AUTO_TEST_CASE( BrowserProfiles_VersionStringsComposeByteExactTests )
@@ -1158,10 +1154,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_VersionStringsAreValidatedTests )
 
         auto bounded = document;
 
-        bounded.secChUaBrands = brands( httpclient::BrowserProfiles::MAX_SEC_CH_UA_BRANDS );
+        bounded.secChUaBrands = brands( httpclient::impersonation::BrowserProfiles::MAX_SEC_CH_UA_BRANDS );
         ( void ) requireLoads( bounded );
 
-        bounded.secChUaBrands = brands( httpclient::BrowserProfiles::MAX_SEC_CH_UA_BRANDS + 1U );
+        bounded.secChUaBrands = brands( httpclient::impersonation::BrowserProfiles::MAX_SEC_CH_UA_BRANDS + 1U );
         requireRefused( bounded, "secChUaBrands has more than 8 entries" );
     }
 }
@@ -1255,7 +1251,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_MalformedDocumentsAreRefusedTests )
 
         try
         {
-            ( void ) httpclient::BrowserProfiles::load( unknown.json() );
+            ( void ) httpclient::impersonation::BrowserProfiles::load( unknown.json() );
 
             UTF_FAIL( "A document with a CR and an LF in an unrecognized property's name loaded" );
         }
@@ -1318,7 +1314,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_MalformedDocumentsAreRefusedTests )
      */
 
     {
-        const std::size_t bound = httpclient::BrowserProfiles::MAX_DOCUMENT_SIZE;
+        const std::size_t bound = httpclient::impersonation::BrowserProfiles::MAX_DOCUMENT_SIZE;
 
         auto text = document.json();
 
@@ -1326,7 +1322,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_MalformedDocumentsAreRefusedTests )
 
         text.append( bound - text.size(), ' ' );
 
-        UTF_REQUIRE_EQUAL( httpclient::BrowserProfiles::load( text ).id, "test-profile" );
+        UTF_REQUIRE_EQUAL( httpclient::impersonation::BrowserProfiles::load( text ).id, "test-profile" );
 
         text += ' ';
 
@@ -1410,10 +1406,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_IdentityIsValidatedTests )
         deviations.deviations = R"json([ "" ])json";
         requireRefused( deviations, "deviations[0] is empty or carries a character outside printable ASCII" );
 
-        deviations.deviations = stringArray( "deviation ", httpclient::BrowserProfiles::MAX_DEVIATIONS );
+        deviations.deviations = stringArray( "deviation ", httpclient::impersonation::BrowserProfiles::MAX_DEVIATIONS );
         UTF_REQUIRE_EQUAL( requireLoads( deviations ).deviations.size(), 64U );
 
-        deviations.deviations = stringArray( "deviation ", httpclient::BrowserProfiles::MAX_DEVIATIONS + 1U );
+        deviations.deviations = stringArray( "deviation ", httpclient::impersonation::BrowserProfiles::MAX_DEVIATIONS + 1U );
         requireRefused( deviations, "deviations has more than 64 entries" );
     }
 }
@@ -1463,20 +1459,20 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_TlsShapeIsValidatedTests )
     {
         auto suites = document;
 
-        suites.cipherSuitesTls12 = stringArray( "SUITE-", httpclient::BrowserProfiles::MAX_CIPHER_SUITES_TLS12 );
-        suites.cipherSuitesTls13 = stringArray( "TLS_TEST_", httpclient::BrowserProfiles::MAX_CIPHER_SUITES_TLS13 );
+        suites.cipherSuitesTls12 = stringArray( "SUITE-", httpclient::impersonation::BrowserProfiles::MAX_CIPHER_SUITES_TLS12 );
+        suites.cipherSuitesTls13 = stringArray( "TLS_TEST_", httpclient::impersonation::BrowserProfiles::MAX_CIPHER_SUITES_TLS13 );
 
         const auto loaded = requireLoads( suites );
 
         UTF_REQUIRE_EQUAL( loaded.tls.cipherSuitesTls12.size(), 64U );
         UTF_REQUIRE_EQUAL( loaded.tls.cipherSuitesTls13.size(), 16U );
 
-        suites.cipherSuitesTls12 = stringArray( "SUITE-", httpclient::BrowserProfiles::MAX_CIPHER_SUITES_TLS12 + 1U );
+        suites.cipherSuitesTls12 = stringArray( "SUITE-", httpclient::impersonation::BrowserProfiles::MAX_CIPHER_SUITES_TLS12 + 1U );
         requireRefused( suites, "tls.cipherSuitesTls12 has more than 64 entries" );
 
         suites = document;
         suites.cipherSuitesTls13 =
-            stringArray( "TLS_TEST_", httpclient::BrowserProfiles::MAX_CIPHER_SUITES_TLS13 + 1U );
+            stringArray( "TLS_TEST_", httpclient::impersonation::BrowserProfiles::MAX_CIPHER_SUITES_TLS13 + 1U );
         requireRefused( suites, "tls.cipherSuitesTls13 has more than 16 entries" );
     }
 
@@ -1508,10 +1504,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_TlsShapeIsValidatedTests )
                 );
         };
 
-        groups.groups = groupList( httpclient::BrowserProfiles::MAX_GROUPS );
+        groups.groups = groupList( httpclient::impersonation::BrowserProfiles::MAX_GROUPS );
         UTF_REQUIRE_EQUAL( requireLoads( groups ).tls.groups.size(), 32U );
 
-        groups.groups = groupList( httpclient::BrowserProfiles::MAX_GROUPS + 1U );
+        groups.groups = groupList( httpclient::impersonation::BrowserProfiles::MAX_GROUPS + 1U );
         requireRefused( groups, "tls.groups has more than 32 entries" );
     }
 
@@ -1528,11 +1524,11 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_TlsShapeIsValidatedTests )
         requireRefused( algorithms, "tls.signatureAlgorithms[1] repeats an earlier signature algorithm" );
 
         algorithms.signatureAlgorithms =
-            stringArray( "sigalg_", httpclient::BrowserProfiles::MAX_SIGNATURE_ALGORITHMS );
+            stringArray( "sigalg_", httpclient::impersonation::BrowserProfiles::MAX_SIGNATURE_ALGORITHMS );
         UTF_REQUIRE_EQUAL( requireLoads( algorithms ).tls.signatureAlgorithms.size(), 32U );
 
         algorithms.signatureAlgorithms =
-            stringArray( "sigalg_", httpclient::BrowserProfiles::MAX_SIGNATURE_ALGORITHMS + 1U );
+            stringArray( "sigalg_", httpclient::impersonation::BrowserProfiles::MAX_SIGNATURE_ALGORITHMS + 1U );
         requireRefused( algorithms, "tls.signatureAlgorithms has more than 32 entries" );
     }
 
@@ -1566,10 +1562,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_TlsShapeIsValidatedTests )
         alpn.alpnProtocols = R"json([ "h2", "http/1.1", "h2" ])json";
         requireRefused( alpn, "tls.alpnProtocols[2] repeats an earlier protocol" );
 
-        alpn.alpnProtocols = stringArray( "p-", httpclient::BrowserProfiles::MAX_ALPN_PROTOCOLS );
+        alpn.alpnProtocols = stringArray( "p-", httpclient::impersonation::BrowserProfiles::MAX_ALPN_PROTOCOLS );
         UTF_REQUIRE_EQUAL( requireLoads( alpn ).tls.alpnProtocols.size(), 8U );
 
-        alpn.alpnProtocols = stringArray( "p-", httpclient::BrowserProfiles::MAX_ALPN_PROTOCOLS + 1U );
+        alpn.alpnProtocols = stringArray( "p-", httpclient::impersonation::BrowserProfiles::MAX_ALPN_PROTOCOLS + 1U );
         requireRefused( alpn, "tls.alpnProtocols has more than 8 entries" );
     }
 }
@@ -1684,10 +1680,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2SettingsAreValidatedTests )
             );
     };
 
-    settings.settings = settingList( httpclient::BrowserProfiles::MAX_SETTINGS );
+    settings.settings = settingList( httpclient::impersonation::BrowserProfiles::MAX_SETTINGS );
     UTF_REQUIRE_EQUAL( requireLoads( settings ).http2.settings.size(), 32U );
 
-    settings.settings = settingList( httpclient::BrowserProfiles::MAX_SETTINGS + 1U );
+    settings.settings = settingList( httpclient::impersonation::BrowserProfiles::MAX_SETTINGS + 1U );
     requireRefused( settings, "http2.settings has more than 32 entries" );
 }
 
@@ -1822,11 +1818,11 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests )
                 );
         };
 
-        frames.idleStreamPriorities = frameList( httpclient::BrowserProfiles::MAX_IDLE_STREAM_PRIORITIES );
+        frames.idleStreamPriorities = frameList( httpclient::impersonation::BrowserProfiles::MAX_IDLE_STREAM_PRIORITIES );
         frames.headersPriority.clear();
         UTF_REQUIRE_EQUAL( requireLoads( frames ).http2.idleStreamPriorities.size(), 16U );
 
-        frames.idleStreamPriorities = frameList( httpclient::BrowserProfiles::MAX_IDLE_STREAM_PRIORITIES + 1U );
+        frames.idleStreamPriorities = frameList( httpclient::impersonation::BrowserProfiles::MAX_IDLE_STREAM_PRIORITIES + 1U );
         requireRefused( frames, "http2.idleStreamPriorities has more than 16 entries" );
     }
 
@@ -2007,14 +2003,14 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_HeaderNamesAndValuesAreValidatedTests )
     auto bounded = document;
 
     bounded.subresource =
-        R"json({ "defaultHeaders": )json" + headerList( httpclient::BrowserProfiles::MAX_DEFAULT_HEADERS ) + " }";
+        R"json({ "defaultHeaders": )json" + headerList( httpclient::impersonation::BrowserProfiles::MAX_DEFAULT_HEADERS ) + " }";
     UTF_REQUIRE_EQUAL(
         kindOf( requireLoads( bounded ), httpclient::HttpRequestKind::Subresource ).defaultHeaders.size(),
         64U
         );
 
     bounded.subresource =
-        R"json({ "defaultHeaders": )json" + headerList( httpclient::BrowserProfiles::MAX_DEFAULT_HEADERS + 1U ) + " }";
+        R"json({ "defaultHeaders": )json" + headerList( httpclient::impersonation::BrowserProfiles::MAX_DEFAULT_HEADERS + 1U ) + " }";
     requireRefused( bounded, "headers.subresource.defaultHeaders has more than 64 entries" );
 }
 
@@ -2299,7 +2295,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests 
         map.navigation = replaced(
             document.navigation,
             R"json({ "host": "Host", "connection": "Connection", "user-agent": "User-Agent" })json",
-            mapOf( httpclient::BrowserProfiles::MAX_CASE_MAP_ENTRIES )
+            mapOf( httpclient::impersonation::BrowserProfiles::MAX_CASE_MAP_ENTRIES )
             );
         UTF_REQUIRE_EQUAL(
             kindOf( requireLoads( map ), httpclient::HttpRequestKind::Navigation ).http1CaseMap.size(),
@@ -2309,7 +2305,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests 
         map.navigation = replaced(
             document.navigation,
             R"json({ "host": "Host", "connection": "Connection", "user-agent": "User-Agent" })json",
-            mapOf( httpclient::BrowserProfiles::MAX_CASE_MAP_ENTRIES + 1U )
+            mapOf( httpclient::impersonation::BrowserProfiles::MAX_CASE_MAP_ENTRIES + 1U )
             );
         requireRefused( map, "headers.navigation.http1CaseMap has more than 64 entries" );
     }
@@ -2346,10 +2342,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests 
         codings.acceptEncoding = "[]";
         UTF_REQUIRE( requireLoads( codings ).headers.acceptEncoding.empty() );
 
-        codings.acceptEncoding = stringArray( "enc-", httpclient::BrowserProfiles::MAX_ACCEPT_ENCODINGS );
+        codings.acceptEncoding = stringArray( "enc-", httpclient::impersonation::BrowserProfiles::MAX_ACCEPT_ENCODINGS );
         UTF_REQUIRE_EQUAL( requireLoads( codings ).headers.acceptEncoding.size(), 16U );
 
-        codings.acceptEncoding = stringArray( "enc-", httpclient::BrowserProfiles::MAX_ACCEPT_ENCODINGS + 1U );
+        codings.acceptEncoding = stringArray( "enc-", httpclient::impersonation::BrowserProfiles::MAX_ACCEPT_ENCODINGS + 1U );
         requireRefused( codings, "headers.acceptEncoding has more than 16 entries" );
     }
 
@@ -2381,10 +2377,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests 
                 );
         };
 
-        qValues.acceptLanguageQValues = ladder( httpclient::BrowserProfiles::MAX_ACCEPT_LANGUAGE_QVALUES );
+        qValues.acceptLanguageQValues = ladder( httpclient::impersonation::BrowserProfiles::MAX_ACCEPT_LANGUAGE_QVALUES );
         UTF_REQUIRE_EQUAL( requireLoads( qValues ).headers.acceptLanguageQValues.size(), 16U );
 
-        qValues.acceptLanguageQValues = ladder( httpclient::BrowserProfiles::MAX_ACCEPT_LANGUAGE_QVALUES + 1U );
+        qValues.acceptLanguageQValues = ladder( httpclient::impersonation::BrowserProfiles::MAX_ACCEPT_LANGUAGE_QVALUES + 1U );
         requireRefused( qValues, "headers.acceptLanguageQValues has more than 16 entries" );
     }
 }
@@ -2394,7 +2390,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_StringsAreBoundedTests )
     using namespace bl;
     using namespace utest::browserprofiles;
 
-    typedef httpclient::BrowserProfiles profiles;
+    typedef httpclient::impersonation::BrowserProfiles profiles;
 
     /*
      * Every string is bounded as every list is, refused at its path and accepted at its bound (the
@@ -2656,7 +2652,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_UnknownBuiltInIdIsNotFoundTests )
     for( const auto& id : { "chrome", "", "test-profile" } )
     {
         UTF_REQUIRE_THROW_MESSAGE(
-            httpclient::BrowserProfiles::get( id ),
+            httpclient::impersonation::BrowserProfiles::get( id ),
             NotFoundException,
             "There is no built-in browser profile with the id given"
             );

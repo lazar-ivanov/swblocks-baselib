@@ -41,13 +41,13 @@
 
 /*
  * The floor check of design 3.3 (D4) is crypto::CryptoBase::chkNegotiatedParametersMeetFloor,
- * which that header declares only from OpenSSL 1.1.0 onwards. The guard is on the capability
+ * which that header declares only from OpenSSL 1.1.1 onwards. The guard is on the capability
  * rather than on a devenv version, which is what every header here does - only the project
  * makefiles define BL_DEVENV_VERSION and no public header may require it
  */
 
-#if ( OPENSSL_VERSION_NUMBER < 0x10100000L )
-#error ClientConnectionTaskBase.h requires OpenSSL 1.1.0 or later for the negotiated parameter floor check (design 3.3, D4)
+#if ( OPENSSL_VERSION_NUMBER < 0x10101000L )
+#error ClientConnectionTaskBase.h requires OpenSSL 1.1.1 or later for the negotiated parameter floor check (design 3.3, D4)
 #endif
 
 namespace bl

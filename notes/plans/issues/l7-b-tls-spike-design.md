@@ -4,7 +4,11 @@
 2026-12-21, and **IMPLEMENTED 2026-12-21** as part 2's one commit; where part 2 differs from the text, "As built"
 at the end says so. *On 2026-12-21 the maintainer decided that this code leaves core crypto, for
 `httpclient/impersonation/`, in the unit after part 2 (`http2-l7-execution-plan.md` §3, "browser impersonation
-leaves core crypto"); §3.5, §3.6 and "As built" describe where it is until then.* Lane 4 wrote revisions 1 to 4
+leaves core crypto"); §3.5, §3.6 and "As built" describe where it is until then. Done 2026-12-22 by the TLS
+isolation (`tls-impersonation-isolation-design.md`): the builder is `httpclient/impersonation/TlsProfileContext.h`'s
+`create( profile )`, whose shaper runs the code of §3 on core's `createShapedAsioSslClientContext( shaper )`; the
+name rule, the profile data and the parser are beside it in `httpclient/impersonation/`, and `CryptoBase.h` keeps
+the floor check. This note's line numbers are part 2's.* Lane 4 wrote revisions 1 to 4
 as part 1 of L7-B, and its reviewer found no open finding in revision 4b (`070239c`; the review's "Round 3 —
 revision 4b"). Revision 5 carries what changed after that, in the main worktree. The sections before "As built"
 are the note as agreed, and describe the code before part 2.

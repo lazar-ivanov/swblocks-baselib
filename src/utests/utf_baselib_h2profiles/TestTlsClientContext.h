@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
-#include <baselib/crypto/CryptoBase.h>
+#include <baselib/httpclient/impersonation/TlsProfileContext.h>
+#include <baselib/httpclient/impersonation/TlsNameRules.h>
 #include <baselib/httpclient/impersonation/TlsClientProfile.h>
+
+#include <baselib/crypto/CryptoBase.h>
 #include <baselib/crypto/OpenSSLTypes.h>
 #include <baselib/crypto/ErrorHandling.h>
 
@@ -372,9 +375,9 @@ namespace utest
          * builder applies what it is given
          */
 
-        inline auto createTestProfile() -> bl::crypto::TlsClientProfile
+        inline auto createTestProfile() -> bl::httpclient::impersonation::TlsClientProfile
         {
-            bl::crypto::TlsClientProfile profile;
+            bl::httpclient::impersonation::TlsClientProfile profile;
 
             profile.cipherSuitesTls12.push_back( "ECDHE-ECDSA-AES128-GCM-SHA256" );
             profile.cipherSuitesTls12.push_back( "ECDHE-RSA-AES128-GCM-SHA256" );
@@ -397,9 +400,9 @@ namespace utest
             SAA_in          const std::string&                  name,
             SAA_in          const bool                          keyShare = false
             )
-            -> bl::crypto::TlsGroup
+            -> bl::httpclient::impersonation::TlsGroup
         {
-            bl::crypto::TlsGroup group;
+            bl::httpclient::impersonation::TlsGroup group;
 
             group.name = name;
             group.keyShare = keyShare;
@@ -417,13 +420,13 @@ namespace utest
          * is cleared whatever happened, so that one check cannot spill into the next
          */
 
-        inline auto getRefusedName( SAA_in const bl::crypto::TlsClientProfile& profile ) -> std::string
+        inline auto getRefusedName( SAA_in const bl::httpclient::impersonation::TlsClientProfile& profile ) -> std::string
         {
             std::string result( "<built>" );
 
             try
             {
-                ( void ) bl::crypto::CryptoBase::createAsioSslClientContext( profile );
+                ( void ) bl::httpclient::impersonation::TlsProfileContext::create( profile );
             }
             catch( bl::SecurityException& e )
             {
@@ -496,7 +499,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ProfileContextKeepsTheLibraryFloorTests )
 
     const auto profile = createTestProfile();
 
-    const auto context = crypto::CryptoBase::createAsioSslClientContext( profile );
+    const auto context = httpclient::impersonation::TlsProfileContext::create( profile );
 
     UTF_REQUIRE( context );
 
@@ -580,16 +583,16 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ProfileContextKeepsTheLibraryFloorTests )
 
     UTF_REQUIRE_EQUAL(
         std::string( "ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:!aNULL:!eNULL" ),
-        crypto::detail::CryptoInit::buildCipherListFromNames( twoNames, true /* appendExclusions */ )
+        httpclient::impersonation::TlsProfileContext::buildCipherListFromNames( twoNames, true /* appendExclusions */ )
         );
 
     UTF_REQUIRE_EQUAL(
         std::string( "ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384" ),
-        crypto::detail::CryptoInit::buildCipherListFromNames( twoNames, false /* appendExclusions */ )
+        httpclient::impersonation::TlsProfileContext::buildCipherListFromNames( twoNames, false /* appendExclusions */ )
         );
 
     UTF_REQUIRE(
-        crypto::detail::CryptoInit::buildCipherListFromNames(
+        httpclient::impersonation::TlsProfileContext::buildCipherListFromNames(
             std::vector< std::string >(),
             true /* appendExclusions */
             ).empty()
@@ -606,7 +609,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ProfileContextKeepsTheLibraryFloorTests )
 
     ticketProfile.sessionTicket = true;
 
-    const auto ticketContext = crypto::CryptoBase::createAsioSslClientContext( ticketProfile );
+    const auto ticketContext = httpclient::impersonation::TlsProfileContext::create( ticketProfile );
 
     UTF_REQUIRE( 0 == ( ::SSL_CTX_get_options( ticketContext -> native_handle() ) & SSL_OP_NO_TICKET ) );
 
@@ -620,9 +623,9 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ProfileContextKeepsTheLibraryFloorTests )
      * with an empty or an unconstrained cipher policy
      */
 
-    const crypto::TlsClientProfile emptyProfile;
+    const httpclient::impersonation::TlsClientProfile emptyProfile;
 
-    const auto defaultContext = crypto::CryptoBase::createAsioSslClientContext( emptyProfile );
+    const auto defaultContext = httpclient::impersonation::TlsProfileContext::create( emptyProfile );
 
     UTF_REQUIRE( ! getConfiguredCipherNames( defaultContext -> native_handle() ).empty() );
 
@@ -678,14 +681,14 @@ UTF_AUTO_TEST_CASE( TlsClientContext_UnsafeCipherSuiteNamesAreRefusedTests )
 
     for( const auto& name : unsafeNames )
     {
-        UTF_CHECK( ! crypto::CryptoBase::isCipherSuiteNameSafe( name ) );
+        UTF_CHECK( ! httpclient::impersonation::TlsNameRules::isNameSafe( name ) );
 
-        crypto::TlsClientProfile profile;
+        httpclient::impersonation::TlsClientProfile profile;
 
         profile.cipherSuitesTls12.push_back( name );
 
         UTF_CHECK_THROW(
-            crypto::CryptoBase::createAsioSslClientContext( profile ),
+            httpclient::impersonation::TlsProfileContext::create( profile ),
             SecurityException
             );
 
@@ -694,12 +697,12 @@ UTF_AUTO_TEST_CASE( TlsClientContext_UnsafeCipherSuiteNamesAreRefusedTests )
          * applied so that a bad name there cannot leave a half configured context behind
          */
 
-        crypto::TlsClientProfile tls13Profile;
+        httpclient::impersonation::TlsClientProfile tls13Profile;
 
         tls13Profile.cipherSuitesTls13.push_back( name );
 
         UTF_CHECK_THROW(
-            crypto::CryptoBase::createAsioSslClientContext( tls13Profile ),
+            httpclient::impersonation::TlsProfileContext::create( tls13Profile ),
             SecurityException
             );
     }
@@ -716,9 +719,9 @@ UTF_AUTO_TEST_CASE( TlsClientContext_UnsafeCipherSuiteNamesAreRefusedTests )
      * TLS 1.2 suite name is spelled with, and an underscore is what every TLS 1.3 one uses
      */
 
-    UTF_CHECK( crypto::CryptoBase::isCipherSuiteNameSafe( "ECDHE-RSA-AES128-GCM-SHA256" ) );
-    UTF_CHECK( crypto::CryptoBase::isCipherSuiteNameSafe( "TLS_AES_128_GCM_SHA256" ) );
-    UTF_CHECK( crypto::CryptoBase::isCipherSuiteNameSafe( "AES128-SHA" ) );
+    UTF_CHECK( httpclient::impersonation::TlsNameRules::isNameSafe( "ECDHE-RSA-AES128-GCM-SHA256" ) );
+    UTF_CHECK( httpclient::impersonation::TlsNameRules::isNameSafe( "TLS_AES_128_GCM_SHA256" ) );
+    UTF_CHECK( httpclient::impersonation::TlsNameRules::isNameSafe( "AES128-SHA" ) );
 }
 
 UTF_AUTO_TEST_CASE( TlsClientContext_NegotiatedParametersFloorTests )
@@ -823,7 +826,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_NegotiatedParametersFloorTests )
 
     const auto serverContext = createTestServerContext();
 
-    const auto profileContext = crypto::CryptoBase::createAsioSslClientContext( createTestProfile() );
+    const auto profileContext = httpclient::impersonation::TlsProfileContext::create( createTestProfile() );
 
     {
         const auto handshake = tryHandshake(
@@ -850,7 +853,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_NegotiatedParametersFloorTests )
      */
 
     {
-        const auto tls12Context = crypto::CryptoBase::createAsioSslClientContext( createTestProfile() );
+        const auto tls12Context = httpclient::impersonation::TlsProfileContext::create( createTestProfile() );
 
         BL_CHK_CRYPTO_API_NM(
             ::SSL_CTX_set_max_proto_version( tls12Context -> native_handle(), TLS1_2_VERSION )
@@ -945,22 +948,22 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ClientProfilesRequireOpenSsl35Tests )
      * claim about the value any particular release's header carries
      */
 
-    typedef crypto::detail::CryptoInit CryptoInit;
+    typedef httpclient::impersonation::TlsProfileContext TlsProfileContext;
 
-    UTF_REQUIRE( ! CryptoInit::isTlsClientProfileSupportedOnOpenSslVersion( 0x10100000UL ) );
-    UTF_REQUIRE( ! CryptoInit::isTlsClientProfileSupportedOnOpenSslVersion( 0x30000000UL ) );
-    UTF_REQUIRE( ! CryptoInit::isTlsClientProfileSupportedOnOpenSslVersion( 0x304FFFFFUL ) );
+    UTF_REQUIRE( ! TlsProfileContext::isSupportedOnOpenSslVersion( 0x10100000UL ) );
+    UTF_REQUIRE( ! TlsProfileContext::isSupportedOnOpenSslVersion( 0x30000000UL ) );
+    UTF_REQUIRE( ! TlsProfileContext::isSupportedOnOpenSslVersion( 0x304FFFFFUL ) );
 
-    UTF_REQUIRE( CryptoInit::isTlsClientProfileSupportedOnOpenSslVersion( 0x30500000UL ) );
-    UTF_REQUIRE( CryptoInit::isTlsClientProfileSupportedOnOpenSslVersion( 0x40000000UL ) );
+    UTF_REQUIRE( TlsProfileContext::isSupportedOnOpenSslVersion( 0x30500000UL ) );
+    UTF_REQUIRE( TlsProfileContext::isSupportedOnOpenSslVersion( 0x40000000UL ) );
 
     UTF_REQUIRE_THROW(
-        CryptoInit::chkTlsClientProfileSupportedOnOpenSslVersion( 0x10100000UL ),
+        TlsProfileContext::chkSupportedOnOpenSslVersion( 0x10100000UL ),
         NotSupportedException
         );
 
     UTF_REQUIRE_NO_THROW(
-        CryptoInit::chkTlsClientProfileSupportedOnOpenSslVersion( 0x30500000UL )
+        TlsProfileContext::chkSupportedOnOpenSslVersion( 0x30500000UL )
         );
 
     /*
@@ -969,20 +972,20 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ClientProfilesRequireOpenSsl35Tests )
      */
 
     UTF_REQUIRE_EQUAL(
-        crypto::CryptoBase::isTlsClientProfileSupported(),
-        CryptoInit::isTlsClientProfileSupportedOnOpenSslVersion( OPENSSL_VERSION_NUMBER )
+        httpclient::impersonation::TlsProfileContext::isSupported(),
+        TlsProfileContext::isSupportedOnOpenSslVersion( OPENSSL_VERSION_NUMBER )
         );
 
-    if( crypto::CryptoBase::isTlsClientProfileSupported() )
+    if( httpclient::impersonation::TlsProfileContext::isSupported() )
     {
         UTF_REQUIRE_NO_THROW(
-            crypto::CryptoBase::createAsioSslClientContext( createTestProfile() )
+            httpclient::impersonation::TlsProfileContext::create( createTestProfile() )
             );
     }
     else
     {
         UTF_REQUIRE_THROW(
-            crypto::CryptoBase::createAsioSslClientContext( createTestProfile() ),
+            httpclient::impersonation::TlsProfileContext::create( createTestProfile() ),
             NotSupportedException
             );
     }
@@ -990,7 +993,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ClientProfilesRequireOpenSsl35Tests )
     UTF_MESSAGE(
         BL_MSG()
             << "TLS client profiles are "
-            << ( crypto::CryptoBase::isTlsClientProfileSupported() ? "supported" : "refused" )
+            << ( httpclient::impersonation::TlsProfileContext::isSupported() ? "supported" : "refused" )
             << " on the linked OpenSSL ["
             << ::OpenSSL_version( OPENSSL_VERSION )
             << "]"
@@ -1128,9 +1131,9 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ExtensionSwitchesSetTheirOptionsTests )
             )
         );
 
-    const auto describe = [ & ]( SAA_in const crypto::TlsClientProfile& profile ) -> std::string
+    const auto describe = [ & ]( SAA_in const httpclient::impersonation::TlsClientProfile& profile ) -> std::string
     {
-        const auto context = crypto::CryptoBase::createAsioSslClientContext( profile );
+        const auto context = httpclient::impersonation::TlsProfileContext::create( profile );
 
         return describeSwitchState( context -> native_handle(), stepOne );
     };
@@ -1280,13 +1283,13 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
 
     for( const auto& name : refusedTls12 )
     {
-        crypto::TlsClientProfile alone;
+        httpclient::impersonation::TlsClientProfile alone;
 
         alone.cipherSuitesTls12.push_back( name );
 
         UTF_CHECK_EQUAL( getRefusedName( alone ), name );
 
-        crypto::TlsClientProfile afterGoodName;
+        httpclient::impersonation::TlsClientProfile afterGoodName;
 
         afterGoodName.cipherSuitesTls12.push_back( goodTls12 );
         afterGoodName.cipherSuitesTls12.push_back( name );
@@ -1305,13 +1308,13 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
 
     for( const auto& name : refusedTls13 )
     {
-        crypto::TlsClientProfile alone;
+        httpclient::impersonation::TlsClientProfile alone;
 
         alone.cipherSuitesTls13.push_back( name );
 
         UTF_CHECK_EQUAL( getRefusedName( alone ), name );
 
-        crypto::TlsClientProfile afterGoodName;
+        httpclient::impersonation::TlsClientProfile afterGoodName;
 
         afterGoodName.cipherSuitesTls13.push_back( goodTls13 );
         afterGoodName.cipherSuitesTls13.push_back( name );
@@ -1325,7 +1328,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
      */
 
     {
-        crypto::TlsClientProfile profile;
+        httpclient::impersonation::TlsClientProfile profile;
 
         profile.cipherSuitesTls12 = { goodTls12, goodTls12 };
 
@@ -1333,7 +1336,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
     }
 
     {
-        crypto::TlsClientProfile profile;
+        httpclient::impersonation::TlsClientProfile profile;
 
         profile.cipherSuitesTls12 = { "ECDHE-RSA-AES128-GCM-SHA256", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" };
 
@@ -1341,7 +1344,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
     }
 
     {
-        crypto::TlsClientProfile profile;
+        httpclient::impersonation::TlsClientProfile profile;
 
         profile.cipherSuitesTls12 = { "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "ECDHE-RSA-AES128-GCM-SHA256" };
 
@@ -1349,7 +1352,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
     }
 
     {
-        crypto::TlsClientProfile profile;
+        httpclient::impersonation::TlsClientProfile profile;
 
         profile.cipherSuitesTls13 = { goodTls13, goodTls13 };
 
@@ -1367,19 +1370,19 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
         const std::string keyword( "SUITEB192" );
         const std::string itsSuite( "ECDHE-ECDSA-AES256-GCM-SHA384" );
 
-        crypto::TlsClientProfile alone;
+        httpclient::impersonation::TlsClientProfile alone;
 
         alone.cipherSuitesTls12 = { keyword };
 
         UTF_CHECK_EQUAL( getRefusedName( alone ), keyword );
 
-        crypto::TlsClientProfile first;
+        httpclient::impersonation::TlsClientProfile first;
 
         first.cipherSuitesTls12 = { keyword, itsSuite };
 
         UTF_CHECK_EQUAL( getRefusedName( first ), keyword );
 
-        crypto::TlsClientProfile afterGoodName;
+        httpclient::impersonation::TlsClientProfile afterGoodName;
 
         afterGoodName.cipherSuitesTls12 = { itsSuite, keyword };
 
@@ -1393,14 +1396,14 @@ UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
      */
 
     {
-        crypto::TlsClientProfile profile;
+        httpclient::impersonation::TlsClientProfile profile;
 
         profile.cipherSuitesTls12 = { "ECDHE-ECDSA-AES128-GCM-SHA256", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" };
         profile.cipherSuitesTls13 = { "TLS_AES_128_GCM_SHA256", "TLS_CHACHA20_POLY1305_SHA256" };
 
         UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "<built>" ) );
 
-        const auto context = crypto::CryptoBase::createAsioSslClientContext( profile );
+        const auto context = httpclient::impersonation::TlsProfileContext::create( profile );
 
         const std::vector< std::string > itsSuites( { "ECDHE-ECDSA-AES128-GCM-SHA256", "ECDHE-RSA-AES128-GCM-SHA256" } );
 

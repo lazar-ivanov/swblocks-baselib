@@ -244,7 +244,7 @@ EXTENSION_PRE_SHARED_KEY = 41
 
 
 def is_grease(value):
-    """RFC 8701's sixteen reserved values, by the rule crypto/TlsClientHello.h uses."""
+    """RFC 8701's sixteen reserved values, by the rule httpclient/impersonation/TlsClientHello.h uses."""
     return (value >> 8) == (value & 0xFF) and (value & 0x0F) == 0x0A
 
 
@@ -290,7 +290,7 @@ class Cursor:
 
 
 def _parse_server_name(info, extension, _):
-    # JA4 reads the presence only, as crypto/TlsClientHello.h does; the name is decoded for the record
+    # JA4 reads the presence only, as httpclient/impersonation/TlsClientHello.h does; the name is decoded for the record
     info["has_server_name"] = True
     try:
         names = extension.sub(extension.u16())
@@ -343,7 +343,7 @@ def _hex_list(values):
     return ["%04x" % value for value in values]
 
 
-# The six extensions crypto/TlsClientHello.h parses, parsed the way it parses them: a malformed body
+# The six extensions httpclient/impersonation/TlsClientHello.h parses, parsed the way it parses them: a malformed body
 # fails the whole hello, exactly as it does there, so the two never disagree on what is a hello
 _STRICT_PARSERS = {
     0: _parse_server_name,
@@ -376,7 +376,7 @@ _LENIENT_PARSERS = {
 def parse_client_hello(message):
     """
     Parses a ClientHello handshake message - type, three-byte length, body, the form
-    AsioSslStreamWrapper::enableClientHelloCapture() produces - exactly as crypto/TlsClientHello.h
+    AsioSslStreamWrapper::enableClientHelloCapture() produces - exactly as httpclient/impersonation/TlsClientHello.h
     does for every field JA3 and JA4 read, and also the fields a profile needs. Everything is kept as
     it was sent, GREASE included.
     """

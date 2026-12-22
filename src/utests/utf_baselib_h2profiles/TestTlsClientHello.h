@@ -15,6 +15,9 @@
  */
 
 #include <baselib/httpclient/impersonation/TlsClientHello.h>
+#include <baselib/httpclient/impersonation/TlsProfileContext.h>
+#include <baselib/httpclient/impersonation/TlsClientProfile.h>
+
 #include <baselib/crypto/CryptoBase.h>
 
 #include <baselib/tasks/AsioSslStreamWrapper.h>
@@ -309,9 +312,9 @@ namespace utest
          * @brief The ClientHello of a context the builder makes from a profile
          */
 
-        inline auto captureClientHello( SAA_in const bl::crypto::TlsClientProfile& profile ) -> bytes_t
+        inline auto captureClientHello( SAA_in const bl::httpclient::impersonation::TlsClientProfile& profile ) -> bytes_t
         {
-            const auto context = bl::crypto::CryptoBase::createAsioSslClientContext( profile );
+            const auto context = bl::httpclient::impersonation::TlsProfileContext::create( profile );
 
             return captureClientHello( *context );
         }
@@ -344,7 +347,7 @@ namespace utest
         }
 
         inline bool hasExtension(
-            SAA_in          const bl::crypto::TlsClientHelloInfo&   info,
+            SAA_in          const bl::httpclient::impersonation::TlsClientHelloInfo&   info,
             SAA_in          const std::uint16_t                     type
             )
         {
@@ -387,7 +390,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_Ja3AndJa4MatchHandWorkedValuesTests )
         }
         );
 
-    const auto info = crypto::TlsClientHello::parse( message );
+    const auto info = httpclient::impersonation::TlsClientHello::parse( message );
 
     /*
      * What the parser found, against what was written above
@@ -422,8 +425,8 @@ UTF_AUTO_TEST_CASE( TlsClientHello_Ja3AndJa4MatchHandWorkedValuesTests )
     const std::string expectedJa3( "771,4865-4866-49195-49199,0-11-10-13-16-43,29-23,0" );
     const std::string expectedJa3Hash( "2990dac6608f7ee3d85866e604ab2d2b" );
 
-    UTF_REQUIRE_EQUAL( expectedJa3, crypto::TlsClientHello::computeJa3String( info ) );
-    UTF_REQUIRE_EQUAL( expectedJa3Hash, crypto::TlsClientHello::computeJa3Hash( expectedJa3 ) );
+    UTF_REQUIRE_EQUAL( expectedJa3, httpclient::impersonation::TlsClientHello::computeJa3String( info ) );
+    UTF_REQUIRE_EQUAL( expectedJa3Hash, httpclient::impersonation::TlsClientHello::computeJa3Hash( expectedJa3 ) );
 
     /*
      * JA4, worked by hand from the same vector:
@@ -450,28 +453,28 @@ UTF_AUTO_TEST_CASE( TlsClientHello_Ja3AndJa4MatchHandWorkedValuesTests )
      * of which JA4 keeps the first twelve characters each.
      */
 
-    UTF_REQUIRE_EQUAL( std::string( "t13d0406h2" ), crypto::TlsClientHello::computeJa4Prefix( info ) );
+    UTF_REQUIRE_EQUAL( std::string( "t13d0406h2" ), httpclient::impersonation::TlsClientHello::computeJa4Prefix( info ) );
 
     UTF_REQUIRE_EQUAL(
         std::string( "1301,1302,c02b,c02f" ),
-        crypto::TlsClientHello::computeJa4CipherInput( info )
+        httpclient::impersonation::TlsClientHello::computeJa4CipherInput( info )
         );
 
     UTF_REQUIRE_EQUAL(
         std::string( "000a,000b,000d,002b_0403,0804" ),
-        crypto::TlsClientHello::computeJa4ExtensionInput( info )
+        httpclient::impersonation::TlsClientHello::computeJa4ExtensionInput( info )
         );
 
     UTF_REQUIRE_EQUAL(
         std::string( "t13d0406h2_e00fd9ffaebd_fb71836bce29" ),
-        crypto::TlsClientHello::computeJa4( info )
+        httpclient::impersonation::TlsClientHello::computeJa4( info )
         );
 
     /*
      * And the one step entry point agrees with the three of them
      */
 
-    const auto fingerprint = crypto::TlsClientHello::computeFingerprint( message );
+    const auto fingerprint = httpclient::impersonation::TlsClientHello::computeFingerprint( message );
 
     UTF_REQUIRE_EQUAL( expectedJa3, fingerprint.ja3 );
     UTF_REQUIRE_EQUAL( expectedJa3Hash, fingerprint.ja3Hash );
@@ -504,7 +507,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_GreaseAndAbsentExtensionsAreHandledTests )
         }
         );
 
-    const auto info = crypto::TlsClientHello::parse( message );
+    const auto info = httpclient::impersonation::TlsClientHello::parse( message );
 
     /*
      * The parse keeps everything as it was sent, GREASE included - it is the fingerprints which
@@ -523,14 +526,14 @@ UTF_AUTO_TEST_CASE( TlsClientHello_GreaseAndAbsentExtensionsAreHandledTests )
      * All sixteen GREASE code points, and the near misses which are not any of them
      */
 
-    UTF_REQUIRE( crypto::TlsClientHello::isGreaseValue( 0x0A0A ) );
-    UTF_REQUIRE( crypto::TlsClientHello::isGreaseValue( 0x1A1A ) );
-    UTF_REQUIRE( crypto::TlsClientHello::isGreaseValue( 0x2A2A ) );
-    UTF_REQUIRE( crypto::TlsClientHello::isGreaseValue( 0xFAFA ) );
-    UTF_REQUIRE( ! crypto::TlsClientHello::isGreaseValue( 0x0A0B ) );
-    UTF_REQUIRE( ! crypto::TlsClientHello::isGreaseValue( 0x1A2A ) );
-    UTF_REQUIRE( ! crypto::TlsClientHello::isGreaseValue( 0x1301 ) );
-    UTF_REQUIRE( ! crypto::TlsClientHello::isGreaseValue( 0x0000 ) );
+    UTF_REQUIRE( httpclient::impersonation::TlsClientHello::isGreaseValue( 0x0A0A ) );
+    UTF_REQUIRE( httpclient::impersonation::TlsClientHello::isGreaseValue( 0x1A1A ) );
+    UTF_REQUIRE( httpclient::impersonation::TlsClientHello::isGreaseValue( 0x2A2A ) );
+    UTF_REQUIRE( httpclient::impersonation::TlsClientHello::isGreaseValue( 0xFAFA ) );
+    UTF_REQUIRE( ! httpclient::impersonation::TlsClientHello::isGreaseValue( 0x0A0B ) );
+    UTF_REQUIRE( ! httpclient::impersonation::TlsClientHello::isGreaseValue( 0x1A2A ) );
+    UTF_REQUIRE( ! httpclient::impersonation::TlsClientHello::isGreaseValue( 0x1301 ) );
+    UTF_REQUIRE( ! httpclient::impersonation::TlsClientHello::isGreaseValue( 0x0000 ) );
 
     /*
      * JA3, worked by hand:
@@ -546,11 +549,11 @@ UTF_AUTO_TEST_CASE( TlsClientHello_GreaseAndAbsentExtensionsAreHandledTests )
 
     const std::string expectedJa3( "771,4865-49195,10-11,29,0" );
 
-    UTF_REQUIRE_EQUAL( expectedJa3, crypto::TlsClientHello::computeJa3String( info ) );
+    UTF_REQUIRE_EQUAL( expectedJa3, httpclient::impersonation::TlsClientHello::computeJa3String( info ) );
 
     UTF_REQUIRE_EQUAL(
         std::string( "d19247c417933029394ec08e89b4ac96" ),
-        crypto::TlsClientHello::computeJa3Hash( expectedJa3 )
+        httpclient::impersonation::TlsClientHello::computeJa3Hash( expectedJa3 )
         );
 
     /*
@@ -571,14 +574,14 @@ UTF_AUTO_TEST_CASE( TlsClientHello_GreaseAndAbsentExtensionsAreHandledTests )
      *   printf '%s' '000a,000b' | sha256sum
      */
 
-    UTF_REQUIRE_EQUAL( std::string( "t12i020200" ), crypto::TlsClientHello::computeJa4Prefix( info ) );
+    UTF_REQUIRE_EQUAL( std::string( "t12i020200" ), httpclient::impersonation::TlsClientHello::computeJa4Prefix( info ) );
 
-    UTF_REQUIRE_EQUAL( std::string( "1301,c02b" ), crypto::TlsClientHello::computeJa4CipherInput( info ) );
-    UTF_REQUIRE_EQUAL( std::string( "000a,000b" ), crypto::TlsClientHello::computeJa4ExtensionInput( info ) );
+    UTF_REQUIRE_EQUAL( std::string( "1301,c02b" ), httpclient::impersonation::TlsClientHello::computeJa4CipherInput( info ) );
+    UTF_REQUIRE_EQUAL( std::string( "000a,000b" ), httpclient::impersonation::TlsClientHello::computeJa4ExtensionInput( info ) );
 
     UTF_REQUIRE_EQUAL(
         std::string( "t12i020200_777cda164f4b_33a13ba74d1c" ),
-        crypto::TlsClientHello::computeJa4( info )
+        httpclient::impersonation::TlsClientHello::computeJa4( info )
         );
 
     /*
@@ -595,13 +598,13 @@ UTF_AUTO_TEST_CASE( TlsClientHello_GreaseAndAbsentExtensionsAreHandledTests )
 
     const auto bare = makeClientHello( 0x0301U, { 0x002FU }, {}, false /* includeExtensionBlock */ );
 
-    const auto bareInfo = crypto::TlsClientHello::parse( bare );
+    const auto bareInfo = httpclient::impersonation::TlsClientHello::parse( bare );
 
     UTF_REQUIRE( bareInfo.extensions.empty() );
-    UTF_REQUIRE_EQUAL( std::string( "769,47,,," ), crypto::TlsClientHello::computeJa3String( bareInfo ) );
+    UTF_REQUIRE_EQUAL( std::string( "769,47,,," ), httpclient::impersonation::TlsClientHello::computeJa3String( bareInfo ) );
     UTF_REQUIRE_EQUAL(
         std::string( "t10i010000_ba72b8082249_000000000000" ),
-        crypto::TlsClientHello::computeJa4( bareInfo )
+        httpclient::impersonation::TlsClientHello::computeJa4( bareInfo )
         );
 }
 
@@ -620,7 +623,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_CapturedFromRealHandshakeTests )
      */
 
     const auto clientContext =
-        crypto::CryptoBase::createAsioSslClientContext( utest::tlsclientctx::createTestProfile() );
+        httpclient::impersonation::TlsProfileContext::create( utest::tlsclientctx::createTestProfile() );
 
     asio::io_service ioService;
 
@@ -650,7 +653,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_CapturedFromRealHandshakeTests )
 
     UTF_REQUIRE_EQUAL( 0x01, static_cast< int >( captured.front() ) );
 
-    const auto info = crypto::TlsClientHello::parse( captured );
+    const auto info = httpclient::impersonation::TlsClientHello::parse( captured );
 
     /*
      * What a TLS 1.3 capable OpenSSL client sends: legacy_version pinned at 0x0303 with the real
@@ -683,11 +686,11 @@ UTF_AUTO_TEST_CASE( TlsClientHello_CapturedFromRealHandshakeTests )
      * character sections
      */
 
-    const auto fingerprint = crypto::TlsClientHello::computeFingerprint( captured );
+    const auto fingerprint = httpclient::impersonation::TlsClientHello::computeFingerprint( captured );
 
     UTF_REQUIRE( 0U == fingerprint.ja3.find( "771," ) );
     UTF_REQUIRE_EQUAL( 32U, fingerprint.ja3Hash.size() );
-    UTF_REQUIRE_EQUAL( fingerprint.ja3Hash, crypto::TlsClientHello::computeJa3Hash( fingerprint.ja3 ) );
+    UTF_REQUIRE_EQUAL( fingerprint.ja3Hash, httpclient::impersonation::TlsClientHello::computeJa3Hash( fingerprint.ja3 ) );
 
     UTF_REQUIRE_EQUAL( 36U, fingerprint.ja4.size() );
     UTF_REQUIRE_EQUAL( std::string( "t13d" ), fingerprint.ja4.substr( 0U, 4U ) );
@@ -711,7 +714,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_MalformedMessagesAreRefusedTests )
     using namespace bl;
     using namespace utest::tlsclienthello;
 
-    typedef crypto::TlsClientHello TlsClientHello;
+    typedef httpclient::impersonation::TlsClientHello TlsClientHello;
 
     UTF_REQUIRE_THROW( TlsClientHello::parse( bytes_t() ), InvalidDataFormatException );
 
@@ -783,7 +786,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_KeySharesAreParsedTests )
     using namespace bl;
     using namespace utest::tlsclienthello;
 
-    typedef crypto::TlsClientHello TlsClientHello;
+    typedef httpclient::impersonation::TlsClientHello TlsClientHello;
 
     const auto keyShareEntry = []( SAA_in const unsigned group, SAA_in const bytes_t& key ) -> bytes_t
     {
@@ -855,7 +858,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileSuiteOrderIsSentTests )
     using namespace bl;
     using namespace utest::tlsclienthello;
 
-    crypto::TlsClientProfile profile;
+    httpclient::impersonation::TlsClientProfile profile;
 
     profile.cipherSuitesTls12 =
     {
@@ -881,7 +884,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileSuiteOrderIsSentTests )
 
     profile.signatureAlgorithms = { "ecdsa_secp256r1_sha256", "rsa_pss_rsae_sha256", "rsa_pkcs1_sha256" };
 
-    const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+    const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
     UTF_CHECK_EQUAL(
         formatCodes( info.cipherSuites ),
@@ -897,7 +900,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileSuiteOrderIsSentTests )
 
     profile.signatureAlgorithms = { "rsa_pss_rsae_sha256", "rsa_pkcs1_sha256" };
 
-    const auto masked = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+    const auto masked = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
     UTF_CHECK_EQUAL(
         formatCodes( masked.cipherSuites ),
@@ -937,7 +940,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileGroupsAndKeySharesAreSentTests )
             createGroup( "secp256r1" ),
         };
 
-        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+        const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
         UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "0018,001d,0017" ) );
         UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "001d" ) );
@@ -958,7 +961,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileGroupsAndKeySharesAreSentTests )
             createGroup( "secp384r1" ),
         };
 
-        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+        const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
         UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "11ec,001d,0017,0018" ) );
         UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "11ec,001d" ) );
@@ -979,7 +982,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileGroupsAndKeySharesAreSentTests )
             createGroup( "secp521r1", true /* keyShare */ ),
         };
 
-        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+        const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
         UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "001d,0017,0018,0019" ) );
         UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "001d,0017,0018,0019" ) );
@@ -1002,7 +1005,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileGroupsAndKeySharesAreSentTests )
             createGroup( "x25519" ),
         };
 
-        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+        const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
         UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "001a,0018,001d" ) );
         UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "0018" ) );
@@ -1040,7 +1043,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileSignatureAlgorithmsAreSentTests )
         "rsa_pkcs1_sha1",
     };
 
-    const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+    const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
     UTF_CHECK_EQUAL(
         formatCodes( info.signatureAlgorithms ),
@@ -1069,7 +1072,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
 
     const auto base = createTestProfile();
 
-    const auto baseInfo = crypto::TlsClientHello::parse( captureClientHello( base ) );
+    const auto baseInfo = httpclient::impersonation::TlsClientHello::parse( captureClientHello( base ) );
 
     /*
      * Row 7, session_ticket
@@ -1082,7 +1085,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
 
         profile.sessionTicket = true;
 
-        UTF_CHECK( hasExtension( crypto::TlsClientHello::parse( captureClientHello( profile ) ), 35U ) );
+        UTF_CHECK( hasExtension( httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) ), 35U ) );
     }
 
     /*
@@ -1096,7 +1099,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
 
         profile.statusRequest = true;
 
-        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+        const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
         UTF_CHECK( hasExtension( info, 5U ) );
         UTF_CHECK( ! hasExtension( info, 18U ) );
@@ -1113,7 +1116,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
 
         profile.signedCertificateTimestamp = true;
 
-        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+        const auto info = httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) );
 
         UTF_CHECK( hasExtension( info, 18U ) );
         UTF_CHECK( hasExtension( info, 5U ) );
@@ -1130,7 +1133,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
 
         profile.encryptThenMac = true;
 
-        UTF_CHECK( hasExtension( crypto::TlsClientHello::parse( captureClientHello( profile ) ), 22U ) );
+        UTF_CHECK( hasExtension( httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) ), 22U ) );
     }
 
     /*
@@ -1150,10 +1153,10 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
 
         const auto padded = captureClientHello( profile );
 
-        UTF_CHECK( hasExtension( crypto::TlsClientHello::parse( padded ), 21U ) );
+        UTF_CHECK( hasExtension( httpclient::impersonation::TlsClientHello::parse( padded ), 21U ) );
         UTF_CHECK_EQUAL( padded.size(), 512U );
 
-        UTF_CHECK( ! hasExtension( crypto::TlsClientHello::parse( unpadded ), 21U ) );
+        UTF_CHECK( ! hasExtension( httpclient::impersonation::TlsClientHello::parse( unpadded ), 21U ) );
         UTF_CHECK( unpadded.size() >= 256U && unpadded.size() < 512U );
 
         UTF_MESSAGE( BL_MSG() << "The one-share hello: " << unpadded.size() << " bytes unpadded" );
@@ -1170,7 +1173,7 @@ UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
 
         profile.padding = true;
 
-        UTF_CHECK( ! hasExtension( crypto::TlsClientHello::parse( captureClientHello( profile ) ), 21U ) );
+        UTF_CHECK( ! hasExtension( httpclient::impersonation::TlsClientHello::parse( captureClientHello( profile ) ), 21U ) );
     }
 }
 
@@ -1188,10 +1191,10 @@ UTF_AUTO_TEST_CASE( TlsClientHello_EmptyProfileListsKeepTheDefaultsTests )
     using namespace utest::tlsclienthello;
 
     const auto profileInfo =
-        crypto::TlsClientHello::parse( captureClientHello( utest::tlsclientctx::createTestProfile() ) );
+        httpclient::impersonation::TlsClientHello::parse( captureClientHello( utest::tlsclientctx::createTestProfile() ) );
 
     const auto globalInfo =
-        crypto::TlsClientHello::parse( captureClientHello( crypto::CryptoBase::getAsioSslContext() ) );
+        httpclient::impersonation::TlsClientHello::parse( captureClientHello( crypto::CryptoBase::getAsioSslContext() ) );
 
     UTF_REQUIRE( ! globalInfo.supportedGroups.empty() );
     UTF_REQUIRE( ! globalInfo.keyShareGroups.empty() );

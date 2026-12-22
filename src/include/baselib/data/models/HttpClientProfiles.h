@@ -31,8 +31,8 @@ namespace bl
              * Built-in profiles are JSON literals parsed at first use and supplied profiles are
              * JSON files, so both take one code path and a refresh of the version strings needs no
              * library release. These models are that path's input side; the loader which turns them
-             * into crypto::TlsClientProfile, http2::Http2Profile and httpclient::HeaderProfile,
-             * validating as it goes, is a separate slice and lives elsewhere
+             * into httpclient::impersonation::TlsClientProfile, http2::Http2Profile and
+             * httpclient::HeaderProfile, validating as it goes, is a separate slice and lives elsewhere
              *
              * Every enumerated value is a string here and an enum in the corresponding struct. That
              * is deliberate: a loaded profile is untrusted input, so an unknown value has to be a
@@ -42,7 +42,7 @@ namespace bl
              */
 
             /**
-             * @brief Class TlsGroup - crypto::TlsGroup
+             * @brief Class TlsGroup - httpclient::impersonation::TlsGroup
              */
 
             BL_DM_DEFINE_CLASS_BEGIN( TlsGroup )
@@ -61,7 +61,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( TlsGroup, keyShare )
 
             /**
-             * @brief Class TlsClientProfile - crypto::TlsClientProfile
+             * @brief Class TlsClientProfile - httpclient::impersonation::TlsClientProfile
              */
 
             BL_DM_DEFINE_CLASS_BEGIN( TlsClientProfile )

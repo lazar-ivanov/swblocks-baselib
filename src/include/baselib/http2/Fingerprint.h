@@ -165,12 +165,12 @@ namespace bl
          * WHAT IS REFUSED, AND HOW
          * ------------------------------------------------------------------------------------
          *
-         * ONE DEFINED EXCEPTION, InvalidDataFormatException - the one crypto/TlsClientHello.h
-         * throws for a ClientHello it cannot parse, which is this header's counterpart in the
-         * same report. Its message names the rule, and is a string this library wrote: no byte
-         * of the input is ever echoed, because a message reaches logs. A refusal the frame codec
-         * or HPACK raised carries the RFC 9113 section 7 code as eh::errinfo_http2_error_code,
-         * and the codec's own exception as eh::errinfo_nested_exception_ptr
+         * ONE DEFINED EXCEPTION, InvalidDataFormatException - the one
+         * httpclient/impersonation/TlsClientHello.h throws for a ClientHello it cannot parse, which is
+         * this header's counterpart in the same report. Its message names the rule, and is a string
+         * this library wrote: no byte of the input is ever echoed, because a message reaches logs. A
+         * refusal the frame codec or HPACK raised carries the RFC 9113 section 7 code as
+         * eh::errinfo_http2_error_code, and the codec's own exception as eh::errinfo_nested_exception_ptr
          *
          *  - malformed input: whatever FrameReader, FrameCodec and HpackDecoder refuse, plus the
          *    rules of the section above

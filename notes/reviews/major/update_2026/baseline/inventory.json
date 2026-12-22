@@ -3557,37 +3557,37 @@
    "namespaces": []
   },
   {
-   "body_sha": "464769610deec89494b9119e1c030f6d",
+   "body_sha": "b9012db428f4ff4c31f17740635a90eb",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1869,
+   "line": 1865,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_HeaderNamesAndValuesAreValidatedTests",
    "namespaces": []
   },
   {
-   "body_sha": "622f9892e348cf4827eed152b02ee42d",
+   "body_sha": "6fd136c3b96d501e6e95241365cbc9e5",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1694,
+   "line": 1690,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests",
    "namespaces": []
   },
   {
-   "body_sha": "193fcc6b576d5655cbc6ff89204bb274",
+   "body_sha": "b0bc029f2869b756c2dd81f4b5ab570a",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1577,
+   "line": 1573,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_Http2SettingsAreValidatedTests",
    "namespaces": []
@@ -3599,103 +3599,103 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2021,
+   "line": 2017,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_HttpOneOnlyHeadersAreRepresentedTests",
    "namespaces": []
   },
   {
-   "body_sha": "6fddc18ec2c1fe8ed0c9e2d0d1d3de60",
+   "body_sha": "30b79122dc22d3a193db464a17b26928",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1337,
+   "line": 1333,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_IdentityIsValidatedTests",
    "namespaces": []
   },
   {
-   "body_sha": "3cc82331e4074beecdb3155e1678d40a",
+   "body_sha": "ff17ee1cb6deb70f6af303a110e90162",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1169,
+   "line": 1165,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_MalformedDocumentsAreRefusedTests",
    "namespaces": []
   },
   {
-   "body_sha": "10bd978b1c6bd9fa337f2ee937abf7dd",
+   "body_sha": "cbe34ac5acaf54b131fd117702bae217",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2197,
+   "line": 2193,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests",
    "namespaces": []
   },
   {
-   "body_sha": "143915f0cf6bfc9c866df9ae573fa58b",
+   "body_sha": "94a047706cf3d687524e6856d8134e18",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2392,
+   "line": 2388,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_StringsAreBoundedTests",
    "namespaces": []
   },
   {
-   "body_sha": "1e18b0788a2e3cc0373a2556e15b9674",
+   "body_sha": "99b4142077a9c49122c57f0873c6b5e4",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1421,
+   "line": 1417,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_TlsShapeIsValidatedTests",
    "namespaces": []
   },
   {
-   "body_sha": "edcfad89bf588c2f8b29ece44814870a",
+   "body_sha": "9202b4bd599697d35daf048c2b4be853",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2643,
+   "line": 2639,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_UnknownBuiltInIdIsNotFoundTests",
    "namespaces": []
   },
   {
-   "body_sha": "ec48c59f600831baaae3d088d023d2b1",
+   "body_sha": "898c11e8e796cc02d8033b9a6e50e4b3",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 695,
+   "line": 691,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_ValidProfileLoadsFieldByFieldTests",
    "namespaces": []
   },
   {
-   "body_sha": "e7a4b86675b1e144f9fad7e02d485faf",
+   "body_sha": "b2f88aa35f53199382cbf7c8bdb598c4",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1004,
+   "line": 1000,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_VersionStringsAreValidatedTests",
    "namespaces": []
@@ -3707,7 +3707,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 874,
+   "line": 870,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_VersionStringsComposeByteExactTests",
    "namespaces": []
@@ -7799,7 +7799,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "b9ab523191c3d707b47627cb34f0871b",
+   "body_sha": "dce62fd6bb802003717f727bc2475f73",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestHttpClientProfiles.h",
    "fixture": null,
@@ -13821,43 +13821,43 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1024,
+   "line": 1027,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_AlpnServerPreferenceIsSetOnceTests",
    "namespaces": []
   },
   {
-   "body_sha": "7045288e4da408f46ccb84291789d4c8",
+   "body_sha": "5868f8922df03be43682aa77fd0279a0",
    "doc_sha": "ff5e061ff254b4414eb7809fd04498bf",
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1261,
+   "line": 1264,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_CipherSuiteNamesMustResolveTests",
    "namespaces": []
   },
   {
-   "body_sha": "dda0cf88f7edeb1243a4ac7c83c1fca6",
+   "body_sha": "8a99b85da269210423725a3f3c3ef97d",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 926,
+   "line": 929,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_ClientProfilesRequireOpenSsl35Tests",
    "namespaces": []
   },
   {
-   "body_sha": "04680edf418a266ac9f198cf5cbe14a5",
+   "body_sha": "c2afdc99d72c4a6f63b2c30a739e078e",
    "doc_sha": "2216b7df600d24e421a2ca71166fcb23",
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1108,
+   "line": 1111,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_ExtensionSwitchesSetTheirOptionsTests",
    "namespaces": []
@@ -13869,31 +13869,31 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1426,
+   "line": 1429,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_GroupNamesMustResolveTests",
    "namespaces": []
   },
   {
-   "body_sha": "d93449a30dfdaeac76675fa555cd8560",
+   "body_sha": "1bd63401424fced928b87674ee4f193b",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 724,
+   "line": 727,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_NegotiatedParametersFloorTests",
    "namespaces": []
   },
   {
-   "body_sha": "046517d6846cd8fb2bae487d4e492eea",
+   "body_sha": "01b9d479ef08f0e070153379f0f5c9a1",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 492,
+   "line": 495,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_ProfileContextKeepsTheLibraryFloorTests",
    "namespaces": []
@@ -13905,139 +13905,139 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1539,
+   "line": 1542,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_SignatureAlgorithmNamesMustResolveTests",
    "namespaces": []
   },
   {
-   "body_sha": "79a2f3e13b98e81202a08b6f03d89a38",
+   "body_sha": "875ddb6d814ddf88112d3758fe3259f2",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 634,
+   "line": 637,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_UnsafeCipherSuiteNamesAreRefusedTests",
    "namespaces": []
   },
   {
-   "body_sha": "b9a7eae45b2b0887c32ce254006a33b3",
+   "body_sha": "4a0cfb2ee390e0a0cb6bceee5ce4cccb",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 608,
+   "line": 611,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_CapturedFromRealHandshakeTests",
    "namespaces": []
   },
   {
-   "body_sha": "5a269bc94ba1d21ed8fe2d42d5ec12a7",
+   "body_sha": "b0784d6d5c81b62a936d091edf09a5c0",
    "doc_sha": "acb420657c6eb89e24a240fb1c93fbcc",
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1185,
+   "line": 1188,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_EmptyProfileListsKeepTheDefaultsTests",
    "namespaces": []
   },
   {
-   "body_sha": "874b0ffdc066481edc2e8d31171061b7",
+   "body_sha": "1044dcf0600c1e50043ca6295a6d9864",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 481,
+   "line": 484,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_GreaseAndAbsentExtensionsAreHandledTests",
    "namespaces": []
   },
   {
-   "body_sha": "556849a06e87d421d2bae1833deaedc1",
+   "body_sha": "2c0d0b3d7e6fc8ffbc8825cb5a0108d0",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 358,
+   "line": 361,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_Ja3AndJa4MatchHandWorkedValuesTests",
    "namespaces": []
   },
   {
-   "body_sha": "af086b1a16f0ce88a7d6148f2033fb73",
+   "body_sha": "3b68fb5007d68044c1db4890d9c02c24",
    "doc_sha": "243a9e2a53fc305e923e1fd5a71535b8",
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 781,
+   "line": 784,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_KeySharesAreParsedTests",
    "namespaces": []
   },
   {
-   "body_sha": "05d7c11c1388a4debe30013f87eb37a3",
+   "body_sha": "93ed3d22548abf3f39fad22ea5ac8ec8",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 709,
+   "line": 712,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_MalformedMessagesAreRefusedTests",
    "namespaces": []
   },
   {
-   "body_sha": "39c008f9b552f9fa77cbc79b94108915",
+   "body_sha": "88652881cb3db37c096be199d7e2d906",
    "doc_sha": "036e34f03e5a77c9e347270c6045b458",
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1062,
+   "line": 1065,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_ProfileExtensionSwitchesAreSentTests",
    "namespaces": []
   },
   {
-   "body_sha": "84b53ba1b3133c9b8a2e6086a87f6524",
+   "body_sha": "3b6f091260c593986681ae2668567b6a",
    "doc_sha": "93faa64ba969da416675f7a3e63208cf",
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 918,
+   "line": 921,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_ProfileGroupsAndKeySharesAreSentTests",
    "namespaces": []
   },
   {
-   "body_sha": "8de5ca61b13d336ba96dfcbdf1b06581",
+   "body_sha": "ba127d8717764984a7c7966972e241f8",
    "doc_sha": "2fdc2d5dd20047ab591608064103ea73",
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1022,
+   "line": 1025,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_ProfileSignatureAlgorithmsAreSentTests",
    "namespaces": []
   },
   {
-   "body_sha": "f48a3e9e48abeffcc4f7c634f6dc4b66",
+   "body_sha": "12fefd1e6725023bd8b78c378a7b872a",
    "doc_sha": "c7132f02a7400232c8513beecbd9ca99",
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 853,
+   "line": 856,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientHello_ProfileSuiteOrderIsSentTests",
    "namespaces": []
@@ -14199,37 +14199,37 @@
    "namespaces": []
   },
   {
-   "body_sha": "47556213121cf42c017f373d1758fd61",
+   "body_sha": "f84a9783fd04517605bd6a84ead0847a",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 559,
+   "line": 555,
    "module": "utf_baselib_h2profiles",
    "name": "TlsNameRules_AgreesWithTheLinkedOpenSslTests",
    "namespaces": []
   },
   {
-   "body_sha": "5b18679376ecd280810ac55b5c5a6a04",
+   "body_sha": "b005bc57956e9fb6ea1e80fbf5db9b48",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 467,
+   "line": 463,
    "module": "utf_baselib_h2profiles",
    "name": "TlsNameRules_AnonymousAndNullSuitesAreRefusedTests",
    "namespaces": []
   },
   {
-   "body_sha": "69287b6866ff85ab9f37393a9abfb652",
+   "body_sha": "82eef33924efc5fac2d17eac60b441ce",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 401,
+   "line": 402,
    "module": "utf_baselib_h2profiles",
    "name": "TlsNameRules_PlainNameRuleIsTheBuildersRuleTests",
    "namespaces": []
@@ -14456,6 +14456,76 @@
    "line": 640,
    "module": "utf_baselib_http2",
    "name": "TlsProtocolPolicy_TrustAnchorsAreTheRegisteredRoots",
+   "namespaces": []
+  },
+  {
+   "body_sha": "48a6a63242e6bcc719bdd2c184d40746",
+   "doc_sha": "8ed1e958b7fa00b5a5c620980082a16c",
+   "file": "utf_baselib_http2/TestTlsShapedClientContext.h",
+   "fixture": null,
+   "guards": [
+    "if OPENSSL_VERSION_NUMBER >= 0x10101000L"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 274,
+   "module": "utf_baselib_http2",
+   "name": "TlsShapedClientContext_MovableOptionBitsAreAcceptedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "eefdb94f45825cf56ce61c35a1ebb90f",
+   "doc_sha": "53046092873b084a3a35829847757b2d",
+   "file": "utf_baselib_http2/TestTlsShapedClientContext.h",
+   "fixture": null,
+   "guards": [
+    "if OPENSSL_VERSION_NUMBER >= 0x10101000L"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 151,
+   "module": "utf_baselib_http2",
+   "name": "TlsShapedClientContext_ShaperIsHandedTheLibraryPolicyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "623041f4acfeb1d5fd30a40b794155b7",
+   "doc_sha": "1564607190b4d7c1f12d970917243e89",
+   "file": "utf_baselib_http2/TestTlsShapedClientContext.h",
+   "fixture": null,
+   "guards": [
+    "if OPENSSL_VERSION_NUMBER >= 0x10101000L"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 316,
+   "module": "utf_baselib_http2",
+   "name": "TlsShapedClientContext_ShaperThatLeavesNoTls12SuiteIsRefusedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "be895c4ad2fe139f80becd7ca0539835",
+   "doc_sha": "0b5710a8c27e176d54fd0e29c1dc78d9",
+   "file": "utf_baselib_http2/TestTlsShapedClientContext.h",
+   "fixture": null,
+   "guards": [
+    "if OPENSSL_VERSION_NUMBER >= 0x10101000L"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 199,
+   "module": "utf_baselib_http2",
+   "name": "TlsShapedClientContext_ShaperThatMovesTheFloorIsRefusedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "0f608a3c694a62be39eb78b89e7f3b6f",
+   "doc_sha": "bdeaed9cfb986367fd8cf39247555047",
+   "file": "utf_baselib_http2/TestTlsShapedClientContext.h",
+   "fixture": null,
+   "guards": [
+    "if OPENSSL_VERSION_NUMBER >= 0x10101000L"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 111,
+   "module": "utf_baselib_http2",
+   "name": "TlsShapedClientContext_UnshapedContextKeepsTheLibraryPolicyTests",
    "namespaces": []
   },
   {
@@ -19666,7 +19736,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "namespace browserprofiles",
-   "line": 58,
+   "line": 59,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "c6ee58b31632a6b68a725b26a995baa3"
@@ -19676,7 +19746,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "/**",
-   "line": 236,
+   "line": 237,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "679238f0b43d1777ff2496363088828d"
@@ -19686,7 +19756,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline std::string replaced(",
-   "line": 241,
+   "line": 242,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "78778769d9b61b9e9e22d6fc814eb388"
@@ -19696,7 +19766,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "/**",
-   "line": 259,
+   "line": 260,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "277db8a9ed653c8cd9e90630e7e25b01"
@@ -19706,7 +19776,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "template",
-   "line": 263,
+   "line": 264,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "380e3bab8fc48396ae9b421181d71deb"
@@ -19716,7 +19786,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline std::string quoted( SAA_in const std::string& text )",
-   "line": 285,
+   "line": 286,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "4e12979e84ef18866391b0afe654eb69"
@@ -19726,7 +19796,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline std::string numbered( SAA_in const std::string& prefi",
-   "line": 290,
+   "line": 291,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "2daf5adbb9788b30166cf38c23aba849"
@@ -19736,7 +19806,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "/**",
-   "line": 295,
+   "line": 296,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "aa023fd6e88efc5946012ea461ad42c3"
@@ -19746,7 +19816,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline std::string stringArray( SAA_in const std::string& pr",
-   "line": 299,
+   "line": 300,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "60a7667c6a5e2be95ab6b096b14624d1"
@@ -19755,18 +19825,18 @@
    "conditional_only": false,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
-   "label": "inline bl::httpclient::BrowserProfile requireLoads( SAA_in c",
-   "line": 310,
+   "label": "inline bl::httpclient::impersonation::BrowserProfile require",
+   "line": 311,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "7847270df8ddb9f973d0ec163fca7f8b"
+   "sha": "39c9209c01dfba27addcbcef49ddff6e"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "/**",
-   "line": 315,
+   "line": 316,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "fa91c2564d254d4ecf9e05c90ec40e1b"
@@ -19776,17 +19846,17 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline void requireRefused(",
-   "line": 319,
+   "line": 320,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "de91a815fe5333e3ff641f4401779917"
+   "sha": "4f29e6cf48155b679c8ddc56e81883c3"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline void requireRefused(",
-   "line": 331,
+   "line": 332,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "e662bfd05bdfd007ec7fa2415c8eab42"
@@ -19796,7 +19866,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "/**",
-   "line": 339,
+   "line": 340,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "d243b0815404b2a19ec7eb4ae410a9d3"
@@ -19806,27 +19876,27 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline void requireShapeRefused(",
-   "line": 350,
+   "line": 351,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "6d521f919bfa822ca9954c2890e4d118"
+   "sha": "0b4b4541223dc9386eb42dcaea08ffb9"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline const bl::httpclient::HeaderProfileForKind& kindOf(",
-   "line": 372,
+   "line": 373,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "5b2c8301af90fc3192c4b89d11dcbdea"
+   "sha": "202c70e1e3733c3eac890ae895daff0a"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "inline std::string headerNames( SAA_in const bl::httpclient:",
-   "line": 384,
+   "line": 385,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "e104d3096f93698c77331cf592ef75a5"
@@ -19836,7 +19906,7 @@
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "guards": [],
    "label": "} // browserprofiles",
-   "line": 397,
+   "line": 398,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
    "sha": "2623855a7574c15ea3674ee670b61e8f"
@@ -19886,20 +19956,20 @@
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "guards": [],
    "label": "namespace tlsclientctx",
-   "line": 47,
+   "line": 50,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "7279c3e291d8d0c5849633e2d948cc83"
+   "sha": "13d4f1f7d71c4ae55db978dae592806c"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
    "guards": [],
    "label": "namespace tlsclienthello",
-   "line": 58,
+   "line": 61,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "5b1387d83d73c40d96c2391391c99506"
+   "sha": "42bfaff1cfc0df2e1713631e2a085b8c"
   },
   {
    "conditional_only": false,
@@ -20162,6 +20232,18 @@
    "module": "utf_baselib_http2",
    "ns": "utest",
    "sha": "ca1d6019280da9850e87effa9d46254e"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_http2/TestTlsShapedClientContext.h",
+   "guards": [
+    "if OPENSSL_VERSION_NUMBER >= 0x10101000L"
+   ],
+   "label": "namespace tlsshapedctx",
+   "line": 37,
+   "module": "utf_baselib_http2",
+   "ns": "utest",
+   "sha": "32d2b13bced75fe204338794c1ad1a37"
   },
   {
    "conditional_only": false,
@@ -25152,8 +25234,8 @@
    "files": [
     {
      "includes": [
-      "<baselib/httpclient/BrowserProfiles.h>",
-      "<baselib/crypto/TlsNameRules.h>",
+      "<baselib/httpclient/impersonation/BrowserProfiles.h>",
+      "<baselib/httpclient/impersonation/TlsNameRules.h>",
       "<baselib/crypto/CryptoBase.h>",
       "<baselib/core/BaseIncludes.h>",
       "<utests/baselib/Utf.h>",
@@ -25169,7 +25251,7 @@
     },
     {
      "includes": [
-      "<baselib/crypto/TlsClientProfile.h>",
+      "<baselib/httpclient/impersonation/TlsClientProfile.h>",
       "<baselib/http2/Http2Profile.h>",
       "<baselib/httpclient/HeaderProfile.h>",
       "<baselib/data/models/HttpClientProfiles.h>",
@@ -25181,8 +25263,10 @@
     },
     {
      "includes": [
+      "<baselib/httpclient/impersonation/TlsProfileContext.h>",
+      "<baselib/httpclient/impersonation/TlsNameRules.h>",
+      "<baselib/httpclient/impersonation/TlsClientProfile.h>",
       "<baselib/crypto/CryptoBase.h>",
-      "<baselib/crypto/TlsClientProfile.h>",
       "<baselib/crypto/OpenSSLTypes.h>",
       "<baselib/crypto/ErrorHandling.h>",
       "<baselib/core/BaseIncludes.h>",
@@ -25194,7 +25278,9 @@
     },
     {
      "includes": [
-      "<baselib/crypto/TlsClientHello.h>",
+      "<baselib/httpclient/impersonation/TlsClientHello.h>",
+      "<baselib/httpclient/impersonation/TlsProfileContext.h>",
+      "<baselib/httpclient/impersonation/TlsClientProfile.h>",
       "<baselib/crypto/CryptoBase.h>",
       "<baselib/tasks/AsioSslStreamWrapper.h>",
       "<baselib/core/BaseIncludes.h>",
@@ -25432,8 +25518,18 @@
     },
     {
      "includes": [
+      "<baselib/crypto/CryptoBase.h>",
+      "<baselib/crypto/ErrorHandling.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_http2/TestTlsShapedClientContext.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "\"TestTlsProtocolPolicy.h\"",
+      "\"TestTlsShapedClientContext.h\"",
       "\"TestTlsPeerVerification.h\"",
       "\"TestAsioSslStreamWrapper.h\"",
       "\"TestTcpPreHandshakeStageTls.h\"",
@@ -25476,7 +25572,12 @@
     "TlsProtocolPolicy_HardeningOptionsArePinned",
     "TlsProtocolPolicy_ServerContextRejectsBadKeyMaterial",
     "TlsProtocolPolicy_Tls10IsRefusedUnderTheDefaultPolicy",
-    "TlsProtocolPolicy_Tls11IsRefusedUnderTheDefaultPolicy"
+    "TlsProtocolPolicy_Tls11IsRefusedUnderTheDefaultPolicy",
+    "TlsShapedClientContext_MovableOptionBitsAreAcceptedTests",
+    "TlsShapedClientContext_ShaperIsHandedTheLibraryPolicyTests",
+    "TlsShapedClientContext_ShaperThatLeavesNoTls12SuiteIsRefusedTests",
+    "TlsShapedClientContext_ShaperThatMovesTheFloorIsRefusedTests",
+    "TlsShapedClientContext_UnshapedContextKeepsTheLibraryPolicyTests"
    ],
    "notes_index": false
   },
@@ -28896,10 +28997,10 @@
   },
   {
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
-   "line": 56,
+   "line": 57,
    "module": "utf_baselib_h2profiles",
    "name": "utest",
-   "sha": "c247e5519d0a8d060fd85e7874a2e482"
+   "sha": "1330389815232df0dad70fb4f3a4aa1c"
   },
   {
    "file": "utf_baselib_h2profiles/TestHttpClientProfiles.h",
@@ -28910,17 +29011,17 @@
   },
   {
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
-   "line": 45,
+   "line": 48,
    "module": "utf_baselib_h2profiles",
    "name": "utest",
-   "sha": "ef601d77b6877d88033a4edcc3a21726"
+   "sha": "3e37753133333129c1e0b95ac0a6dd9c"
   },
   {
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",
-   "line": 56,
+   "line": 59,
    "module": "utf_baselib_h2profiles",
    "name": "utest",
-   "sha": "d3ed684630375dfcf30d7691ac07eb15"
+   "sha": "985d5f112caefd85659f3aa9c469d1ea"
   },
   {
    "file": "utf_baselib_http/TestClientHttpTasks.h",
@@ -28991,6 +29092,13 @@
    "module": "utf_baselib_http2",
    "name": "utest",
    "sha": "7f001ad4f3c6a836912b11f87a97d7f8"
+  },
+  {
+   "file": "utf_baselib_http2/TestTlsShapedClientContext.h",
+   "line": 35,
+   "module": "utf_baselib_http2",
+   "name": "utest",
+   "sha": "077c4b9b8272bc4f76f9805dafae8868"
   },
   {
    "file": "utf_baselib_http3/TestHttpServerLostCancel.h",

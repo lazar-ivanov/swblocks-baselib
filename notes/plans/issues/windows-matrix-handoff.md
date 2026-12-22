@@ -623,7 +623,8 @@ the result. L7-C's merge is `05b6ab6`, and its tier-1 refresh is `79d3d3d`.
 
 Only `utf_baselib_h2profiles` includes them, and it gained 16 cases. No existing header includes them
 yet. L7-B's part 2 will make `crypto/CryptoBase.h` include the first. *(2026-12-21: it did; see "L7-B
-part 2" below.)*
+part 2" below.)* *(2026-12-22: the TLS isolation moved all three to `httpclient/impersonation/`, and
+`CryptoBase.h` includes none of them; see "The TLS isolation" below.)*
 
 **What Linux established:**
 - The gate is green: `utf_baselib_h2profiles` at clang release and gcc debug.
@@ -786,8 +787,10 @@ tip in the result.
   `str::ascii`. *Kept whole by the maintainer on 2026-12-21, although later units define "affected"
   by behaviour.*
 - **A2. `utf_baselib_io` on `win-x86-ccl16-debug`.** `crypto/TlsNameRules.h` records that this
-  module sits within a megabyte of its 75 MB ceiling there. The four functions are `inline` at
-  namespace scope, like the rest of `StringUtils.h`'s, and every translation unit now sees them.
+  module sits within a megabyte of its 75 MB ceiling there *(2026-12-22: that comment went with the TLS
+  isolation, which moved the header out of core; the fact is W16's, in the sizes record)*. The four
+  functions are `inline` at namespace scope, like the rest of `StringUtils.h`'s, and every translation
+  unit now sees them.
   Record the module's object size, and say if it crossed the ceiling. It is expected not to move:
   the module includes `core/StringUtils.h` but none of the eleven headers that call `str::ascii`, so
   it never uses the four. A growth is a finding.
@@ -803,7 +806,8 @@ the result.
   does not resolve on the linked OpenSSL to exactly one item. Every new function is a static member of
   `CryptoInitT` in a class-scope `#if OPENSSL_VERSION_NUMBER >= 0x30500000L` block.
 - `crypto/CryptoBase.h` now includes `crypto/TlsNameRules.h`, so every module that compiles OpenSSL code
-  compiles it. Four guards move from 1.1.0 to 1.1.1, with no change to what compiles on 3.5.4.
+  compiles it. Four guards move from 1.1.0 to 1.1.1, with no change to what compiles on 3.5.4. *(2026-12-22:
+  the include and the builder left core with the TLS isolation; see the next section.)*
 - `crypto/TlsClientProfile.h` and the data model gain `encryptThenMac`; `crypto/TlsClientHello.h` parses
   the key shares. `utf_baselib_h2profiles` gains ten cases and edits two.
 
@@ -830,3 +834,45 @@ the result.
   fact about that OpenSSL, not a defect. Record the module's x86 debug object size too. It is 27.4 MB at
   a64 clang debug, and 64.0 MB at a64 gcc release, short of the 65 MB the maintainer set on 2026-12-21 as
   the point at which part 2's cases would have gone to a sibling.
+
+## The TLS isolation, 2026-12-22 — what moving browser impersonation out of core crypto owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains the unit's two commits, its moves and the unit
+itself, and record the tip in the result.
+
+**What the unit changed** (`tls-impersonation-isolation-design.md`):
+- `crypto/CryptoBase.h` gains `createShapedAsioSslClientContext( shaper )`, a member template in the 1.1.1 region
+  beside the floor check, which builds a client context, calls the caller's shaper on it and re-checks the floor
+  after it. It loses the profile code and no longer includes any profile header.
+- `TlsClientProfile.h`, `TlsNameRules.h` and `TlsClientHello.h` move from `crypto/`, and `BrowserProfile.h` and
+  `BrowserProfiles.h` from `httpclient/`, to `httpclient/impersonation/`, with a new `TlsProfileContext.h`, whose
+  `create( profile )` is the old builder on top of the hook. The code moves verbatim but for its namespace and
+  qualifiers.
+- `utf_baselib_http2` gains five cases, in `TestTlsShapedClientContext.h`. `utf_baselib_h2profiles` follows the
+  names, and one of its cases asserts 32 fewer times, having lost its comparison with the removed
+  `isCipherSuiteNameSafe`.
+
+**What Linux established**, at a64 on the unit's tree before its commits:
+- Each of the hook's refusals is red against a hook without that check, and green with it, at clang debug.
+- `utf_baselib_http2` and `utf_baselib_h2profiles` are green whole at gcc release and clang debug, with no warning.
+- `utf_baselib_h2profiles`' per-case assertion counts equal the parent's but for that one case, and the 21 hellos
+  of `l7-tls-spike-record.md` give the same `capture.py` summaries.
+- The whole-suite gate, gcc debug and clang release against the parent: nothing moved but the five new cases and that
+  one case's count, beside a randomised case's count and a case the gate's launch could not see (the note's "As
+  built" says which, and why).
+- `utf_baselib_io`: code, read-only data and data the same size at gcc debug and clang release, and its debug
+  sections smaller by 36,118 and 3,539 bytes.
+- `ClientConnectionTaskBase.h`'s floor-check guard reads 1.1.1 now, as `CryptoBase.h` has since L7-B part 2; at
+  3.5.4 a translation unit including it preprocesses to the same bytes.
+
+**What Linux cannot settle:**
+- **I1. Build the whole suite on every flavor.** `CryptoBase.h` reaches every module, and L7-B part 2's B2 still
+  stands. A compile error anywhere is this unit's or that one's.
+- **I2. `utf_baselib_io` on `win-x86-ccl16-debug`** (G8). It no longer compiles any profile code or header, so it
+  is expected to shrink. Record its object size, and say if it moved the other way.
+- **I3. `utf_baselib_http2`'s x86 debug object size.** At a64 it is 39.11 MB at gcc debug, from 38.85 MB before the
+  five cases, and 60.46 MB at gcc release. If it is near the 40 MB target on `win-x86-*-debug`, where that target is
+  calibrated, say so: the note's §10 then moves the five cases to `utf_baselib_security`.
+- **I4. Run `utf_baselib_http2` and `utf_baselib_h2profiles` whole on every flavor.** The five new cases read a
+  context's security level, minimum version, options, suites, trust store and session cache mode back from
+  OpenSSL. A failure there is about the linked OpenSSL's defaults, so record the build's configuration with it.

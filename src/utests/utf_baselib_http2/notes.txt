@@ -5,6 +5,12 @@
 --log_level=message --run_test=TlsProtocolPolicy_HardeningOptionsArePinned
 --log_level=message --run_test=TlsProtocolPolicy_CipherSuitesAreAeadOnly
 
+--log_level=message --run_test=TlsShapedClientContext_UnshapedContextKeepsTheLibraryPolicyTests
+--log_level=message --run_test=TlsShapedClientContext_ShaperIsHandedTheLibraryPolicyTests
+--log_level=message --run_test=TlsShapedClientContext_ShaperThatMovesTheFloorIsRefusedTests
+--log_level=message --run_test=TlsShapedClientContext_MovableOptionBitsAreAcceptedTests
+--log_level=message --run_test=TlsShapedClientContext_ShaperThatLeavesNoTls12SuiteIsRefusedTests
+
 --log_level=message --run_test=TlsPeerVerification_IpAddressLiteralsAreMatched
 --log_level=message --run_test=TlsPeerVerification_UnlistedIpAddressIsRefused
 --log_level=message --run_test=TlsPeerVerification_AddressLiteralIsNotMatchedAgainstDnsNames
@@ -32,9 +38,6 @@
 
 --log_level=message --run_test=TlsHandshakeRetryClassifier_RetryableErrorSetTests
 --log_level=message --run_test=TlsHandshakeRetryClassifier_TruncationAgreementTests
-
---log_level=message --run_test=PeerCloseErrorCodes_PeerShutsDownWithUnreadDataTests
---log_level=message --run_test=PeerCloseErrorCodes_ReaderSendsAfterPeerShutdownTests
 
 --log_level=message --run_test=PeerCloseErrorCodes_PeerShutsDownWithUnreadDataTests
 --log_level=message --run_test=PeerCloseErrorCodes_ReaderSendsAfterPeerShutdownTests

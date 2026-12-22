@@ -257,7 +257,7 @@ class TestHpackAppendixC:
         assert decoder.entries == []
 
 
-# ========== The ClientHello, JA3 and JA4 against crypto/TlsClientHello.h's vectors ==========
+# ========== The ClientHello, JA3 and JA4 against httpclient/impersonation/TlsClientHello.h's vectors ==========
 
 def u16(value):
     return value.to_bytes(2, "big")
@@ -324,7 +324,7 @@ BASELIB_VECTORS = {
 
 
 class TestClientHelloAgainstBaselib:
-    """The tool's parser and fingerprints give crypto/TlsClientHello.h's answers on its own vectors."""
+    """The tool's parser and fingerprints give httpclient/impersonation/TlsClientHello.h's answers on its own vectors."""
 
     @pytest.mark.parametrize("label", sorted(BASELIB_VECTORS))
     def test_ja3_and_ja4_equal_baselibs(self, label):

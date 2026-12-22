@@ -182,17 +182,21 @@ pushes the rest outward, and the author accepted the result:
 | `tasks/TcpStrandedStreams.h` | `bl::tasks` | stranded plain stream policy (3.1) |
 | `tasks/TcpSslStrandedStreams.h` | `bl::tasks` | stranded TLS stream policy (3.1) - needs OpenSSL |
 | `tasks/TcpTunnelStage.h` | `bl::tasks` | `CONNECT` and SOCKS5 tunnel stage (3.6) |
-| `crypto/TlsClientProfile.h` | `bl::crypto` | TLS client shaping, per-profile contexts, floor check (3.3) |
-| `crypto/TlsClientHello.h` | `bl::crypto` | ClientHello capture; JA3 and JA4 (3.3) |
+| `crypto/CryptoBase.h` | `bl::crypto` | shaped client contexts, floor check (3.3) *(since the TLS isolation, 2026-12-22)* |
+| `httpclient/impersonation/*.h` | `bl::httpclient::impersonation` | TLS client profiles, their name rules and contexts; ClientHello parsing, JA3 and JA4; browser profiles and their loader (3.3, 6.2) *(moved from `crypto/` and `httpclient/` by the TLS isolation, 2026-12-22, `issues/tls-impersonation-isolation-design.md`)* |
 | `http/HeaderList.h` | `bl::http` | ordered multi-value header list (3.5) |
 | `http2/*.h` | `bl::http2` | frames, HPACK, flow control, stream states, `Session`, fingerprint |
 | `http2/Http2ConnectionTask.h` | `bl::tasks` | the HTTP/2 I/O shell |
-| `httpclient/*.h` | `bl::httpclient` | session, pool, HTTP/1.1 codec, cookies, redirects, decoder seam, profiles |
+| `httpclient/*.h` | `bl::httpclient` | session, pool, HTTP/1.1 codec, cookies, redirects, decoder seam, header profiles |
 | `httpclient/Http1ConnectionTask.h`, `HttpClientRequestTask.h` | `bl::tasks` | tasks, following where `SimpleHttpTask` lives |
 | `data/models/HttpClientProfiles.h` | `bl::dm::httpclient` | JSON data models for profiles, following `data/models/Http.h` |
 
 Dependency direction is one way: `httpclient/` depends on `http2/`; `http2/` depends on
 `http/HeaderList.h`, `core/` and, for its task only, `tasks/`. Nothing generic depends on either.
+*Since the TLS isolation (2026-12-22):* `httpclient/impersonation/` depends on `core/`, `crypto/`, `data/`,
+`http/HeaderList.h`, `http2/` and `httpclient/HeaderProfile.h`, and nothing in `crypto/`, `tasks/`, `http2/` or the
+rest of `httpclient/` depends on it. The session will (5.8), from above, and no header under `impersonation/`
+includes one that includes it back (`issues/tls-impersonation-isolation-design.md` §5.1).
 
 **`http2/Http2ConnectionTask.h` is the one exception, and it was always going to be** (recorded in
 S4.2, when it landed). It is the HTTP/2 driver, so it has to derive from the establishment base and
@@ -301,7 +305,8 @@ Any future full-duplex task in the library needs the same thing, which is why it
 
 ### 3.3 TLS client profiles, contexts and the floor (D3, D4)
 
-**`crypto/TlsClientProfile.h`.** A TLS profile is data: ordered TLS 1.2 suite names, ordered TLS 1.3
+**`httpclient/impersonation/TlsClientProfile.h`** *(`crypto/` until the TLS isolation of 2026-12-22, below)*.
+A TLS profile is data: ordered TLS 1.2 suite names, ordered TLS 1.3
 suites, groups with key-share marks, signature algorithms, ALPN list, and switches for the session
 ticket extension, OCSP status request, SCT request and padding. It is not HTTP-specific.
 
@@ -320,15 +325,21 @@ untouched (`issues/l7-b-tls-spike-design.md` §3.8).*
 *Decided 2026-12-21 by the maintainer: what knows about browser profiles leaves core crypto. Core keeps a generic
 client-context entry point that takes a caller-supplied shaper and re-checks the floor after it; the profile data,
 the name rules, the profile builder and the ClientHello parser move to a new `httpclient/impersonation/`. The unit
-after L7-B part 2 moves them (`http2-l7-execution-plan.md` §3, "browser impersonation leaves core crypto"). This
-section describes them where they are until then.*
+after L7-B part 2 moves them (`http2-l7-execution-plan.md` §3, "browser impersonation leaves core crypto").*
+*Done 2026-12-22 by the TLS isolation (`issues/tls-impersonation-isolation-design.md`):* core's entry point is
+`crypto::CryptoBase::createShapedAsioSslClientContext( shaper )`, and the profile builder,
+`httpclient::impersonation::TlsProfileContext::create( profile )`, is a shaper of it. This section names them where
+they are now.
 
 The split itself is a pure refactor of security-critical code and lands in the gated change-set
-(3.8, commit 4). What is built on it, `createAsioSslClientContext( profile )`, is additive and lands
-with its first consumer, in P6.
+(3.8, commit 4). What is built on it, the profile context builder (`createAsioSslClientContext( profile )`, and
+`TlsProfileContext::create( profile )` since the TLS isolation), is additive and lands with its first consumer, in
+P6.
 
-A profile context is step 1, then the profile's step 2, then trust. `SSL_OP_NO_TICKET` is cleared only
-if the profile advertises tickets. The session cache stays off. Contexts are cached per profile id.
+A profile context is step 1 and step 2's default, then the profile - whose TLS 1.2 list, when it names one,
+replaces the default - then core's re-check of the floor, then trust (the TLS isolation's note, §4).
+`SSL_OP_NO_TICKET` is cleared only if the profile advertises tickets. The session cache stays off. Contexts are
+cached per profile id.
 
 Trust is **shared, not copied**: `SSL_CTX_set1_cert_store( profileCtx, SSL_CTX_get_cert_store(
 globalCtx ) )`. One store, so no divergence between the default path and profiles. The verify callback
@@ -338,7 +349,8 @@ is unchanged - it is set per stream by `AsioSslStreamWrapper`.
 can carry `@SECLEVEL=0`, which overrides `SSL_CTX_set_security_level`
 (`tls-legacy-protocol-opt-in-removal-decision.md`, "Cipher lists"). The loader therefore accepts only
 explicit suite names matched against an allowlist of characters, no aliases - and the context builder
-asserts the level is still 2 after applying the list.
+asserts the level is still 2 after applying the list *(since the TLS isolation, core's re-check asserts it after any
+shaper)*.
 *Corrected 2026-09-30, by the maintainer's decision on L7's Q2 (`http2-l7-execution-plan.md` §3).*
 - The character rule stops the list operators and nothing more. An alias such as `ALL` passes it.
 - **"No aliases" is enforced by the context builder.** It applies each cipher, group and
@@ -382,7 +394,8 @@ authentication method fails closed. The PSK and SRP families need no axis of the
 exchanges are `NID_kx_psk`, `NID_kx_dhe_psk`, `NID_kx_ecdhe_psk`, `NID_kx_rsa_psk` and `NID_kx_srp`,
 none of which the first axis accepts.
 
-A second, independent layer sits in front of it: `createAsioSslClientContext` appends `!aNULL:!eNULL`
+A second, independent layer sits in front of it: the profile context builder (`TlsProfileContext` since the TLS
+isolation) appends `!aNULL:!eNULL`
 after the profile's names in the TLS 1.2 cipher list, so the suites are not offered in the first place.
 The tokens are the builder's own text, not a profile's, so the name allowlist above is untouched; they
 go on the TLS 1.2 list only, because `SSL_CTX_set_ciphersuites` reads its argument as suite names and
@@ -404,8 +417,9 @@ must not go through `BL_CHK_CRYPTO_API_NM`. No selection by the server means HTT
 server flag (today a non-null pointer *means* server); ALPN offer and result; negotiated version and
 suite; a ClientHello capture hook.
 
-**`crypto/TlsClientHello.h`.** `SSL_set_msg_callback` captures the exact ClientHello bytes we send. A
-parser turns them into JA3 and JA4 strings. This is what makes the fidelity report (6.6) honest: it
+**`httpclient/impersonation/TlsClientHello.h`** *(`crypto/` until the TLS isolation)*. `SSL_set_msg_callback`
+captures the exact ClientHello bytes we send - the capture hook stays in `tasks/AsioSslStreamWrapper.h`. A parser
+turns them into JA3 and JA4 strings. This is what makes the fidelity report (6.6) honest: it
 states what was *sent*, not what was *requested*.
 
 ### 3.4 URI (D7, D16, D24)
@@ -511,7 +525,8 @@ what the gate is.
 The mix-in is in commit 1 rather than in a feature phase because it is the only consumer of the new
 macro, and so it is what makes the macro testable. Commit 4 stops at the split: the new
 `createAsioSslClientContext( profile )` factory is additive, has no consumer until P6, and lands
-there.
+there. *(Since the TLS isolation, 2026-12-22, that factory is `httpclient/impersonation/TlsProfileContext.h`'s
+`create( profile )`, built on core's `createShapedAsioSslClientContext( shaper )`.)*
 
 No stranded policy, no HTTP/2 code, and no additive row of section 10 rides with it.
 
@@ -1431,7 +1446,7 @@ typedef httpclient::ClientSessionImplT< tasks::TcpSslSocketAsyncStrandedBase >  
 
 const auto session = SessionImpl::createInstance< httpclient::ClientSession >();
 
-session -> profile( httpclient::BrowserProfiles::get( "chrome" ) );        /* optional */
+session -> profile( httpclient::impersonation::BrowserProfiles::get( "chrome" ) );     /* optional */
 
 httpclient::ClientRequest request;
 request.url( net::Uri::parse( "https://example.com/api/items" ) );
@@ -1498,8 +1513,9 @@ that cross-checks TLS with the claimed browser, it is not.
 
 ### 6.2 Profile data
 
-`data/models/HttpClientProfiles.h`, with the `BL_DM_*` macros as in `data/models/Http.h`. A
-`BrowserProfile` is:
+`data/models/HttpClientProfiles.h`, with the `BL_DM_*` macros as in `data/models/Http.h`. *The typed
+`BrowserProfile` and its loader, L7-C's, are in `httpclient/impersonation/` since the TLS isolation (2026-12-22).*
+A `BrowserProfile` is:
 
 - identity: id, family, grade, the list of known deviations;
 - **shape** - changes a few times a year: a `TlsClientProfile`, an `Http2Profile`, a `HeaderProfile`;
@@ -1695,7 +1711,10 @@ asserts exactly that on that flavor.
 - **The TLS floor is not weakened.** Level 2, the TLS 1.2 minimum, chain verification, peer-name
   verification and the shared trust store apply to every profile context. Step 1 of 3.3 is never
   parameterized *(2026-12-21: bar the ticket and padding bits, which harden nothing; see 3.3)*. The
-  default path does not change at all.
+  default path does not change at all. *Since the TLS isolation (2026-12-22), core re-checks the floor after any
+  shaper - the level, the TLS 1.2 minimum, every option bit but the three which harden nothing, a TLS 1.2 suite,
+  and an empty error queue - so a profile context keeps it by construction
+  (`issues/tls-impersonation-isolation-design.md` §4).*
 - **Nothing below the floor carries data** (D4). The check precedes the first HTTP byte.
 - **Profiles are untrusted input** (6.2), and a cipher string is a policy-injection vector (3.3).
 - **All peer-controlled sizes are bounded** (4.6): header lists, header blocks, `CONTINUATION` runs,
@@ -1845,7 +1864,7 @@ first uses it, validated by the focused modules:
 | `core/ErrorHandling.h` | new `errinfo_*` typedefs, two exception declarations | P0 |
 | `tasks/AsioSslStreamWrapper.h` | strand constructor; ALPN offer and result; negotiated version and suite | P0 |
 | `tasks/AsioSslStreamWrapper.h` | client-context constructor; ClientHello capture hook | P6 |
-| `crypto/CryptoBase.h` | `createAsioSslClientContext( profile )` | P6 |
+| `crypto/CryptoBase.h` | `createAsioSslClientContext( profile )` *(since the TLS isolation, 2026-12-22: `createShapedAsioSslClientContext( shaper )`, the profile factory having moved to `httpclient/impersonation/TlsProfileContext.h`; a change to existing core code, so gated on the whole suite)* | P6 |
 | `projects/make/common.mk` | the `devenv7_only` marker filter | P1, with the first new module |
 
 Additive means what it says. The wrapper's new constructors are **overloads**; the existing
@@ -1855,7 +1874,8 @@ change to existing code after all, it stops being additive and becomes a new gat
 
 The P6 acceptance tests for `createAsioSslClientContext` are that a profile context reports level 2
 and a TLS 1.2 minimum, that it shares the global trust store, and that a cipher string carrying
-`@SECLEVEL` is refused.
+`@SECLEVEL` is refused. *(Since the TLS isolation they test `TlsProfileContext::create`, in
+`utf_baselib_h2profiles`; core's hook has its own, `utf_baselib_http2`'s `TestTlsShapedClientContext.h`.)*
 
 ---
 

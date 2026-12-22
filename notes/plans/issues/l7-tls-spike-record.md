@@ -6,7 +6,10 @@
   OCSP and without any certificate compressor. Every hello but the global client context's is the part 2
   builder's (`CryptoBase::createAsioSslClientContext( )`), on part 2's tree over `c8c9238`, captured with no peer through
   `AsioSslStreamWrapper::enableClientHelloCapture( )`, with the server name `example.com` and the ALPN offer
-  `h2`, `http/1.1`.
+  `h2`, `http/1.1`. *Re-measured 2026-12-22 after the TLS isolation moved the builder to
+  `httpclient/impersonation/TlsProfileContext.h`'s `create( )`: the same diagnostic, adapted only to the new names,
+  gave 21 hellos whose `capture.py hello` summaries equal these field by field
+  (`tls-impersonation-isolation-design.md` §6.3; `logs/l7/iso/step2/spike/`).*
 - **Design:** `notes/plans/issues/l7-b-tls-spike-design.md` (agreed 2026-12-21), whose §7 gives this record's
   shape. "The note" below is that design; "§n" without a name is this record.
 - **Evidence**, under `http2-l0-state/logs/l7/`:

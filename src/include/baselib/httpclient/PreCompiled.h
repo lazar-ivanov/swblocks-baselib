@@ -46,8 +46,8 @@
  * which does not pool connections should not pay for the machinery that does, so the pool is
  * included by the modules which use it
  *
- * So this umbrella is not a complete index of httpclient/, and there are now three headers it does
- * not list rather than one
+ * So this umbrella is not a complete index of httpclient/, and there are now six headers it does
+ * not list rather than one; httpclient/impersonation/ has no umbrella at all
  */
 
 /*

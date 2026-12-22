@@ -1,6 +1,6 @@
 # HTTP/2 Client Library: Implementation Plan
 
-**Status, 2026-12-21: layers L0 to L6 are executed and remediated; L7 is under way; L8 is not started.**
+**Status, 2026-12-22: layers L0 to L6 are executed and remediated; L7 is under way; L8 is not started.**
 - **L0 to L6:** executed 2026-09-17 to 2026-09-20. The L6R remediation of astra's first review
   (§8a) landed after them. The change-sets of astra's second review (CS-1 to CS-6), third review
   (CS-7, CS-8), fourth review (CS-9) and fifth review (CS-10) landed on 2026-09-27 to 29 (§8, and
@@ -10,8 +10,11 @@
   maintainer took, each recorded (`issues/astra-remediation-owed-work.md`).
 - **L7 (impersonation, §9):** under way, by its own plan, `http2-l7-execution-plan.md`. L7-A, L7-C
   and L7-D landed on 2026-09-30. CS-11, that plan's Decision 4, landed on 2026-12-21, and the shared
-  error raiser, the ASCII fold and L7-B's part 2 after it the same day. The rest runs as sequential
-  units, in the order that plan's §3 gives ("Taken on 2026-12-20").
+  error raiser, the ASCII fold and L7-B's part 2 after it the same day; the TLS isolation, which moved
+  browser impersonation out of core crypto, on 2026-12-22. The rest runs as sequential units, in the order
+  that plan's §3 gives ("Taken on 2026-12-20"). Still owed for what has landed: the runs on other hosts, as
+  for L0 to L6, and on the OpenSSL 1.1.1 flavors - devenv4 to devenv6, and devenv7's 1.1.1w
+  (`issues/openssl-1x-flavor-deferral.md`).
 - **L8 (facade, tooling, verification, §10):** not started.
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
@@ -521,7 +524,8 @@ permanently red teaches people to ignore red, which costs more than the placehol
   consumers; a smoke test in `h2core`.
 
 ### S1.4 — Profile shape types (§6.2)
-- Deliver: the pure-data config types - `crypto/TlsClientProfile.h` (`TlsClientProfile`), the
+- Deliver: the pure-data config types - `crypto/TlsClientProfile.h` (`TlsClientProfile`; in
+  `httpclient/impersonation/` since the TLS isolation, 2026-12-22), the
   `Http2Profile` struct in `http2/`, the `HeaderProfile` struct + request-kind enum in `httpclient/`,
   and `data/models/HttpClientProfiles.h` (`bl::dm::httpclient`, the `BL_DM_*` models incl.
   `BrowserProfile`). **Types and models only; no content, no loader** (those are S7.2).
@@ -785,7 +789,9 @@ debug. Four things from that round are carried here rather than left in the lane
   check" in `TlsClientProfile.h`. They conflict, and §10 wins because that second header's own
   comment makes *carrying no OpenSSL header* a property of the file, while the floor check takes an
   `SSL*`. All 407 lines are additive and nothing existing was touched, which is what D26 requires of
-  a post-G1 slice.
+  a post-G1 slice. *Moot since the TLS isolation (2026-12-22): the profile context is
+  `httpclient/impersonation/TlsProfileContext.h`, built on core's `createShapedAsioSslClientContext`, and the
+  floor check stays in `CryptoBase.h` (`issues/tls-impersonation-isolation-design.md`).*
 - **The cipher allowlist had to depart from §3.3's literal wording, and the design is amended.** The
   original said "no `@`, `!`, `+`, `-`, `:` inside a name", which rejects every TLS 1.2 suite name
   OpenSSL knows and would leave every profile's TLS 1.2 list empty. The rule is now positive:
@@ -1012,6 +1018,10 @@ of the empty string.
 - Accept: a profile context reports level 2 and TLS 1.2 min and shares the global trust store; a
   `@SECLEVEL`-bearing cipher string is refused; the floor check rejects a below-floor negotiated suite;
   on 1.1.1w the impersonation entry point throws `NotSupportedException`. Tests → `h2profiles`.
+- *Since the TLS isolation (2026-12-22), the builder is `httpclient/impersonation/TlsProfileContext.h`'s
+  `create( profile )`, a shaper of core's `crypto::CryptoBase::createShapedAsioSslClientContext`, which re-checks
+  the floor after it; the name validator is `TlsNameRules::isNameSafe`, and the floor check stays in core
+  (`issues/tls-impersonation-isolation-design.md`).*
 - **The floor is three axes, not two, since the L3 review round.** `SSL_CIPHER_get_auth_nid` was added
   beside the key exchange and the AEAD check, accepting `{ NID_auth_rsa, NID_auth_ecdsa, NID_auth_dss,
   NID_auth_any }`, and `createAsioSslClientContext` appends `!aNULL:!eNULL` after the profile's names in
@@ -1022,7 +1032,8 @@ of the empty string.
 - **Nit carried from the review:** `CryptoBase.h:22` includes `crypto/TlsClientProfile.h`, so every
   OpenSSL user in the library now compiles it. That header is `BaseIncludes.h` plus `<string>` and
   `<vector>`, so the compile cost is nil - but it is an **include edge added to core**, not merely a new
-  name, and S7.3 should not widen it further without saying so.
+  name, and S7.3 should not widen it further without saying so. *Resolved by the TLS isolation (2026-12-22):
+  core includes neither profile header any more.*
 
 ### S3.5 — Tunnel stage: CONNECT + SOCKS5 (§3.6, D5)
 - Deliver: `tasks/TcpTunnelStage.h` - HTTP `CONNECT` (optional Basic auth, bounded status/header read) and
@@ -1059,7 +1070,8 @@ of the empty string.
 
 ### S3.6 — ClientHello capture + JA3/JA4 (§3.3, §6.3)
 - Deliver: `crypto/TlsClientHello.h` - consume the S1.6 capture hook; parse the ClientHello bytes;
-  compute JA3 and JA4 strings.
+  compute JA3 and JA4 strings. *(In `httpclient/impersonation/` since the TLS isolation, 2026-12-22; the capture
+  hook stays in `tasks/AsioSslStreamWrapper.h`.)*
 - Dep: S1.6. Accept: JA3/JA4 computed from a captured ClientHello match hand-worked values for a known
   input. Tests → `h2profiles`.
 
@@ -2143,7 +2155,8 @@ capture them (S7.5).
   are rejected. Tests → `h2profiles`.
 
 ### S7.3 — Apply profile across layers (§6.3-6.5)
-- Deliver: the wiring - TLS profile → `createAsioSslClientContext` (S3.4); HTTP/2 profile → Session
+- Deliver: the wiring - TLS profile → `createAsioSslClientContext` (S3.4; `TlsProfileContext::create` since the
+  TLS isolation, 2026-12-22); HTTP/2 profile → Session
   settings order / connection WINDOW_UPDATE / PRIORITY / pseudo-header order (S3.1); header profile →
   session header set by request kind (S6.1); `accept-encoding` intersection (S2.9/S6.1).
 - Dep: S3.4, S3.1, S6.1, S2.9, S7.2. Accept: a request under a profile emits the profile's settings,

@@ -58,7 +58,12 @@ until this is reopened:
     - The new names in `crypto/CryptoBase.h` are declared only from `OPENSSL_VERSION_NUMBER >=
       0x10100000L`, since `CryptoBase.h` is built on every devenv and the floor check's two cipher
       accessors do not exist on 1.0.x. *(2026-12-21: from `>= 0x10101000L` since L7-B part 2, the 1.1.1
-      the region already needed; `l7-b-tls-spike-design.md` §3.5.)*
+      the region already needed; `l7-b-tls-spike-design.md` §3.5.)* *(2026-12-22: since the TLS
+      isolation the profile names are `httpclient/impersonation/TlsProfileContext.h`'s -
+      `createAsioSslClientContext` is `create( )` there, and
+      `isTlsClientProfileSupportedOnOpenSslVersion` is `isSupportedOnOpenSslVersion` - and that header
+      refuses to compile below 1.1.1 with an `#error`; what stays in `CryptoBase.h`'s 1.1.1 region is
+      the floor check and the shaped-context hook, below.)*
       Inside that, the body of `createAsioSslClientContext` is
       behind `>= 0x30500000L`, so on the 1.1.1w flavor that function is the
       `NotSupportedException` throw and nothing else. That is a property of this source which can
@@ -93,7 +98,8 @@ until this is reopened:
       declared inside that same block. The `!aNULL:!eNULL` the builder now appends to the TLS 1.2
       list adds no API at all - it is cipher-list text, and the hardened default list has carried
       both tokens on every flavor since `ae6f305` in 2018.
-  - **S3.6 has landed** - `crypto/TlsClientHello.h`, the ClientHello parser and the JA3 and JA4
+  - **S3.6 has landed** - `crypto/TlsClientHello.h` (`httpclient/impersonation/TlsClientHello.h`
+    since the TLS isolation, 2026-12-22), the ClientHello parser and the JA3 and JA4
     fingerprints. It is the least version-sensitive thing in this list and it still owes the same
     run:
     - The parser is arithmetic over bytes with no OpenSSL call in it at all, and the two hand-built
@@ -144,7 +150,9 @@ until this is reopened:
       context passes on both OpenSSL flavors", and only the 3.5.4 half has been produced.
   - **L7-B part 2 has landed (2026-12-21).** It adds no OpenSSL call outside its 3.5 block. What it adds
     to this run:
-    - `CryptoBase.h` now includes the OpenSSL-free `TlsNameRules.h`, so every module compiles it;
+    - `CryptoBase.h` now includes the OpenSSL-free `TlsNameRules.h`, so every module compiles it *(no
+      longer since the TLS isolation, 2026-12-22: the rule is `httpclient/impersonation/`'s, and only
+      its includers compile it)*;
     - the 1.1.1 region's forwarder and refusals call only that header;
     - nine of its ten new `utf_baselib_h2profiles` cases build a profile context, as four earlier cases
       already do.
@@ -152,7 +160,25 @@ until this is reopened:
     On 1.1.1w the entry point refuses every profile with `NotSupportedException` (D2), so those thirteen
     cases are expected to fail there, by design. Read them as D2's refusal, which
     `TlsClientContext_ClientProfilesRequireOpenSsl35Tests` asserts, and not as defects. Whether they
-    should skip below 3.5 instead is open in the TLS isolation's note (`http2-l7-execution-plan.md` §3).
+    should skip below 3.5 instead was put to the maintainer in the TLS isolation's note, and on
+    2026-12-21 they chose this record over a skip (`tls-impersonation-isolation-design.md` §9, Q2).
+  - **The TLS isolation has landed (2026-12-22).** It moves the profile code out of `CryptoBase.h`
+    without changing it (`tls-impersonation-isolation-design.md`), and adds one 1.1.1 path to this
+    run: core's `createShapedAsioSslClientContext( shaper )`, in the 1.1.1 region beside the floor
+    check, which needs two 1.1.1 calls beyond what the region already used:
+    `SSL_CTX_set1_cert_store`, which 1.1.1k's own `util/libssl.num` stamps `1_1_1`, and the getter
+    `SSL_CTX_get_min_proto_version`, whose man page says the getters were added in 1.1.1. Its five
+    cases are `utf_baselib_http2`'s `TestTlsShapedClientContext.h`, under the same `>= 0x10101000L`,
+    and none of them builds a profile context.
+    - **Compiled, not run, against a real 1.1.1.** devenv5's OpenSSL 1.1.1k is on the development
+      machine (`~/swblocks/old-envs/dist-devenv5-ub20-gcc1110-clang1201-arm/openssl/1.1.1k/`).
+      Against its headers, with the 1.x configuration's defines (no `OPENSSL_API_COMPAT`),
+      `CryptoBase.h`, `TlsProfileContext.h`, `TlsClientHello.h` and the five cases compile clean at
+      `-Werror` under clang 20, `-fsyntax-only` (`http2-l0-state/logs/l7/iso/review-r3/`,
+      `probe-111k-3.log` and `probe-111k-cases.log`, each with its command). Nothing was linked or
+      run there, and nothing was read for 1.1.1w, so that the five pass on a 1.1.1 is inferred.
+    - **Still owed:** those five cases run on the 1.1.1w flavor, and on devenv4 to devenv6's 1.1.1
+      flavors, which the implementation plan's status line keeps beside the other-host debt.
 
 ## Why deferring is reasonable, and where the risk actually sits
 
