@@ -19,8 +19,8 @@
 
 #include <baselib/crypto/OpenSSLTypes.h>
 #include <baselib/crypto/ErrorHandling.h>
-#include <baselib/crypto/TlsClientProfile.h>
-#include <baselib/crypto/TlsNameRules.h>
+#include <baselib/httpclient/impersonation/TlsClientProfile.h>
+#include <baselib/httpclient/impersonation/TlsNameRules.h>
 #include <baselib/crypto/TrustedRoots.h>
 
 #include <baselib/core/AsioSSL.h>

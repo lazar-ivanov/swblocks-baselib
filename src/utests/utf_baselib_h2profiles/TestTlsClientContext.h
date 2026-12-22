@@ -15,7 +15,7 @@
  */
 
 #include <baselib/crypto/CryptoBase.h>
-#include <baselib/crypto/TlsClientProfile.h>
+#include <baselib/httpclient/impersonation/TlsClientProfile.h>
 #include <baselib/crypto/OpenSSLTypes.h>
 #include <baselib/crypto/ErrorHandling.h>
 

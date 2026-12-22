@@ -17,14 +17,14 @@
 #ifndef __BL_HTTPCLIENT_BROWSERPROFILES_H_
 #define __BL_HTTPCLIENT_BROWSERPROFILES_H_
 
-#include <baselib/httpclient/BrowserProfile.h>
+#include <baselib/httpclient/impersonation/BrowserProfile.h>
 #include <baselib/httpclient/HeaderProfile.h>
 
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http/HeaderList.h>
 
-#include <baselib/crypto/TlsNameRules.h>
-#include <baselib/crypto/TlsClientProfile.h>
+#include <baselib/httpclient/impersonation/TlsNameRules.h>
+#include <baselib/httpclient/impersonation/TlsClientProfile.h>
 
 /*
  * No core/Utils.h ahead of the data model any more. Until CS-11 the property

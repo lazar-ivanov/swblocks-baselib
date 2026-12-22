@@ -17,7 +17,7 @@
 #ifndef __UTEST_TESTHTTPCLIENTPROFILES_H_
 #define __UTEST_TESTHTTPCLIENTPROFILES_H_
 
-#include <baselib/crypto/TlsClientProfile.h>
+#include <baselib/httpclient/impersonation/TlsClientProfile.h>
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/httpclient/HeaderProfile.h>
 

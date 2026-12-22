@@ -17,9 +17,9 @@
 #ifndef __UTEST_TESTBROWSERPROFILES_H_
 #define __UTEST_TESTBROWSERPROFILES_H_
 
-#include <baselib/httpclient/BrowserProfiles.h>
+#include <baselib/httpclient/impersonation/BrowserProfiles.h>
 
-#include <baselib/crypto/TlsNameRules.h>
+#include <baselib/httpclient/impersonation/TlsNameRules.h>
 #include <baselib/crypto/CryptoBase.h>
 
 #include <baselib/core/BaseIncludes.h>
