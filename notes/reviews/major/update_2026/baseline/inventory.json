@@ -3563,13 +3563,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1865,
+   "line": 1872,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_HeaderNamesAndValuesAreValidatedTests",
    "namespaces": []
   },
   {
-   "body_sha": "6fd136c3b96d501e6e95241365cbc9e5",
+   "body_sha": "a8d00b4ca2eb93f5faa5eb3ef036d4d5",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
@@ -3599,7 +3599,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2017,
+   "line": 2024,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_HttpOneOnlyHeadersAreRepresentedTests",
    "namespaces": []
@@ -3635,7 +3635,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2193,
+   "line": 2200,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests",
    "namespaces": []
@@ -3647,7 +3647,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2388,
+   "line": 2395,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_StringsAreBoundedTests",
    "namespaces": []
@@ -3671,7 +3671,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2639,
+   "line": 2646,
    "module": "utf_baselib_h2profiles",
    "name": "BrowserProfiles_UnknownBuiltInIdIsNotFoundTests",
    "namespaces": []
@@ -5791,6 +5791,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "f3f8fcfd679514d09b05eb7d5f6dd4a3",
+   "doc_sha": "8fd69f6d068ba4fdbee9f168f26b25a1",
+   "file": "utf_baselib_h2client12/TestConnectionClientContext.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 227,
+   "module": "utf_baselib_h2client12",
+   "name": "H2Connect_HandshakeRunsOnTheConfiguredClientContextTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "d06651d180708ab3c29c8aebb683bbb5",
    "doc_sha": null,
    "file": "utf_baselib_h2client/TestClientConnectionTaskBase.h",
@@ -5815,6 +5827,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "36e30281c9b0a9ce5140534c2b8d88c7",
+   "doc_sha": "1adda2f9b7f7e05c74a24506a84959ce",
+   "file": "utf_baselib_h2client12/TestConnectionClientContext.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 187,
+   "module": "utf_baselib_h2client12",
+   "name": "H2Connect_StreamKeepsItsOwnClientContextTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "6d043884ce907e56b8039028b85814e1",
    "doc_sha": null,
    "file": "utf_baselib_h2client/TestClientConnectionTaskBase.h",
@@ -5836,6 +5860,30 @@
    "line": 964,
    "module": "utf_baselib_h2client",
    "name": "H2Connect_TlsForcedHttp11Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "e3475c268310c0b872b3e592e5294015",
+   "doc_sha": "5f41d5c7b47c3d07753227323f3718d6",
+   "file": "utf_baselib_h2client12/TestConnectionClientContext.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 338,
+   "module": "utf_baselib_h2client12",
+   "name": "H2Connect_TlsNoAlpnSelectionStillFallsBackTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "8eea702007d872ebeefa732ccdd3b926",
+   "doc_sha": "eb76666ea705de05f1f9989f05381f90",
+   "file": "utf_baselib_h2client12/TestConnectionClientContext.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 285,
+   "module": "utf_baselib_h2client12",
+   "name": "H2Connect_TlsNoAlpnSelectionWithoutHttp11FailsTests",
    "namespaces": []
   },
   {
@@ -7700,6 +7748,78 @@
    "line": 131,
    "module": "utf_baselib_h2core",
    "name": "Http2Globals_SettingsAndErrorCodesTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "e0735a93c91d4d55d241cab8cc5b7d58",
+   "doc_sha": "3c6c149cf29ba992ae15b14d253e23f0",
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 231,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ProfileStreamIds_EveryNamedIdentifierCountsTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "588abc7cade7d1775b950237182f876b",
+   "doc_sha": "8365b311738c3573f1cee395a3e9e9f1",
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 489,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ProfileStreamIds_FramesOnSkippedIdentifiersTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "9b20a1f001e94291b9313dded1876eb8",
+   "doc_sha": "5e8264fdbe7e5cbd9b9ef22c9310cf71",
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 312,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ProfileStreamIds_ProfilesWithoutIdleStreamsStartAtOneTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7b2bc918cdab7ca7e3e61424c6c0715e",
+   "doc_sha": "4b3f22d4832e749e7b9a1fd4c26f34e8",
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 396,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ProfileStreamIds_RegistryOpensAboveAnIdentifierTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "03cb971c25f7cda271b8cb5aefeb9fad",
+   "doc_sha": "81f47ffe0f02c90373a1433c1c2ea259",
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 188,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ProfileStreamIds_RequestsOpenAboveTheIdleStreamsTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "a57880913a484a5bf09299cd251a8295",
+   "doc_sha": "1793706b9d2a65671de12c986fc05652",
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 335,
+   "module": "utf_baselib_h2core2",
+   "name": "Http2ProfileStreamIds_TheBoundIsEnforcedTests",
    "namespaces": []
   },
   {
@@ -19471,6 +19591,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_h2client12/TestConnectionClientContext.h",
+   "guards": [],
+   "label": "namespace h2connectcontext",
+   "line": 61,
+   "module": "utf_baselib_h2client12",
+   "ns": "utest",
+   "sha": "9257b43b1c96a3857366c3beb74ee1ff"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",
    "guards": [],
    "label": "namespace h2driver",
@@ -19730,6 +19860,16 @@
    "module": "utf_baselib_h2core2",
    "ns": "utest",
    "sha": "e1155392f45b03e4ccf8102b2df70bb7"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "guards": [],
+   "label": "namespace h2profilestreams",
+   "line": 53,
+   "module": "utf_baselib_h2core2",
+   "ns": "utest",
+   "sha": "dd116485a10e9a2240f1584d2d854aa0"
   },
   {
    "conditional_only": false,
@@ -24477,6 +24617,46 @@
    ],
    "notes_index": true
   },
+  "utf_baselib_h2client12": {
+   "data_files": {},
+   "data_literals": [],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/httpclient/ClientConnectionTaskBase.h>",
+      "<baselib/tasks/AsioSslStreamWrapper.h>",
+      "<baselib/tasks/TcpSslStrandedStreams.h>",
+      "<baselib/crypto/CryptoBase.h>",
+      "<utests/baselib/Http2DriverTestUtils.h>",
+      "<utests/baselib/Http2TlsTestServer.h>",
+      "<utests/baselib/UtfCrypto.h>",
+      "<utests/baselib/Utf.h>",
+      "<atomic>",
+      "<memory>",
+      "<string>",
+      "<vector>"
+     ],
+     "path": "utf_baselib_h2client12/TestConnectionClientContext.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "<baselib/http2/PreCompiled.h>",
+      "<baselib/httpclient/PreCompiled.h>",
+      "\"TestConnectionClientContext.h\""
+     ],
+     "path": "utf_baselib_h2client12/UtfBaselibH2Client12Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "H2Connect_HandshakeRunsOnTheConfiguredClientContextTests",
+    "H2Connect_StreamKeepsItsOwnClientContextTests",
+    "H2Connect_TlsNoAlpnSelectionStillFallsBackTests",
+    "H2Connect_TlsNoAlpnSelectionWithoutHttp11FailsTests"
+   ],
+   "notes_index": true
+  },
   "utf_baselib_h2client2": {
    "data_files": {},
    "data_literals": [
@@ -25180,11 +25360,28 @@
     },
     {
      "includes": [
+      "<baselib/http2/Globals.h>",
+      "<baselib/http2/Http2Profile.h>",
+      "<baselib/http2/Session.h>",
+      "<baselib/http2/StreamStateMachine.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<cstddef>",
+      "<cstdint>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/http2/PreCompiled.h>",
       "\"TestHttp2Fingerprint.h\"",
       "\"TestHpackBlockBounds.h\"",
-      "\"TestHttp2ErrorRaisers.h\""
+      "\"TestHttp2ErrorRaisers.h\"",
+      "\"TestHttp2ProfileStreamIds.h\""
      ],
      "path": "utf_baselib_h2core2/UtfBaselibH2Core2Main.cpp"
     }
@@ -25210,7 +25407,13 @@
     "Http2Fingerprint_SessionOpeningEdgeShapesTests",
     "Http2Fingerprint_SessionOpeningsRenderAsTheirProfilesSayTests",
     "Http2Fingerprint_TruncatedOpeningsAreRefusedTests",
-    "Http2Fingerprint_WhichFramesAreReadTests"
+    "Http2Fingerprint_WhichFramesAreReadTests",
+    "Http2ProfileStreamIds_EveryNamedIdentifierCountsTests",
+    "Http2ProfileStreamIds_FramesOnSkippedIdentifiersTests",
+    "Http2ProfileStreamIds_ProfilesWithoutIdleStreamsStartAtOneTests",
+    "Http2ProfileStreamIds_RegistryOpensAboveAnIdentifierTests",
+    "Http2ProfileStreamIds_RequestsOpenAboveTheIdleStreamsTests",
+    "Http2ProfileStreamIds_TheBoundIsEnforcedTests"
    ],
    "notes_index": true
   },
@@ -28814,6 +29017,13 @@
    "sha": "37424ac3f286e0b51f31712a996701cc"
   },
   {
+   "file": "utf_baselib_h2client12/TestConnectionClientContext.h",
+   "line": 59,
+   "module": "utf_baselib_h2client12",
+   "name": "utest",
+   "sha": "3355005d2c3024ac5d1c8d3dc3b24488"
+  },
+  {
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",
    "line": 43,
    "module": "utf_baselib_h2client2",
@@ -28994,6 +29204,13 @@
    "module": "utf_baselib_h2core2",
    "name": "utest",
    "sha": "9c1ec340d2181a6f182fbeea1ed7b669"
+  },
+  {
+   "file": "utf_baselib_h2core2/TestHttp2ProfileStreamIds.h",
+   "line": 51,
+   "module": "utf_baselib_h2core2",
+   "name": "utest",
+   "sha": "11fc639ab205a01486fa2e8379a5ad89"
   },
   {
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",

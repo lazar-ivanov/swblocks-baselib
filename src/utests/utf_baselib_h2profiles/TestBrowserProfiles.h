@@ -1765,9 +1765,10 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests )
     }
 
     /*
-     * PRIORITY frames on idle streams: a 31-bit stream id which is not 0, a 31-bit dependency which
-     * is not the stream itself, an 8-bit weight - the octet on the wire, so the fingerprint's
-     * weight 256 is 255 here - and no stream twice
+     * PRIORITY frames on idle streams: a stream id from 1 to 255 and a dependency no higher, which
+     * is not the stream itself - 255 is http2::Globals::MAX_PROFILE_STREAM_ID, since a client opens
+     * its first request above every stream its profile names (CS-12) - an 8-bit weight - the octet
+     * on the wire, so the fingerprint's weight 256 is 255 here - and no stream twice
      */
 
     {
@@ -1776,13 +1777,19 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests )
         const std::string path = "http2.idleStreamPriorities[0]";
 
         frames.idleStreamPriorities = R"json([ { "streamId": 0 } ])json";
-        requireRefused( frames, path + ".streamId is outside 1 to 2147483647" );
+        requireRefused( frames, path + ".streamId is outside 1 to 255" );
+
+        frames.idleStreamPriorities = R"json([ { "streamId": 256 } ])json";
+        requireRefused( frames, path + ".streamId is outside 1 to 255" );
 
         frames.idleStreamPriorities = R"json([ { "streamId": 2147483648 } ])json";
-        requireRefused( frames, path + ".streamId is outside 1 to 2147483647" );
+        requireRefused( frames, path + ".streamId is outside 1 to 255" );
+
+        frames.idleStreamPriorities = R"json([ { "streamId": 3, "streamDependency": 256 } ])json";
+        requireRefused( frames, path + ".streamDependency is above 255" );
 
         frames.idleStreamPriorities = R"json([ { "streamId": 3, "streamDependency": 2147483648 } ])json";
-        requireRefused( frames, path + ".streamDependency is above 2147483647" );
+        requireRefused( frames, path + ".streamDependency is above 255" );
 
         frames.idleStreamPriorities = R"json([ { "streamId": 3, "streamDependency": 3 } ])json";
         requireRefused( frames, path + ".streamDependency is the stream itself" );
@@ -1798,13 +1805,13 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests )
         requireRefused( frames, "http2.idleStreamPriorities[2].streamId repeats an earlier stream" );
 
         frames.idleStreamPriorities =
-            R"json([ { "streamId": 3, "streamDependency": 2147483647, "weight": 0 },)json"
-            R"json( { "streamId": 2147483647, "streamDependency": 0, "weight": 255, "exclusive": true } ])json";
+            R"json([ { "streamId": 3, "streamDependency": 255, "weight": 0 },)json"
+            R"json( { "streamId": 255, "streamDependency": 0, "weight": 255, "exclusive": true } ])json";
 
         const auto loaded = requireLoads( frames );
 
-        UTF_REQUIRE_EQUAL( loaded.http2.idleStreamPriorities[ 0 ].streamDependency.value(), 2147483647U );
-        UTF_REQUIRE_EQUAL( loaded.http2.idleStreamPriorities[ 1 ].streamId.value(), 2147483647U );
+        UTF_REQUIRE_EQUAL( loaded.http2.idleStreamPriorities[ 0 ].streamDependency.value(), 255U );
+        UTF_REQUIRE_EQUAL( loaded.http2.idleStreamPriorities[ 1 ].streamId.value(), 255U );
         UTF_REQUIRE_EQUAL( loaded.http2.idleStreamPriorities[ 1 ].weight.value(), 255U );
 
         const auto frameList = []( SAA_in const std::size_t count ) -> std::string

@@ -37,6 +37,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 /*
@@ -107,6 +108,19 @@ namespace bl
              */
 
             std::vector< std::string >                                          alpnOffer;
+
+            /**
+             * @brief The TLS client context of the connection's streams, when it is not the
+             * process global one
+             *
+             * A browser profile's, built once per profile and shared by the connections made under
+             * it (notes/plans/issues/l7-f-wiring-design.md, 3.1). Empty - the default - is the global
+             * context, as for every connection before it. Like the ALPN offer it describes the
+             * handshake, so a cleartext connection does not consult it. Each stream takes its own
+             * share (AsioSslStreamWrapper.h), so the context lives as long as any stream built on it
+             */
+
+            std::shared_ptr< asio::ssl::context >                               clientContext;
 
             /**
              * @brief What a CLEARTEXT connection speaks, since nothing negotiates it
@@ -215,28 +229,66 @@ namespace bl
                  * distinguish. Only a NON-EMPTY SSL_get0_alpn_selected result goes through
                  * fromAlpn, which is also where an identifier this build does not speak is refused
                  *
-                 * cleartextProtocol is not consulted here: nothing about a TLS connection is
-                 * settled by prior knowledge
+                 * The configuration's cleartextProtocol is not consulted here: nothing about a TLS
+                 * connection is settled by prior knowledge. Its ALPN offer is, for the one fallback
+                 * which is refused - see chkMayFallBackToHttp11( )
                  */
 
                 static auto negotiatedProtocol(
                     SAA_inout       typename STREAM::stream_t&                  stream,
-                    SAA_in          const httpclient::HttpProtocol              cleartextProtocol
+                    SAA_in          const ClientConnectionConfig&               config
                     )
                     -> httpclient::NegotiatedProtocol
                 {
-                    BL_UNUSED( cleartextProtocol );
-
                     const auto selected = stream.getAlpnSelected();
 
                     if( selected.empty() )
                     {
+                        chkMayFallBackToHttp11( config.alpnOffer );
+
                         return httpclient::NegotiatedProtocol::withoutAlpn(
                             httpclient::HttpProtocol::Http11
                             );
                     }
 
                     return httpclient::NegotiatedProtocol::fromAlpn( selected );
+                }
+
+                /**
+                 * @brief Refuses to fall back to HTTP/1.1 on a connection which did not offer it
+                 *
+                 * A peer which selects nothing leaves the connection to HTTP/1.1 (design 5.5). For
+                 * an offer which named http/1.1 that is a protocol it asked for, and an EMPTY offer
+                 * sent no ALPN at all, so HTTP/1.1 is what it expects. An offer which named
+                 * protocols but not http/1.1 is different: it is the h2-only key's, or a session's
+                 * configured for h2 alone, and either way the session decided as though this
+                 * connection could never be HTTP/1.1. The request it was opened for may be one which
+                 * HTTP/1.1 cannot carry - a streaming upload, which the HTTP/1.1 driver refuses only
+                 * once an attempt is spent (ClientSession.h, the BodySource rule). So such a
+                 * connection fails here, saying why, rather than fall back
+                 * (notes/plans/issues/l7-f-wiring-design.md, 3.4)
+                 */
+
+                static void chkMayFallBackToHttp11( SAA_in const std::vector< std::string >& offer )
+                {
+                    bool offersHttp11 = false;
+
+                    for( const auto& identifier : offer )
+                    {
+                        if( "http/1.1" == identifier )
+                        {
+                            offersHttp11 = true;
+                        }
+                    }
+
+                    BL_CHK_T(
+                        false,
+                        offer.empty() || offersHttp11,
+                        NotSupportedException(),
+                        BL_MSG()
+                            << "The peer selected no ALPN protocol, and this connection did not "
+                            << "offer http/1.1, so it cannot fall back to HTTP/1.1"
+                        );
                 }
             };
 
@@ -273,13 +325,13 @@ namespace bl
 
                 static auto negotiatedProtocol(
                     SAA_inout       typename STREAM::stream_t&                  stream,
-                    SAA_in          const httpclient::HttpProtocol              cleartextProtocol
+                    SAA_in          const ClientConnectionConfig&               config
                     )
                     -> httpclient::NegotiatedProtocol
                 {
                     BL_UNUSED( stream );
 
-                    return httpclient::NegotiatedProtocol::withoutAlpn( cleartextProtocol );
+                    return httpclient::NegotiatedProtocol::withoutAlpn( config.cleartextProtocol.value() );
                 }
             };
 
@@ -430,6 +482,27 @@ namespace bl
                     );
 
                 base_type::m_maxRetryCount = m_config.maxHandshakeRetries;
+
+                applyClientContext( std::integral_constant< bool, STREAM::isProtocolHandshakeNeeded >() );
+            }
+
+            /**
+             * @brief Hands the configuration's client context to the stream policy, which builds
+             * every stream of this task on it, a retry's included
+             *
+             * Selected at compile time, as ClientTlsStreamOps is and for the same reason: only a
+             * TLS policy has a context to take. A cleartext connection does not consult it, as it
+             * does not consult the ALPN offer. Only the overload called is instantiated, so a
+             * cleartext policy never names the TLS policy's setter
+             */
+
+            void applyClientContext( SAA_in const std::true_type& /* isTls */ )
+            {
+                base_type::setClientContext( m_config.clientContext );
+            }
+
+            void applyClientContext( SAA_in const std::false_type& /* isTls */ ) NOEXCEPT
+            {
             }
 
             /**
@@ -704,7 +777,7 @@ namespace bl
                 publishNegotiated(
                     tls_ops_t::negotiatedProtocol(
                         base_type::getStream(),
-                        m_config.cleartextProtocol
+                        m_config
                         )
                     );
 

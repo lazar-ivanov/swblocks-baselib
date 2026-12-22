@@ -1742,9 +1742,10 @@ namespace bl
          *     request outright, in createRequestTask( ), before any attempt is spent;
          *   - a session whose transport negotiates ROUTES it to a key of its own, whose
          *     connections are built with an ALPN offer of "h2" alone. A peer may select only from
-         *     what it was offered ( RFC 7301 3.1 ), so such a connection cannot be HTTP/1.1, and a
-         *     key of its own is what keeps the ordinary requests to the same origin on the
-         *     ordinary connection
+         *     what it was offered ( RFC 7301 3.1 ), and against a peer which selects nothing such
+         *     a connection fails rather than fall back ( ClientConnectionTaskBase.h ), so it cannot
+         *     be HTTP/1.1. A key of its own is what keeps the ordinary requests to the same origin
+         *     on the ordinary connection
          *
          * ------------------------------------------------------------------------------------
          * THE CONNECTION FACTORY IS WHAT CARRIES THE POOL'S POLICY INTO A DRIVER

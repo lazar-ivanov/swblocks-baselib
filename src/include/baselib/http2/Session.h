@@ -604,6 +604,10 @@ namespace bl
                 {
                     m_prefaceRemaining = Globals::g_connectionPreface.size();
                 }
+                else
+                {
+                    m_registry.openLocalStreamsAbove( highestProfileStreamId( profile ) );
+                }
 
                 queueOpeningFrames();
             }
@@ -1281,6 +1285,54 @@ namespace bl
              * Construction helpers - static, because they run in the initializer list
              */
 
+            /**
+             * @brief The highest stream identifier a client profile names, refused above
+             * Globals::MAX_PROFILE_STREAM_ID
+             *
+             * Its idle-stream PRIORITY frames' streams and their dependencies, and its HEADERS
+             * dependency. Request streams are 1, 3, 5 and so on, so a request opened on one of
+             * those identifiers would depend on itself when the HEADERS dependency names it, and
+             * the constructor therefore opens the first request above them all, as a browser using
+             * idle priority groups does (notes/plans/issues/l7-f-wiring-design.md, 3.2). That
+             * relies on no rule of the loader, so a profile built in code is held to it as well,
+             * and the bound keeps a profile from spending the request identifier space. It runs in
+             * the constructor's body rather than its initializer list, but it is static for the same
+             * reason as its neighbours: it reads nothing but the profile
+             */
+
+            static std::uint32_t highestProfileStreamId( SAA_in const Http2Profile& profile )
+            {
+                std::uint32_t highest = 0U;
+
+                const auto note = [ & ]( SAA_in const std::uint32_t streamId ) -> void
+                {
+                    BL_CHK(
+                        false,
+                        streamId <= Globals::MAX_PROFILE_STREAM_ID,
+                        BL_MSG()
+                            << "An HTTP/2 client profile names stream "
+                            << streamId
+                            << ", above the highest a profile may name, "
+                            << static_cast< std::uint32_t >( Globals::MAX_PROFILE_STREAM_ID )
+                        );
+
+                    highest = std::max( highest, streamId );
+                };
+
+                for( const auto& frame : profile.idleStreamPriorities )
+                {
+                    note( frame.streamId.value() );
+                    note( frame.streamDependency.value() );
+                }
+
+                if( profile.headersPriority.isSet.value() )
+                {
+                    note( profile.headersPriority.streamDependency.value() );
+                }
+
+                return highest;
+            }
+
             static std::size_t advertisedHeaderTableSize( SAA_in const Http2Profile& profile )
             {
                 /*
@@ -1468,8 +1520,10 @@ namespace bl
                 /*
                  * The profile's idle-stream PRIORITY frames are fingerprint shaping and nothing
                  * else: this engine ignores the peer's priority signals entirely (design 4.7), and
-                 * PRIORITY on an idle stream does not open it (5.1), so the registry is not told
-                 * about them and no stream state exists for them
+                 * PRIORITY on an idle stream does not open it (5.1), so no stream state exists for
+                 * them. The registry is told only where its own streams start: the constructor has
+                 * opened this side's first request above every identifier they name
+                 * (highestProfileStreamId( ))
                  */
 
                 for( std::size_t i = 0U; i < m_profile.idleStreamPriorities.size(); ++i )

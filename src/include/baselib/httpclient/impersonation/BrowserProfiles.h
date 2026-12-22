@@ -20,6 +20,7 @@
 #include <baselib/httpclient/impersonation/BrowserProfile.h>
 #include <baselib/httpclient/HeaderProfile.h>
 
+#include <baselib/http2/Globals.h>
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http/HeaderList.h>
 
@@ -99,7 +100,9 @@ namespace bl
              *     values are design 6.4's, which the captures confirm or raise; until a capture raises
              *     one, a supplied profile which advertises more is refused
              *   - the flow-control numbers the session casts or adds to a window, in range
-             *   - priority fields in range: stream ids and dependencies of 31 bits, a weight of 8 -
+             *   - priority fields in range: stream ids from 1 to MAX_PROFILE_STREAM_ID, 255, and
+             *     dependencies from 0 to it - the engine's own bound, since a client opens its first
+             *     request above every stream its profile names (http2::Globals) - a weight of 8 bits,
              *     the octet on the wire, so the fingerprint's weight 256 is 255 here - no PRIORITY on
              *     stream 0 and no stream depending on itself
              *   - header names as lower-case tokens and values as field values, by http::HeaderList's
@@ -191,6 +194,15 @@ namespace bl
                     MAX_ALPN_PROTOCOL_SIZE                  = 255U,
                     MAX_SETTINGS                            = 32U,
                     MAX_IDLE_STREAM_PRIORITIES              = 16U,
+
+                    /*
+                     * Every stream a profile names - an idle PRIORITY frame's stream and its
+                     * dependency, and so the HEADERS dependency too - is held to the engine's own
+                     * bound: a client opens its first request above them all (http2::Globals)
+                     */
+
+                    MAX_PROFILE_STREAM_ID                   = http2::Globals::MAX_PROFILE_STREAM_ID,
+
                     MAX_DEFAULT_HEADERS                     = 64U,
                     MAX_CASE_MAP_ENTRIES                    = 64U,
                     MAX_ACCEPT_ENCODINGS                    = 16U,
@@ -230,14 +242,13 @@ namespace bl
             private:
 
                 /*
-                 * The protocol numbers the rules are stated in - RFC 9113 4.1, 6.5.2, 6.9 and 6.9.1
+                 * The protocol numbers the rules are stated in - RFC 9113 6.5.2, 6.9 and 6.9.1
                  */
 
                 enum : std::uint64_t
                 {
                     MAX_SETTING_ID                          = 0xFFFFU,
                     MAX_SETTING_VALUE                       = 0xFFFFFFFFU,
-                    MAX_STREAM_ID                           = 0x7FFFFFFFU,
                     MAX_WINDOW_SIZE                         = 0x7FFFFFFFU,
                     INITIAL_WINDOW_SIZE                     = 65535U,
                     MIN_MAX_FRAME_SIZE                      = 16384U,
@@ -1021,14 +1032,14 @@ namespace bl
                         const auto& frame = *frames[ i ];
                         const auto path = at( "http2.idleStreamPriorities", i );
 
-                        if( 0U == frame.streamId() || frame.streamId() > MAX_STREAM_ID )
+                        if( 0U == frame.streamId() || frame.streamId() > MAX_PROFILE_STREAM_ID )
                         {
-                            refuse( path + ".streamId", "is outside 1 to 2147483647" );
+                            refuse( path + ".streamId", "is outside 1 to 255" );
                         }
 
-                        if( frame.streamDependency() > MAX_STREAM_ID )
+                        if( frame.streamDependency() > MAX_PROFILE_STREAM_ID )
                         {
-                            refuse( path + ".streamDependency", "is above 2147483647" );
+                            refuse( path + ".streamDependency", "is above 255" );
                         }
 
                         if( frame.streamDependency() == frame.streamId() )

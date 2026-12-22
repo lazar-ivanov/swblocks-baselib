@@ -876,3 +876,52 @@ itself, and record the tip in the result.
 - **I4. Run `utf_baselib_http2` and `utf_baselib_h2profiles` whole on every flavor.** The five new cases read a
   context's security level, minimum version, options, suites, trust store and session cache mode back from
   OpenSSL. A failure there is about the linked OpenSSL's defaults, so record the build's configuration with it.
+
+## CS-12, 2026-12-22 — what L7-F's core change-set owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-12's commit, and record the tip in the result.
+
+**What the unit changed** (`l7-f-wiring-design.md` §3.1, §3.2, §3.4 and §7 step 1):
+- `tasks/AsioSslStreamWrapper.h` gains a strand constructor which takes a client context shared and keeps it, so
+  the context lives at least as long as the stream. `tasks/TcpSslStrandedStreams.h` builds each stream on the
+  context a connection carries, `ClientConnectionConfig::clientContext`, and on the process global one when it
+  carries none, as before.
+- `httpclient/ClientConnectionTaskBase.h`: a connection which offered protocols without `http/1.1` fails when its
+  peer selects nothing, where it used to fall back to HTTP/1.1. An empty offer, and one naming `http/1.1`, still
+  fall back.
+- `http2/Session.h` and `http2/StreamStateMachine.h`: a client opens its first request stream above every stream id
+  its profile names, and refuses a profile naming one above `http2::Globals::MAX_PROFILE_STREAM_ID`, 255. Until it
+  has opened a stream, a peer's frame on an identifier it skipped is refused as unopened. The loader holds a profile
+  to the same bound.
+- A new module, `utf_baselib_h2client12`, with four cases. `utf_baselib_h2core2` gains six, and
+  `utf_baselib_h2profiles`' bounds case moves to 255.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- Every fix case which compiles at the parent is red there and green with the unit. Each of three controls, the
+  unit with one mechanism taken out, reds only the case which reads that mechanism
+  (`http2-l0-state/logs/l7/cs12/reds/`).
+- `utf_baselib_h2client12`, `utf_baselib_h2core2` and `utf_baselib_h2profiles` are green whole at clang debug and
+  gcc release, with no warning.
+- The 40 modules whose code calls a changed function, read by symbol from the objects, are green at gcc release and
+  then clang debug: 494 of 494 cases, no warning.
+- The whole-suite gate, gcc debug and clang release against `b2ef83a`'s behaviour: nothing moved but the new cases,
+  the bounds case's two added assertions, and two things the unit does not cause - a randomised case's count, and
+  `BaseLib_OSProcessTerminationStatusTests`, which the baseline's launch had aborted (the note's §7 step 1, As
+  built).
+- `utf_baselib_io`: read-only data and data the same size at gcc debug and clang release; its code 180 and 156 bytes
+  larger, the wrapper's new member's destruction, and its debug sections 4,756 and 2,662 bytes larger.
+
+**What Linux cannot settle:**
+- **K1. `utf_baselib_h2client12`'s x86 debug object size.** It is 36.9 MB at a64 clang debug: about 42.5 to
+  46.1 MB on `win-x86-*-debug` by the measured ratio, inferred, so over the 40 MB target there, with the reason in
+  its main. Record the measured figure in that main, and `utf_baselib_h2core2`'s in its own: about 27.4 to
+  29.7 MB, inferred.
+- **K2. Run `utf_baselib_h2client12`, `utf_baselib_h2core2` and `utf_baselib_h2profiles` whole on every flavor.**
+  `utf_baselib_h2client12`'s refusal case needs a peer which selects no ALPN protocol: the library's own server
+  answers NOACK when nothing overlaps, as `H2Driver_TlsAlpnNoOverlapSelectsNothingTests` pins. Its handshake case
+  counts handshakes through a context's info callback.
+- **K3. The wrapper's new member reaches every TLS stream.** Build the whole suite on every flavor, and record
+  `utf_baselib_io`'s object size on `win-x86-ccl16-debug` (G8): the wrapper gains one `std::shared_ptr` member and a
+  constructor nothing in `io` calls. At a64 its object grew by 10,064 bytes at gcc debug, so it is expected to stay
+  under 75 MB there, from 74.34 when it was last measured, 2026-09-21; it has moved since by other units' changes,
+  so measure it, and say if it does not.

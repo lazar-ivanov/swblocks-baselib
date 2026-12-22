@@ -26,3 +26,11 @@
 # The shared HTTP/2 error raiser - every raiser's message pinned (its consolidation record)
 --log_level=message --run_test=Http2ErrorRaisers_ConnectionErrorsTests
 --log_level=message --run_test=Http2ErrorRaisers_StreamErrorsTests
+
+# CS-12 - where a client's request streams start when its profile names streams (O-2; the L7-F note, 3.2)
+--log_level=message --run_test=Http2ProfileStreamIds_RequestsOpenAboveTheIdleStreamsTests
+--log_level=message --run_test=Http2ProfileStreamIds_EveryNamedIdentifierCountsTests
+--log_level=message --run_test=Http2ProfileStreamIds_ProfilesWithoutIdleStreamsStartAtOneTests
+--log_level=message --run_test=Http2ProfileStreamIds_TheBoundIsEnforcedTests
+--log_level=message --run_test=Http2ProfileStreamIds_RegistryOpensAboveAnIdentifierTests
+--log_level=message --run_test=Http2ProfileStreamIds_FramesOnSkippedIdentifiersTests

@@ -103,6 +103,17 @@ namespace bl
 
             cpp::SafeUniquePtr< asio::strand_t >                                        m_strand;
 
+            /*
+             * The client context of the streams this policy builds, when it is not the process
+             * global one: a browser profile's, which the connection task sets before the connect
+             * (httpclient/ClientConnectionTaskBase.h). Every stream createSocket builds takes its
+             * own share of it (AsioSslStreamWrapper.h), so the context outlives each stream
+             * whatever becomes of this policy. Empty - the default - is the global context, as for
+             * every stream before
+             */
+
+            std::shared_ptr< asio::ssl::context >                                       m_clientContext;
+
             TcpSslSocketAsyncStrandedBaseT( SAA_in_opt std::string&& taskName = std::string() )
                 :
                 base_type( BL_PARAM_FWD( taskName ) )
@@ -134,10 +145,11 @@ namespace bl
             }
 
             /*
-             * The static interface of the base policy, with createSocket hidden and three
+             * The static interface of the base policy, with createSocket hidden and four
              * members added:
              *
              * createSocket( ... )          - the TLS stream is built on the strand
+             * setClientContext( context )  - the client context the streams are built on
              * getStrand() NOEXCEPT         - the strand the stream was built on
              * createTimer()                - a deadline timer on that same strand
              * postToStrand( handler )      - run a handler on that same strand
@@ -151,16 +163,47 @@ namespace bl
             {
                 m_strand.reset( new asio::strand_t( asio::make_strand( aioService ) ) );
 
-                base_type::m_sslStream.reset(
-                    new base_type::stream_t(
-                        *m_strand,
-                        hostName,
-                        serviceName,
-                        base_type::m_serverContext ? base_type::m_serverContext.get() : nullptr
-                        )
-                    );
+                if( m_clientContext )
+                {
+                    BL_CHK_T(
+                        false,
+                        ! base_type::m_serverContext,
+                        UnexpectedException(),
+                        BL_MSG()
+                            << "A TLS stream cannot be built on a server context and a client "
+                            << "context of its own at once"
+                        );
+
+                    base_type::m_sslStream.reset(
+                        new base_type::stream_t( *m_strand, hostName, serviceName, m_clientContext )
+                        );
+                }
+                else
+                {
+                    base_type::m_sslStream.reset(
+                        new base_type::stream_t(
+                            *m_strand,
+                            hostName,
+                            serviceName,
+                            base_type::m_serverContext ? base_type::m_serverContext.get() : nullptr
+                            )
+                        );
+                }
 
                 base_type::configureClientStream( hostName );
+            }
+
+            /**
+             * @brief The client context of every stream this policy builds from now on, empty for
+             * the process global one - see m_clientContext
+             *
+             * Set before the connect. A retry's new stream is built on it too, because
+             * createSocket( ) reads it each time
+             */
+
+            void setClientContext( SAA_in std::shared_ptr< asio::ssl::context > clientContext ) NOEXCEPT
+            {
+                m_clientContext = BL_PARAM_FWD( clientContext );
             }
 
             auto getStrand() NOEXCEPT -> asio::strand_t&

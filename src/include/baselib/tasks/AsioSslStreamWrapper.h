@@ -76,6 +76,17 @@ namespace bl
             const std::string                                                       m_hostName;
             const std::string                                                       m_serviceName;
             const cpp::ScalarTypeIniter< bool >                                     m_isServer;
+
+            /*
+             * The client context this stream was built on, when it is a context of the stream's
+             * own and not the process global one - see the strand constructor which takes it.
+             * Shared, so that it lives at least as long as the stream: a connected stream outlives
+             * the task which built it, which hands it on to a driver, so nothing else does. It is
+             * declared before m_sslStream and so destroyed after it. Empty for every other
+             * constructor
+             */
+
+            const std::shared_ptr< asio::ssl::context >                             m_clientContext;
             const cpp::SafeUniquePtr< sslstream_t >                                 m_sslStream;
 
             cpp::ScalarTypeIniter< bool >                                           m_hasHandshakeCompletedSuccessfully;
@@ -432,6 +443,20 @@ namespace bl
                 return nullptr != ::SSL_get_current_cipher( getStream().native_handle() );
             }
 
+            static auto chkClientContext( SAA_in const std::shared_ptr< asio::ssl::context >& sslClientContext )
+                -> asio::ssl::context&
+            {
+                BL_CHK_T(
+                    false,
+                    nullptr != sslClientContext.get(),
+                    ArgumentException(),
+                    BL_MSG()
+                        << "A stream built on a client context of its own requires that context"
+                    );
+
+                return *sslClientContext;
+            }
+
         public:
 
             AsioSslStreamWrapperT(
@@ -523,6 +548,48 @@ namespace bl
                     )
             {
             }
+
+            #if ( ( BOOST_VERSION / 100 ) >= 1072 )
+
+            /**
+             * @brief The client role with a context of its own, and the stream bound to a strand
+             *
+             * The strand constructor's binding with the constructor above's role: what the
+             * stranded TLS policy builds a connection's stream with when the connection carries a
+             * context of its own, a browser profile's (TcpSslStrandedStreams.h). The context is
+             * taken SHARED rather than by reference, and kept in m_clientContext for as long as the
+             * stream exists, because the stream outlives the task which built it - the connection
+             * task hands a connected stream on to a driver - so a reference would leave the stream
+             * on a context whose owner may already have let it go. It must not be null. A literal
+             * nullptr matches this constructor and the strand one above alike, so it does not
+             * compile; pass the server context's pointer, a typed null among them, to that one
+             *
+             * The guard is the strand constructor's, for the same reason
+             */
+
+            AsioSslStreamWrapperT(
+                SAA_in          const asio::strand_t&                               strand,
+                SAA_in          const std::string&                                  hostName,
+                SAA_in          const std::string&                                  serviceName,
+                SAA_in          std::shared_ptr< asio::ssl::context >               sslClientContext
+                )
+                :
+                m_hostName( hostName ),
+                m_serviceName( serviceName ),
+                m_isServer( false ),
+                m_clientContext( BL_PARAM_FWD( sslClientContext ) ),
+                m_sslStream(
+                    cpp::SafeUniquePtr< sslstream_t >::attach(
+                        new sslstream_t(
+                            strand,
+                            chkClientContext( m_clientContext )
+                            )
+                        )
+                    )
+            {
+            }
+
+            #endif /* ( ( BOOST_VERSION / 100 ) >= 1072 ) */
 
             ~AsioSslStreamWrapperT() NOEXCEPT
             {

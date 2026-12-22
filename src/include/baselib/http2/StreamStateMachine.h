@@ -872,6 +872,15 @@ namespace bl
             std::deque< std::uint32_t >                                         m_closedOrder;
 
             cpp::ScalarTypeIniter< std::uint32_t >                              m_nextLocalStreamId;
+
+            /*
+             * Whether this side has opened a stream yet. Until it has, every identifier of its own is
+             * idle, those which openLocalStreamsAbove( ) skipped over included, so a frame on any of
+             * them is refused as unopened (RFC 9113 5.1); once it has, the skipped ones are closed
+             * (5.1.1) - see onFrameForUnknownStream( )
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_hasOpenedLocalStream;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_highestPeerStreamId;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_maxRememberedClosedStreams;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_closedStreamTimeoutInSeconds;
@@ -937,7 +946,7 @@ namespace bl
 
                 if( StreamStateMachine::isLocallyInitiatedId( streamId, m_role.value() ) )
                 {
-                    if( streamId >= m_nextLocalStreamId )
+                    if( streamId >= m_nextLocalStreamId || ! m_hasOpenedLocalStream )
                     {
                         throwUnexpectedStreamId(
                             streamId,
@@ -946,10 +955,14 @@ namespace bl
                     }
 
                     /*
-                     * Ours, opened, closed and since forgotten. 5.1 lets an endpoint limit how
-                     * long it ignores frames on a closed stream and treat later ones as an error;
-                     * this client takes the tolerant half of that, because the alternative is
-                     * killing a connection over a frame which was in flight
+                     * Ours, and below the next identifier: opened, closed and since forgotten, or
+                     * skipped over by openLocalStreamsAbove( ). Until this side has opened a stream
+                     * of its own, every one of its identifiers is idle, so a frame on one is refused
+                     * as unopened above (RFC 9113 5.1); once it has, the skipped ones are closed
+                     * (5.1.1) like the opened ones. 5.1 lets an endpoint limit how long it ignores
+                     * frames on a closed stream and treat later ones as an error; this client takes
+                     * the tolerant half of that, because the alternative is killing a connection
+                     * over a frame which was in flight
                      */
 
                     return result;
@@ -1073,6 +1086,54 @@ namespace bl
             }
 
             /**
+             * @brief Opens this side's streams above an identifier which something else has named
+             *
+             * A client profile's idle-stream PRIORITY frames name streams this side would otherwise
+             * open as requests (3, 5, 7 and so on), so a request could depend on itself, which RFC
+             * 7540 section 5.3.1 makes a stream error. Skipping is allowed: the first use of an
+             * identifier implicitly closes every idle one below it (RFC 9113 5.1.1), which is what
+             * a browser using idle priority groups relies on. Once, and only before the first local
+             * stream is opened, so no identifier already in use is ever skipped over
+             */
+
+            void openLocalStreamsAbove( SAA_in const std::uint32_t streamId )
+            {
+                const std::uint32_t first = m_role == StreamRole::Client ? 1U : 2U;
+
+                BL_CHK(
+                    false,
+                    m_nextLocalStreamId == first,
+                    BL_MSG()
+                        << "Local stream identifiers can be moved only once, before the first "
+                        << "local stream is opened"
+                    );
+
+                if( streamId < first )
+                {
+                    return;
+                }
+
+                /*
+                 * The first identifier above streamId with this side's parity: odd for a client,
+                 * even for a server. Computed wide, so an identifier near the top cannot wrap
+                 */
+
+                const std::uint64_t above = static_cast< std::uint64_t >( streamId ) + 1U;
+                const std::uint64_t next = ( above % 2U ) == ( first % 2U ) ? above : above + 1U;
+
+                BL_CHK(
+                    false,
+                    next <= Globals::MAX_STREAM_ID,
+                    BL_MSG()
+                        << "Stream identifier "
+                        << streamId
+                        << " leaves no local stream identifier above it"
+                    );
+
+                m_nextLocalStreamId = static_cast< std::uint32_t >( next );
+            }
+
+            /**
              * @brief How many more streams this connection can ever open
              *
              * RFC 9113 5.1.1 - identifiers are never reused, so this only falls
@@ -1144,6 +1205,7 @@ namespace bl
                 const auto streamId = m_nextLocalStreamId.value();
 
                 m_nextLocalStreamId = streamId + 2U;
+                m_hasOpenedLocalStream = true;
 
                 const auto inserted = m_active.insert(
                     typename active_streams_t::value_type(

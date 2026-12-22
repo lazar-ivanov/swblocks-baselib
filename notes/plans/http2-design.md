@@ -1302,7 +1302,8 @@ carrying a `BodySource`, and the session is the only layer which knows both the 
 connection for a key will speak. A session whose transport can never produce HTTP/2 refuses such a
 request in `createRequestTask`, before an attempt is spent; a session whose transport negotiates
 routes it to a key of its own whose connections offer `h2` alone, since a peer may select only from
-what it was offered (RFC 7301 section 3.1).
+what it was offered (RFC 7301 section 3.1). *Since CS-12 (2026-12-22, the L7-F note's §9 Q6): and
+against a peer which selects nothing, such a connection fails rather than fall back to HTTP/1.1.*
 
 **A caller's `BodySink` and a followed redirect are mutually exclusive.** `BodySink` carries no
 status, so a hop's body cannot be told from the final one on the way through, and a streamed 302

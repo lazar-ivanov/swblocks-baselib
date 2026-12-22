@@ -31,13 +31,14 @@
  *
  * WHAT THIS MODULE PAYS FOR, beyond the harness every module compiles (UtfMain.h, which brings
  * OpenSSL and the TLS stream wrapper): the sans-I/O protocol core - the frame codec, HPACK, and
- * the Session engine which two of the cases drive - and the fingerprint over it. No socket, no
+ * the Session engine which several of the cases drive - and the fingerprint over it. No socket, no
  * driver and no OpenSSL code of its own
  *
- * SIZE, WITH THE REASON RECORDED, as src/utests/AGENTS.md asks: 23.5 MB clang debug (a64),
- * 24,649,768 bytes with its twenty-one cases, two of them the shared raiser's (nineteen were
- * 24,529,640 at 9af9dd4). Its x86 size is the Windows section's to measure: 27.0 to 29.4 MB by
- * the measured 1.15 to 1.25, inferred, not measured. Under the 40 MB target: room for more cases
+ * SIZE, WITH THE REASON RECORDED, as src/utests/AGENTS.md asks: 23.8 MB clang debug (a64),
+ * 24,950,680 bytes with its twenty-seven cases at CS-12, six of them CS-12's and two the shared
+ * raiser's (twenty-one were 24,649,768 with the raiser, and nineteen 24,529,640 at 9af9dd4). Its
+ * x86 size is the Windows section's to measure: 27.4 to 29.7 MB by the measured 1.15 to 1.25,
+ * inferred, not measured. Under the 40 MB target: room for more cases
  *
  * The module is devenv7+ only, as utf_baselib_h2core is: the devenv7_only marker next to this
  * file is what keeps it out of the build on devenv2-6 (projects/make/common.mk). Headers never
@@ -59,3 +60,4 @@
 #include "TestHttp2Fingerprint.h"
 #include "TestHpackBlockBounds.h"
 #include "TestHttp2ErrorRaisers.h"
+#include "TestHttp2ProfileStreamIds.h"

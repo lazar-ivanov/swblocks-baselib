@@ -192,6 +192,17 @@ namespace bl
                 MAX_STREAM_ID                       = 2147483647U,      /* 2^31 - 1 */
 
                 /*
+                 * The highest stream identifier a client profile may name: its idle-stream
+                 * PRIORITY frames' streams and their dependencies, and its HEADERS dependency. A
+                 * client opens its first request stream above all of them (SessionT), so without a
+                 * bound a profile could spend the request identifier space. 255 is a generous
+                 * multiple of the 13 that the one known browser tree names, Firefox's older one
+                 * (design 6.4); the loader holds a profile to it too (BrowserProfiles.h)
+                 */
+
+                MAX_PROFILE_STREAM_ID               = 255U,
+
+                /*
                  * SETTINGS_MAX_FRAME_SIZE may take any value from 2^14 to 2^24-1 inclusive (4.2),
                  * and 2^14 is also its initial value (6.5.2). Anything outside that range is a
                  * connection error of type PROTOCOL_ERROR
