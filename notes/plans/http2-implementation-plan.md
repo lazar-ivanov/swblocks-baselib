@@ -10,8 +10,8 @@
   maintainer took, each recorded (`issues/astra-remediation-owed-work.md`).
 - **L7 (impersonation, §9):** under way, by its own plan, `http2-l7-execution-plan.md`. L7-A, L7-C
   and L7-D landed on 2026-09-30. CS-11, that plan's Decision 4, landed on 2026-12-21, and the shared
-  error raiser and the ASCII fold after it the same day. The rest runs as sequential units, in the
-  order that plan's §3 gives ("Taken on 2026-12-20").
+  error raiser, the ASCII fold and L7-B's part 2 after it the same day. The rest runs as sequential
+  units, in the order that plan's §3 gives ("Taken on 2026-12-20").
 - **L8 (facade, tooling, verification, §10):** not started.
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
@@ -846,6 +846,11 @@ JA3      771,4865-4866-49195-49199-49200,65281-0-11-10-16-22-23-13-43-45-51,4588
 JA3 hash 7f6ef6ebeba3cb0b7fe0b727b1fa8bba
 JA4      t13d0511h2_1f640057409a_c3976d268853      (1503 bytes)
 ```
+
+*History since L7-B part 2 (2026-12-21): this was the builder's hello for the test profile, and no context
+sends it any more. A profile no longer sends `encrypt_then_mac` (22) unless it asks for it, so the same
+profile's hello is 1499 bytes, `t13d0510h2_1f640057409a_2799c81099c1`. The stock hellos now are
+`issues/l7-tls-spike-record.md` §2.*
 
 Five JA4 details that hand-working the vectors caught, and which a reimplementation will get wrong:
 `supported_versions` is length-prefixed with **one** byte where every other list uses two; the

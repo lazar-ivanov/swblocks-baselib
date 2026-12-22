@@ -802,6 +802,12 @@ DECIDED 2026-09-19, each as its own change-set, "scheduled after L4", which has 
 - **The ASCII fold landed 2026-12-21**, in its own unit's commit, on the whole suite at gcc debug against the
   parent and at clang debug, as its record's "Validation" says. Its record's "As built" says what landed.
 
+**Added 2026-12-21, by the ASCII fold's sweep: `SimpleHttpTask` parses response framing through the global
+locale** ([`simplehttptask-locale-dependent-framing-record.md`](simplehttptask-locale-dependent-framing-record.md)),
+OPEN since 2026-09-19 and on no owed list until now. It is pre-existing core code that nothing in the HTTP/2 client
+reaches. The maintainer decided on 2026-12-21 that it is fixed after L8, as its own change-set gated on the whole
+suite, using `str::ascii`. Owed, as core work the maintainer requires as its own change-set. Not done.
+
 ## Review of `tier1-filescope` (`9c029df`..`c1689ca`), 2026-09-24 — the third blind spot closed, and what closing it turned up
 
 This is finding 4 of the `tier1-modules` review above, implemented. Every number here was re-measured

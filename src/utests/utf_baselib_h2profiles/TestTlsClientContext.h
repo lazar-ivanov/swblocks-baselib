@@ -389,6 +389,102 @@ namespace utest
             return profile;
         }
 
+        /**
+         * @brief A group of a profile, by name, with or without a key share mark
+         */
+
+        inline auto createGroup(
+            SAA_in          const std::string&                  name,
+            SAA_in          const bool                          keyShare = false
+            )
+            -> bl::crypto::TlsGroup
+        {
+            bl::crypto::TlsGroup group;
+
+            group.name = name;
+            group.keyShare = keyShare;
+
+            return group;
+        }
+
+        /**
+         * @brief What the context builder did with a profile: the name its refusal names, or a
+         * description of what it did instead
+         *
+         * A refusal is a SecurityException carrying the refused name, and it leaves the OpenSSL
+         * error queue empty (notes/plans/issues/l7-b-tls-spike-design.md 3.4). Anything else comes
+         * back described, so that a failing comparison prints what the builder did; and the queue
+         * is cleared whatever happened, so that one check cannot spill into the next
+         */
+
+        inline auto getRefusedName( SAA_in const bl::crypto::TlsClientProfile& profile ) -> std::string
+        {
+            std::string result( "<built>" );
+
+            try
+            {
+                ( void ) bl::crypto::CryptoBase::createAsioSslClientContext( profile );
+            }
+            catch( bl::SecurityException& e )
+            {
+                const auto* const name = bl::eh::get_error_info< bl::eh::errinfo_string_value >( e );
+
+                result = name ? *name : std::string( "<a refusal which names nothing>" );
+            }
+            catch( std::exception& e )
+            {
+                result = std::string( "<another exception: " ) + e.what() + ">";
+            }
+
+            if( 0 != ::ERR_peek_error() )
+            {
+                result += " <and the error queue left dirty>";
+
+                ( void ) ::ERR_clear_error();
+            }
+
+            return result;
+        }
+
+        /**
+         * @brief The state the extension switches leave on a context, in words, so that a failing
+         * comparison prints all of it
+         *
+         * Each switch is named by what it does to the ClientHello. "Step 1's other bits" compares
+         * every option bit but the three the switches move against a context which carries step 1
+         * alone
+         */
+
+        inline auto describeSwitchState(
+            SAA_in          ::SSL_CTX*                          ctx,
+            SAA_in          const std::uint64_t                 stepOneOptions
+            )
+            -> std::string
+        {
+            const std::uint64_t switchBits =
+                SSL_OP_TLSEXT_PADDING | SSL_OP_NO_ENCRYPT_THEN_MAC | SSL_OP_NO_TICKET;
+
+            const std::uint64_t options = ::SSL_CTX_get_options( ctx );
+
+            return bl::resolveMessage(
+                BL_MSG()
+                    << "padding "
+                    << ( 0U != ( options & SSL_OP_TLSEXT_PADDING ) ? "on" : "off" )
+                    << ", encrypt_then_mac "
+                    << ( 0U != ( options & SSL_OP_NO_ENCRYPT_THEN_MAC ) ? "off" : "on" )
+                    << ", session_ticket "
+                    << ( 0U != ( options & SSL_OP_NO_TICKET ) ? "off" : "on" )
+                    << ", status type "
+                    << SSL_CTX_get_tlsext_status_type( ctx )
+                    << ", SCTs "
+                    << ( 0 != ::SSL_CTX_ct_is_enabled( ctx ) ? "on" : "off" )
+                    << ", step 1's other bits "
+                    << ( ( options & ~switchBits ) == ( stepOneOptions & ~switchBits ) ? "unchanged" : "MOVED" )
+                    << ", level "
+                    << ::SSL_CTX_get_security_level( ctx )
+                );
+        }
+
     } // tlsclientctx
 
 } // utest
@@ -991,6 +1087,524 @@ UTF_AUTO_TEST_CASE( TlsClientContext_AlpnServerPreferenceIsSetOnceTests )
      * The refusals are checks and not OpenSSL failures, so nothing was pushed onto the error queue
      * for the next handshake on this thread to trip over
      */
+
+    UTF_CHECK( 0 == crypto::detail::getFirstError().value() );
+}
+
+/**
+ * @brief Each ClientHello extension switch of a profile sets its own state on the context, both
+ * ways, and moves nothing else (notes/plans/issues/l7-b-tls-spike-design.md 3.1 step 7, and 8)
+ *
+ * What is expected is written out in words for each profile, and "step 1's other bits" is read
+ * against a context which carries step 1 alone, built as the builder builds one. Padding is part of
+ * SSL_OP_ALL, which step 1 sets, so it is "padding: false" which clears a bit; OpenSSL sends
+ * encrypt_then_mac unless SSL_OP_NO_ENCRYPT_THEN_MAC is set, so it is "encryptThenMac: false" which
+ * sets one. A status type of -1 is TLSEXT_STATUSTYPE_nothing, which ::SSL_CTX_new leaves
+ * (ssl/ssl_lib.c:4247 on the 3.5 branch). Requesting SCTs leaves the context's own status type
+ * alone: it is OpenSSL which asks for stapling too, on each connection (ssl/ssl_lib.c:965), and
+ * TlsClientHello_ProfileExtensionSwitchesAreSentTests pins that on the wire
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientContext_ExtensionSwitchesSetTheirOptionsTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclientctx;
+
+    asio::ssl::context stepOneContext( asio::ssl::context::sslv23 );
+
+    crypto::detail::CryptoInit::initNativeSslProtocolPolicy( stepOneContext.native_handle() );
+
+    const std::uint64_t stepOne = ::SSL_CTX_get_options( stepOneContext.native_handle() );
+
+    /*
+     * The premise: step 1 alone leaves padding and encrypt_then_mac on and session tickets off
+     */
+
+    UTF_REQUIRE_EQUAL(
+        describeSwitchState( stepOneContext.native_handle(), stepOne ),
+        std::string(
+            "padding on, encrypt_then_mac on, session_ticket off, status type -1, SCTs off, "
+            "step 1's other bits unchanged, level 2"
+            )
+        );
+
+    const auto describe = [ & ]( SAA_in const crypto::TlsClientProfile& profile ) -> std::string
+    {
+        const auto context = crypto::CryptoBase::createAsioSslClientContext( profile );
+
+        return describeSwitchState( context -> native_handle(), stepOne );
+    };
+
+    /*
+     * Every switch false, which is a profile's default: none of 5, 18, 21, 22 and 35 is sent
+     */
+
+    UTF_CHECK_EQUAL(
+        describe( createTestProfile() ),
+        std::string(
+            "padding off, encrypt_then_mac off, session_ticket off, status type -1, SCTs off, "
+            "step 1's other bits unchanged, level 2"
+            )
+        );
+
+    /*
+     * Each switch alone, which also shows that each moves only its own state
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.padding = true;
+
+        UTF_CHECK_EQUAL(
+            describe( profile ),
+            std::string(
+                "padding on, encrypt_then_mac off, session_ticket off, status type -1, SCTs off, "
+                "step 1's other bits unchanged, level 2"
+                )
+            );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.encryptThenMac = true;
+
+        UTF_CHECK_EQUAL(
+            describe( profile ),
+            std::string(
+                "padding off, encrypt_then_mac on, session_ticket off, status type -1, SCTs off, "
+                "step 1's other bits unchanged, level 2"
+                )
+            );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.sessionTicket = true;
+
+        UTF_CHECK_EQUAL(
+            describe( profile ),
+            std::string(
+                "padding off, encrypt_then_mac off, session_ticket on, status type -1, SCTs off, "
+                "step 1's other bits unchanged, level 2"
+                )
+            );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.statusRequest = true;
+
+        UTF_CHECK_EQUAL(
+            describe( profile ),
+            std::string(
+                "padding off, encrypt_then_mac off, session_ticket off, status type 1, SCTs off, "
+                "step 1's other bits unchanged, level 2"
+                )
+            );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.signedCertificateTimestamp = true;
+
+        UTF_CHECK_EQUAL(
+            describe( profile ),
+            std::string(
+                "padding off, encrypt_then_mac off, session_ticket off, status type -1, SCTs on, "
+                "step 1's other bits unchanged, level 2"
+                )
+            );
+    }
+
+    /*
+     * And every switch true
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.padding = true;
+        profile.encryptThenMac = true;
+        profile.sessionTicket = true;
+        profile.statusRequest = true;
+        profile.signedCertificateTimestamp = true;
+
+        UTF_CHECK_EQUAL(
+            describe( profile ),
+            std::string(
+                "padding on, encrypt_then_mac on, session_ticket on, status type 1, SCTs on, "
+                "step 1's other bits unchanged, level 2"
+                )
+            );
+    }
+
+    UTF_CHECK( 0 == crypto::detail::getFirstError().value() );
+}
+
+/**
+ * @brief Every cipher suite name of a profile resolves to exactly one suite of its own list's
+ * version, and none repeats; each refusal names the name (the L7-B note, 3.3 and 3.4)
+ *
+ * Every name below is a plain name, so what refuses it is resolution - or, for the anonymous, NULL
+ * and integrity-only names, the cipher suite rule the loader applies too (3.3). Each is refused
+ * alone and after a good name, because a whole list hides a bad name behind a good one: OpenSSL
+ * ignores an unknown token in a list, an alias or a DEFAULT first token selects more than one suite,
+ * and a typo, a compiled-out suite or a name of the other version selects none. The expected
+ * values are the names themselves, written here
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientContext_CipherSuiteNamesMustResolveTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclientctx;
+
+    const std::string goodTls12( "ECDHE-RSA-AES128-GCM-SHA256" );
+    const std::string goodTls13( "TLS_AES_128_GCM_SHA256" );
+
+    const std::vector< std::string > refusedTls12 =
+    {
+        "HIGH",                                         /* an alias, which selects many suites */
+        "aRSA",                                         /* another */
+        "DEFAULTX",                                     /* a DEFAULT first token */
+        "ECDHE-RSA-AES128-GCM-SHA265",                  /* a typo, which selects none */
+        "DES-CBC3-SHA",                                 /* a suite this build compiles out */
+        "TLS_AES_128_GCM_SHA256",                       /* a TLS 1.3 suite */
+        "ADH-AES128-GCM-SHA256",                        /* an anonymous suite, by the name rule */
+        "NULL-SHA256",                                  /* a NULL suite, by the name rule */
+    };
+
+    for( const auto& name : refusedTls12 )
+    {
+        crypto::TlsClientProfile alone;
+
+        alone.cipherSuitesTls12.push_back( name );
+
+        UTF_CHECK_EQUAL( getRefusedName( alone ), name );
+
+        crypto::TlsClientProfile afterGoodName;
+
+        afterGoodName.cipherSuitesTls12.push_back( goodTls12 );
+        afterGoodName.cipherSuitesTls12.push_back( name );
+
+        UTF_CHECK_EQUAL( getRefusedName( afterGoodName ), name );
+    }
+
+    const std::vector< std::string > refusedTls13 =
+    {
+        "TLS_AES_128_GCM_SHA265",                       /* a typo */
+        "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",        /* a TLS 1.2 suite, by its standard name */
+        "ECDHE-RSA-AES128-GCM-SHA256",                  /* and by its OpenSSL name, which this list does not read */
+        "TLS_EMPTY_RENEGOTIATION_INFO_SCSV",            /* a signalling value, which is no suite */
+        "TLS_SHA256_SHA256",                            /* an integrity-only suite, by the name rule */
+    };
+
+    for( const auto& name : refusedTls13 )
+    {
+        crypto::TlsClientProfile alone;
+
+        alone.cipherSuitesTls13.push_back( name );
+
+        UTF_CHECK_EQUAL( getRefusedName( alone ), name );
+
+        crypto::TlsClientProfile afterGoodName;
+
+        afterGoodName.cipherSuitesTls13.push_back( goodTls13 );
+        afterGoodName.cipherSuitesTls13.push_back( name );
+
+        UTF_CHECK_EQUAL( getRefusedName( afterGoodName ), name );
+    }
+
+    /*
+     * A repeat, in either list, and across a TLS 1.2 suite's two spellings, each of which resolves
+     * on its own: the refusal names the later name
+     */
+
+    {
+        crypto::TlsClientProfile profile;
+
+        profile.cipherSuitesTls12 = { goodTls12, goodTls12 };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), goodTls12 );
+    }
+
+    {
+        crypto::TlsClientProfile profile;
+
+        profile.cipherSuitesTls12 = { "ECDHE-RSA-AES128-GCM-SHA256", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" ) );
+    }
+
+    {
+        crypto::TlsClientProfile profile;
+
+        profile.cipherSuitesTls12 = { "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "ECDHE-RSA-AES128-GCM-SHA256" };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "ECDHE-RSA-AES128-GCM-SHA256" ) );
+    }
+
+    {
+        crypto::TlsClientProfile profile;
+
+        profile.cipherSuitesTls13 = { goodTls13, goodTls13 };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), goodTls13 );
+    }
+
+    /*
+     * A Suite B keyword is a plain name which selects exactly one suite and names none, and as the
+     * first token of a list it also puts the context into Suite B mode, which every later list on
+     * that context keeps. It is refused alone, first and after a good name, each time by its own
+     * name (the note's R3-1)
+     */
+
+    {
+        const std::string keyword( "SUITEB192" );
+        const std::string itsSuite( "ECDHE-ECDSA-AES256-GCM-SHA384" );
+
+        crypto::TlsClientProfile alone;
+
+        alone.cipherSuitesTls12 = { keyword };
+
+        UTF_CHECK_EQUAL( getRefusedName( alone ), keyword );
+
+        crypto::TlsClientProfile first;
+
+        first.cipherSuitesTls12 = { keyword, itsSuite };
+
+        UTF_CHECK_EQUAL( getRefusedName( first ), keyword );
+
+        crypto::TlsClientProfile afterGoodName;
+
+        afterGoodName.cipherSuitesTls12 = { itsSuite, keyword };
+
+        UTF_CHECK_EQUAL( getRefusedName( afterGoodName ), keyword );
+    }
+
+    /*
+     * And a valid profile builds: L7-C's fixture lists, whose second TLS 1.2 name is a standard
+     * name (ProfileDocument in TestBrowserProfiles.h) and resolves to its suite, and the module's
+     * test profile
+     */
+
+    {
+        crypto::TlsClientProfile profile;
+
+        profile.cipherSuitesTls12 = { "ECDHE-ECDSA-AES128-GCM-SHA256", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" };
+        profile.cipherSuitesTls13 = { "TLS_AES_128_GCM_SHA256", "TLS_CHACHA20_POLY1305_SHA256" };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "<built>" ) );
+
+        const auto context = crypto::CryptoBase::createAsioSslClientContext( profile );
+
+        const std::vector< std::string > itsSuites( { "ECDHE-ECDSA-AES128-GCM-SHA256", "ECDHE-RSA-AES128-GCM-SHA256" } );
+
+        UTF_CHECK( filterNames( getConfiguredCipherNames( context -> native_handle() ), itsSuites ) == itsSuites );
+    }
+
+    UTF_CHECK_EQUAL( getRefusedName( createTestProfile() ), std::string( "<built>" ) );
+
+    UTF_CHECK( 0 == crypto::detail::getFirstError().value() );
+}
+
+/**
+ * @brief Every group name of a profile is one of the groups the linked OpenSSL implements, spelled
+ * as it lists them, none repeats, and at most four carry a key share mark; each refusal names the
+ * name (the L7-B note, 3.4)
+ *
+ * Membership is compared without regard to case, as OpenSSL compares group names from 3.5. The
+ * pseudo-names select OpenSSL's own lists; an alias is refused because one spelling per group is
+ * what lets a repeat be seen, and a repeat loses a key share mark; four is
+ * OPENSSL_CLIENT_MAX_KEY_SHARES (ssl/ssl_local.h:792 on the 3.5 branch)
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientContext_GroupNamesMustResolveTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclientctx;
+
+    const std::vector< std::string > refused =
+    {
+        "DEFAULT",                                      /* the pseudo-names */
+        "default",
+        "DEFAULT_SUITE_B",
+        "P-256",                                        /* an alias of secp256r1 */
+        "X25519MLKEM786",                               /* a typo */
+        "*x25519",                                      /* a key share mark spelled into the name, by the name rule */
+        "x25519:secp256r1",                             /* a separator, by the name rule */
+    };
+
+    for( const auto& name : refused )
+    {
+        auto alone = createTestProfile();
+
+        alone.groups.push_back( createGroup( name ) );
+
+        UTF_CHECK_EQUAL( getRefusedName( alone ), name );
+
+        auto afterGoodName = createTestProfile();
+
+        afterGoodName.groups.push_back( createGroup( "x25519", true /* keyShare */ ) );
+        afterGoodName.groups.push_back( createGroup( name ) );
+
+        UTF_CHECK_EQUAL( getRefusedName( afterGoodName ), name );
+    }
+
+    /*
+     * A repeat, which differs only in case: the later name is refused
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups.push_back( createGroup( "X25519", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "x25519" ) );
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "x25519" ) );
+    }
+
+    /*
+     * A fifth key share mark: the group which carries it is refused
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups.push_back( createGroup( "x25519", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "secp256r1", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "secp384r1", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "secp521r1", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "x448", true /* keyShare */ ) );
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "x448" ) );
+    }
+
+    /*
+     * What is accepted: the groups' own names in any case, four marks, and members which level 2
+     * keeps out of the hello or which only TLS 1.2 can use - secp160r1 and brainpoolP256r1 - since
+     * what the profile names is what the linked OpenSSL has, and the hello's own filters then apply
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups.push_back( createGroup( "X25519MLKEM768", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "X25519", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "SECP256R1" ) );
+        profile.groups.push_back( createGroup( "secp384r1" ) );
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "<built>" ) );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups.push_back( createGroup( "x25519", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "secp256r1", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "secp384r1", true /* keyShare */ ) );
+        profile.groups.push_back( createGroup( "secp521r1", true /* keyShare */ ) );
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "<built>" ) );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups.push_back( createGroup( "secp160r1" ) );
+        profile.groups.push_back( createGroup( "brainpoolP256r1" ) );
+        profile.groups.push_back( createGroup( "x25519mlkem768", true /* keyShare */ ) );
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "<built>" ) );
+    }
+
+    UTF_CHECK( 0 == crypto::detail::getFirstError().value() );
+}
+
+/**
+ * @brief Every signature algorithm name of a profile resolves to one algorithm the linked OpenSSL
+ * has, and none repeats; each refusal names the name (the L7-B note, 3.4)
+ *
+ * GOST is known to OpenSSL and unavailable on this build, under either of its spellings, and
+ * OpenSSL leaves an error on the queue for it which the refusal must not leave behind. A repeat is
+ * caught without regard to case, as OpenSSL compares; a repeat by a second spelling is not, and is
+ * the note's stated residual. SHA-1 algorithms resolve, so they are accepted - level 2 keeps them out
+ * of the hello, which TlsClientHello_ProfileSignatureAlgorithmsAreSentTests pins
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientContext_SignatureAlgorithmNamesMustResolveTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclientctx;
+
+    const std::vector< std::string > refused =
+    {
+        "no_such_sigalg",                               /* unknown */
+        "gostr34102012_256",                            /* GOST */
+        "gost2012_256",                                 /* and its legacy spelling */
+        "RSA+SHA256",                                   /* the '+' form OpenSSL also reads, by the name rule */
+    };
+
+    for( const auto& name : refused )
+    {
+        auto alone = createTestProfile();
+
+        alone.signatureAlgorithms.push_back( name );
+
+        UTF_CHECK_EQUAL( getRefusedName( alone ), name );
+
+        auto afterGoodName = createTestProfile();
+
+        afterGoodName.signatureAlgorithms.push_back( "rsa_pss_rsae_sha256" );
+        afterGoodName.signatureAlgorithms.push_back( name );
+
+        UTF_CHECK_EQUAL( getRefusedName( afterGoodName ), name );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.signatureAlgorithms = { "rsa_pss_rsae_sha256", "RSA_PSS_RSAE_SHA256" };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "RSA_PSS_RSAE_SHA256" ) );
+    }
+
+    /*
+     * What is accepted: a browser's list with SHA-1 algorithms after it, and a list of nothing but
+     * SHA-1, whose every connection then fails at the hello rather than at the build
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.signatureAlgorithms =
+        {
+            "ecdsa_secp256r1_sha256",
+            "rsa_pss_rsae_sha256",
+            "rsa_pkcs1_sha256",
+            "ecdsa_secp384r1_sha384",
+            "rsa_pss_rsae_sha384",
+            "rsa_pkcs1_sha384",
+            "rsa_pss_rsae_sha512",
+            "rsa_pkcs1_sha512",
+            "ecdsa_sha1",
+            "rsa_pkcs1_sha1",
+        };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "<built>" ) );
+    }
+
+    {
+        auto profile = createTestProfile();
+
+        profile.signatureAlgorithms = { "rsa_pkcs1_sha1", "ecdsa_sha1" };
+
+        UTF_CHECK_EQUAL( getRefusedName( profile ), std::string( "<built>" ) );
+    }
 
     UTF_CHECK( 0 == crypto::detail::getFirstError().value() );
 }

@@ -67,6 +67,14 @@ namespace bl
             std::vector< std::uint8_t >                                         ecPointFormats;
             std::vector< std::uint16_t >                                        signatureAlgorithms;
             std::vector< std::string >                                          alpnProtocols;
+
+            /*
+             * The group of each KeyShareEntry of the key_share extension, in the order sent. Neither
+             * JA3 nor JA4 reads it; it is what shows how many shares a hello offered, and for which
+             * groups
+             */
+
+            std::vector< std::uint16_t >                                        keyShareGroups;
         };
 
         /**
@@ -228,6 +236,7 @@ namespace bl
                 EXTENSION_SIGNATURE_ALGORITHMS          = 0x000D,
                 EXTENSION_ALPN                          = 0x0010,
                 EXTENSION_SUPPORTED_VERSIONS            = 0x002B,
+                EXTENSION_KEY_SHARE                     = 0x0033,
             };
 
             enum : std::uint8_t
@@ -451,6 +460,29 @@ namespace bl
                 }
             }
 
+            /*
+             * RFC 8446 4.2.8: a two byte length, then KeyShareEntry values - a two byte group and a
+             * two byte length followed by that many bytes of key exchange data, which is skipped.
+             * GREASE entries are kept, as everywhere in TlsClientHelloInfo
+             */
+
+            static void parseKeyShareExtension(
+                SAA_inout           TlsClientHelloInfo&                 info,
+                SAA_inout           detail::TlsByteCursor&              cursor
+                )
+            {
+                auto list = cursor.subCursor( cursor.readUint16() );
+
+                while( ! list.atEnd() )
+                {
+                    const auto group = list.readUint16();
+
+                    list.skip( list.readUint16() );
+
+                    info.keyShareGroups.push_back( group );
+                }
+            }
+
         public:
 
             /**
@@ -562,6 +594,10 @@ namespace bl
 
                         case EXTENSION_SUPPORTED_VERSIONS:
                             parseSupportedVersionsExtension( info, extension );
+                            break;
+
+                        case EXTENSION_KEY_SHARE:
+                            parseKeyShareExtension( info, extension );
                             break;
 
                         default:

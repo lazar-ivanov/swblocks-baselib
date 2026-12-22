@@ -3,7 +3,8 @@
 **Found:** 2026-09-19, by the lane fixing the same class of defect in the new HTTP/1.1 codec
 (`Http1Codec.h`). **Status:** OPEN — pre-existing, in core code, deliberately not fixed there.
 **Not introduced by the HTTP/2 work**, and not reachable from it: the new client does not use
-`SimpleHttpTask`.
+`SimpleHttpTask`. *Decided 2026-12-21 by the maintainer: fixed after L8, as its own change-set gated on
+the whole suite, with `str::ascii` (`core/StringUtils.h`), which the ASCII fold built. Not done.*
 
 ## What is there
 

@@ -57,7 +57,9 @@ until this is reopened:
       or inferred for 1.1.1w**, because no header for it exists here.
     - The new names in `crypto/CryptoBase.h` are declared only from `OPENSSL_VERSION_NUMBER >=
       0x10100000L`, since `CryptoBase.h` is built on every devenv and the floor check's two cipher
-      accessors do not exist on 1.0.x. Inside that, the body of `createAsioSslClientContext` is
+      accessors do not exist on 1.0.x. *(2026-12-21: from `>= 0x10101000L` since L7-B part 2, the 1.1.1
+      the region already needed; `l7-b-tls-spike-design.md` §3.5.)*
+      Inside that, the body of `createAsioSslClientContext` is
       behind `>= 0x30500000L`, so on the 1.1.1w flavor that function is the
       `NotSupportedException` throw and nothing else. That is a property of this source which can
       be read off it; it is **not** a claim that the flavor was compiled, and the surrounding
@@ -86,7 +88,8 @@ until this is reopened:
       stamps `SSL_CIPHER_get_auth_nid`, `SSL_CIPHER_get_kx_nid` and `SSL_CIPHER_is_aead` with one
       and the same version, and `ssl_ciph.c` implements the three adjacently off a table each, so
       the new accessor carries **the same** availability question as the two the existing
-      `OPENSSL_VERSION_NUMBER >= 0x10100000L` guard already assumed, rather than a new one. It is
+      `OPENSSL_VERSION_NUMBER >= 0x10100000L` guard *(`>= 0x10101000L` since L7-B part 2)* already
+      assumed, rather than a new one. It is
       declared inside that same block. The `!aNULL:!eNULL` the builder now appends to the TLS 1.2
       list adds no API at all - it is cipher-list text, and the hardened default list has carried
       both tokens on every flavor since `ae6f305` in 2018.
@@ -109,7 +112,10 @@ until this is reopened:
       that shape is not known here and is not assumed; the case is where it would show. On 3.5.4 it
       prints the fingerprints it computed - JA3 hash `7f6ef6ebeba3cb0b7fe0b727b1fa8bba` and JA4
       `t13d0511h2_1f640057409a_c3976d268853` for the profile its sibling case builds - so the two
-      flavors can be compared directly once the second one runs.
+      flavors can be compared directly once the second one runs. *Since L7-B part 2 (2026-12-21) it
+      prints JA3 hash `c54ee62e26158e343e221bd85ef854f7` and JA4 `t13d0510h2_1f640057409a_2799c81099c1`,
+      for a 1499-byte hello: a profile no longer sends `encrypt_then_mac` unless it asks
+      (`l7-tls-spike-record.md` §2).*
     - It consumes S1.6's `enableClientHelloCapture()`, so it inherits that slice's debt above
       rather than creating a second one.
   - **S4.2 has landed, and it added the SERVER half of ALPN** - the first OpenSSL entry point in
@@ -136,6 +142,17 @@ until this is reopened:
       `H2Driver_TlsAlpnSelectsHttp2Tests` and `H2Driver_TlsAlpnServerPreferenceWinsTests` behave the
       same there: they are this feature's answer to the plan's "h2 over TLS on the default hardened
       context passes on both OpenSSL flavors", and only the 3.5.4 half has been produced.
+  - **L7-B part 2 has landed (2026-12-21).** It adds no OpenSSL call outside its 3.5 block. What it adds
+    to this run:
+    - `CryptoBase.h` now includes the OpenSSL-free `TlsNameRules.h`, so every module compiles it;
+    - the 1.1.1 region's forwarder and refusals call only that header;
+    - nine of its ten new `utf_baselib_h2profiles` cases build a profile context, as four earlier cases
+      already do.
+
+    On 1.1.1w the entry point refuses every profile with `NotSupportedException` (D2), so those thirteen
+    cases are expected to fail there, by design. Read them as D2's refusal, which
+    `TlsClientContext_ClientProfilesRequireOpenSsl35Tests` asserts, and not as defects. Whether they
+    should skip below 3.5 instead is open in the TLS isolation's note (`http2-l7-execution-plan.md` §3).
 
 ## Why deferring is reasonable, and where the risk actually sits
 

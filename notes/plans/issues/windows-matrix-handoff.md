@@ -622,7 +622,8 @@ the result. L7-C's merge is `05b6ab6`, and its tier-1 refresh is `79d3d3d`.
 - `httpclient/BrowserProfile.h`.
 
 Only `utf_baselib_h2profiles` includes them, and it gained 16 cases. No existing header includes them
-yet. L7-B's part 2 will make `crypto/CryptoBase.h` include the first.
+yet. L7-B's part 2 will make `crypto/CryptoBase.h` include the first. *(2026-12-21: it did; see "L7-B
+part 2" below.)*
 
 **What Linux established:**
 - The gate is green: `utf_baselib_h2profiles` at clang release and gcc debug.
@@ -790,3 +791,42 @@ tip in the result.
   Record the module's object size, and say if it crossed the ceiling. It is expected not to move:
   the module includes `core/StringUtils.h` but none of the eleven headers that call `str::ascii`, so
   it never uses the four. A growth is a finding.
+
+## L7-B part 2, 2026-12-21 — what the TLS context builder owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains the unit's commit, and record the tip in
+the result.
+
+**What the unit changed** (`l7-b-tls-spike-design.md`, §9; the measurements are `l7-tls-spike-record.md`):
+- `crypto/CryptoBase.h`'s `createAsioSslClientContext( profile )` now applies a profile's groups and key
+  share marks, its signature algorithms and its extension switches, and refuses, by name, any name which
+  does not resolve on the linked OpenSSL to exactly one item. Every new function is a static member of
+  `CryptoInitT` in a class-scope `#if OPENSSL_VERSION_NUMBER >= 0x30500000L` block.
+- `crypto/CryptoBase.h` now includes `crypto/TlsNameRules.h`, so every module that compiles OpenSSL code
+  compiles it. Four guards move from 1.1.0 to 1.1.1, with no change to what compiles on 3.5.4.
+- `crypto/TlsClientProfile.h` and the data model gain `encryptThenMac`; `crypto/TlsClientHello.h` parses
+  the key shares. `utf_baselib_h2profiles` gains ten cases and edits two.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- Each red case is red against the old builder and green after it, at clang debug. The comment step's
+  object is byte-identical to the code step's.
+- `utf_baselib_h2profiles` is green whole at clang debug and gcc release, with no warning at gcc release.
+- `utf_baselib_io` at clang debug: +2,568 bytes (57,850,192 to 57,852,760), all of it debug information -
+  2,042 in the debug sections and 528 in their relocations - and no code or data.
+- Not run, by the maintainer's one-time exception for this unit: the whole-suite gate, gcc debug and
+  clang release, and any build of the other modules, although each compiles the changed
+  `CryptoBase.h`.
+
+**What Linux cannot settle:**
+- **B1. `utf_baselib_io` on `win-x86-ccl16-debug`** (G8), within a megabyte of its 75 MB ceiling there.
+  It instantiates none of the new members, which the a64 delta shows. Record its object size, and say if
+  it crossed the ceiling. A growth beyond the a64 delta's scale is a finding.
+- **B2. Build the whole suite on every flavor.** Under the exception, this round and the next unit's
+  builds are the first to compile the other modules with the change. A compile error anywhere is this
+  unit's.
+- **B3. Run `utf_baselib_h2profiles` whole on every flavor**, 40 cases. Its switch cases assume that the
+  linked OpenSSL has OCSP and CT: without them the builder throws `NotSupportedException` for a profile
+  asking for `status_request` or SCTs. If one fails that way, record the build's configuration: that is a
+  fact about that OpenSSL, not a defect. Record the module's x86 debug object size too. It is 27.4 MB at
+  a64 clang debug, and 64.0 MB at a64 gcc release, short of the 65 MB the maintainer set on 2026-12-21 as
+  the point at which part 2's cases would have gone to a sibling.

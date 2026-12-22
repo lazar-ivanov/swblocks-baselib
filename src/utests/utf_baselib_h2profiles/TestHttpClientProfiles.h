@@ -79,7 +79,8 @@ namespace
         "        \"sessionTicket\": true,"
         "        \"statusRequest\": true,"
         "        \"signedCertificateTimestamp\": false,"
-        "        \"padding\": true"
+        "        \"padding\": true,"
+        "        \"encryptThenMac\": true"
         "    },"
         "    \"http2\":"
         "    {"
@@ -189,6 +190,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE_EQUAL( tls.statusRequest.value(), false );
     UTF_REQUIRE_EQUAL( tls.signedCertificateTimestamp.value(), false );
     UTF_REQUIRE_EQUAL( tls.padding.value(), false );
+    UTF_REQUIRE_EQUAL( tls.encryptThenMac.value(), false );
 
     const crypto::TlsGroup group;
 

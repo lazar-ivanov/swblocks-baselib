@@ -80,14 +80,17 @@ namespace bl
             std::vector< std::string >                                          alpnProtocols;
 
             /*
-             * The ClientHello extension switches of 3.3. Session tickets are off unless the
-             * profile asks for them, which is what clears SSL_OP_NO_TICKET for that profile only
+             * The ClientHello extension switches of 3.3, each meaning "the extension is sent" when
+             * true. Session tickets are off unless the profile asks for them, which is what clears
+             * SSL_OP_NO_TICKET for that profile only. encrypt_then_mac (22) is off unless asked for
+             * as well: OpenSSL sends it by default, and no browser this library profiles does
              */
 
             cpp::ScalarTypeIniter< bool >                                       sessionTicket;
             cpp::ScalarTypeIniter< bool >                                       statusRequest;
             cpp::ScalarTypeIniter< bool >                                       signedCertificateTimestamp;
             cpp::ScalarTypeIniter< bool >                                       padding;
+            cpp::ScalarTypeIniter< bool >                                       encryptThenMac;
         };
 
     } // crypto

@@ -75,6 +75,7 @@ namespace bl
                 BL_DM_DECLARE_BOOL_PROPERTY( statusRequest )
                 BL_DM_DECLARE_BOOL_PROPERTY( signedCertificateTimestamp )
                 BL_DM_DECLARE_BOOL_PROPERTY( padding )
+                BL_DM_DECLARE_BOOL_PROPERTY( encryptThenMac )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( cipherSuitesTls12 )
@@ -86,6 +87,7 @@ namespace bl
                     BL_DM_IMPL_PROPERTY( statusRequest )
                     BL_DM_IMPL_PROPERTY( signedCertificateTimestamp )
                     BL_DM_IMPL_PROPERTY( padding )
+                    BL_DM_IMPL_PROPERTY( encryptThenMac )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( TlsClientProfile )
@@ -99,6 +101,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( TlsClientProfile, statusRequest )
             BL_DM_DEFINE_PROPERTY( TlsClientProfile, signedCertificateTimestamp )
             BL_DM_DEFINE_PROPERTY( TlsClientProfile, padding )
+            BL_DM_DEFINE_PROPERTY( TlsClientProfile, encryptThenMac )
 
             /**
              * @brief Class Http2Setting - http2::Http2Setting

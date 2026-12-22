@@ -913,6 +913,7 @@ namespace bl
                 result.statusRequest = model.statusRequest();
                 result.signedCertificateTimestamp = model.signedCertificateTimestamp();
                 result.padding = model.padding();
+                result.encryptThenMac = model.encryptThenMac();
             }
 
             /*************************************************************************************

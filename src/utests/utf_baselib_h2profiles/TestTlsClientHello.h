@@ -267,6 +267,90 @@ namespace utest
             return makeExtension( 0x000BU, withUint8Length( list ) );
         }
 
+        /**
+         * @brief The ClientHello a client context really emits, captured with no peer exactly as
+         * TlsClientHello_CapturedFromRealHandshakeTests captures one, with its server name and its
+         * ALPN offer
+         */
+
+        inline auto captureClientHello( SAA_inout bl::asio::ssl::context& context ) -> bytes_t
+        {
+            bl::asio::io_service ioService;
+
+            bl::tasks::AsioSslStreamWrapper wrapper( ioService, "example.com", "443", context );
+
+            wrapper.enableClientHelloCapture();
+
+            wrapper.setAlpnProtocolOffer( { "h2", "http/1.1" } );
+
+            ::SSL* const ssl = wrapper.getStream().native_handle();
+
+            BL_CHK_CRYPTO_API_NM( ::SSL_set_tlsext_host_name( ssl, "example.com" ) );
+
+            ::SSL_set_connect_state( ssl );
+
+            ( void ) ::SSL_do_handshake( ssl );
+
+            ( void ) ::ERR_clear_error();
+
+            const auto& captured = wrapper.getCapturedClientHello();
+
+            BL_CHK(
+                true,
+                captured.empty(),
+                BL_MSG()
+                    << "The client context emitted no ClientHello"
+                );
+
+            return bytes_t( captured.cbegin(), captured.cend() );
+        }
+
+        /**
+         * @brief The ClientHello of a context the builder makes from a profile
+         */
+
+        inline auto captureClientHello( SAA_in const bl::crypto::TlsClientProfile& profile ) -> bytes_t
+        {
+            const auto context = bl::crypto::CryptoBase::createAsioSslClientContext( profile );
+
+            return captureClientHello( *context );
+        }
+
+        /**
+         * @brief Code points as lowercase hex, four digits each, joined by ',' - so that a failing
+         * comparison prints the two lists
+         */
+
+        inline auto formatCodes( SAA_in const std::vector< std::uint16_t >& codes ) -> std::string
+        {
+            static const char digits[] = "0123456789abcdef";
+
+            std::string result;
+
+            for( const auto code : codes )
+            {
+                if( ! result.empty() )
+                {
+                    result += ',';
+                }
+
+                for( int shift = 12; shift >= 0; shift -= 4 )
+                {
+                    result += digits[ ( code >> shift ) & 0xFU ];
+                }
+            }
+
+            return result;
+        }
+
+        inline bool hasExtension(
+            SAA_in          const bl::crypto::TlsClientHelloInfo&   info,
+            SAA_in          const std::uint16_t                     type
+            )
+        {
+            return info.extensions.cend() != std::find( info.extensions.cbegin(), info.extensions.cend(), type );
+        }
+
     } // tlsclienthello
 
 } // utest
@@ -683,4 +767,437 @@ UTF_AUTO_TEST_CASE( TlsClientHello_MalformedMessagesAreRefusedTests )
 
         UTF_REQUIRE_THROW( TlsClientHello::parse( shortened ), InvalidDataFormatException );
     }
+}
+
+/**
+ * @brief The key_share extension's groups, in the order sent and GREASE included, and a truncated
+ * KeyShareEntry refused (the L7-B note, §2)
+ *
+ * The vector is built here from values written out below: a GREASE entry with a one byte key, then
+ * X25519MLKEM768 (0x11EC) and X25519 (0x001D) with keys of four and two bytes. The parser skips the
+ * key exchange data whatever its length, so short keys keep the vector readable
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientHello_KeySharesAreParsedTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclienthello;
+
+    typedef crypto::TlsClientHello TlsClientHello;
+
+    const auto keyShareEntry = []( SAA_in const unsigned group, SAA_in const bytes_t& key ) -> bytes_t
+    {
+        bytes_t entry;
+
+        appendUint16( entry, group );
+        appendBytes( entry, withUint16Length( key ) );
+
+        return entry;
+    };
+
+    bytes_t shares;
+
+    appendBytes( shares, keyShareEntry( 0x0A0AU, bytes_t( 1U, 0x00 ) ) );
+    appendBytes( shares, keyShareEntry( 0x11ECU, bytes_t( 4U, 0x11 ) ) );
+    appendBytes( shares, keyShareEntry( 0x001DU, bytes_t( 2U, 0x22 ) ) );
+
+    const auto message = makeClientHello(
+        0x0303U,
+        { 0x1301U },
+        {
+            makeUint16ListExtension( 0x000AU, { 0x11ECU, 0x001DU } ),
+            makeSupportedVersionsExtension( { 0x0304U } ),
+            makeExtension( 0x0033U, withUint16Length( shares ) ),
+        }
+        );
+
+    const auto info = TlsClientHello::parse( message );
+
+    UTF_REQUIRE( info.keyShareGroups == std::vector< std::uint16_t >( { 0x0A0A, 0x11EC, 0x001D } ) );
+
+    /*
+     * A KeyShareEntry whose key runs past the end of the extension is refused: the second entry
+     * claims three bytes of key and carries two
+     */
+
+    {
+        bytes_t truncated;
+
+        appendBytes( truncated, keyShareEntry( 0x0A0AU, bytes_t( 1U, 0x00 ) ) );
+        appendUint16( truncated, 0x001DU );
+        appendUint16( truncated, 3U );
+        appendBytes( truncated, bytes_t( 2U, 0x22 ) );
+
+        const auto refused = makeClientHello(
+            0x0303U,
+            { 0x1301U },
+            { makeExtension( 0x0033U, withUint16Length( truncated ) ) }
+            );
+
+        UTF_REQUIRE_THROW( TlsClientHello::parse( refused ), InvalidDataFormatException );
+    }
+}
+
+/**
+ * @brief A profile's suites go out in its order, TLS 1.3's first, with renegotiation_info in place
+ * of the SCSV; and its signature algorithms decide which TLS 1.2 suites go out at all (the L7-B
+ * note, 2, rows 1, 2 and 11, and finding 3)
+ *
+ * IANA's code points, written here: TLS_CHACHA20_POLY1305_SHA256 1303, TLS_AES_128_GCM_SHA256 1301,
+ * TLS_AES_256_GCM_SHA384 1302; ECDHE-ECDSA-AES128-GCM-SHA256 c02b, ECDHE-RSA-AES128-GCM-SHA256 c02f,
+ * ECDHE-ECDSA-AES256-GCM-SHA384 c02c, ECDHE-RSA-AES256-GCM-SHA384 c030, ECDHE-ECDSA-CHACHA20-POLY1305
+ * cca9 and ECDHE-RSA-CHACHA20-POLY1305 cca8. OpenSSL's own TLS 1.3 order is 1302,1303,1301, so the
+ * order below is the profile's; renegotiation_info is ff01 and the SCSV 00ff
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientHello_ProfileSuiteOrderIsSentTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclienthello;
+
+    crypto::TlsClientProfile profile;
+
+    profile.cipherSuitesTls12 =
+    {
+        "ECDHE-ECDSA-AES128-GCM-SHA256",
+        "ECDHE-RSA-AES128-GCM-SHA256",
+        "ECDHE-ECDSA-AES256-GCM-SHA384",
+        "ECDHE-RSA-AES256-GCM-SHA384",
+        "ECDHE-ECDSA-CHACHA20-POLY1305",
+        "ECDHE-RSA-CHACHA20-POLY1305",
+    };
+
+    profile.cipherSuitesTls13 =
+    {
+        "TLS_CHACHA20_POLY1305_SHA256",
+        "TLS_AES_128_GCM_SHA256",
+        "TLS_AES_256_GCM_SHA384",
+    };
+
+    /*
+     * Algorithms for both of the authentications the suites name, ECDSA and RSA, so every suite is
+     * sent
+     */
+
+    profile.signatureAlgorithms = { "ecdsa_secp256r1_sha256", "rsa_pss_rsae_sha256", "rsa_pkcs1_sha256" };
+
+    const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+    UTF_CHECK_EQUAL(
+        formatCodes( info.cipherSuites ),
+        std::string( "1303,1301,1302,c02b,c02f,c02c,c030,cca9,cca8" )
+        );
+
+    UTF_CHECK( hasExtension( info, 0xFF01U ) );
+
+    /*
+     * Finding 3: with RSA algorithms only, OpenSSL sends no ECDSA suite - c02b, c02c and cca9 go -
+     * while the TLS 1.3 suites, which name no authentication, stay
+     */
+
+    profile.signatureAlgorithms = { "rsa_pss_rsae_sha256", "rsa_pkcs1_sha256" };
+
+    const auto masked = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+    UTF_CHECK_EQUAL(
+        formatCodes( masked.cipherSuites ),
+        std::string( "1303,1301,1302,c02f,c030,cca8" )
+        );
+}
+
+/**
+ * @brief A profile's groups go out in its order, with a key share for each marked group, in order;
+ * with no mark, one share goes to the leftmost group level 2 allows and TLS 1.3 can use (the L7-B
+ * note, 2, rows 3 and 4)
+ *
+ * IANA's code points, written here: secp160r1 0010, secp256r1 0017, secp384r1 0018, secp521r1 0019,
+ * brainpoolP256r1 001a, x25519 001d and X25519MLKEM768 11ec. OpenSSL's default list is
+ * 11ec,001d,0017,001e,0018,0019,0100,0101, with shares for 11ec and 001d
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientHello_ProfileGroupsAndKeySharesAreSentTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclienthello;
+
+    using utest::tlsclientctx::createGroup;
+    using utest::tlsclientctx::createTestProfile;
+
+    /*
+     * One share, for the second group of a reordered list
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups =
+        {
+            createGroup( "secp384r1" ),
+            createGroup( "x25519", true /* keyShare */ ),
+            createGroup( "secp256r1" ),
+        };
+
+        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+        UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "0018,001d,0017" ) );
+        UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "001d" ) );
+    }
+
+    /*
+     * Two shares, in the shape of a current Chrome's list
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups =
+        {
+            createGroup( "X25519MLKEM768", true /* keyShare */ ),
+            createGroup( "x25519", true /* keyShare */ ),
+            createGroup( "secp256r1" ),
+            createGroup( "secp384r1" ),
+        };
+
+        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+        UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "11ec,001d,0017,0018" ) );
+        UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "11ec,001d" ) );
+    }
+
+    /*
+     * Four shares, the most OpenSSL sends
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups =
+        {
+            createGroup( "x25519", true /* keyShare */ ),
+            createGroup( "secp256r1", true /* keyShare */ ),
+            createGroup( "secp384r1", true /* keyShare */ ),
+            createGroup( "secp521r1", true /* keyShare */ ),
+        };
+
+        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+        UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "001d,0017,0018,0019" ) );
+        UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "001d,0017,0018,0019" ) );
+    }
+
+    /*
+     * No mark. secp160r1 is a group the linked OpenSSL implements and level 2 keeps out of the
+     * hello, and brainpoolP256r1 is sent but only TLS 1.2 can use it, so the one share goes to
+     * secp384r1
+     */
+
+    {
+        auto profile = createTestProfile();
+
+        profile.groups =
+        {
+            createGroup( "secp160r1" ),
+            createGroup( "brainpoolP256r1" ),
+            createGroup( "secp384r1" ),
+            createGroup( "x25519" ),
+        };
+
+        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+        UTF_CHECK_EQUAL( formatCodes( info.supportedGroups ), std::string( "001a,0018,001d" ) );
+        UTF_CHECK_EQUAL( formatCodes( info.keyShareGroups ), std::string( "0018" ) );
+    }
+}
+
+/**
+ * @brief A profile's signature algorithms go out in its order, and a SHA-1 algorithm it names does
+ * not, because level 2 keeps it out (the L7-B note, 2, row 5)
+ *
+ * IANA's code points, written here: ecdsa_secp256r1_sha256 0403, rsa_pss_rsae_sha256 0804,
+ * rsa_pkcs1_sha256 0401, ecdsa_secp384r1_sha384 0503, rsa_pss_rsae_sha384 0805, rsa_pkcs1_sha384
+ * 0501, rsa_pss_rsae_sha512 0806 and rsa_pkcs1_sha512 0601; ecdsa_sha1 is 0203 and rsa_pkcs1_sha1
+ * 0201. OpenSSL's default list has 26
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientHello_ProfileSignatureAlgorithmsAreSentTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclienthello;
+
+    auto profile = utest::tlsclientctx::createTestProfile();
+
+    profile.signatureAlgorithms =
+    {
+        "ecdsa_secp256r1_sha256",
+        "rsa_pss_rsae_sha256",
+        "rsa_pkcs1_sha256",
+        "ecdsa_secp384r1_sha384",
+        "rsa_pss_rsae_sha384",
+        "rsa_pkcs1_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pkcs1_sha512",
+        "ecdsa_sha1",
+        "rsa_pkcs1_sha1",
+    };
+
+    const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+    UTF_CHECK_EQUAL(
+        formatCodes( info.signatureAlgorithms ),
+        std::string( "0403,0804,0401,0503,0805,0501,0806,0601" )
+        );
+}
+
+/**
+ * @brief Each extension switch decides its extension on the wire, both ways; requesting SCTs
+ * requests stapling too; and padding fills a hello of 256 to 511 bytes up to 512 (the L7-B note, 2,
+ * rows 7 to 10 and 12, and finding 2)
+ *
+ * status_request is 5, signed_certificate_timestamp 18, padding 21, encrypt_then_mac 22 and
+ * session_ticket 35. A size is the captured handshake message's, its four byte header included. One
+ * X25519 share keeps the test profile's hello inside the padding window; the hybrid share of
+ * OpenSSL's default list puts it far past it
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientHello_ProfileExtensionSwitchesAreSentTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclienthello;
+
+    using utest::tlsclientctx::createGroup;
+    using utest::tlsclientctx::createTestProfile;
+
+    const auto base = createTestProfile();
+
+    const auto baseInfo = crypto::TlsClientHello::parse( captureClientHello( base ) );
+
+    /*
+     * Row 7, session_ticket
+     */
+
+    UTF_CHECK( ! hasExtension( baseInfo, 35U ) );
+
+    {
+        auto profile = base;
+
+        profile.sessionTicket = true;
+
+        UTF_CHECK( hasExtension( crypto::TlsClientHello::parse( captureClientHello( profile ) ), 35U ) );
+    }
+
+    /*
+     * Row 8, status_request, with SCTs off
+     */
+
+    UTF_CHECK( ! hasExtension( baseInfo, 5U ) );
+
+    {
+        auto profile = base;
+
+        profile.statusRequest = true;
+
+        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+        UTF_CHECK( hasExtension( info, 5U ) );
+        UTF_CHECK( ! hasExtension( info, 18U ) );
+    }
+
+    /*
+     * Row 9, signed_certificate_timestamp, which brings status_request with it (finding 2)
+     */
+
+    UTF_CHECK( ! hasExtension( baseInfo, 18U ) );
+
+    {
+        auto profile = base;
+
+        profile.signedCertificateTimestamp = true;
+
+        const auto info = crypto::TlsClientHello::parse( captureClientHello( profile ) );
+
+        UTF_CHECK( hasExtension( info, 18U ) );
+        UTF_CHECK( hasExtension( info, 5U ) );
+    }
+
+    /*
+     * Row 12, encrypt_then_mac
+     */
+
+    UTF_CHECK( ! hasExtension( baseInfo, 22U ) );
+
+    {
+        auto profile = base;
+
+        profile.encryptThenMac = true;
+
+        UTF_CHECK( hasExtension( crypto::TlsClientHello::parse( captureClientHello( profile ) ), 22U ) );
+    }
+
+    /*
+     * Row 10, padding. On the one-share hello it is present, and the hello 512 bytes, when asked
+     * for; when not, it is absent and the hello inside the window, which is what makes the first
+     * half mean something
+     */
+
+    {
+        auto profile = base;
+
+        profile.groups.push_back( createGroup( "x25519", true /* keyShare */ ) );
+
+        const auto unpadded = captureClientHello( profile );
+
+        profile.padding = true;
+
+        const auto padded = captureClientHello( profile );
+
+        UTF_CHECK( hasExtension( crypto::TlsClientHello::parse( padded ), 21U ) );
+        UTF_CHECK_EQUAL( padded.size(), 512U );
+
+        UTF_CHECK( ! hasExtension( crypto::TlsClientHello::parse( unpadded ), 21U ) );
+        UTF_CHECK( unpadded.size() >= 256U && unpadded.size() < 512U );
+
+        UTF_MESSAGE( BL_MSG() << "The one-share hello: " << unpadded.size() << " bytes unpadded" );
+    }
+
+    /*
+     * And with the hybrid share the hello is past the window, so padding is absent either way
+     */
+
+    UTF_CHECK( ! hasExtension( baseInfo, 21U ) );
+
+    {
+        auto profile = base;
+
+        profile.padding = true;
+
+        UTF_CHECK( ! hasExtension( crypto::TlsClientHello::parse( captureClientHello( profile ) ), 21U ) );
+    }
+}
+
+/**
+ * @brief A profile which names no groups and no signature algorithms keeps OpenSSL's: its hello
+ * offers what the process global client context's offers (the L7-B note, 8)
+ *
+ * Only these three lists are compared, because a profile's switch defaults differ from that
+ * context's: a profile sends neither encrypt_then_mac nor padding unless it asks for them
+ */
+
+UTF_AUTO_TEST_CASE( TlsClientHello_EmptyProfileListsKeepTheDefaultsTests )
+{
+    using namespace bl;
+    using namespace utest::tlsclienthello;
+
+    const auto profileInfo =
+        crypto::TlsClientHello::parse( captureClientHello( utest::tlsclientctx::createTestProfile() ) );
+
+    const auto globalInfo =
+        crypto::TlsClientHello::parse( captureClientHello( crypto::CryptoBase::getAsioSslContext() ) );
+
+    UTF_REQUIRE( ! globalInfo.supportedGroups.empty() );
+    UTF_REQUIRE( ! globalInfo.keyShareGroups.empty() );
+    UTF_REQUIRE( ! globalInfo.signatureAlgorithms.empty() );
+
+    UTF_CHECK_EQUAL( formatCodes( profileInfo.supportedGroups ), formatCodes( globalInfo.supportedGroups ) );
+    UTF_CHECK_EQUAL( formatCodes( profileInfo.keyShareGroups ), formatCodes( globalInfo.keyShareGroups ) );
+    UTF_CHECK_EQUAL( formatCodes( profileInfo.signatureAlgorithms ), formatCodes( globalInfo.signatureAlgorithms ) );
 }

@@ -156,6 +156,7 @@ namespace utest
                 append( tls, "statusRequest", "true" );
                 append( tls, "signedCertificateTimestamp", "false" );
                 append( tls, "padding", "true" );
+                append( tls, "encryptThenMac", "true" );
 
                 tls += " }";
 
@@ -731,6 +732,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
         UTF_REQUIRE_EQUAL( tls.statusRequest.value(), true );
         UTF_REQUIRE_EQUAL( tls.signedCertificateTimestamp.value(), false );
         UTF_REQUIRE_EQUAL( tls.padding.value(), true );
+        UTF_REQUIRE_EQUAL( tls.encryptThenMac.value(), true );
     }
 
     {

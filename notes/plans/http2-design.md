@@ -2,6 +2,8 @@
 
 **Status:** design, not implemented. Written 2026-09-17; its open items were settled with the author
 the same day (section 0.2).
+*Since 2026-09-20 it is implemented through L6, and L7 is under way; the implementation plan's status line is
+the current state.*
 
 **Goal.** Add a comprehensive HTTP/2 client to the library, built on the existing task, stream-policy
 and object-model idioms and on Boost.Asio, in C++11. Protocol capability is to match what curl gets
@@ -309,6 +311,17 @@ global context and the server contexts calling all three exactly as today:
 1. protocol floor, options, security level - **common, never parameterized**;
 2. cipher policy - the hardened alias list by default, or the profile's explicit list;
 3. trust anchors.
+
+*Refined 2026-12-21 (L7-B part 2): a profile context may clear two of step 1's bits: `SSL_OP_NO_TICKET`
+since S3.4, when the profile asks for session tickets, and `SSL_OP_TLSEXT_PADDING` from L7-B, when it does
+not ask for padding. Neither is a hardening bit: the floor, the hardening options and the level are
+untouched (`issues/l7-b-tls-spike-design.md` §3.8).*
+
+*Decided 2026-12-21 by the maintainer: what knows about browser profiles leaves core crypto. Core keeps a generic
+client-context entry point that takes a caller-supplied shaper and re-checks the floor after it; the profile data,
+the name rules, the profile builder and the ClientHello parser move to a new `httpclient/impersonation/`. The unit
+after L7-B part 2 moves them (`http2-l7-execution-plan.md` §3, "browser impersonation leaves core crypto"). This
+section describes them where they are until then.*
 
 The split itself is a pure refactor of security-critical code and lands in the gated change-set
 (3.8, commit 4). What is built on it, `createAsioSslClientContext( profile )`, is additive and lands
@@ -1505,6 +1518,9 @@ injection); priority fields in range; every list bounded in length.
 
 What each knob maps to. **The OpenSSL column is from the API and changelog and has not been probed**:
 the devenv7 dist is not unpacked on the design machine. Verifying it is the first task of the spike.
+*Measured 2026-12-21 by the L7-B spike: every 3.5.4 "yes" below holds, and each row's call, conditions,
+evidence and pinning case are in `issues/l7-tls-spike-record.md` §1. Four cells are corrected below,
+each marked, and one row is added.*
 
 **Two rows are now confirmed against a real 3.5.4, in S3.6** (2026-09-19). A genuine ClientHello was
 captured through the shipped `enableClientHelloCapture()` with **no peer at all** - `SSL_do_handshake`
@@ -1520,14 +1536,15 @@ see `notes/plans/issues/openssl-1x-flavor-deferral.md`.
 | TLS 1.2 suite order | `SSL_CTX_set_cipher_list`, explicit names | yes | yes |
 | TLS 1.3 suite order | `SSL_CTX_set_ciphersuites` | yes | yes |
 | Groups | `SSL_CTX_set1_groups_list` | yes, incl. `X25519MLKEM768` | no hybrid group |
-| More than one key share | 3.5 tuple syntax of the same call | yes | no |
+| More than one key share | 3.5 tuple syntax of the same call *(corrected 2026-12-21: the `*` prefix, at most four)* | yes | no |
 | Signature algorithms | `SSL_CTX_set1_sigalgs_list` | yes; SHA-1 refused at level 2 | yes |
 | ALPN | `SSL_set_alpn_protos` | yes | yes |
 | `session_ticket` | clear `SSL_OP_NO_TICKET` | yes | yes |
-| `status_request` | `SSL_set_tlsext_status_type` | yes | yes |
-| SCT request | `SSL_enable_ct`, permissive | yes | yes |
+| `status_request` | `SSL_set_tlsext_status_type` *(corrected 2026-12-21: the builder's `SSL_CTX_` form, on the context)* | yes | yes |
+| SCT request | `SSL_enable_ct`, permissive *(corrected 2026-12-21: `SSL_CTX_enable_ct`, on the context)* | yes | yes |
 | Padding | `SSL_OP_TLSEXT_PADDING` | yes | yes |
-| `renegotiation_info` instead of the `0x00ff` SCSV | automatic from 3.2 | yes | **no** - an OpenSSL tell |
+| `renegotiation_info` instead of the `0x00ff` SCSV | automatic from 3.2 *(corrected 2026-12-21: from 3.4.0)* | yes | **no** - an OpenSSL tell |
+| `encrypt_then_mac` *(added 2026-12-21, F7)* | set `SSL_OP_NO_ENCRYPT_THEN_MAC` unless the profile asks for it | yes; no family sends it | yes |
 | EC point formats list | no public setter known | **no** - affects JA3, not JA4 | no |
 | Certificate compression | needs OpenSSL built with a compressor | not as built | no |
 | GREASE in suites, groups, versions | none | no | no |
@@ -1548,12 +1565,17 @@ slightly off.
   compression cannot be sent here (Decision 2, taken 2026-09-30; see the grades in 6.1).*
 - **Firefox - `Approximate`.** Fixed extension order; `delegated_credentials` and
   `record_size_limit`; and its trailing SHA-1 signature algorithms cannot be advertised at security
-  level 2, which D4 keeps.
+  level 2, which D4 keeps. *Its recording at v2.4.2 also carries certificate compression and ECH
+  (2026-12-21; `issues/l7-tls-spike-record.md` §3).*
 - **Safari - `Approximate`.** Fixed order, and its suite list still ends in 3DES suites that stock
   OpenSSL 3.x compiles out. Rebuilding OpenSSL with `enable-weak-ssl-ciphers` to advertise them is
-  **not** proposed.
+  **not** proposed. *Those suites become deviations, by L7-E's derivation rule (`90049a3`). Its recording
+  at v2.4.2 also carries certificate compression and lists `rsa_pss_rsae_sha384` twice, which a profile
+  names once (2026-12-21; the spike record §3).*
 
-**The spike - measured, and its results recorded per profile.**
+**The spike - measured, and its results recorded per profile.** *Done 2026-12-21 by L7-B: steps 1 and 2
+are `issues/l7-tls-spike-record.md` §1 to §3; steps 3 and 4 are its §4, part 1's decoy check, with no
+workaround adopted.*
 
 1. Unpack devenv7; for each profile dump the ClientHello via 3.3's capture and compute JA3 and JA4.
 2. Verify each "yes" in the table above against the real 3.5.4.
@@ -1672,7 +1694,8 @@ asserts exactly that on that flavor.
 
 - **The TLS floor is not weakened.** Level 2, the TLS 1.2 minimum, chain verification, peer-name
   verification and the shared trust store apply to every profile context. Step 1 of 3.3 is never
-  parameterized. The default path does not change at all.
+  parameterized *(2026-12-21: bar the ticket and padding bits, which harden nothing; see 3.3)*. The
+  default path does not change at all.
 - **Nothing below the floor carries data** (D4). The check precedes the first HTTP byte.
 - **Profiles are untrusted input** (6.2), and a cipher string is a policy-injection vector (3.3).
 - **All peer-controlled sizes are bounded** (4.6): header lists, header blocks, `CONTINUATION` runs,
