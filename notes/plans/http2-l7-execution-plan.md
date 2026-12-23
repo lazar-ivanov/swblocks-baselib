@@ -561,14 +561,18 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
   token; the HTTP/1.1 driver's Transfer-Encoding refusal moves from its render to its `submit( )`, so such a request
   is refused once instead of after the retries; and the rider is unchanged.* *Since 2026-12-23, CS-14, L7-E's core
   change-set, comes between CS-13 and L7-E, by the answer to that note's Q1 (`issues/l7-e-builtin-profiles-design.md`
-  §8): the HTTP/1.1 driver drops a TE that no Connection field names, gated on the whole suite.*
+  §8): the HTTP/1.1 driver drops a TE that no Connection field names, gated on the whole suite.* *Since 2026-12-23,
+  CS-15 comes between L7-E and L7-G: a caller's `Accept-Encoding` went out when the session's was empty, contrary to
+  L7-F's R1-9 (`issues/cs15-caller-accept-encoding-record.md`), found while mapping L7-G's code. The maintainer's
+  answer: "Now, own change-set", gated on the whole suite.*
   - **Landed 2026-12-21:** CS-11, then the shared raiser, then the ASCII fold, then L7-B's part 2, each in its
     own unit's commit.
   - **Landed 2026-12-22:** the TLS isolation, as its two commits (§3, "The commit shape"); then CS-12, in its one
     commit; then L7-F, in its one commit.
   - **Landed 2026-12-23:** CS-13, in its one commit (`issues/cs13-rider-host-refusal-design.md` §10); then CS-14, in
     its one commit (`issues/l7-e-builtin-profiles-design.md` §8, step 1's As built); then L7-E, in its one commit
-    (the same note's §8, step 2's As built). L7-G is next.
+    (the same note's §8, step 2's As built); then CS-15, in its one commit
+    (`issues/cs15-caller-accept-encoding-record.md` §4's As built). L7-G is next.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 
@@ -757,7 +761,7 @@ time, in the main worktree, in the order §3 gives ("Taken on 2026-12-20").*
   this path was D-L7-1's captures, then L7-A, then Chrome's capture.*
 - **The wiring:** L7-C and L7-B's builder, then L7-F, then L7-G. *Since 2026-12-21 the TLS isolation (§3) comes
   between L7-B's builder and L7-F.* *Since 2026-12-22 CS-12 comes before L7-F and CS-13 after it, and both L7-F
-  and CS-13 have landed (§3's order line).*
+  and CS-13 have landed (§3's order line).* *Since 2026-12-23 CS-15 comes before L7-G (§3's order line).*
 
 L7-F carries a design note, its review, possibly a core change-set with a whole-suite gate, and its own
 gate. So the wiring is the critical path, unless the captures take more than about three days (F16).

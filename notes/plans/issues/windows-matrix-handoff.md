@@ -1058,3 +1058,26 @@ check shown red on purpose (the note's step 2 As built).
 - **Q5. Run the four modules on every flavor.** The composing case drives a real TLS session over loopback on both
   drivers, through `WirePeer`, whose teardown is the kind of transport path where Windows reports a peer close by
   codes of its own (`AGENTS.md`, networking error codes).
+
+## CS-15, 2026-12-23 — what a caller's `Accept-Encoding` fix owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-15's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/cs15-caller-accept-encoding-record.md`):
+- `httpclient/ClientSession.h`: on a session with a browser profile, the profile's `accept-encoding` default is placed
+  whatever its value, so a caller's own `Accept-Encoding` never goes out - also where the session sends none.
+- `utf_baselib_h2profiles2`'s `SessionHeaders_CallerValueWinsExceptAcceptEncodingTests` gains two rows.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- The row with no coding registered is red at the parent's `ClientSession.h` (`http2-l0-state/logs/l7/cs15/reds/`).
+- The 8 modules whose objects carry `buildRequestHeaders( )`, read by symbol, are green at gcc release and then clang
+  debug: 151 of 151 cases, with no warning.
+- The whole-suite gate, gcc debug and clang release, against a composite baseline of the parent: nothing moved but
+  the extended case, from 1 assertion to 3.
+
+**What Linux cannot settle:**
+- **U1. `utf_baselib_h2profiles2`'s size on `win-x86-*-debug`:** 51.16 MiB at a64 clang debug, about 58.8 to 63.9
+  there by the L7 plan's ratio (inferred). That is over the 40 MB target, as its main records, and under the 75 MB
+  ceiling.
+- **U2. Run the 8 modules whose objects carry `buildRequestHeaders( )` on every flavor:** `utf_baselib_h2profiles2`
+  and `h2profiles4`, and `utf_baselib_httpclient`, `httpclient4`, `5`, `6`, `9` and `10`.

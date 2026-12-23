@@ -427,7 +427,8 @@ UTF_AUTO_TEST_CASE( SessionHeaders_ComputedNamesTakeTheMarkersPositionTests )
 
 /**
  * @brief A caller's own value for a computed name wins, in the marker's position, except for
- * accept-encoding, which stays the session's (the note, 3.7, R1-9)
+ * accept-encoding, which stays the session's (the note, 3.7, R1-9) - also when the session sends
+ * none (CS-15)
  */
 
 UTF_AUTO_TEST_CASE( SessionHeaders_CallerValueWinsExceptAcceptEncodingTests )
@@ -463,6 +464,57 @@ UTF_AUTO_TEST_CASE( SessionHeaders_CallerValueWinsExceptAcceptEncodingTests )
                 codings,
                 codings,
                 false /* isStrict */,
+                std::string() /* jarCookieValue */,
+                computed
+                )
+            ),
+        std::string(
+            "host: example.com\n"
+            "user-agent: UA/1\n"
+            "accept-encoding: gzip\n"
+            "accept-language: de\n"
+            "sec-fetch-site: same-origin\n"
+            "priority: u=3\n"
+            )
+        );
+
+    /*
+     * With no coding registered and the session not strict, the session sends no accept-encoding,
+     * and the caller's does not go out in its place (CS-15); strict, the profile's list goes out
+     * exactly, whatever is registered, and the caller's is dropped as before
+     */
+
+    const std::vector< std::string > none;
+
+    UTF_REQUIRE_EQUAL(
+        linesOf(
+            headers_t::buildRequestHeaders(
+                caller,
+                &profile,
+                codings,
+                none,
+                false /* isStrict */,
+                std::string() /* jarCookieValue */,
+                computed
+                )
+            ),
+        std::string(
+            "host: example.com\n"
+            "user-agent: UA/1\n"
+            "accept-language: de\n"
+            "sec-fetch-site: same-origin\n"
+            "priority: u=3\n"
+            )
+        );
+
+    UTF_REQUIRE_EQUAL(
+        linesOf(
+            headers_t::buildRequestHeaders(
+                caller,
+                &profile,
+                codings,
+                none,
+                true /* isStrict */,
                 std::string() /* jarCookieValue */,
                 computed
                 )

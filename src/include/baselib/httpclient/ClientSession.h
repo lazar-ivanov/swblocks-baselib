@@ -101,8 +101,10 @@ namespace bl
              * @brief STRICT content-encoding - design 6.5 and the decoder deferral record
              *
              * Off: the accept-encoding sent is the profile's list intersected with the REGISTERED
-             * decoders, so every body which comes back can be decoded, and with no decoder
-             * registered (D9) the header is omitted altogether.
+             * decoders, so a server which keeps to the offer sends nothing that cannot be decoded,
+             * and with no decoder registered (D9) the header is omitted altogether - which does not
+             * stop a server coding a body (RFC 9110 12.5.3, and the note of
+             * ContentDecoderRegistryT).
              *
              * On: the profile's list is sent exactly as the profile writes it and the body is
              * handed back in whatever coding the server chose, with its content-encoding intact -
@@ -872,8 +874,18 @@ namespace bl
                             if( ! value.empty() )
                             {
                                 result.append( renderedName( header.name, kindProfile ), cpp::copy( value ) );
-                                placed.push_back( str::ascii::to_lower_copy( header.name ) );
                             }
+
+                            /*
+                             * Placed whatever its value: accept-encoding is always the session's
+                             * (the L7-F note's R1-9; CS-15), so a caller's own one never goes out -
+                             * not beside the session's value, and not in place of its choice to
+                             * send none. An absent field does not stop a server coding the body
+                             * (RFC 9110 12.5.3, and the note of ContentDecoderRegistryT): one this
+                             * session cannot decode is handed back as it arrived, labelled
+                             */
+
+                            placed.push_back( str::ascii::to_lower_copy( header.name ) );
 
                             continue;
                         }

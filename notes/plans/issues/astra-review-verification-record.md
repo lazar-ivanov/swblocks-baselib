@@ -82,6 +82,9 @@ treating it as wrong.
   one in "Why there is a question at all" and a second in "What the deferral costs"; the third is in
   `ContentDecoder.h`'s `ContentDecoderRegistryT` class comment and not, as the R4 staging assumed,
   in its file note. The file note's account of the omitted `accept-encoding` is accurate.
+  *2026-12-23: there was a fourth, which H29's fix missed: the doc of `ClientSession.h`'s strict
+  flag, written 2026-09-20, said "every body which comes back can be decoded". CS-15 corrected it
+  (`issues/cs15-caller-accept-encoding-record.md`).*
 - **H13 overshoots by "exactly five".** It is up to five: five only when the block is at least the
   frame limit, one to four for blocks just below it.
 - **H12's second sentence overshoots.** A *smaller* unannounced capacity is harmless (the peer's

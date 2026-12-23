@@ -289,7 +289,9 @@ Landed in L7-C, 2026-09-30: the loader composes them into the per-kind lists. No
   go out empty.
 - A caller's own value for any of them takes the default's position, as every caller value does today
   (`ClientSession.h:607-612`). The exception is `accept-encoding`, which stays computed. So a caller's `Host` routes
-  a profiled session exactly as it routes an unprofiled one.
+  a profiled session exactly as it routes an unprofiled one. *Corrected 2026-12-23: the exception held only beside
+  a non-empty session value until CS-15, which places the default whatever its value
+  (`issues/cs15-caller-accept-encoding-record.md`).*
 
 #### 3.7a The `host` marker (F6, decided in L7-C)
 
