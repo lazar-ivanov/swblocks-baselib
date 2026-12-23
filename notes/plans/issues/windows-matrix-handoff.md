@@ -1024,3 +1024,37 @@ itself, and record the tip in the result.
   which asks for the same module.
 - **P2. Run `utf_baselib_httpclient11` whole on every flavor,** and the whole suite with CS-13's N2: the rule reaches
   every HTTP/1.1 request a caller sends with a TE.
+
+## L7-E, 2026-12-23 — what the four built-in browser profiles owe Windows
+
+**Run only from a tip the maintainer has pushed** that contains L7-E's commit, and record the tip in the result.
+
+**What the unit changed** (`l7-e-builtin-profiles-design.md` §8, step 2):
+- `httpclient/impersonation/BuiltinProfileDocuments.h`, new and generated: the four profiles' JSON texts, each in two
+  raw string literal pieces of at most 7,974 bytes; `BrowserProfiles.h` returns them, and `get( )` takes a family's
+  name as well as an id.
+- `scripts/impersonation/builtin_profiles.py`, new, with its pytest file, and PyYAML declared in
+  `scripts/tests/requirements-test.txt`.
+- Two new modules, `utf_baselib_h2profiles3` (the stored sources and the match check) and `utf_baselib_h2profiles4`
+  (each profile composed with a TLS session); `WirePeer` moved to `utests/baselib/TlsWirePeer.h`.
+
+**What Linux established**, at a64 on the unit's tree: the four modules green at clang debug and gcc release, and each
+check shown red on purpose (the note's step 2 As built).
+
+**What Linux cannot settle:**
+- **Q1. The sizes on `win-x86-*-debug`.** At a64 clang debug `utf_baselib_h2profiles4` is 47.79 MiB, about 55.0 to
+  59.7 there by the L7 plan's ratio (inferred) - over the 40 MB target from its first case, as its main records, and
+  under the 75 MB ceiling; `…h2profiles3` 23.85 MiB, about 27.4 to 29.8; `…h2profiles` 27.61, about 31.8 to 34.5; and
+  `…h2profiles2` 51.16, about 58.8 to 63.9, as at L7-F. Measure all four, and record each figure in its module's main.
+- **Q2. MSVC's string literal limit (C2026).** Every piece is under half the documented 16,380 bytes, which is inferred
+  from the documentation and not probed: compile `utf_baselib_h2profiles` with `msvc` and with `clang`.
+- **Q3. The stored sources' line ends.** `utf_baselib_h2profiles3/.gitattributes` keeps `data/` from end-of-line
+  conversion, since `PROVENANCE` records each file's sha256. A checkout which converted them fails
+  `BuiltinProfiles_StoredSourcesAreTheOnesProvenanceRecordsTests` and the pytest file, naming the file: record which
+  `core.autocrlf` the host has, and that the case passes. The pytest file compares the generated header without
+  regard to CR LF, so a converting checkout passes it; `data/` alone is pinned, since its sha256s are of the bytes.
+- **Q4. The Python suite on Windows,** with the provisioned CPython (`scripts/devenv7/AGENTS.md`): the new pytest file
+  needs PyYAML, which `make pytest-install` now installs by name.
+- **Q5. Run the four modules on every flavor.** The composing case drives a real TLS session over loopback on both
+  drivers, through `WirePeer`, whose teardown is the kind of transport path where Windows reports a peer close by
+  codes of its own (`AGENTS.md`, networking error codes).

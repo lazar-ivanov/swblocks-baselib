@@ -642,7 +642,7 @@ class HpackDecoder:
     """
     One connection's decoder: its dynamic table is kept across every header block, in order, and
     each field comes back with how it was represented - which is what a profile's indexing policy and
-    cookie crumbling are derived from (F5(h)).
+    cookie crumbling would be derived from, were a profile taken from a capture (F5(h)).
     """
 
     def __init__(self, limit=4096):

@@ -42,8 +42,9 @@
  * notes/plans/http2-design.md 6.2
  *
  * Every document here is a synthetic fixture. The TLS names are real OpenSSL and IANA names,
- * because the rules are about real names, but no case asserts anything about a real browser:
- * the built-in profiles' content is derived from captures, which is L7-E's
+ * because the rules are about real names, but no fixture asserts anything about a real browser.
+ * The built-in profiles (L7-E) are the last two cases', which hold them to their identity and
+ * shape; that their content is their sources' is utf_baselib_h2profiles3's match check
  *
  * EVERY REFUSAL IS ATTRIBUTED. A document built to break one rule is refused with the loader's
  * one exception, InvalidDataFormatException, and the case asserts the message names the property
@@ -2709,20 +2710,138 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_UnknownBuiltInIdIsNotFoundTests )
     using namespace utest::browserprofiles;
 
     /*
-     * The built-in profiles are L7-E's content; until it lands there are none, and every id is a
-     * NotFoundException - including the id of a profile which load( ) has just returned, because
-     * load( ) hands a profile back and registers nothing
+     * get( ) takes the four built-in profiles' ids and their families' names (L7-E), and nothing
+     * else is a built-in: not the id of a profile which load( ) has just returned, because load( )
+     * hands a profile back and registers nothing, not a family's name in another case, and not a
+     * part of an id
      */
 
     ( void ) requireLoads( ProfileDocument() );
 
-    for( const auto& id : { "chrome", "", "test-profile" } )
+    for( const auto& name : { "", "test-profile", "Chrome", "chromium", "chrome-150", "macos", "chrome-150-macos " } )
     {
         UTF_REQUIRE_THROW_MESSAGE(
-            httpclient::impersonation::BrowserProfiles::get( id ),
+            httpclient::impersonation::BrowserProfiles::get( name ),
             NotFoundException,
-            "There is no built-in browser profile with the id given"
+            "There is no built-in browser profile with the id or family given"
             );
+    }
+}
+
+UTF_AUTO_TEST_CASE( BrowserProfiles_BuiltInProfilesLoadByIdAndByFamilyTests )
+{
+    using namespace bl;
+
+    /*
+     * The four built-in profiles (notes/plans/issues/l7-e-builtin-profiles-design.md 1 and 6): each
+     * loads by its id and by its family's name, to the one profile; each is Approximate (Decision 2
+     * (A)); its first deviation cites its source, and every deviation carries one of the four
+     * prefixes; no value is a GREASE one; and the SETTINGS stay within the loader's ceilings, which
+     * no source raised. That each value is its source's is utf_baselib_h2profiles3's match check
+     */
+
+    const std::pair< std::string, std::string > builtIns[] =
+    {
+        std::make_pair( "chrome-150-macos", "chrome" ),
+        std::make_pair( "edge-150-macos", "edge" ),
+        std::make_pair( "firefox-144-macos", "firefox" ),
+        std::make_pair( "safari-26.0.1-macos", "safari" ),
+    };
+
+    const auto startsWith = []( SAA_in const std::string& text, SAA_in const std::string& prefix ) -> bool
+    {
+        return text.compare( 0U, prefix.size(), prefix ) == 0;
+    };
+
+    const auto isGreaseName = []( SAA_in const std::string& name ) -> bool
+    {
+        return name.find( "GREASE" ) != std::string::npos || name.find( "grease" ) != std::string::npos;
+    };
+
+    for( const auto& builtIn : builtIns )
+    {
+        BL_LOG(
+            Logging::debug(),
+            BL_MSG()
+                << "The built-in profile "
+                << builtIn.first
+            );
+
+        const auto profile = httpclient::impersonation::BrowserProfiles::get( builtIn.first );
+
+        UTF_REQUIRE_EQUAL( profile.id, builtIn.first );
+        UTF_REQUIRE_EQUAL( profile.family, builtIn.second );
+        UTF_REQUIRE_EQUAL( httpclient::impersonation::BrowserProfiles::get( builtIn.second ).id, builtIn.first );
+        UTF_REQUIRE( profile.grade.value() == httpclient::impersonation::BrowserProfileGrade::Approximate );
+
+        UTF_REQUIRE( ! profile.deviations.empty() );
+        UTF_REQUIRE(
+            startsWith( profile.deviations[ 0 ], "source: lexiforest/curl-impersonate v2.4.2 71b5a036 tests/signatures/" )
+            );
+
+        /*
+         * What breaks a rule is gathered, so that a failure names it
+         */
+
+        std::string unprefixed;
+
+        for( const auto& deviation : profile.deviations )
+        {
+            if(
+                ! startsWith( deviation, "source: " ) &&
+                ! startsWith( deviation, "tls: " ) &&
+                ! startsWith( deviation, "http2: " ) &&
+                ! startsWith( deviation, "headers: " )
+                )
+            {
+                unprefixed += deviation + "\n";
+            }
+        }
+
+        UTF_REQUIRE_EQUAL( unprefixed, "" );
+
+        std::vector< std::string > names( profile.tls.cipherSuitesTls12 );
+
+        names.insert( names.end(), profile.tls.cipherSuitesTls13.begin(), profile.tls.cipherSuitesTls13.end() );
+        names.insert( names.end(), profile.tls.signatureAlgorithms.begin(), profile.tls.signatureAlgorithms.end() );
+        names.insert( names.end(), profile.tls.alpnProtocols.begin(), profile.tls.alpnProtocols.end() );
+
+        for( const auto& group : profile.tls.groups )
+        {
+            names.push_back( group.name );
+        }
+
+        std::string greased;
+
+        for( const auto& name : names )
+        {
+            if( isGreaseName( name ) )
+            {
+                greased += name + "\n";
+            }
+        }
+
+        UTF_REQUIRE_EQUAL( greased, "" );
+
+        for( const auto& setting : profile.http2.settings )
+        {
+            /*
+             * A GREASE SETTINGS id has the shape 0x?a?a; and ids 1 and 6 are the two the loader
+             * holds to a ceiling, 65536 and 262144
+             */
+
+            UTF_REQUIRE( ( setting.id.value() & 0x0f0fU ) != 0x0a0aU );
+
+            if( setting.id.value() == 0x1U )
+            {
+                UTF_REQUIRE( setting.value.value() <= 65536U );
+            }
+
+            if( setting.id.value() == 0x6U )
+            {
+                UTF_REQUIRE( setting.value.value() <= 262144U );
+            }
+        }
     }
 }
 

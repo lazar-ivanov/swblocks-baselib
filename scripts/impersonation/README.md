@@ -5,9 +5,13 @@ browser sends: the TLS ClientHello as it arrived at the socket, the opening of t
 and the headers of four requests - the page (a navigation), a script and an image (two subresources),
 and a `fetch`. A second run offers only HTTP/1.1, for the header casing and order over HTTP/1.1.
 
-The browser profiles of the HTTP/2 client's impersonation layer (L7) are derived from these recordings,
-never from memory. This page is the whole procedure for capture day. It takes about fifteen minutes to
-set up a machine, then about fifteen minutes per browser, most of it waiting.
+This tool is the diagnostic for a browser profile which misbehaves: what a real browser sends, recorded
+where a server sees it. Since the L7 plan's D-L7-1 was revised on 2026-12-20, the built-in profiles are not
+derived from its recordings: they come from lexiforest/curl-impersonate's published data, by
+`builtin_profiles.py` beside it (`src/utests/utf_baselib_h2profiles3/data/README.md`).
+
+This page is the whole procedure for capture day. It takes about fifteen minutes to set up a machine, then
+about fifteen minutes per browser, most of it waiting.
 
 **Which browsers, where** (the plan's D-L7-1):
 

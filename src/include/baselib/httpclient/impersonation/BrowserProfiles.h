@@ -26,6 +26,7 @@
 
 #include <baselib/httpclient/impersonation/TlsNameRules.h>
 #include <baselib/httpclient/impersonation/TlsClientProfile.h>
+#include <baselib/httpclient/impersonation/BuiltinProfileDocuments.h>
 
 /*
  * No core/Utils.h ahead of the data model any more. Until CS-11 the property
@@ -62,9 +63,9 @@ namespace bl
              * A browser profile is a JSON document: its identity, its shape - a TLS, an HTTP/2 and a
              * header profile - and its version strings. load( ) turns one into a BrowserProfile,
              * through the data model of data/models/HttpClientProfiles.h, validating as it goes;
-             * get( ) returns a built-in one by id. Built-in profiles are JSON literals which go through
-             * load( ) exactly as a supplied one does (6.2), so there is one code path and one set of
-             * rules
+             * get( ) returns a built-in one by its id or by its family's name. Built-in profiles are
+             * JSON literals (BuiltinProfileDocuments.h) which go through load( ) exactly as a supplied
+             * one does (6.2), so there is one code path and one set of rules
              *
              * A LOADED PROFILE IS UNTRUSTED INPUT (6.2), and a document which breaks any rule below is
              * refused whole, with an InvalidDataFormatException which names the offending property by
@@ -1693,14 +1694,21 @@ namespace bl
                  */
 
                 /*
-                 * The built-in profiles' JSON documents, in no particular order. Their content is
-                 * derived from captures of the real browsers (design 6.7), which is L7-E's work; until
-                 * it lands there are none, and get( ) of every id throws
+                 * The built-in profiles' JSON documents, one per family, in no particular order: derived
+                 * from curl-impersonate's published data (D-L7-1), which stands for design 6.7's
+                 * captures, by the script BuiltinProfileDocuments.h names
                  */
 
                 static auto builtInDocuments() -> std::vector< const char* >
                 {
-                    return std::vector< const char* >();
+                    std::vector< const char* > documents;
+
+                    documents.push_back( BuiltinProfileDocuments::chrome() );
+                    documents.push_back( BuiltinProfileDocuments::edge() );
+                    documents.push_back( BuiltinProfileDocuments::firefox() );
+                    documents.push_back( BuiltinProfileDocuments::safari() );
+
+                    return documents;
                 }
 
                 static auto loadBuiltInProfiles() -> std::map< std::string, BrowserProfile >
@@ -1719,6 +1727,24 @@ namespace bl
                             BL_MSG()
                                 << "Two built-in browser profiles share an id"
                             );
+
+                        /*
+                         * get( ) takes a family's name for that family's one built-in profile, so each
+                         * name it takes must name one profile: no two share a family, and no id is
+                         * another's family
+                         */
+
+                        for( auto it = result.begin(); it != result.end(); ++it )
+                        {
+                            BL_CHK(
+                                false,
+                                it -> second.family != profile.family &&
+                                    it -> second.family != profile.id &&
+                                    it -> second.id != profile.family,
+                                BL_MSG()
+                                    << "Two built-in browser profiles answer to one name"
+                                );
+                        }
 
                         auto id = profile.id;
 
@@ -1786,19 +1812,33 @@ namespace bl
                 }
 
                 /**
-                 * @brief A built-in browser profile, by id - design 5.8
+                 * @brief A built-in browser profile, by its id or by its family's name - design 5.8
                  *
-                 * @throw NotFoundException when there is no built-in profile with that id
+                 * An id names one version of one browser, chrome-150-macos, and a family's name, chrome,
+                 * that family's newest built-in profile, so that a caller which pins no version keeps
+                 * working across a refresh, which renames the id (the L7-E note, 9's Q2). There is one
+                 * built-in profile per family, which loadBuiltInProfiles( ) holds to, so the newest is
+                 * the only one
+                 *
+                 * @throw NotFoundException when no built-in profile has that id or that family
                  */
 
-                static auto get( SAA_in const std::string& id ) -> BrowserProfile
+                static auto get( SAA_in const std::string& name ) -> BrowserProfile
                 {
                     const auto& profiles = builtInProfiles();
 
-                    const auto pos = profiles.find( id );
+                    auto pos = profiles.find( name );
+
+                    for( auto it = profiles.begin(); pos == profiles.end() && it != profiles.end(); ++it )
+                    {
+                        if( it -> second.family == name )
+                        {
+                            pos = it;
+                        }
+                    }
 
                     /*
-                     * The id is the caller's and is not echoed, for the reason the class note gives
+                     * The name is the caller's and is not echoed, for the reason the class note gives
                      */
 
                     BL_CHK_T(
@@ -1807,7 +1847,7 @@ namespace bl
                         NotFoundException()
                             << eh::errinfo_is_user_friendly( true ),
                         BL_MSG()
-                            << "There is no built-in browser profile with the id given"
+                            << "There is no built-in browser profile with the id or family given"
                         );
 
                     return pos -> second;

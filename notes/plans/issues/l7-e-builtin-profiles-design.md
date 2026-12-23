@@ -1,12 +1,18 @@
 # L7-E — the four built-in browser profiles: design note
 
-**Date:** 2026-12-23. **Status:** revision 3, agreed: review Round 2 agreed to the note, and to putting its six
+**Date:** 2026-12-23. **Status:** revision 4, whose additions, §9's Q7 to Q9, are reviewed with step 2's code; revision 3
+was agreed: review Round 2 agreed to the note, and to putting its six
 questions, once its six text findings were folded as worded, and they are (`http2-l0-state/l7/reviews/l7e-unit-review.md`).
 **All six questions were taken on 2026-12-23, as recommended (§9):** the HTTP/1.1 driver drops a TE that no
 Connection field names, as L7-E's core change-set, CS-14, first (§8); versioned ids with a family alias; the Fetch
 Standard's `accept` with the navigation's `priority` kept in place; a C++ test-only YAML reader; Firefox's stream 15
 a deviation; and the target table's excerpt only. **Step 1, CS-14, landed 2026-12-23, in its one commit (§8, step 1's
-As built); step 2, L7-E's own unit, is next.**
+As built); step 2, L7-E itself, landed the same day, in its one commit (§8, step 2's As built).** **Revision 4 adds a seventh question, which the implementation raised
+and the maintainer took on 2026-12-23, as recommended (§9's Q7): the texts are generated, by
+`scripts/impersonation/builtin_profiles.py` from the stored sources, and a pytest case holds the committed header to
+the script's output (§3.1, §3.8).** **And two more, taken the same day when the maintainer asked whether the source is
+the official repository - it is the maintained fork, as D-L7-1 says (§9's Q8 and Q9): each citation names the fork,
+and the original project's licence is stored beside the fork's.**
 Revision 2 carried Round 1: §3.1 fills the loader's existing built-in seam (E1-1); §3.2 is a table of every model
 property with its source, which is the match check's specification (E1-3, P2); the questions of §9 are in AGENTS.md's
 decision shape, a sixth added for the ids (E1-2), in the order of what is decided first. Revision 3 adds Q1's
@@ -86,12 +92,24 @@ The row's acceptance, each item an assertion of §6:
   `BrowserProfiles::get( id )` returns each profile, parsed once at first use through `load( )`, as it already does.
   `BrowserProfiles_UnknownBuiltInIdIsNotFoundTests` changes: its comment and its ids - an unknown id still throws, the
   four do not.
+- **The header is generated, and never edited by hand** (§9's Q7). `scripts/impersonation/builtin_profiles.py` reads
+  the stored sources (§3.8) and derives every value they supply by §3.2's table - each code point by its own IANA
+  table, as the match check does by its own - and holds as its data only what no source supplies: the deviations'
+  text, the fetch and subresource kinds (§3.4), the ladders (§3.6), Edge's rule (§3.3) and the derived spellings
+  (§3.5). It writes the header whole, and the comment after the header's licence names it. A refresh is the
+  script's import of the new release (§3.8), an edit of each family's file name and of any deviation which changed,
+  and a run, whose diff is what is reviewed; and `data/README.md` brought up to date, which the pytest file and the
+  match check hold to `PROVENANCE`'s release and commits. It reads YAML with PyYAML's `safe_load`, declared in
+  `scripts/tests/requirements-test.txt`,
+  which already installs it through `moto`'s `responses` - so declaring it adds no package, and D-L7-2's "no new
+  package" was the capture tool's, which runs on a capture host with the standard library alone.
 - **Each text is kept under 16 KB per literal piece**, split into adjacent pieces where it is not, since MSVC refuses
   a single string literal over 16,380 bytes (C2026; INFERRED from its documented limit, not probed here); a reader of
   the header's text joins them. If every text measures well under the limit, the note says so with the sizes.
 - **The ids** are §9's Q2.
-- **Each profile's citation is its first deviation entry**, `source: curl-impersonate v2.4.2 71b5a036
-  tests/signatures/<file> patches/curl.patch:<the entry's lines>` (E1-7's (i), E2-3) - the recording, and the table
+- **Each profile's citation is its first deviation entry**, `source: lexiforest/curl-impersonate v2.4.2 71b5a036
+  tests/signatures/<file> patches/curl.patch:<the entry's lines>` (E1-7's (i), E2-3; the fork named by §9's Q8, since
+  v2.4.2 is the fork's release and not the original project's) - the recording, and the table
   entry, which supplies the HEADERS priority, the cookie crumbling and the case map. Edge's carries Chrome 150's two,
   and a second `source:` entry names its two evidence files. The model has no property for a citation and the loader
   refuses one it does not know, while a deviation is printable ASCII up to 256 bytes - each entry here about 120 -
@@ -141,7 +159,7 @@ check's specification (§3.8): each row names what the check proves.
 | `userAgent`, `secChUaBrands`, `platform` | the recording's; Edge's derived (§3.3) | Edge's |
 
 The deviation count is about twenty per profile, against the loader's 64, and each entry is kept well under its
-256 bytes - the citation, about 90.
+256 bytes - the citations 122 to 130, and the longest entry, Edge's second citation, 165.
 
 ### 3.3 Edge
 
@@ -149,8 +167,16 @@ Edge is Chrome 150 below the headers (refinement (a); design §6.3), so its TLS 
 are Chrome's. Its brand headers are derived, not recorded: Chrome 150's `sec-ch-ua` with `"Microsoft Edge"` for
 `"Google Chrome"`, and Chrome 150's user-agent with ` Edg/150.0.0.0` appended - the shape Edge 120's recording shows
 beside Chrome 120's (`edge_120.0.2210.61_linux.yaml`, `chrome_120.0.6099.71_linux.yaml`, the same names, order,
-SETTINGS and WINDOW_UPDATE, and only the brand and the user-agent's tail different). Both files are stored with the
-three, as Edge's evidence. Both derived values are listed.
+SETTINGS and WINDOW_UPDATE). Both files are stored with the three, as Edge's evidence. Both derived values are listed.
+
+*Corrected 2026-12-23, when step 2's script first checked the pair (§9's Q7):* the pair differs in more than the
+brand and the user-agent's tail, as revision 3 said it did not. Edge 120's `accept` leaves out Chrome 120's
+`image/avif`; only Edge 120's hello carries `padding` (21) - an extension a hello carries by its length (RFC 7685),
+not by its browser (INFERRED); and only Chrome 120's recording has an empty SETTINGS before its HEADERS - the frame
+§3.7 reads in Safari's as the ACK of the server's SETTINGS, whose place is the capture's timing (INFERRED). Edge 150
+keeps Chrome 150's `accept` and opening, under refinement (a), and the profile lists the `accept` as derived; that
+Edge 120 had not yet taken up AVIF is a likely reason, NOT VERIFIED from any stored source.
+The script holds the pair to exactly these differences, so a refresh whose pair differs in anything else stops it.
 
 ### 3.4 The fetch and subresource kinds
 
@@ -206,9 +232,15 @@ Chromium's nine steps, 0.9 to 0.1, for Chrome and Edge; Firefox's one recorded s
 - **The files**, stored as `utf_baselib_h2profiles3`'s test data, with the licence and a provenance file:
   - the three cited recordings and Edge's two (§3.3), byte for byte;
   - the target table's excerpt: the three entries and `lib/impersonate.h`'s struct, with their line ranges (§9's Q6);
-  - `LICENSE`, the MIT notice;
-  - `PROVENANCE`: the repository, the tag, the commit, each file's sha256, and the full patch's sha256 beside the
-    excerpt's line ranges.
+  - `LICENSE`, the fork's MIT notice, and `LICENSE.original`, the original project's, from a pinned commit of
+    `lwthiker/curl-impersonate`, since the fork's no longer carries it (§9's Q9);
+  - `PROVENANCE`: the repository, the tag, the commit, the original project and its commit, each file's sha256, and
+    the full patch's sha256 beside the excerpt's line ranges;
+  - `README.md`, by hand: where each file came from and under which licence, for a reader of the directory.
+
+  All of them but `README.md`, which is written by hand, are written by the script's import from a clone of the
+  release, `LICENSE.original` from the file downloaded at its pinned commit (§3.1, §9's Q7): the cited files copied
+  byte for byte, the excerpt cut at the entries the script finds by their target names, and `PROVENANCE` computed.
 
   Read before they are committed (the plan's rule): the recordings name only their recording machine's OS and the
   `en-US` locale, which the profiles carry anyway.
@@ -253,6 +285,8 @@ relocation with that edit, which tier 1 reports.
   HTTP/1.1 request, so a gated change-set of its own before L7-E's code (§8). Under (a) instead: the data model, the
   loader, a mark on the request or its header list, and the HTTP/1.1 driver.
 - Tests (§6) and the shared `WirePeer` (§3.9).
+- `scripts/impersonation/builtin_profiles.py`, new, which writes the header and imports a release into `data/`
+  (§3.1, §3.8, §9's Q7); PyYAML declared in `scripts/tests/requirements-test.txt`.
 
 ## 6. Tests
 
@@ -268,6 +302,10 @@ relocation with that edit, which tier 1 reports.
   field naming it - in a module with room.
 - **On OpenSSL 1.1.1w** `…h2profiles4`'s cases, and any other case that applies a profile, fail by design, and are
   recorded in `openssl-1x-flavor-deferral.md`, as the maintainer took it for the TLS isolation ("No, record them").
+- **`scripts/tests/test_impersonation_builtin_profiles_unit.py`, new** (§9's Q7): the committed header is byte for
+  byte the script's output from the stored sources; each stored file's sha256 is the one `PROVENANCE` records; and
+  the script's rules - GREASE dropped, a repeat named once, a name left out only beside its deviation - on small
+  inputs of its own.
 
 ## 7. Sizes
 
@@ -283,7 +321,8 @@ relocation with that edit, which tier 1 reports.
 L7-E's own code is a new header, a seam filled, and test data, so it is not a core change-set: clang debug through the
 review loop, its modules once at gcc release before the first code round, and before its commit the modules which call
 a changed function - `utf_baselib_h2profiles` (the seam and its pinning case), `…h2profiles2` (the relocation),
-`…h2profiles3` and `…h2profiles4` - at gcc release then clang debug; 50 runs of its modules; tier 1 refreshed. Under
+`…h2profiles3` and `…h2profiles4` - at gcc release then clang debug; 50 runs of its modules; tier 1 refreshed; and
+the script's pytest file, with the venv's pytest, on the tree being committed (§9's Q7). Under
 §9's Q1 (d), the HTTP/1.1 driver's change is a core change-set of its own, gated on the whole suite, before L7-E's
 code.
 
@@ -309,6 +348,41 @@ code.
       gcc release (63.48 MiB); tier 1 refreshed.
 - **Step 2, L7-E itself, its own unit and commit:** the seam, the four texts, the stored sources, the match check, the
   composing case, and the relocation of §3.9.
+  - *As built (2026-12-23):*
+    - **The texts** are `httpclient/impersonation/BuiltinProfileDocuments.h`, generated by
+      `scripts/impersonation/builtin_profiles.py` from the stored sources (§9's Q7): each text in two raw string
+      pieces of 5,441 to 7,974 bytes, 13,403 to 15,357 bytes in all, so every piece is under half C2026's 16,380.
+      Their values equal, field for field, the profiles first built by hand for this step and held to the recordings
+      with PyYAML outside the repo; the deviations are the script's, by rule.
+    - **The seam:** `builtInDocuments( )` returns the four; `get( )` takes a family's name for its one built-in; and
+      loading them refuses two built-ins which answer to one name.
+    - **The stored sources** are `utf_baselib_h2profiles3`'s `data/`, written by the script's import from the clone,
+      each recording's sha256 the spike record's, with both projects' MIT notices (§9's Q9), a `README.md` telling
+      where each file came from, and a `.gitattributes` beside the module so that no checkout converts their line
+      ends. Each citation names the fork (§9's Q8).
+    - **The match check** is that module's seven cases: one per family; one for its YAML reader, which shows what it
+      reads and what it refuses; one holding each stored file to its `PROVENANCE` sha256; and the hello item, vacuous.
+      The IANA names it shares with the composing case are `utests/baselib/TlsRegistryNames.h`.
+    - **The composing case** is `utf_baselib_h2profiles4`'s, one case per profile, over HTTP/2 and HTTP/1.1, against
+      `WirePeer`, which moved with its readers to `utests/baselib/TlsWirePeer.h` unchanged but for the sentence on
+      who shares it.
+    - **Validation** (`http2-l0-state/logs/l7/l7e/`):
+      - the code reviewed in two rounds, every finding folded and the three proposals taken
+        (`http2-l0-state/l7/reviews/l7e-unit-review.md`, and `review/` here);
+      - red controls: the match check fails on each of three values altered in the generated header, each in its own
+        family's case only (`ctl1`, the three alterations being `l7/l7e-ctl1.sh`'s); the composing case fails on each
+        of three wrong expectations exactly where it should (`ctl2a` to `ctl2c`); `check` fails on an altered header
+        and passes on one whose lines end CR LF (`check-control/`, and the pytest file's case for it); and the
+        import's case for a link out of the clone fails without the bound it tests (`ec1-3-control/`);
+      - the four modules - `utf_baselib_h2profiles` (41 cases), `…h2profiles2` (26), `…h2profiles3` (7) and
+        `…h2profiles4` (4) - green at gcc release and then clang debug on the tree committed, 78 of 78 cases in each
+        cell, with no warning (`matrix-final/`), and each 50 of 50 clean at clang debug (`runs50/`); the Python suite
+        803 passed and 2 skipped, the script's own file 54 of them;
+      - sizes: `utf_baselib_h2profiles` is 67,755,552 B at gcc release (64.62 MiB), 740,552 B more, 0.38 MiB under the
+        65 MB, so it takes no more; at a64 clang debug `…h2profiles` is 27.61 MiB, `…h2profiles2` 51.16,
+        `…h2profiles3` 23.85 and `…h2profiles4` 47.79, which is over the 40 MB target from its first case, as its main
+        records;
+      - tier 1 before its refresh reported exactly this unit's 20 changes, which the refresh blesses (`tier1/`).
 
 ## 9. Questions for the maintainer
 
@@ -418,3 +492,48 @@ sources the default kind.
 - *Taken 2026-12-23: (a), "Excerpt only (Recommended)".*
 - **Recommendation: (a)**, curl-impersonate's own new files under its MIT notice. It reverses if the maintainer wants
   the patch whole for provenance.
+
+**Q7. The texts' generator (§3.1, §3.8), raised by step 2's implementation.**
+- **What it is.** The four texts are derived by a script: whether it is committed with them, and what it reads.
+- **What happens if it is not done.** A generated header without its generator cannot be regenerated, and how it was
+  made cannot be read: each refresh would transcribe its new recordings by hand, some 200 values a profile, which
+  the match check catches only after the fact.
+- **Risk, complexity and blast radius.** Tooling and test data only: nothing the library compiles changes, and the
+  header's content is the same either way. A script which derives is about twice the size of one which holds the
+  values.
+- **The undecided part.** (a) the script reads the stored sources and derives every value they supply, and imports a
+  release into `data/`; (b) the script holds the values as transcribed, and only formats them. Beside either: a
+  pytest case requiring the committed header to equal the script's output, or a comment only; and PyYAML declared,
+  or a reader of the recordings' YAML in the script.
+- *Taken 2026-12-23: (a), "Stored sources (Recommended)"; the pytest case, "Yes, drift check (Recommended)"; and
+  "PyYAML, declared (Recommended)".*
+- **Recommendation: (a), with the pytest case and PyYAML.** The match check of §3.8 stays as Q4 took it: it runs
+  with the C++ suite on every platform, and under (a) it is a second derivation from the same files, independent of
+  the script's. It reverses to (b) if a refresh should stay a hand edit which the match check guards.
+
+**Q8. Which repository the citation names, raised 2026-12-23 by the maintainer's question.**
+- **What it is.** Each profile cites `curl-impersonate v2.4.2 71b5a036`, but v2.4.2 is a release of
+  `lexiforest/curl-impersonate`, the maintained fork, and not of the original `lwthiker/curl-impersonate`, whose last
+  release is v0.6.1. `PROVENANCE` carries the fork's URL; the profiles and the header's comment did not.
+- **What happens if it is not done.** A reader of a profile looks for a v2.4.2 the original project never had.
+- **Risk, complexity and blast radius.** The citation's text: the script, the generated header, the match check, two
+  tests and §3.1. No library logic.
+- **The undecided part.** The fork named in the citation, or the project's name kept, with `PROVENANCE` carrying the
+  URL.
+- *Taken 2026-12-23: "Name the fork (Recommended)".*
+- **Recommendation: name the fork**, `source: lexiforest/curl-impersonate v2.4.2 71b5a036 ...`, so that a citation
+  stands on its own. It reverses if a shorter citation matters more than one which stands alone.
+
+**Q9. The original project's licence, raised the same day.**
+- **What it is.** The fork's `LICENSE` names the curl_cffi developers alone. Its history shows it edited in 2024, 2025
+  and 2026, and it no longer carries the original author's line, "Copyright (c) 2022 lwthiker", though the stored
+  target-table code grew from the original project's (INFERRED).
+- **What happens if it is not done.** Only the fork's notice travels with the stored copies.
+- **Risk, complexity and blast radius.** One small file downloaded at a pinned commit, a `PROVENANCE` line and the
+  checks of it. Test data only.
+- **The undecided part.** Store the original notice as well; record the fact without storing it; or leave it.
+- *Taken 2026-12-23: "Store it too (Recommended)". `LICENSE` of `lwthiker/curl-impersonate` at
+  `822dbefe42e077fb9f3f16eaf0eca24944e5aadc` is `data/LICENSE.original`; and, the maintainer asked, `data/README.md`
+  tells the whole provenance story for a reader of the directory.*
+- **Recommendation: store it too**, the conservative attribution at the cost of one file. It reverses if the fork's
+  notice alone is judged enough for the files as the fork distributes them.

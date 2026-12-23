@@ -195,6 +195,22 @@ until this is reopened:
     The other sixteen build no profile context and are expected to pass there.
     - **Still owed:** build and run `utf_baselib_h2profiles2` under `BL_USE_OPENSSL_1X=1`, and read the nine
       as the refusal and the seventeen as passes.
+  - **L7-E has landed (2026-12-23).** The four built-in browser profiles
+    (`l7-e-builtin-profiles-design.md`) add no OpenSSL call: the loader names no OpenSSL identifier, and
+    a built-in is applied as any profile is, through the refusal L7-F describes above. What they add to
+    this run is two new modules:
+    - `utf_baselib_h2profiles4`, whose four cases - `BuiltinProfiles_ChromeComposesWithTheSessionTests`
+      and its Edge, Firefox and Safari siblings - each apply a built-in profile to a session, and so are
+      expected to fail on 1.1.1w, by design, by the same choice of this record over a skip;
+    - `utf_baselib_h2profiles3`, whose seven cases load the built-ins and read their stored sources, and
+      apply no profile, so are expected to pass there. Its one OpenSSL call is `EVP_Digest( )` with
+      `EVP_sha256( )`, in the case which holds each stored source to its PROVENANCE sha256, and both are
+      as old as 1.1.0 (INFERRED from their documentation; nothing was read for 1.1.1w).
+
+    `utf_baselib_h2profiles`'s two changed and added cases load the built-ins only, and are expected to
+    pass there.
+    - **Still owed:** build and run `utf_baselib_h2profiles3` and `utf_baselib_h2profiles4` under
+      `BL_USE_OPENSSL_1X=1`, and read the four as the refusal and the seven as passes.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

@@ -1,0 +1,9 @@
+# each slice appends the recipes for the cases it lands here
+
+--log_level=message --run_test=BuiltinProfiles_YamlReaderReadsTheSubsetAndRefusesTheRestTests
+--log_level=message --run_test=BuiltinProfiles_StoredSourcesAreTheOnesProvenanceRecordsTests
+--log_level=message --run_test=BuiltinProfiles_NoSourceRecordsItsHelloAsBytesTests
+--log_level=message --run_test=BuiltinProfiles_ChromeMatchesItsSourcesTests
+--log_level=message --run_test=BuiltinProfiles_EdgeMatchesItsSourcesTests
+--log_level=message --run_test=BuiltinProfiles_FirefoxMatchesItsSourcesTests
+--log_level=message --run_test=BuiltinProfiles_SafariMatchesItsSourcesTests
