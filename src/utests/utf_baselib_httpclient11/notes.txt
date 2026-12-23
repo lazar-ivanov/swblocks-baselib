@@ -27,3 +27,8 @@
 --log_level=message --run_test=RequestFields_MethodMustBeATokenTests
 --log_level=message --run_test=Http1Driver_SubmitRefusesARequestAtFaultTests
 --log_level=message --run_test=Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests
+
+# CS-14 - over HTTP/1.1 a TE goes out only beside a Connection field naming it (RFC 9110 10.1.4; the L7-E note's
+# Q1 and section 8). Red at e320408, which sent a TE no Connection field named:
+
+--log_level=message --run_test=Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests

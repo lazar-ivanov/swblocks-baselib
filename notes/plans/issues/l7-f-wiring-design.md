@@ -384,7 +384,9 @@ Not this unit's: the server-side lingering close is deferred by the maintainer (
   httpclient::HeaderProfile"). Design §6.4's paragraph (`http2-design.md:1621-1626`), which records S1.4 building
   the value as a field, gains a dated line: L7-F made the literal its one source. Whether a browser sends `priority`
   over HTTP/1.1 is not verified: the source records it under its `http2` sections only, and one list per kind (F6)
-  sends it over both. A source showing it HTTP/2-only would be O-4's reversal of F6, which is L7-E's.
+  sends it over both. A source showing it HTTP/2-only would be O-4's reversal of F6, which is L7-E's. *Settled
+  2026-12-23 by the L7-E note's Q1 (d): F6 stands, `priority` goes out on both protocols, a listed deviation, and `te`
+  is kept off HTTP/1.1 by the driver's TE rule (CS-14).*
 
 ## 5. Tests
 

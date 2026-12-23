@@ -1000,3 +1000,27 @@ itself, and record the tip in the result.
   measured figure in its module's main.
 - **N2. Run the whole suite on every flavor.** The refusals reach every request on both drivers, and the HTTP/1.1
   render's assertion is live in every debug flavor.
+
+## CS-14, 2026-12-23 — what keeping a TE off HTTP/1.1 owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-14's commit, and record the tip in the result.
+
+**What the unit changed** (`l7-e-builtin-profiles-design.md` §8, step 1, and its Q1):
+- `httpclient/Http1ConnectionTask.h`: the render drops every TE field when no Connection field names `TE` (RFC 9110
+  §10.1.4), as the HTTP/2 driver already normalises TE.
+- `utf_baselib_httpclient11` gains one case over the cleartext hook driver.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- The case is red at the parent on exactly the three rows no Connection field names, and so is a control, the unit
+  with the rule taken out (`http2-l0-state/logs/l7/cs14/reds/`).
+- The 12 modules whose code calls the HTTP/1.1 driver's render, read by symbol, are green at gcc release and then
+  clang debug: 106 of 106 cases, with no warning.
+- The whole-suite gate, gcc debug and clang release, against CS-13's change captures: nothing moved but the new case
+  and a randomised case.
+
+**What Linux cannot settle:**
+- **P1. `utf_baselib_httpclient11`'s size on `win-x86-*-debug`.** It grew 58,256 B at a64 clang debug, to 31.44 MiB:
+  about 36.1 to 39.3 MiB there by the L7 plan's ratio (inferred), at the top of that range. Measure it with CS-13's N1,
+  which asks for the same module.
+- **P2. Run `utf_baselib_httpclient11` whole on every flavor,** and the whole suite with CS-13's N2: the rule reaches
+  every HTTP/1.1 request a caller sends with a TE.

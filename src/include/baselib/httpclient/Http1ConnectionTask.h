@@ -526,6 +526,12 @@ namespace bl
              * writing the head as if it did would be a smuggled request rather than a failure. That
              * refusal is submit( )'s since CS-13, made before the request is accepted, and only
              * asserted here
+             *
+             * A TE GOES OUT ONLY BESIDE A CONNECTION FIELD NAMING IT (CS-14). RFC 9110 10.1.4 has a
+             * sender of TE also send TE as a connection option, so that an intermediary which does
+             * not know TE does not forward it; a TE without that option is dropped, as the HTTP/2
+             * driver drops every TE but 'trailers'. That is also what keeps a browser profile's
+             * 'te: trailers', which a browser sends over HTTP/2, off HTTP/1.1 (the L7-E note's Q1)
              */
 
             std::string serializeRequestHead( SAA_in const httpclient::ClientRequest& request ) const
@@ -533,6 +539,11 @@ namespace bl
                 auto headers = cpp::copy( request.headers() );
 
                 BL_ASSERT( ! headers.has( "transfer-encoding" ) );
+
+                if( ! hasConnectionToken( headers, "te" ) )
+                {
+                    ( void ) headers.removeAll( "te" );
+                }
 
                 const auto authority = httpclient::Http1RequestSerializer::hostHeaderValue( request.url() );
 

@@ -1167,7 +1167,10 @@ was fully consumed and neither side said `Connection: close`.
 before it accepts anything, a method which is not a token, more than one `Host`, or a `Host` which is not the URL's
 authority - the rule `http/RequestFields.h` holds and the HTTP/2 driver keeps too, so the outcome does not depend on
 the protocol - and a caller's `Transfer-Encoding`, which it used to refuse at render. A `Host` which agrees goes out
-as the URL's authority, as RFC 9112 §3.2 asks, in the caller's position.
+as the URL's authority, as RFC 9112 §3.2 asks, in the caller's position. *Since CS-14 (2026-12-23,
+`issues/l7-e-builtin-profiles-design.md` §8), its render drops every `TE` field when no `Connection` field names
+`TE`, as RFC 9110 §10.1.4 requires of a sender and as the HTTP/2 driver already normalises `TE`; that also keeps a
+browser profile's `te: trailers`, which a browser sends over HTTP/2, off HTTP/1.1.*
 
 **Boost.Beast (D15).** The codec starts on Beast, to see where it goes - and, as of S2.5, stays there. Beast is header-only, so there
 is no dist rebuild; it is C++11, usable sans-I/O, and heavily fuzzed; and HTTP/1.1 response parsing is
