@@ -179,6 +179,22 @@ until this is reopened:
       run there, and nothing was read for 1.1.1w, so that the five pass on a 1.1.1 is inferred.
     - **Still owed:** those five cases run on the 1.1.1w flavor, and on devenv4 to devenv6's 1.1.1
       flavors, which the implementation plan's status line keeps beside the other-host debt.
+  - **L7-F has landed (2026-12-22).** `ClientSession::profile( BrowserProfile )` refuses a browser profile
+    below 3.5 with `NotSupportedException`, checked by `TlsProfileContext::isSupported( )` before anything
+    changes (`l7-f-wiring-design.md` §3.6). It adds no OpenSSL call of its own. What it adds to this run is
+    the new module `utf_baselib_h2profiles2`, nine of whose 26 cases apply a browser profile and so are
+    expected to fail on 1.1.1w, by design, as the thirteen `utf_baselib_h2profiles` cases above do - by the
+    same choice of this record over a skip:
+    - `ClientSessionTls_BrowserProfileSetsItsLayersTests` and `…_BrowserProfileRefusalsChangeNothingTests`;
+    - `…_BrowserProfileReachesTheConnectionTests`, `…_ProfileOfferIsNarrowedToTheSessionsTests` and
+      `…_ConnectionGetsTheLayersItsRequestWasPlannedUnderTests`;
+    - `…_ComputedHeadersOnEveryHopTests`, `…_LiteralsWithNothingToComputeFromTests`,
+      `…_SameSiteIsTheCallersDeclarationTests` and `…_ComputedHostOnEveryHopOverHttp11Tests`.
+
+    `ClientSessionTls_BrowserProfileAnswersAsTheBuildSupportsTests` is the case which answers either way.
+    The other sixteen build no profile context and are expected to pass there.
+    - **Still owed:** build and run `utf_baselib_h2profiles2` under `BL_USE_OPENSSL_1X=1`, and read the nine
+      as the refusal and the seventeen as passes.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

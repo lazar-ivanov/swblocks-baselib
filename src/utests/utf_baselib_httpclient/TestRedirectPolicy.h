@@ -364,9 +364,11 @@ UTF_AUTO_TEST_CASE( RedirectPolicy_CredentialDropIsCrossOriginTests )
     UTF_CHECK( ! spelledPort.dropCredentials.value() );
 
     /*
-     * And the surgery itself - the three headers which must not survive the hop. Cookies are
-     * REMOVED rather than recomputed: the cookies of the new origin are the jar's to supply, and
-     * carrying the old Cookie header across would send them to a host they were never scoped to
+     * And the surgery itself - the headers which must not survive the hop. Cookies are REMOVED
+     * rather than recomputed: the cookies of the new origin are the jar's to supply, and carrying
+     * the old Cookie header across would send them to a host they were never scoped to. Host goes
+     * too since L7-F: a caller's Host names the first origin, and the next hop's driver writes its
+     * own (the L7-F note, 3.7a)
      */
 
     http::HeaderList headers;
@@ -382,10 +384,10 @@ UTF_AUTO_TEST_CASE( RedirectPolicy_CredentialDropIsCrossOriginTests )
     UTF_CHECK( ! headers.has( "authorization" ) );
     UTF_CHECK( ! headers.has( "cookie" ) );
     UTF_CHECK( ! headers.has( "proxy-authorization" ) );
+    UTF_CHECK( ! headers.has( "host" ) );
 
     UTF_CHECK( headers.has( "accept" ) );
-    UTF_CHECK( headers.has( "host" ) );
-    UTF_CHECK_EQUAL( headers.size(), 2U );
+    UTF_CHECK_EQUAL( headers.size(), 1U );
 
     /*
      * ... and the removal is case insensitive on the name, because a caller which spelled the
@@ -396,6 +398,7 @@ UTF_AUTO_TEST_CASE( RedirectPolicy_CredentialDropIsCrossOriginTests )
 
     mixedCase.append( "AUTHORIZATION", "Bearer secret-token" );
     mixedCase.append( "cOoKiE", "sid=secret" );
+    mixedCase.append( "HoSt", "example.com" );
 
     RedirectPolicy::dropCredentialHeaders( mixedCase );
 

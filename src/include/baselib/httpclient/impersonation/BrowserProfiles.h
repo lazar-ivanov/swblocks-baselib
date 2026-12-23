@@ -147,8 +147,13 @@ namespace bl
              * which agrees with :authority (8.3.1), without moving anything else. accept-encoding is
              * a marker too, isComputed with no value: its value is headers.acceptEncoding intersected
              * with the registered decoders, computed by the session per request (6.5). isComputed
-             * means that the session computes the value (HeaderProfile.h), so the headers which are
-             * sent as their literal - connection, te and sec-ch-ua-mobile - may not carry it
+             * means that the session computes the value (HeaderProfile.h), and the session computes
+             * exactly four names, so exactly those four carry it: host and accept-encoding with no
+             * value, and accept-language and sec-fetch-site with the value sent when the session has
+             * nothing to compute from - the caller's languages, and the request's initiator; a
+             * profile which marks accept-language carries a q-value ladder to render the caller's
+             * languages with, each step a qvalue of RFC 9110 12.4.2. Every other header is sent as its
+             * literal and may not carry it (the L7-F note, 3.7)
              *
              * OpenSSL. This header names no OpenSSL header and makes no OpenSSL call; nothing in it
              * depends on the OpenSSL version. The data model's base header includes crypto/ for its
@@ -1442,6 +1447,21 @@ namespace bl
                             refuse( path + ".value", "is neither ?0 nor ?1" );
                         }
                     }
+                    else if( "accept-language" == name || "sec-fetch-site" == name )
+                    {
+                        if( model.value().empty() || ! model.isComputed() )
+                        {
+                            refuse(
+                                path,
+                                "is " + name + ", whose value the session computes when it can: it must "
+                                "be isComputed and carry the value sent when the session cannot"
+                                );
+                        }
+                    }
+                    else
+                    {
+                        chkSentAsLiteral( path, name, model );
+                    }
                 }
 
                 static void convertKind(
@@ -1566,15 +1586,6 @@ namespace bl
                     }
 
                     result.http1CaseMap = caseMap;
-
-                    chkSize( path + ".priorityHeaderValue", model -> priorityHeaderValue(), MAX_HEADER_VALUE_SIZE );
-
-                    if( ! isFieldValue( model -> priorityHeaderValue() ) )
-                    {
-                        refuse( path + ".priorityHeaderValue", "is not a valid field value" );
-                    }
-
-                    result.priorityHeaderValue = model -> priorityHeaderValue();
                 }
 
                 static void convertHeaders(
@@ -1641,6 +1652,40 @@ namespace bl
                     }
 
                     result.acceptLanguageQValues = qValues;
+
+                    /*
+                     * A marked accept-language is the caller's languages under this ladder (the
+                     * L7-F note, 3.7 and 3.8), so a profile which marks it needs a step to render
+                     * the second language with: with none, the session could only send the literal
+                     * and drop the caller's languages
+                     */
+
+                    if( qValues.empty() && marksAcceptLanguage( result ) )
+                    {
+                        refuse(
+                            "headers.acceptLanguageQValues",
+                            "is empty while a kind marks accept-language, which is rendered from the "
+                            "caller's languages with it"
+                            );
+                    }
+                }
+
+                static bool marksAcceptLanguage( SAA_in const HeaderProfile& profile )
+                {
+                    for( auto it = profile.byRequestKind.begin(); it != profile.byRequestKind.end(); ++it )
+                    {
+                        const auto& headers = it -> second.defaultHeaders;
+
+                        for( std::size_t i = 0U; i < headers.size(); ++i )
+                        {
+                            if( headers[ i ].isComputed && equalsIgnoreCase( headers[ i ].name, "accept-language" ) )
+                            {
+                                return true;
+                            }
+                        }
+                    }
+
+                    return false;
                 }
 
                 /*************************************************************************************

@@ -110,20 +110,14 @@ namespace bl
             std::string                                                         callerHeaderAnchor;
 
             /*
-             * Lower-case header name to the casing this profile uses over HTTP/1.1. Under HTTP/2
-             * every name is lower case (RFC 9113 section 8.2.1), so this table is consulted on
-             * the HTTP/1.1 path only, where casing is observable
+             * Lower-case header name to the casing this profile uses over HTTP/1.1. The session
+             * renders every name of a request it builds through it (ClientSession.h,
+             * buildRequestHeaders( )), whichever protocol carries the request; HTTP/2 lower-cases
+             * every name it writes (RFC 9113 section 8.2.1), so the casing is observable over
+             * HTTP/1.1 only
              */
 
             std::map< std::string, std::string >                                http1CaseMap;
-
-            /*
-             * The RFC 9218 'priority' header value for this request kind. The design lists it
-             * under http2::Http2Profile (6.4); it lives here because it is keyed by the request
-             * kind and http2/ may not depend on httpclient/ (2.2)
-             */
-
-            std::string                                                         priorityHeaderValue;
         };
 
         /**
@@ -145,8 +139,9 @@ namespace bl
 
             /*
              * The q-value ladder this profile renders accept-language with: the q applied to the
-             * second and each subsequent language, highest first. The languages themselves are
-             * caller-configurable and therefore not profile data (6.5)
+             * second and each subsequent language, highest first; past its last step, that step
+             * again (the L7-F note's 9 Q5 (ii), SessionHeaders::acceptLanguageValue( )). The
+             * languages themselves are caller-configurable and therefore not profile data (6.5)
              *
              * Held as the token the profile emits ("0.9"), not as a number, because the rendered
              * header has to match the browser byte for byte and formatting a double back into a

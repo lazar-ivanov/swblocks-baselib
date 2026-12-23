@@ -153,8 +153,9 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                       isCrossOrigin;
 
             /**
-             * Whether Authorization and the cookies of the previous origin must be dropped - true
-             * exactly when the hop is cross-origin. dropCredentialHeaders( ... ) does it
+             * Whether Authorization and the cookies of the previous origin must be dropped, with a
+             * caller's Host - true exactly when the hop is cross-origin. dropCredentialHeaders( ... )
+             * does it
              */
 
             cpp::ScalarTypeIniter< bool >                                       dropCredentials;
@@ -249,6 +250,7 @@ namespace bl
             static const std::string                                            g_headerAuthorization;
             static const std::string                                            g_headerProxyAuthorization;
             static const std::string                                            g_headerCookie;
+            static const std::string                                            g_headerHost;
 
         public:
 
@@ -353,6 +355,12 @@ namespace bl
              * Cookies are removed rather than recomputed: the cookies of the NEW origin are the
              * jar's to supply for the new request, and carrying the old origin's Cookie header
              * across would send them to a host they were never scoped to
+             *
+             * Host goes too, though it is no credential: a caller's Host names its request's FIRST
+             * origin. Carried across, the HTTP/2 driver refuses the next hop for naming another
+             * authority than its URL, and the HTTP/1.1 driver, which adds its own only where there is
+             * none, sends the new server the old server's name (the L7-F note, 3.7a). Without it the
+             * driver writes the hop's own
              */
 
             static void dropCredentialHeaders( SAA_inout http::HeaderList& headers )
@@ -360,6 +368,7 @@ namespace bl
                 ( void ) headers.removeAll( g_headerAuthorization );
                 ( void ) headers.removeAll( g_headerProxyAuthorization );
                 ( void ) headers.removeAll( g_headerCookie );
+                ( void ) headers.removeAll( g_headerHost );
             }
 
             /**
@@ -573,6 +582,7 @@ namespace bl
         BL_DEFINE_STATIC_CONST_STRING( RedirectPolicyT, g_headerAuthorization )     = "authorization";
         BL_DEFINE_STATIC_CONST_STRING( RedirectPolicyT, g_headerProxyAuthorization ) = "proxy-authorization";
         BL_DEFINE_STATIC_CONST_STRING( RedirectPolicyT, g_headerCookie )            = "cookie";
+        BL_DEFINE_STATIC_CONST_STRING( RedirectPolicyT, g_headerHost )              = "host";
 
         typedef RedirectPolicyT<> RedirectPolicy;
 

@@ -111,24 +111,22 @@ namespace utest
                 R"json( { "name": "accept", "value": "text/test,*/*;q=0.8" },)json"
                 R"json( { "name": "sec-fetch-site", "value": "none", "isComputed": true },)json"
                 R"json( { "name": "accept-encoding", "isComputed": true },)json"
-                R"json( { "name": "accept-language", "value": "en-US,en;q=0.9" },)json"
+                R"json( { "name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true },)json"
                 R"json( { "name": "priority", "value": "u=0, i" } ],)json"
                 R"json( "callerHeaderPlacement": "BeforeAnchor", "callerHeaderAnchor": "accept-encoding",)json"
                 R"json( "http1CaseMap": { "host": "Host", "connection": "Connection",)json"
-                R"json( "user-agent": "User-Agent" },)json"
-                R"json( "priorityHeaderValue": "u=0, i" })json";
+                R"json( "user-agent": "User-Agent" } })json";
             std::string fetch =
                 R"json({ "defaultHeaders": [)json"
                 R"json( { "name": "sec-ch-ua-platform" },)json"
                 R"json( { "name": "user-agent" },)json"
                 R"json( { "name": "sec-ch-ua" },)json"
                 R"json( { "name": "accept", "value": "*/*" } ],)json"
-                R"json( "callerHeaderPlacement": "Appended", "http1CaseMap": {},)json"
-                R"json( "priorityHeaderValue": "u=1, i" })json";
+                R"json( "callerHeaderPlacement": "Appended", "http1CaseMap": {} })json";
             std::string subresource =
                 R"json({ "defaultHeaders": [ { "name": "user-agent" },)json"
                 R"json( { "name": "accept", "value": "image/test" } ],)json"
-                R"json( "callerHeaderPlacement": "Prepended", "priorityHeaderValue": "u=2" })json";
+                R"json( "callerHeaderPlacement": "Prepended" })json";
             std::string acceptEncoding = R"json([ "gzip", "br" ])json";
             std::string acceptLanguageQValues = R"json([ "0.9", "0.8" ])json";
 
@@ -791,7 +789,8 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
         /*
          * host is a marker whose value each request supplies; accept-encoding one the session
-         * computes; sec-fetch-site keeps its default beside its mark
+         * computes; sec-fetch-site and accept-language keep their defaults beside their marks, and
+         * priority is sent as its literal
          */
 
         UTF_REQUIRE_EQUAL( navigation.defaultHeaders[ 0 ].value, "" );
@@ -805,13 +804,14 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
         UTF_REQUIRE_EQUAL( navigation.defaultHeaders[ 8 ].value, "" );
         UTF_REQUIRE_EQUAL( navigation.defaultHeaders[ 8 ].isComputed.value(), true );
         UTF_REQUIRE_EQUAL( navigation.defaultHeaders[ 9 ].value, "en-US,en;q=0.9" );
+        UTF_REQUIRE_EQUAL( navigation.defaultHeaders[ 9 ].isComputed.value(), true );
         UTF_REQUIRE_EQUAL( navigation.defaultHeaders[ 10 ].value, "u=0, i" );
+        UTF_REQUIRE_EQUAL( navigation.defaultHeaders[ 10 ].isComputed.value(), false );
 
         UTF_REQUIRE( navigation.callerHeaderPlacement.value() == httpclient::CallerHeaderPlacement::BeforeAnchor );
         UTF_REQUIRE_EQUAL( navigation.callerHeaderAnchor, "accept-encoding" );
         UTF_REQUIRE_EQUAL( navigation.http1CaseMap.size(), 3U );
         UTF_REQUIRE_EQUAL( navigation.http1CaseMap.at( "user-agent" ), "User-Agent" );
-        UTF_REQUIRE_EQUAL( navigation.priorityHeaderValue, "u=0, i" );
 
         const auto& fetch = kindOf( profile, httpclient::HttpRequestKind::Fetch );
 
@@ -819,13 +819,11 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
         UTF_REQUIRE( fetch.callerHeaderPlacement.value() == httpclient::CallerHeaderPlacement::Appended );
         UTF_REQUIRE( fetch.callerHeaderAnchor.empty() );
         UTF_REQUIRE( fetch.http1CaseMap.empty() );
-        UTF_REQUIRE_EQUAL( fetch.priorityHeaderValue, "u=1, i" );
 
         const auto& subresource = kindOf( profile, httpclient::HttpRequestKind::Subresource );
 
         UTF_REQUIRE_EQUAL( headerNames( subresource ), "user-agent accept" );
         UTF_REQUIRE( subresource.callerHeaderPlacement.value() == httpclient::CallerHeaderPlacement::Prepended );
-        UTF_REQUIRE_EQUAL( subresource.priorityHeaderValue, "u=2" );
 
         UTF_REQUIRE_EQUAL( headers.acceptEncoding.size(), 2U );
         UTF_REQUIRE_EQUAL( headers.acceptEncoding[ 1 ], "br" );
@@ -1233,10 +1231,23 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_MalformedDocumentsAreRefusedTests )
         unknown = document;
         unknown.navigation = replaced(
             unknown.navigation,
-            R"json("priorityHeaderValue": "u=0, i")json",
-            R"json("priorityHeaderValue": "u=0, i", "priorityHeaderValues": "u=0")json"
+            R"json("callerHeaderAnchor": "accept-encoding")json",
+            R"json("callerHeaderAnchor": "accept-encoding", "callerHeaderAnchors": "accept")json"
             );
-        requireRefused( unknown, shape + "Unrecognized property 'priorityHeaderValues'" );
+        requireRefused( unknown, shape + "Unrecognized property 'callerHeaderAnchors'" );
+
+        /*
+         * priorityHeaderValue is a property no more: the per-kind 'priority' literal in defaultHeaders
+         * is the header's one source (the L7-F note, 3.9), so a document which still names it is refused
+         */
+
+        unknown = document;
+        unknown.navigation = replaced(
+            unknown.navigation,
+            R"json("callerHeaderAnchor": "accept-encoding")json",
+            R"json("callerHeaderAnchor": "accept-encoding", "priorityHeaderValue": "u=0, i")json"
+            );
+        requireRefused( unknown, shape + "Unrecognized property 'priorityHeaderValue'" );
 
         unknown = document;
         unknown.extraTopLevel = R"json("bad\r\nkey": 1)json";
@@ -2194,6 +2205,91 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_HttpOneOnlyHeadersAreRepresentedTests )
             accept + R"json(, { "name": "te", "value": "trailers", "isComputed": true })json"
             );
         requireRefused( literal, "headers.subresource.defaultHeaders[2] is te" + literalRule );
+
+        /*
+         * Every name the session does not compute is sent as its literal, priority among them: its
+         * per-kind literal is the header's one source (the L7-F note, 3.9)
+         */
+
+        literal.navigation = replaced(
+            document.navigation,
+            R"json({ "name": "priority", "value": "u=0, i" })json",
+            R"json({ "name": "priority", "value": "u=0, i", "isComputed": true })json"
+            );
+        requireRefused( literal, "headers.navigation.defaultHeaders[10] is priority" + literalRule );
+
+        literal = document;
+        literal.subresource = replaced(
+            document.subresource,
+            accept,
+            R"json({ "name": "accept", "value": "image/test", "isComputed": true })json"
+            );
+        requireRefused( literal, "headers.subresource.defaultHeaders[1] is accept" + literalRule );
+    }
+
+    /*
+     * The session computes exactly four names (the L7-F note, 3.7): host and accept-encoding, above,
+     * and accept-language and sec-fetch-site, which carry the value sent when the session has nothing
+     * to compute from - the caller's languages, and the request's initiator. So both must be
+     * isComputed, and both must carry that value
+     */
+
+    {
+        const std::string computedRule =
+            ", whose value the session computes when it can: it must be isComputed and carry the value sent "
+            "when the session cannot";
+
+        auto computed = document;
+
+        computed.navigation = replaced(
+            document.navigation,
+            R"json({ "name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true })json",
+            R"json({ "name": "accept-language", "value": "en-US,en;q=0.9" })json"
+            );
+        requireRefused( computed, "headers.navigation.defaultHeaders[9] is accept-language" + computedRule );
+
+        computed.navigation = replaced(
+            document.navigation,
+            R"json({ "name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true })json",
+            R"json({ "name": "accept-language", "isComputed": true })json"
+            );
+        requireRefused( computed, "headers.navigation.defaultHeaders[9] is accept-language" + computedRule );
+
+        computed.navigation = replaced(
+            document.navigation,
+            R"json({ "name": "sec-fetch-site", "value": "none", "isComputed": true })json",
+            R"json({ "name": "sec-fetch-site", "value": "none" })json"
+            );
+        requireRefused( computed, "headers.navigation.defaultHeaders[7] is sec-fetch-site" + computedRule );
+
+        computed.navigation = replaced(
+            document.navigation,
+            R"json({ "name": "sec-fetch-site", "value": "none", "isComputed": true })json",
+            R"json({ "name": "sec-fetch-site", "isComputed": true })json"
+            );
+        requireRefused( computed, "headers.navigation.defaultHeaders[7] is sec-fetch-site" + computedRule );
+
+        /*
+         * A marked accept-language is rendered from the caller's languages with the ladder, so an
+         * empty ladder beside it is refused - and admitted once no kind marks the name (the L7-F
+         * note, 3.8)
+         */
+
+        auto noLadder = document;
+
+        noLadder.acceptLanguageQValues = R"json([])json";
+        requireRefused(
+            noLadder,
+            "headers.acceptLanguageQValues is empty while a kind marks accept-language, which is rendered "
+            "from the caller's languages with it"
+            );
+
+        noLadder.navigation = replaced(
+            document.navigation,
+            R"json( { "name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true },)json",
+            ""
+            );
+        UTF_REQUIRE( requireLoads( noLadder ).headers.acceptLanguageQValues.empty() );
     }
 }
 
@@ -2315,21 +2411,6 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests 
             mapOf( httpclient::impersonation::BrowserProfiles::MAX_CASE_MAP_ENTRIES + 1U )
             );
         requireRefused( map, "headers.navigation.http1CaseMap has more than 64 entries" );
-    }
-
-    /*
-     * The RFC 9218 priority value is a field value
-     */
-
-    {
-        auto priority = document;
-
-        priority.navigation = replaced(
-            document.navigation,
-            R"json("priorityHeaderValue": "u=0, i")json",
-            R"json("priorityHeaderValue": "u=0\r\nx-evil: 1")json"
-            );
-        requireRefused( priority, "headers.navigation.priorityHeaderValue is not a valid field value" );
     }
 
     /*
@@ -2583,27 +2664,6 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_StringsAreBoundedTests )
 
         agent.userAgent = quoted( sized( "agent/", bound + 1U, 'a' ) );
         requireRefused( agent, "userAgent" + tooLong( bound ) );
-
-        const std::string priority = R"json("priorityHeaderValue": "u=0, i")json";
-
-        auto priorityValue = document;
-
-        priorityValue.navigation = replaced(
-            document.navigation,
-            priority,
-            R"json("priorityHeaderValue": ")json" + sized( "u=0", bound, 'i' ) + "\""
-            );
-        UTF_REQUIRE_EQUAL(
-            kindOf( requireLoads( priorityValue ), httpclient::HttpRequestKind::Navigation ).priorityHeaderValue.size(),
-            bound
-            );
-
-        priorityValue.navigation = replaced(
-            document.navigation,
-            priority,
-            R"json("priorityHeaderValue": ")json" + sized( "u=0", bound + 1U, 'i' ) + "\""
-            );
-        requireRefused( priorityValue, "headers.navigation.priorityHeaderValue" + tooLong( bound ) );
 
         /*
          * A brand with no version composes to itself in double quotes, and so does the platform, so

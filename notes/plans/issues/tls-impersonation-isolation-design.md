@@ -53,7 +53,8 @@ So, after this unit:
 
 Outside `crypto/` itself, only L7-C's loader and its typed profile, `BrowserProfile.h`, use any of it: the profile
 data and the name rules *(R1-14)*. No library code calls the builder or the parser. L7-F, the builder's first
-caller, has not landed.
+caller, has not landed. *(Dated: L7-F landed on 2026-12-22, and `ClientSession::profile( BrowserProfile )` calls
+the builder, `TlsProfileContext::create( )`.)*
 
 ## 3. What stays in core, and why
 
@@ -150,10 +151,11 @@ to nested namespaces already, for example `httpclient/detail` is `bl::httpclient
 `data/` (the profile's data model), `http/HeaderList.h`, `http2/` and `httpclient/`'s leaf header
 `HeaderProfile.h` *(R2-2)*. Nothing in `crypto/`, `tasks/` or `http2/` depends on it, and
 nothing in `httpclient/` does after this unit. L7-F's `session -> profile( BrowserProfile )` (design §5.8) will make
-`ClientSession.h` include it. That is the direction allowed: the session sits above `impersonation/`, and no header
-under `impersonation/` includes one that includes it back. Put to the maintainer on 2026-12-22, with the stricter
-alternative of an HTTP client that knows nothing of profiles and an `impersonation/` call that applies one to a
-session, the maintainer took the session taking a profile, the planned API.
+`ClientSession.h` include it *(and does since L7-F, 2026-12-22)*. That is the direction allowed: the session sits
+above `impersonation/`, and no header under `impersonation/` includes one that includes it back. Put to the
+maintainer on 2026-12-22, with the stricter alternative of an HTTP client that knows nothing of profiles and an
+`impersonation/` call that applies one to a session, the maintainer took the session taking a profile, the planned
+API.
 
 **No umbrella header** *(R1-13)*. Two of the directory's headers reach OpenSSL, and "Optional dependencies like
 OpenSSL should not be added to the pre-compiled headers" (`httpclient/PreCompiled.h`). So the directory has none,
@@ -335,7 +337,7 @@ it *(R2-4)*.
 - **Risk, complexity and blast radius.** Two `git mv`s, a namespace change from `httpclient` to
   `httpclient::impersonation`, and `TestBrowserProfiles.h`'s qualifiers. It reaches only
   `utf_baselib_h2profiles`, since no library code calls them yet. L7-F, which will call them, has not landed, so
-  it is cheaper now than after.
+  it is cheaper now than after. *(As at the decision; L7-F landed on 2026-12-22.)*
 - **The undecided part:** only whether. The shape is a move.
 - **Recommendation: yes, move them**, so the directory is the impersonation part the goal names. It reverses if you
   read "the browser impersonation part" as the TLS layer's only.

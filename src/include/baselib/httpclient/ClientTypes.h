@@ -385,6 +385,9 @@ namespace bl
             time::time_duration                                                 m_totalTimeout;
             time::time_duration                                                 m_responseHeadersTimeout;
 
+            std::string                                                         m_initiatorOrigin;
+            cpp::ScalarTypeIniter< bool >                                       m_isSameSite;
+
         public:
 
             ClientRequest()
@@ -519,6 +522,49 @@ namespace bl
             void responseHeadersTimeout( SAA_in const time::time_duration& responseHeadersTimeout )
             {
                 m_responseHeadersTimeout = responseHeadersTimeout;
+            }
+
+            /**
+             * @brief The origin which made the request - its document's, as a browser knows it -
+             * serialized as scheme://host[:port], or empty for none
+             *
+             * What a session under a browser profile computes sec-fetch-site from (the L7-F note,
+             * 3.10): same-origin while every hop of the request shares this origin, cross-site from
+             * the first hop that does not, and same-site only where the caller declares it below.
+             * With none, the profile's literal is sent: for a navigation, the "none" of one the user
+             * started. A redirect carries it with the rest of the request. Only a header profile
+             * which marks sec-fetch-site computed sends anything from it, but a session refuses
+             * one which is not an absolute URI with a host whatever its profile, at
+             * createRequestTask( )
+             */
+
+            const std::string& initiatorOrigin() const NOEXCEPT
+            {
+                return m_initiatorOrigin;
+            }
+
+            void initiatorOrigin( SAA_in std::string initiatorOrigin )
+            {
+                m_initiatorOrigin = BL_PARAM_FWD( initiatorOrigin );
+            }
+
+            /**
+             * @brief The caller's declaration that this request's target is same-site with its
+             * initiator, though not same-origin
+             *
+             * Telling the two apart takes the public suffix list, which this library does not carry
+             * (D-L7-5), so the caller declares it. It speaks for the request's own target host only:
+             * a redirect to any other host is judged without it
+             */
+
+            bool isSameSite() const NOEXCEPT
+            {
+                return m_isSameSite;
+            }
+
+            void isSameSite( SAA_in const bool isSameSite ) NOEXCEPT
+            {
+                m_isSameSite = isSameSite;
             }
 
             /**

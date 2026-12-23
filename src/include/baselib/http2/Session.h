@@ -612,6 +612,34 @@ namespace bl
                 queueOpeningFrames();
             }
 
+            /**
+             * @brief Refuses a client profile as the constructor would - a stream above
+             * Globals::MAX_PROFILE_STREAM_ID, SETTINGS_ENABLE_PUSH other than zero, and a connection
+             * WINDOW_UPDATE increment past the window's ceiling - for a caller which takes a profile
+             * before any session exists, so that it can refuse the profile at its own call
+             * (httpclient::ClientSession::profile( BrowserProfile ), the L7-F note 3.2)
+             *
+             * The push rule is queueOpeningFrames( )'s, repeated here so that no existing path
+             * changes; the other two are the constructor's own helpers
+             */
+
+            static void chkClientProfile( SAA_in const Http2Profile& profile )
+            {
+                ( void ) highestProfileStreamId( profile );
+                ( void ) connectionReceiveWindowSize( profile );
+
+                for( const auto& setting : profile.settings )
+                {
+                    BL_CHK(
+                        false,
+                        setting.id != Globals::SETTINGS_ENABLE_PUSH || setting.value == 0U,
+                        BL_MSG()
+                            << "An HTTP/2 client profile cannot advertise SETTINGS_ENABLE_PUSH "
+                            << "with a value other than zero"
+                        );
+                }
+            }
+
             StreamRole role() const NOEXCEPT
             {
                 return m_role;

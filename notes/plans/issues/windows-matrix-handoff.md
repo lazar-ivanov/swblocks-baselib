@@ -925,3 +925,43 @@ itself, and record the tip in the result.
   constructor nothing in `io` calls. At a64 its object grew by 10,064 bytes at gcc debug, so it is expected to stay
   under 75 MB there, from 74.34 when it was last measured, 2026-09-21; it has moved since by other units' changes,
   so measure it, and say if it does not.
+
+## L7-F, 2026-12-22 — what a browser profile on a session owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains L7-F's commit, and record the tip in the result.
+
+**What the unit changed** (`l7-f-wiring-design.md` §3 and §7 step 2):
+- `httpclient/ClientSession.h`: `ClientSession::profile( BrowserProfile )` puts a profile's TLS and HTTP/2 layers in
+  a registry the connection factory reads by the key's ids, and its header layer in the session's configuration.
+  The session computes the `host` marker, `accept-language` and `sec-fetch-site`, renders every name through the
+  kind's HTTP/1.1 case map, and narrows the profile's ALPN list to its own offer.
+- `httpclient/ClientTypes.h` gains a request's initiator origin and a same-site declaration;
+  `httpclient/RedirectPolicy.h` drops a caller's `Host` on a cross-origin hop; `http2/Session.h` gains
+  `chkClientProfile( )`, additive; the loader and the data model lose `priorityHeaderValue`, and the loader
+  requires `isComputed` on exactly the four names the session computes.
+- A new module, `utf_baselib_h2profiles2`, with 26 cases. `utf_baselib_h2profiles` and `utf_baselib_httpclient`
+  change cases.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- The cases which test the unit's fixes and build at the parent are red there - the three header-wire cases and two
+  of the loader's - and eighteen controls, each the unit with one mechanism taken out and run on its whole module,
+  red the cases about that mechanism and no other (`http2-l0-state/logs/l7/l7f/reds/`).
+- The 22 modules whose code calls a changed function, read by symbol from the objects, are green at gcc release and
+  then clang debug (the note's §7 step 2, As built).
+- The cleartext session modules carry no TLS profile code, read by symbol (`http2-l0-state/logs/l7/l7f/symbols.txt`).
+
+**What Linux cannot settle:**
+- **F1. The sizes, on `win-x86-*-debug`** (the note's §6). `utf_baselib_h2profiles2` is 51.15 MB at a64 clang
+  debug: about 58.8 to 63.9 MB on `win-x86-*-debug` by the ratio, inferred - over the 40 MB target, with the reason
+  in its main, and under the 75 MB ceiling. `utf_baselib_httpclient5` and `…10` grew 0.93 MB each at a64 clang
+  debug, about 1.07 to 1.16 MB there, and `utf_baselib_httpclient4` 0.35 MB, about 0.40 to 0.43 MB. Record each
+  measured figure in its module's main.
+- **F2. `utf_baselib_h2profiles2` on the x86 ccl16 release build.** Its a64 gcc release object is 115.14 MB, the
+  largest in the tree, and `src/utests/AGENTS.md`'s x86 release caveat says object size does not govern
+  `x86` + `ccl16` + `release`: only building that combination checks it.
+- **F3. Run `utf_baselib_h2profiles2`, `utf_baselib_h2profiles` and the session modules whole on every flavor.**
+  - The module's wire peer (`TestSessionProfileHelpers.h`) shuts a live socket down with `::shutdown( )` and asio's
+    `shutdown_both`, which is `SD_BOTH` on Windows, to end a connection a failing case leaves open.
+  - Its field-count pins (`TestSessionProfileRegistry.h`, `hasExactlyFields( )`) rely on aggregate initialization
+    inside SFINAE, the device Boost.PFR uses. If MSVC answered wrongly, the case would fail there for that reason,
+    not because a field was added - say which.

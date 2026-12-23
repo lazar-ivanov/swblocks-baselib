@@ -1624,7 +1624,9 @@ paragraph originally placed it under `Http2Profile`, which cannot hold: it is ke
 kind, whose enum §6.2 puts in `httpclient/`, and §2.2 says that dependency runs one way,
 `httpclient/` → `http2/`. Of the three, the placement is the one that gives. S1.4 built it as
 `httpclient::HeaderProfileForKind` and recorded the reason in both headers, so neither reads as an
-oversight.
+oversight. *Since L7-F (2026-12-22, its note's 3.9): the value's one source is the per-kind
+`priority` literal in `HeaderProfileForKind::defaultHeaders`, which also carries the position a
+browser sends it in; the separate `priorityHeaderValue` field, which nothing read, is gone.*
 
 `http2/Fingerprint.h` renders the frames a session *actually produced* in the conventional
 `SETTINGS|WINDOW_UPDATE|PRIORITY|pseudo-order` form, for the report and the tests.

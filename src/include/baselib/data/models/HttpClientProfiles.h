@@ -247,14 +247,12 @@ namespace bl
                 BL_DM_DECLARE_STRING_PROPERTY( callerHeaderPlacement )
                 BL_DM_DECLARE_STRING_PROPERTY( callerHeaderAnchor )
                 BL_DM_DECLARE_MAP_PROPERTY( http1CaseMap, std::string )
-                BL_DM_DECLARE_STRING_PROPERTY( priorityHeaderValue )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( defaultHeaders )
                     BL_DM_IMPL_PROPERTY( callerHeaderPlacement )
                     BL_DM_IMPL_PROPERTY( callerHeaderAnchor )
                     BL_DM_IMPL_PROPERTY( http1CaseMap )
-                    BL_DM_IMPL_PROPERTY( priorityHeaderValue )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( HeaderProfileForKind )
@@ -263,7 +261,6 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, callerHeaderPlacement )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, callerHeaderAnchor )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, http1CaseMap )
-            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, priorityHeaderValue )
 
             /**
              * @brief Class HeaderProfile - httpclient::HeaderProfile

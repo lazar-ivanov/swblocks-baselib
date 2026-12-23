@@ -4,7 +4,8 @@
 (`http2-l0-state/l7/reviews/l7f-unit-review.md`: R1-1 to R1-18, the proposals P-1 to P-5, R2-1 to R2-10 and R3-2,
 each marked where it landed, e.g. *(R1-1)*; R3-1 is the plan's). Its questions for the maintainer are §9, all eight
 taken on 2026-12-22. *CS-12, its core change-set (§7 step 1), landed 2026-12-22, with its own review record
-(`http2-l0-state/l7/reviews/cs12-unit-review.md`); L7-F itself is not implemented yet.*
+(`http2-l0-state/l7/reviews/cs12-unit-review.md`); L7-F itself landed 2026-12-22, with its code review in the same
+record as this note's, "Code Round 1" on.*
 
 **Agreed 2026-12-22 with the reviewer, after Rounds 1 to 4** (Round 4: "I agree to the L7-F note as it stands"; R4-1
 went into the plan's L7-E row). CS-12 (§7 step 1) is implemented first, as a unit of its own.
@@ -30,7 +31,10 @@ looks like the profile's browser at all three layers:
 - **HTTP/2**: the connection's preface, SETTINGS, window, PRIORITY frames, pseudo-header order and HPACK policy are
   the profile's (`profile.http2`);
 - **headers**: each request's headers are the profile's for its kind, in its order and, over HTTP/1.1, its casing,
-  with `host`, `accept-language`, `priority` and `sec-fetch-site` computed where the profile marks them.
+  with `host`, `accept-language`, `priority` and `sec-fetch-site` computed where the profile marks them. *As built,
+  2026-12-22: `host`, `accept-language` and `sec-fetch-site` are computed where the profile marks them, and
+  `priority` is sent as its per-kind literal (§3.9), which "computed" above was wrong to include (code review
+  CR1-12).*
 
 A session given no browser profile behaves as today, except for the two defects this unit fixes on the way *(R2-3)*.
 A caller's `Host` no longer survives a cross-origin hop (§3.7a). And, by §9 Q6, a connection whose offer names
@@ -174,6 +178,10 @@ receives a stream already connected, after TLS and ALPN (`ClientSession.h:1895-1
       identifier space (`remainingLocalStreams( )`, `StreamStateMachine.h:1081-1089`) *(R1-3)*.
     - No cited source records a PRIORITY frame - 0 of the 54 signatures - so the defect reaches supplied profiles
       only, and no built-in profile L7-E derives needs the fix *(R1-3)*.
+    - *As built in L7-F, 2026-12-22: `profile( BrowserProfile )` makes all three of the engine's refusals of a client
+      profile at the call - a stream above the bound, `SETTINGS_ENABLE_PUSH` other than zero, and a connection
+      WINDOW_UPDATE past the window's ceiling - through `http2::Session::chkClientProfile( )`. It is additive beside
+      the constructor's own checks and changes no existing path (code review CR1-2).*
 
 ### 3.3 The header profile and the accept-encoding list
 
@@ -212,6 +220,11 @@ an empty ALPN list keeps the session's offer.
     since it already decides as if it can never speak HTTP/1.1, but it is a change for that configuration. §9 Q6
     put it with the narrower shape that would leave it as it is, and (i), the refusal for every such offer, was
     taken on 2026-12-22.
+- *As built in L7-F, 2026-12-22: the narrowing is computed once, in `profile( )`, and kept in the TLS entry, which
+  the factory reads: the session's own offer is fixed at construction, and the entry is keyed on the TLS layer's
+  text, `alpnProtocols` included. The `h2` refusal reads the pool's rider, as §9 Q3's (B) was taken, not the
+  session's offer as this section words it: a session whose caller turned `ridePreface` off accepts such a profile,
+  since it bets nothing on HTTP/2 (code review CR1-1).*
 
 ### 3.5 The HTTP/1.1 case map
 
@@ -254,6 +267,9 @@ only**: the order is the session's, which `buildRequestHeaders( )` already made.
 - `profile( HeaderProfile )` afterwards replaces the header layer only, as today, and leaves the TLS and HTTP/2
   layers in force *(P-4, §9 Q7)*. That mix is a legitimate expert's choice. `browserProfile( )` then documents that
   the header layer in force is `profile( )`'s.
+- *As built, 2026-12-22: the cleartext session modules carry the refusing overload alone, with no TLS profile code,
+  read by symbol (`http2-l0-state/logs/l7/l7f/symbols.txt`). The refusal is asserted in two halves, without a
+  cleartext session (§5's As built). The dispatch expression itself is held by no case.*
 
 ### 3.7 The version strings (F2)
 
@@ -307,6 +323,10 @@ A session setting for the caller's languages, most preferred first *(R1-10)*.
   `en-US,en;q=0.5` for Firefox), and for the Chromium family at any count once L7-E derives its nine steps; the
   report says so.
 - With none set, the captured literal is sent.
+- *As built in L7-F, 2026-12-22: the loader refuses an empty ladder beside a marked `accept-language`, with which the
+  session could only send the literal and drop the caller's languages. A profile built in code with no ladder sends
+  the literal when more than one language is set, as `ClientSession::acceptLanguages( )` says (code review
+  CR1-3). Every source records two languages, so no real family is refused by it.*
 
 ### 3.9 The `priority` header (F2, O-5)
 
@@ -331,6 +351,8 @@ loader then refuses a document which still names it, by its "no property the mod
     suffix list the library cannot tell `same-site` from `cross-site` (D-L7-5).
 - This is D-L7-5's "recompute on each redirect hop", with the formula Fetch uses for it: one value per chain in the
   request task. The report lists the rule as a deviation (L7-G's).
+- *As built: one pure step, `SessionHeaders::nextFetchSite( )`, which the request task applies per hop, so that the
+  host restriction is held by a case on hosts no certificate is needed for (code review CR1-4).*
 
 ### 3.11 W17
 
@@ -413,6 +435,26 @@ repository's rule *(R2-8)*:
   either side are asserted in `TestTlsClientContext.h:953-958`, and the 1.1.1w refusal is the owed run (F14)
   *(R1-17)*.
 
+*As built in L7-F, 2026-12-22: `utf_baselib_h2profiles2` holds 26 cases, and the loader's new ones are in
+`utf_baselib_h2profiles`.*
+- *`priority` is its per-kind literal (§3.9); "as §3.7 to §3.10 compute them" above means the other three.*
+- *The ladder's deviation for a family whose rule differs is the report's to list, which is L7-G's (the plan's L7-G
+  row); the case asserts the value sent.*
+- *The cleartext refusal is asserted without naming the cleartext session, since every module which names it is
+  over the 40 MB target and a second policy costs §6's 6.41 to 9.51 MB: the policies' `isProtocolHandshakeNeeded`
+  by static assertion, and the refusing overload through a probe over the TLS session.*
+- *The nine cases which apply a profile fail by design on the deferred 1.1.1w flavor, as
+  `openssl-1x-flavor-deferral.md` records; `ClientSessionTls_BrowserProfileAnswersAsTheBuildSupportsTests` is the
+  case which answers either way.*
+- *A peer of the module's own (`TestSessionProfileHelpers.h`) records the ClientHello and the first HTTP/2 frames
+  raw: the shared HTTP/2 test peer consumes the SETTINGS without recording them.*
+- *The HTTP/1.1 cases of the caller's `Host` and of the casing run a session which offers `http/1.1` alone, so that
+  nothing rides the preface. On a negotiating session the rider's HTTP/2 check refuses a `Host` naming another
+  authority before the fallback - a defect older than this unit, which is CS-13's (the plan's order line).*
+- *Each layer struct's field count is pinned, so a field added later cannot be left out of the canonical text: at
+  build time on clang, and when the case runs on gcc.*
+- *No case yet composes a loaded profile with the session; that is L7-E's (§8).*
+
 The loader's own cases, §3.7's rule and §3.9's removal, go with the loader's, to `utf_baselib_h2profiles`, by §6.
 
 ## 6. Sizes
@@ -463,6 +505,13 @@ reason at creation *(R1-4)*.
   and the growth of `utf_baselib_httpclient5` and `…10`, the two modules that name the TLS session *(R2-1)*. At
   decision time the ratio stood in for the plan's x86 measurement of each shape (plan §5), which needs a Windows host.
   Only the taken shape is built, so only it is owed *(R2-9)*.
+- *As built, 2026-12-22, from the final matrix's objects (a64, `http2-l0-state/logs/l7/l7f/sizes/`):
+  `utf_baselib_h2profiles2` is 51.15 MB at clang debug (53,637,848 bytes, as its main records) - about 58.8 to
+  63.9 MB on `win-x86-*-debug` by the ratio (inferred), above the estimate above and under the 75 MB ceiling - and
+  115.14 MB at gcc release (120,727,896 bytes). At clang debug `httpclient5` grew 0.93 MB (971,928 bytes) and `…10`
+  0.93 MB (972,824), about 1.07 to 1.16 MB on `win-x86-*-debug`; `httpclient4` grew 0.35 MB (363,976), about 0.40
+  to 0.43 MB, with no TLS profile code - the session's header, request and registry code - so the "does not grow"
+  above is wrong. `utf_baselib_h2profiles` is 63.91 MB at gcc release (67,015,000 bytes), under the 65 MB line.*
 
 ## 7. The unit's steps and validation
 
@@ -512,6 +561,21 @@ here, after CS-11, the last change-set the plan numbered.)*
      the modules that drive it alone are not affected;
    - no whole-suite gate of its own: the changes the precedent treats as core, to `tasks/` and the HTTP/2 engine,
      are CS-12's. That reading of the core rule was taken with §9 Q2 on 2026-12-22, whose text carried it *(R2-10)*.
+   - *As built, 2026-12-22 (`http2-l0-state/logs/l7/l7f/`):*
+     - *The code review's rounds are `http2-l0-state/l7/reviews/l7f-unit-review.md`'s, "Code Round 1" on.*
+     - *Reds: at the parent, the three header-wire cases and two loader cases; and eighteen controls, each the
+       unit's tree with one mechanism taken out and run on its whole module, each red on the cases about that
+       mechanism and on no other (`reds/SUMMARY.txt`).*
+     - *The affected modules, by the plan's rule - those whose code calls a changed function - read by symbol from
+       the gcc debug gate tree's objects (`affected/`): 21, and the new module. That is wider than the list above,
+       because `ClientRequest`'s two new members change its special members, which 20 modules instantiate;
+       `h2client2` is in the set for that and not for `RedirectPolicy`.*
+     - *The engine gains only additive API, `http2::Session::chkClientProfile( )`, which changes no existing path,
+       so the reading above stands.*
+     - *The 22 are green at gcc release and then clang debug, on the committed tree: 276 of 276 cases in each, every
+       module exiting 0 and clean, no warning (`matrix-final/`).*
+     - *`utf_baselib_h2profiles2`, `…h2profiles` and `…httpclient`, the modules whose cases it adds or changes, are
+       50 of 50 clean at clang debug on the final binaries (`runs50/`), and tier 1 is PASS after its refresh.*
 3. **The records**, in the change-set that makes them true:
    - `openssl-1x-flavor-deferral.md` lists `utf_baselib_h2profiles2`'s cases that apply a profile: they fail by
      design on the deferred 1.1.1w flavor, as 13 of `utf_baselib_h2profiles`' do. That is a consequence of the
@@ -524,6 +588,12 @@ here, after CS-11, the last change-set the plan numbered.)*
 Nothing. Every question of §9 was taken on 2026-12-22, and its two earlier items became §9 Q7's:
 `profile( HeaderProfile )` after a browser profile (§3.6, P-4), and the registry's bound (§3.0, P-3). What needs
 another host is recorded where those debts live (§6, §7 step 3).
+
+*2026-12-22, from the code review, both taken by the maintainer that day: its CP1-1, the preface rider's refusal of
+a caller's `Host` naming another authority, is CS-13, a core change-set of its own, right after L7-F (the
+maintainer's "Fix next, own change-set"); its design note settles the shape. And its CP1-2, the first case to
+compose a loaded profile with the session, is an L7-E acceptance item, in a new module `utf_baselib_h2profiles4`
+(the maintainer's "In L7-E, new module"; the plan's order line and L7-E row).*
 
 ## 9. Questions for the maintainer
 

@@ -1338,10 +1338,12 @@ namespace bl
                 return result;
             }
 
-        private:
-
             /**
              * @brief The profile's casing for a field name, looked up through the ASCII-only fold
+             *
+             * Public since L7-F: the session renders each name of a request it builds through it
+             * (ClientSession.h, buildRequestHeaders( )), and the HTTP/1.1 driver sends those names
+             * as they are (the L7-F note, 3.5)
              *
              * A field name is a token, so it is ASCII by construction, and http1CaseMap is keyed
              * on the lower-case spelling, folded by str::ascii::to_lower_copy and never by
@@ -1363,6 +1365,8 @@ namespace bl
 
                 return pos == profile.http1CaseMap.end() ? cpp::copy( name ) : cpp::copy( pos -> second );
             }
+
+        private:
 
             static http::HeaderList merge(
                 SAA_in          const http::HeaderList&                         defaults,

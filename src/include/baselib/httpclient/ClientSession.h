@@ -17,9 +17,12 @@
 #ifndef __BL_HTTPCLIENT_CLIENTSESSION_H_
 #define __BL_HTTPCLIENT_CLIENTSESSION_H_
 
+#include <baselib/httpclient/impersonation/TlsProfileContext.h>
+#include <baselib/httpclient/impersonation/BrowserProfile.h>
 #include <baselib/httpclient/ConnectionPool.h>
 #include <baselib/httpclient/HttpClientRequestTask.h>
 #include <baselib/httpclient/Http1ConnectionTask.h>
+#include <baselib/httpclient/Http1Codec.h>
 #include <baselib/httpclient/ClientConnectionTaskBase.h>
 #include <baselib/httpclient/ContentDecoder.h>
 #include <baselib/httpclient/CookieJar.h>
@@ -29,15 +32,23 @@
 #include <baselib/httpclient/ClientConnection.h>
 
 #include <baselib/http2/Http2ConnectionTask.h>
+#include <baselib/http2/Http2Profile.h>
+#include <baselib/http2/Session.h>
 
 #include <baselib/tasks/TaskBase.h>
 
 #include <baselib/core/Uri.h>
 #include <baselib/core/ObjModel.h>
+#include <baselib/core/OS.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <map>
+#include <memory>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 BL_IID_DECLARE( ClientRequestTask, "60ee6482-6177-439f-a13b-b9ce8df9a09a" )
@@ -105,13 +116,23 @@ namespace bl
              * @brief The three identity fields of ConnectionKey which are the session's
              *
              * They are part of the pool's key because two requests which disagree about any of
-             * them must not share a connection
+             * them must not share a connection. ClientSession::profile( BrowserProfile ) replaces
+             * the two profile ids with the names of its layers' registry entries, "<id>#<n>", so an
+             * id of a caller's own ending in '#' and digits may name one of those
+             * (SessionProfileRegistryT)
              */
 
             std::string                                                         tlsProfileId;
             std::string                                                         http2ProfileId;
 
             cpp::ScalarTypeIniter< std::uint32_t >                              verificationFlags;
+
+            /**
+             * @brief The caller's languages, most preferred first - see
+             * ClientSession::acceptLanguages( ), which validates them as the constructor does
+             */
+
+            std::vector< std::string >                                          acceptLanguages;
         };
 
         /**
@@ -168,6 +189,9 @@ namespace bl
              * @throw NotSupportedException when the URL's scheme is not the one this session's
              * transport speaks, or when the request cannot be carried at all - see the
              * BodySource rule at ClientSessionT
+             * @throw ArgumentException, or InvalidDataFormatException for one which does not parse,
+             * when the request's initiatorOrigin( ) is not an absolute URI with a host - for any
+             * session (ClientRequest::initiatorOrigin( ))
              */
 
             virtual auto createRequestTask(
@@ -209,7 +233,73 @@ namespace bl
 
             virtual const HeaderProfile& profile() const NOEXCEPT = 0;
 
+            /**
+             * @brief Replaces the header layer only - after a browser profile too, whose TLS and
+             * HTTP/2 layers then stay in force (the L7-F note, 3.6), which browserProfile( ) says
+             */
+
             virtual void profile( SAA_in HeaderProfile profile ) = 0;
+
+            /**
+             * @brief Applies a browser profile to the requests made from now on: its TLS layer and
+             * ALPN list to the connections they open, its HTTP/2 layer to those connections' HTTP/2
+             * sessions, and its header layer to the requests themselves (the L7-F note)
+             *
+             * Set under redirectPolicy( )'s contract. Every refusal comes before anything changes:
+             *
+             * @throw NotSupportedException on a cleartext session, which carries none of the three
+             * layers as a browser does; below OpenSSL 3.5, which cannot build the TLS layer; when
+             * the profile's ALPN list, narrowed to this session's own offer, is empty, or has no h2
+             * while the session's pool rides the HTTP/2 preface (ConnectionPoolPolicy::ridePreface,
+             * which the session turns off when its own offer has no h2); for an OCSP or CT request
+             * the linked OpenSSL cannot honour; and when the profile would add a layer of a kind of
+             * which the session already holds SessionProfileRegistry::MAX_ENTRIES_PER_LAYER
+             * @throw SecurityException from TlsProfileContext::create( ), naming a TLS name the
+             * linked OpenSSL refuses
+             * @throw UnexpectedException, the HTTP/2 engine's own, when the profile's HTTP/2 layer
+             * names a stream above http2::Globals::MAX_PROFILE_STREAM_ID, advertises
+             * SETTINGS_ENABLE_PUSH other than zero, or asks for a connection WINDOW_UPDATE past the
+             * window's ceiling (http2::Session::chkClientProfile( ))
+             */
+
+            virtual void profile( SAA_in impersonation::BrowserProfile profile ) = 0;
+
+            /**
+             * @brief The browser profile last set, or null for none
+             *
+             * Its header layer is the one in force unless profile( HeaderProfile ) was called after
+             * it, which replaces the header layer alone - profile( ) is always the header layer in
+             * force
+             */
+
+            virtual auto browserProfile() const -> std::shared_ptr< const impersonation::BrowserProfile > = 0;
+
+            /**
+             * @brief The caller's languages, most preferred first, which a profile's marked
+             * accept-language is rendered from with its q-value ladder (the L7-F note, 3.8)
+             *
+             * Set under redirectPolicy( )'s contract; each request snapshots them. Empty, the
+             * default, sends the profile's literal; so does a profile with no q-value ladder when
+             * more than one language is set, which only a profile built in code can be - the loader
+             * refuses a ladder left empty beside a marked accept-language
+             *
+             * @throw ArgumentException when one is not a language range of RFC 4647 2.1, named by
+             * its position, or when there are more than MAX_ACCEPT_LANGUAGES
+             */
+
+            virtual const std::vector< std::string >& acceptLanguages() const NOEXCEPT = 0;
+
+            virtual void acceptLanguages( SAA_in std::vector< std::string > languages ) = 0;
+
+            enum : std::size_t
+            {
+                /**
+                 * A generous multiple of what a browser sends: a bound on the list, as the profile
+                 * loader bounds each of its lists
+                 */
+
+                MAX_ACCEPT_LANGUAGES = 32U,
+            };
 
             virtual const om::ObjPtr< ConnectionPool >& pool() const NOEXCEPT = 0;
 
@@ -301,6 +391,13 @@ namespace bl
              */
 
             cpp::ScalarTypeIniter< bool >                                       isProtocolNegotiated;
+
+            /**
+             * @brief The caller's languages, most preferred first, which an accept-language the
+             * profile marks is rendered from - ClientSession::acceptLanguages( )
+             */
+
+            std::vector< std::string >                                          acceptLanguages;
         };
 
         /******************************************************************************************
@@ -348,6 +445,168 @@ namespace bl
                         marker.size(),
                         marker
                         );
+            }
+
+            /**
+             * @brief The HTTP/2 profile name a key carries - its http2ProfileId with the h2-only
+             * marker taken off, which is what the session's profile registry is asked for
+             */
+
+            static std::string http2ProfileIdOf( SAA_in const ConnectionKey& key )
+            {
+                if( ! isH2OnlyKey( key ) )
+                {
+                    return key.http2ProfileId;
+                }
+
+                return key.http2ProfileId.substr( 0U, key.http2ProfileId.size() - g_h2OnlyKeyMarker.size() );
+            }
+
+            /**
+             * @brief What the session computes for a request's headers, for buildRequestHeaders( )
+             * to place where the profile marks them - the L7-F note, 3.7 to 3.10
+             *
+             * An empty value means "nothing to compute from", and then the profile's literal is
+             * sent - except for host, which has no literal: a host marker with no value computed
+             * is left out, and the driver writes the hop's own
+             */
+
+            struct ComputedValues
+            {
+                std::string                                                     host;
+                std::string                                                     acceptLanguage;
+                std::string                                                     secFetchSite;
+            };
+
+            /**
+             * @brief Whether a string is a language range of RFC 4647 2.1 - "*", or 1*8ALPHA
+             * followed by any number of "-" 1*8alphanum
+             *
+             * The caller's languages become header text, and http::HeaderList refuses only CR, LF
+             * and NUL: a ',' or ';' inside a "language" would still change the list's structure
+             */
+
+            static bool isLanguageRange( SAA_in const std::string& value ) NOEXCEPT
+            {
+                if( "*" == value )
+                {
+                    return true;
+                }
+
+                std::size_t subtag = 0U;
+                std::size_t length = 0U;
+
+                for( std::size_t i = 0U; i <= value.size(); ++i )
+                {
+                    if( i == value.size() || '-' == value[ i ] )
+                    {
+                        if( 0U == length || length > 8U )
+                        {
+                            return false;
+                        }
+
+                        ++subtag;
+                        length = 0U;
+
+                        continue;
+                    }
+
+                    const auto c = value[ i ];
+
+                    const bool isAlpha = ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' );
+                    const bool isDigit = c >= '0' && c <= '9';
+
+                    if( ! isAlpha && ! ( isDigit && subtag > 0U ) )
+                    {
+                        return false;
+                    }
+
+                    ++length;
+                }
+
+                return true;
+            }
+
+            /**
+             * @brief The accept-language value of the caller's languages under a profile's
+             * q-value ladder - the L7-F note, 3.8, and its Q5 (ii)
+             *
+             * The first language bare and each later one with the ladder's next step, as the
+             * profile writes it, so the bytes are the browser's; past the ladder's end, its last
+             * step again, which is Chromium's own rule (and a deviation the report lists for a
+             * family whose rule differs, Firefox's). Empty - send the profile's literal - when no
+             * languages are set, or when more than one is set and the ladder has no step to render
+             * the second with
+             */
+
+            static std::string acceptLanguageValue(
+                SAA_in          const std::vector< std::string >&               languages,
+                SAA_in          const std::vector< std::string >&               ladder
+                )
+            {
+                if( languages.empty() || ( languages.size() > 1U && ladder.empty() ) )
+                {
+                    return std::string();
+                }
+
+                std::string result = languages[ 0 ];
+
+                for( std::size_t i = 1U; i < languages.size(); ++i )
+                {
+                    result += ",";
+                    result += languages[ i ];
+                    result += ";q=";
+                    result += i - 1U < ladder.size() ? ladder[ i - 1U ] : ladder.back();
+                }
+
+                return result;
+            }
+
+            /**
+             * @brief The value a chain's sec-fetch-site starts from when the request names an
+             * initiator - see nextFetchSite( )
+             */
+
+            static const std::string& fetchSiteSameOrigin() NOEXCEPT
+            {
+                return g_fetchSiteSameOrigin;
+            }
+
+            /**
+             * @brief One step of a chain's sec-fetch-site walk - Fetch Metadata 2.3 over the
+             * request's URL list (the L7-F note, 3.10)
+             *
+             * 'current' is the chain's value so far: empty with no initiator, which no step moves,
+             * and otherwise fetchSiteSameOrigin( ) until a step moves it. A URL which shares the
+             * initiator's origin leaves the value as it is; one on the host the caller declared
+             * same-site makes it same-site; any other makes it cross-site, and cross-site, once
+             * reached, stays for the rest of the chain. Origins compare as Uri::origin( ) renders
+             * them, and hosts as Uri holds them, lower-cased as it parses
+             */
+
+            static std::string nextFetchSite(
+                SAA_in          const std::string&                              current,
+                SAA_in          const net::Uri&                                 url,
+                SAA_in          const std::string&                              initiatorOrigin,
+                SAA_in          const std::string&                              sameSiteHost
+                )
+            {
+                if( initiatorOrigin.empty() || g_fetchSiteCrossSite == current )
+                {
+                    return current;
+                }
+
+                if( url.origin() == initiatorOrigin )
+                {
+                    return current;
+                }
+
+                if( ! sameSiteHost.empty() && url.host() == sameSiteHost )
+                {
+                    return g_fetchSiteSameSite;
+                }
+
+                return g_fetchSiteCrossSite;
             }
 
             /**
@@ -546,6 +805,20 @@ namespace bl
              * @param callerHeaders what the caller put on the request, minus anything a redirect
              * has already dropped
              * @param jarCookieValue CookieJar::cookieHeaderValue( ) for this hop's URL, or empty
+             * @param computed what the session computed for this hop - see ComputedValues
+             *
+             * THE COMPUTED NAMES (the L7-F note, 3.7). A default the profile marks isComputed gets
+             * the session's value in the default's position: host the hop's authority, and
+             * accept-language and sec-fetch-site the values computed from the caller's languages
+             * and the request's initiator, or their literals when there is nothing to compute from.
+             * A caller's own value for any of them still wins, in the same position, as every
+             * caller value does - so a caller's Host routes a profiled session as it routes any
+             * other - except accept-encoding, which is always the session's
+             *
+             * THE CASING (the L7-F note, 3.5). Every name is rendered through the kind's
+             * http1CaseMap as it is appended, so the HTTP/1.1 driver sends the profile's casing;
+             * HTTP/2 lowercases every name it writes, and http::HeaderList compares names without
+             * case, so nothing else reads the difference
              */
 
             static http::HeaderList buildRequestHeaders(
@@ -554,7 +827,8 @@ namespace bl
                 SAA_in          const std::vector< std::string >&               profileCodings,
                 SAA_in          const std::vector< std::string >&               registeredCodings,
                 SAA_in          const bool                                      isStrict,
-                SAA_in          const std::string&                              jarCookieValue
+                SAA_in          const std::string&                              jarCookieValue,
+                SAA_in_opt      const ComputedValues&                           computed = ComputedValues()
                 )
             {
                 http::HeaderList result;
@@ -567,11 +841,11 @@ namespace bl
                 }
 
                 /*
-                 * The profile's defaults first, in the profile's own order, with accept-encoding
-                 * computed rather than copied and a default the caller also names taking the
-                 * caller's value IN THE PROFILE'S POSITION - placement is part of the fingerprint
-                 * (design 6.5), so a caller header which the browser also sends belongs where the
-                 * browser sends it
+                 * The profile's defaults first, in the profile's own order, with accept-encoding and
+                 * the marked names computed rather than copied and a default the caller also names
+                 * taking the caller's value IN THE PROFILE'S POSITION - placement is part of the
+                 * fingerprint (design 6.5), so a caller header which the browser also sends belongs
+                 * where the browser sends it
                  */
 
                 std::vector< std::string > placed;
@@ -597,7 +871,7 @@ namespace bl
 
                             if( ! value.empty() )
                             {
-                                result.append( cpp::copy( header.name ), cpp::copy( value ) );
+                                result.append( renderedName( header.name, kindProfile ), cpp::copy( value ) );
                                 placed.push_back( str::ascii::to_lower_copy( header.name ) );
                             }
 
@@ -606,10 +880,34 @@ namespace bl
 
                         const auto* const callerValue = callerHeaders.tryGet( header.name );
 
-                        result.append(
-                            cpp::copy( header.name ),
-                            callerValue ? cpp::copy( *callerValue ) : cpp::copy( header.value )
-                            );
+                        std::string value;
+
+                        if( callerValue )
+                        {
+                            value = *callerValue;
+                        }
+                        else if( header.isComputed )
+                        {
+                            value = computedValueOf( header, computed );
+
+                            if( value.empty() )
+                            {
+                                /*
+                                 * A marker with nothing computed and no literal - host always,
+                                 * accept-language and sec-fetch-site only in a profile built in
+                                 * code - is left out, and for host the driver writes the hop's
+                                 * own Host where it writes it
+                                 */
+
+                                continue;
+                            }
+                        }
+                        else
+                        {
+                            value = header.value;
+                        }
+
+                        result.append( renderedName( header.name, kindProfile ), std::move( value ) );
 
                         placed.push_back( str::ascii::to_lower_copy( header.name ) );
                     }
@@ -641,7 +939,7 @@ namespace bl
                         continue;
                     }
 
-                    callerRemaining.append( cpp::copy( header.name() ), cpp::copy( header.value() ) );
+                    callerRemaining.append( renderedName( header.name(), kindProfile ), cpp::copy( header.value() ) );
                 }
 
                 auto merged = spliceCallerHeaders( result, callerRemaining, placement, anchor );
@@ -655,7 +953,7 @@ namespace bl
 
                 if( ! cookieValue.empty() )
                 {
-                    merged.append( cpp::copy( g_headerCookie ), cpp::copy( cookieValue ) );
+                    merged.append( renderedName( g_headerCookie, kindProfile ), cpp::copy( cookieValue ) );
                 }
 
                 return merged;
@@ -759,6 +1057,49 @@ namespace bl
                     equalsIgnoreCase( name, g_headerProxyAuthorization );
             }
 
+            /**
+             * @brief A name as the kind's http1CaseMap spells it, or as given with no profile
+             */
+
+            static std::string renderedName(
+                SAA_in          const std::string&                              name,
+                SAA_in          const HeaderProfileForKind*                     kindProfile
+                )
+            {
+                return kindProfile ? Http1RequestSerializer::renderName( name, *kindProfile ) : cpp::copy( name );
+            }
+
+            /**
+             * @brief The value of a default the profile marks isComputed, when the caller gave none
+             *
+             * The loader marks exactly the four names the session computes, and accept-encoding is
+             * computed before this is reached; a mark on any other name can only come from a
+             * profile built in code, and is then sent as the literal it carries
+             */
+
+            static std::string computedValueOf(
+                SAA_in          const ProfileHeader&                            header,
+                SAA_in          const ComputedValues&                           computed
+                )
+            {
+                if( equalsIgnoreCase( header.name, g_headerHost ) )
+                {
+                    return computed.host;
+                }
+
+                if( equalsIgnoreCase( header.name, g_headerAcceptLanguage ) && ! computed.acceptLanguage.empty() )
+                {
+                    return computed.acceptLanguage;
+                }
+
+                if( equalsIgnoreCase( header.name, g_headerSecFetchSite ) && ! computed.secFetchSite.empty() )
+                {
+                    return computed.secFetchSite;
+                }
+
+                return header.value;
+            }
+
             static http::HeaderList spliceCallerHeaders(
                 SAA_in          const http::HeaderList&                         profileHeaders,
                 SAA_in          const http::HeaderList&                         callerHeaders,
@@ -824,12 +1165,24 @@ namespace bl
             static const std::string                                            g_headerCookie;
             static const std::string                                            g_headerAcceptEncoding;
             static const std::string                                            g_headerProxyAuthorization;
+            static const std::string                                            g_headerHost;
+            static const std::string                                            g_headerAcceptLanguage;
+            static const std::string                                            g_headerSecFetchSite;
+            static const std::string                                            g_fetchSiteSameOrigin;
+            static const std::string                                            g_fetchSiteSameSite;
+            static const std::string                                            g_fetchSiteCrossSite;
             static const std::string                                            g_h2OnlyKeyMarker;
         };
 
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerCookie )            = "cookie";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptEncoding )    = "accept-encoding";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerProxyAuthorization ) = "proxy-authorization";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerHost )              = "host";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptLanguage )    = "accept-language";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerSecFetchSite )      = "sec-fetch-site";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_fetchSiteSameOrigin )     = "same-origin";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_fetchSiteSameSite )       = "same-site";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_fetchSiteCrossSite )      = "cross-site";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_h2OnlyKeyMarker )         = "#h2-only";
 
         typedef SessionHeadersT<>                                               SessionHeaders;
@@ -929,6 +1282,20 @@ namespace bl
 
             std::atomic< bool >                                                 m_cancelRequested;
 
+            /*
+             * The chain's sec-fetch-site, walked over its hops as Fetch Metadata 2.3 walks a
+             * request's URL list (the L7-F note, 3.10): empty with no initiator, so the profile's
+             * literal is sent; otherwise same-origin while every hop has shared the initiator's
+             * origin, same-site from a hop to the host the caller declared same-site, and
+             * cross-site from the first other hop, for the rest of the chain. advanceFetchSite( )
+             * moves it per hop and leaves it where it was for a hop it has seen, so a retry of the
+             * hop does not move it
+             */
+
+            std::string                                                         m_initiatorOrigin;
+            std::string                                                         m_sameSiteHost;
+            std::string                                                         m_fetchSite;
+
             SessionRequestTaskT(
                 SAA_in              SessionRequestPlan                          plan,
                 SAA_in              ClientRequest                               request,
@@ -942,7 +1309,35 @@ namespace bl
                 m_deadline( deadlineFor( m_next, m_plan.requestConfig ) ),
                 m_cancelRequested( false )
             {
+                if( ! m_next.initiatorOrigin().empty() )
+                {
+                    /*
+                     * Parsed and serialized again, so that it compares as Uri::origin( ) renders
+                     * a hop's - a default port spelled out or left out alike - and refused here,
+                     * at createRequestTask( ), when it is not an absolute URI with a host. A host
+                     * compares as it is held, since Uri lower-cases every host it parses
+                     */
+
+                    m_initiatorOrigin = net::Uri::parse( m_next.initiatorOrigin() ).origin();
+                    m_fetchSite = SessionHeaders::fetchSiteSameOrigin();
+
+                    if( m_next.isSameSite() )
+                    {
+                        m_sameSiteHost = m_next.url().host();
+                    }
+                }
+
                 startHop();
+            }
+
+            /**
+             * @brief Moves the chain's sec-fetch-site for one hop's URL - see m_fetchSite and
+             * SessionHeaders::nextFetchSite( )
+             */
+
+            void advanceFetchSite( SAA_in const net::Uri& url )
+            {
+                m_fetchSite = SessionHeaders::nextFetchSite( m_fetchSite, url, m_initiatorOrigin, m_sameSiteHost );
             }
 
             /**
@@ -1054,13 +1449,29 @@ namespace bl
                 const auto jarCookieValue =
                     m_plan.state -> cookieJar.cookieHeaderValue( next.url() );
 
+                /*
+                 * What a profile's computed names get, for this hop: the hop's own authority, the
+                 * value :authority gets over HTTP/2; the caller's languages under the profile's
+                 * ladder; and the chain's sec-fetch-site as advanceFetchSite( ) left it
+                 */
+
+                SessionHeaders::ComputedValues computed;
+
+                computed.host = Http1RequestSerializer::hostHeaderValue( next.url() );
+                computed.acceptLanguage = SessionHeaders::acceptLanguageValue(
+                    m_plan.acceptLanguages,
+                    m_plan.headerProfile.acceptLanguageQValues
+                    );
+                computed.secFetchSite = m_fetchSite;
+
                 auto headers = SessionHeaders::buildRequestHeaders(
                     next.headers(),
                     kindProfile,
                     m_plan.headerProfile.acceptEncoding,
                     m_plan.state -> decoders.registeredCodings(),
                     m_plan.isStrictContentEncoding.value(),
-                    jarCookieValue
+                    jarCookieValue,
+                    computed
                     );
 
                 request.headers( std::move( headers ) );
@@ -1078,6 +1489,8 @@ namespace bl
                  */
 
                 const auto remaining = chkRemainingBudget();
+
+                advanceFetchSite( m_next.url() );
 
                 m_request = prepareRequest( m_next );
 
@@ -1694,6 +2107,383 @@ namespace bl
         typedef om::ObjectImpl< SessionRequestTask >                            SessionRequestTaskImpl;
 
         /******************************************************************************************
+         * ============================ The session's profile registry ============================
+         */
+
+        /**
+         * @brief What the browser profiles set on one session put on the connections made for
+         * them - the L7-F note, 3.0 to 3.2
+         *
+         * Held by the session and captured, by shared pointer, by its connection factory. It is
+         * not the session, so there is no cycle through the pool, and the pool is not rebuilt, so
+         * no live connection is dropped when the session moves to another profile
+         *
+         * AN ENTRY IS PER LAYER CONTENT: a TLS entry, the profile's client context and the ALPN
+         * offer it is made with, and an HTTP/2 entry, the profile. Each map is keyed on its
+         * layer's canonical text, which covers every field of the layer, so two profiles which
+         * share an id but not a layer get two entries and two connection keys, and two which share
+         * a layer share its entry. An entry is NAMED "<id>#<n>": a log still reads as the profile,
+         * no digest is needed, two names never collide, and a name ends in digits, so never in the
+         * h2-only marker
+         *
+         * A KEY'S IDS ARE THE NAMES RESOLVED, not "the session's current profile": a key's ids
+         * were fixed when its request was planned, so a connection opened for that request after
+         * the session moved to another profile still gets the profile its request was planned
+         * under. A name the registry does not hold, empty or not, is the session's own
+         * configuration, as every id was before. A caller's own configured id is resolved the same
+         * way, so one spelled as a registry name names that entry once the registry holds it: a
+         * '#' suffix on an id is the session's, as the h2-only marker already is
+         *
+         * LOCKED, AND NEVER SHRINKING. The pool's thread runs the factory whenever it needs a
+         * connection, which C2 does not order against the session's profile( ), so the maps take a
+         * lock of their own. An entry is never removed while the session lives - it is a few
+         * kilobytes and a context, and a session switches profiles rarely - and each layer holds at
+         * most MAX_ENTRIES_PER_LAYER, so a session given ever more profiles is refused rather than
+         * grown without a bound, as the loader bounds every list it reads
+         */
+
+        template
+        <
+            typename E = void
+        >
+        class SessionProfileRegistryT FINAL
+        {
+            BL_NO_COPY_OR_MOVE( SessionProfileRegistryT )
+
+        public:
+
+            enum : std::size_t
+            {
+                MAX_ENTRIES_PER_LAYER = 64U,
+            };
+
+            /**
+             * @brief A TLS entry: the profile's client context, and the ALPN offer made with it
+             */
+
+            struct TlsEntry
+            {
+                std::shared_ptr< asio::ssl::context >                           context;
+                std::vector< std::string >                                      alpnOffer;
+            };
+
+            SessionProfileRegistryT()
+            {
+            }
+
+            /**
+             * @brief The names of one browser profile's two layer entries, each added if the
+             * registry does not hold its content yet - first ( TLS, HTTP/2 )
+             *
+             * Both layers are checked against the bound before either is added, so a refusal leaves
+             * the registry as it was. 'tls' is taken only when its content is new; otherwise the
+             * entry already held is named, with the context it was first made with
+             */
+
+            auto add(
+                SAA_in          const std::string&                              id,
+                SAA_in          const impersonation::TlsClientProfile&          tlsProfile,
+                SAA_in          TlsEntry                                        tls,
+                SAA_in          const http2::Http2Profile&                      http2Profile
+                )
+                -> std::pair< std::string, std::string >
+            {
+                const auto tlsText = canonicalTextOf( tlsProfile );
+                const auto http2Text = canonicalTextOf( http2Profile );
+
+                BL_MUTEX_GUARD( m_lock );
+
+                const auto tlsPos = m_tlsNames.find( tlsText );
+                const auto http2Pos = m_http2Names.find( http2Text );
+
+                chkRoomFor( tlsPos == m_tlsNames.end(), m_tls.size(), "TLS" );
+                chkRoomFor( http2Pos == m_http2Names.end(), m_http2.size(), "HTTP/2" );
+
+                std::pair< std::string, std::string > names;
+
+                if( tlsPos == m_tlsNames.end() )
+                {
+                    names.first = nameFor( id, m_tls.size() );
+
+                    m_tls[ names.first ] = std::make_shared< const TlsEntry >( std::move( tls ) );
+                    m_tlsNames[ tlsText ] = names.first;
+                }
+                else
+                {
+                    names.first = tlsPos -> second;
+                }
+
+                if( http2Pos == m_http2Names.end() )
+                {
+                    names.second = nameFor( id, m_http2.size() );
+
+                    m_http2[ names.second ] = std::make_shared< const http2::Http2Profile >( http2Profile );
+                    m_http2Names[ http2Text ] = names.second;
+                }
+                else
+                {
+                    names.second = http2Pos -> second;
+                }
+
+                return names;
+            }
+
+            /**
+             * @brief The TLS entry of a name, or null for a name the registry does not hold
+             */
+
+            auto tlsEntry( SAA_in const std::string& name ) const -> std::shared_ptr< const TlsEntry >
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                const auto pos = m_tls.find( name );
+
+                return pos == m_tls.end() ? std::shared_ptr< const TlsEntry >() : pos -> second;
+            }
+
+            /**
+             * @brief The HTTP/2 entry of a name, or null for a name the registry does not hold
+             */
+
+            auto http2Entry( SAA_in const std::string& name ) const -> std::shared_ptr< const http2::Http2Profile >
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                const auto pos = m_http2.find( name );
+
+                return pos == m_http2.end() ? std::shared_ptr< const http2::Http2Profile >() : pos -> second;
+            }
+
+            std::size_t tlsEntries() const
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                return m_tls.size();
+            }
+
+            std::size_t http2Entries() const
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                return m_http2.size();
+            }
+
+            /**
+             * @brief A TLS layer's canonical text: every field of TlsClientProfile, in declaration
+             * order, each string length-prefixed so that no content can read as another
+             *
+             * A FIELD ADDED TO TlsClientProfile MUST JOIN THIS, or two layers which differ only in
+             * it share an entry - and a context built for one of them. utf_baselib_h2profiles2's
+             * SessionProfileRegistry_EveryLayerFieldMakesANewEntryTests pins the struct's field
+             * count, so an addition fails there until it does
+             */
+
+            static std::string canonicalTextOf( SAA_in const impersonation::TlsClientProfile& profile )
+            {
+                std::string text;
+
+                appendList( text, "cipherSuitesTls12", profile.cipherSuitesTls12 );
+                appendList( text, "cipherSuitesTls13", profile.cipherSuitesTls13 );
+
+                text += "groups=";
+
+                for( std::size_t i = 0U; i < profile.groups.size(); ++i )
+                {
+                    appendString( text, profile.groups[ i ].name );
+
+                    text += profile.groups[ i ].keyShare ? "+" : "-";
+                }
+
+                text += ";";
+
+                appendList( text, "signatureAlgorithms", profile.signatureAlgorithms );
+                appendList( text, "alpnProtocols", profile.alpnProtocols );
+
+                appendNumber( text, "sessionTicket", profile.sessionTicket ? 1U : 0U );
+                appendNumber( text, "statusRequest", profile.statusRequest ? 1U : 0U );
+                appendNumber( text, "signedCertificateTimestamp", profile.signedCertificateTimestamp ? 1U : 0U );
+                appendNumber( text, "padding", profile.padding ? 1U : 0U );
+                appendNumber( text, "encryptThenMac", profile.encryptThenMac ? 1U : 0U );
+
+                return text;
+            }
+
+            /**
+             * @brief An HTTP/2 layer's canonical text: every field of http2::Http2Profile, in
+             * declaration order
+             *
+             * A FIELD ADDED TO Http2Profile MUST JOIN THIS, for the reason the TLS text gives, and
+             * the same case pins its field count
+             */
+
+            static std::string canonicalTextOf( SAA_in const http2::Http2Profile& profile )
+            {
+                std::string text;
+
+                text += "settings=";
+
+                for( std::size_t i = 0U; i < profile.settings.size(); ++i )
+                {
+                    text += utils::lexical_cast< std::string >( profile.settings[ i ].id.value() );
+                    text += ":";
+                    text += utils::lexical_cast< std::string >( profile.settings[ i ].value.value() );
+                    text += ",";
+                }
+
+                text += ";";
+
+                appendNumber( text, "connectionWindowUpdateIncrement", profile.connectionWindowUpdateIncrement.value() );
+                appendNumber( text, "windowUpdateThreshold", profile.windowUpdateThreshold.value() );
+
+                text += "idleStreamPriorities=";
+
+                for( std::size_t i = 0U; i < profile.idleStreamPriorities.size(); ++i )
+                {
+                    const auto& frame = profile.idleStreamPriorities[ i ];
+
+                    appendPriority(
+                        text,
+                        frame.streamId.value(),
+                        frame.streamDependency.value(),
+                        frame.weight.value(),
+                        frame.exclusive.value()
+                        );
+                }
+
+                text += ";";
+
+                const auto& headers = profile.headersPriority;
+
+                appendNumber( text, "headersPriority.isSet", headers.isSet ? 1U : 0U );
+
+                text += "headersPriority=";
+
+                appendPriority(
+                    text,
+                    0U,
+                    headers.streamDependency.value(),
+                    headers.weight.value(),
+                    headers.exclusive.value()
+                    );
+
+                text += ";pseudoHeaderOrder=";
+
+                for( std::size_t i = 0U; i < profile.pseudoHeaderOrder.size(); ++i )
+                {
+                    text += utils::lexical_cast< std::string >( static_cast< unsigned >( profile.pseudoHeaderOrder[ i ] ) );
+                    text += ",";
+                }
+
+                text += ";";
+
+                appendNumber( text, "hpackEncoderTableSize", profile.hpackEncoderTableSize.value() );
+                appendNumber(
+                    text,
+                    "hpackIndexingPolicy",
+                    static_cast< unsigned >( profile.hpackIndexingPolicy.value() )
+                    );
+                appendNumber( text, "cookieCrumbling", profile.cookieCrumbling ? 1U : 0U );
+
+                return text;
+            }
+
+        private:
+
+            static void chkRoomFor(
+                SAA_in          const bool                                      isNew,
+                SAA_in          const std::size_t                               held,
+                SAA_in          const char*                                     layer
+                )
+            {
+                BL_CHK_T(
+                    false,
+                    ! isNew || held < MAX_ENTRIES_PER_LAYER,
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "A session holds at most "
+                        << static_cast< std::size_t >( MAX_ENTRIES_PER_LAYER )
+                        << " distinct "
+                        << layer
+                        << " layers of browser profiles, and this one would be one more"
+                    );
+            }
+
+            static std::string nameFor(
+                SAA_in          const std::string&                              id,
+                SAA_in          const std::size_t                               held
+                )
+            {
+                return id + "#" + utils::lexical_cast< std::string >( held + 1U );
+            }
+
+            static void appendString(
+                SAA_inout       std::string&                                    text,
+                SAA_in          const std::string&                              value
+                )
+            {
+                text += utils::lexical_cast< std::string >( value.size() );
+                text += ":";
+                text += value;
+            }
+
+            static void appendList(
+                SAA_inout       std::string&                                    text,
+                SAA_in          const char*                                     label,
+                SAA_in          const std::vector< std::string >&               values
+                )
+            {
+                text += label;
+                text += "=";
+
+                for( std::size_t i = 0U; i < values.size(); ++i )
+                {
+                    appendString( text, values[ i ] );
+                    text += ",";
+                }
+
+                text += ";";
+            }
+
+            static void appendNumber(
+                SAA_inout       std::string&                                    text,
+                SAA_in          const char*                                     label,
+                SAA_in          const std::uint64_t                             value
+                )
+            {
+                text += label;
+                text += "=";
+                text += utils::lexical_cast< std::string >( value );
+                text += ";";
+            }
+
+            static void appendPriority(
+                SAA_inout       std::string&                                    text,
+                SAA_in          const std::uint32_t                             streamId,
+                SAA_in          const std::uint32_t                             dependency,
+                SAA_in          const unsigned                                  weight,
+                SAA_in          const bool                                      isExclusive
+                )
+            {
+                text += utils::lexical_cast< std::string >( streamId );
+                text += "/";
+                text += utils::lexical_cast< std::string >( dependency );
+                text += "/";
+                text += utils::lexical_cast< std::string >( weight );
+                text += isExclusive ? "/e," : "/n,";
+            }
+
+            mutable os::mutex                                                   m_lock;
+
+            std::map< std::string, std::string >                                m_tlsNames;
+            std::map< std::string, std::string >                                m_http2Names;
+
+            std::map< std::string, std::shared_ptr< const TlsEntry > >          m_tls;
+            std::map< std::string, std::shared_ptr< const http2::Http2Profile > > m_http2;
+        };
+
+        typedef SessionProfileRegistryT<>                                       SessionProfileRegistry;
+
+        /******************************************************************************************
          * ================================= ClientSessionT =======================================
          */
 
@@ -1756,6 +2546,17 @@ namespace bl
          * nothing else: drainingReserve becomes Http2ConnectionConfig::limits.drainingReserve and
          * idleTimeout becomes Http2ConnectionConfig::idleTimeout. A knob which reaches nothing is
          * the same defect one layer up, which is what the reserve already was once
+         *
+         * ------------------------------------------------------------------------------------
+         * A BROWSER PROFILE IS THREE LAYERS, AND ONLY ONE OF THEM IS PER REQUEST
+         * ------------------------------------------------------------------------------------
+         *
+         * profile( BrowserProfile ) sets the header layer as profile( HeaderProfile ) does, and
+         * puts the TLS and HTTP/2 layers in SessionProfileRegistryT, which the connection factory
+         * reads by the key's ids: a connection is built with the layers its request was planned
+         * under, and the pool is never rebuilt, so no live connection is dropped. The profile's
+         * ALPN list is narrowed to the session's own offer, so that the decisions the session
+         * takes from that offer hold for every connection it opens (the L7-F note)
          */
 
         template
@@ -1790,9 +2591,18 @@ namespace bl
             const driver_factory_ptr_t                                          m_driverFactory;
             const om::ObjPtrCopyable< SessionState >                            m_state;
 
+            /*
+             * The browser profiles' per-connection layers, shared with the connection factory - see
+             * SessionProfileRegistryT
+             */
+
+            const std::shared_ptr< SessionProfileRegistry >                     m_registry;
+
             om::ObjPtr< ConnectionPool >                                        m_pool;
 
             RedirectPolicy                                                      m_redirectPolicy;
+
+            std::shared_ptr< const impersonation::BrowserProfile >              m_browserProfile;
 
             cpp::ScalarTypeIniter< bool >                                       m_isDisposed;
 
@@ -1806,8 +2616,11 @@ namespace bl
                     om::ObjPtrCopyable< SessionState >(
                         SessionStateImpl::template createInstance< SessionState >()
                         )
-                    )
+                    ),
+                m_registry( std::make_shared< SessionProfileRegistry >() )
             {
+                chkAcceptLanguages( m_config.acceptLanguages );
+
                 /*
                  * THE SESSION'S HALF OF L6 FINDING 4a ( astra H21 ), AND IT IS THE ONLY LAYER
                  * WHICH CAN ANSWER. Riding the preface is a bet that the establishing connection
@@ -1834,11 +2647,46 @@ namespace bl
                             m_driverFactory,
                             m_config.http2Config,
                             m_config.connectionConfig,
-                            m_config.proxyConfig
+                            m_config.proxyConfig,
+                            m_registry
                             ),
                         m_config.poolPolicy
                         )
                     );
+            }
+
+            /**
+             * @brief Refuses languages which are not language ranges, or too many of them - see
+             * ClientSession::acceptLanguages( )
+             *
+             * A refused one is named by its position and never echoed: it is a caller's string on
+             * its way into a header
+             */
+
+            static void chkAcceptLanguages( SAA_in const std::vector< std::string >& languages )
+            {
+                BL_CHK_T(
+                    false,
+                    languages.size() <= ClientSession::MAX_ACCEPT_LANGUAGES,
+                    ArgumentException(),
+                    BL_MSG()
+                        << "A session takes at most "
+                        << static_cast< std::size_t >( ClientSession::MAX_ACCEPT_LANGUAGES )
+                        << " accept-language languages"
+                    );
+
+                for( std::size_t i = 0U; i < languages.size(); ++i )
+                {
+                    BL_CHK_T(
+                        false,
+                        SessionHeaders::isLanguageRange( languages[ i ] ),
+                        ArgumentException(),
+                        BL_MSG()
+                            << "Accept-language language "
+                            << i
+                            << " is not a language range (RFC 4647 2.1)"
+                        );
+                }
             }
 
             ~ClientSessionT() NOEXCEPT
@@ -1939,28 +2787,77 @@ namespace bl
             }
 
             /**
+             * @brief The ALPN offer a browser profile's connections make - the profile's list
+             * narrowed to this session's own offer, in the profile's order (the L7-F note, 3.4)
+             *
+             * A connection never offers an id which the session's own offer lacks, so the three
+             * decisions the session takes from that offer - the BodySource refusal, the h2-only key
+             * and the preface rider - hold for every connection it opens. A profile with no list
+             * keeps the session's offer
+             */
+
+            static auto narrowedAlpnOffer(
+                SAA_in          const std::vector< std::string >&               profileList,
+                SAA_in          const std::vector< std::string >&               sessionOffer
+                )
+                -> std::vector< std::string >
+            {
+                if( profileList.empty() )
+                {
+                    return sessionOffer;
+                }
+
+                std::vector< std::string > offer;
+
+                for( std::size_t i = 0U; i < profileList.size(); ++i )
+                {
+                    if( sessionOffer.end() != std::find( sessionOffer.begin(), sessionOffer.end(), profileList[ i ] ) )
+                    {
+                        offer.push_back( profileList[ i ] );
+                    }
+                }
+
+                return offer;
+            }
+
+            /**
              * @brief The pool's connection factory - see the class note
              *
-             * Static, and capturing only values, deliberately: a factory which captured the
-             * session would be a cycle through the pool the session owns, and the pool calls it
-             * from a thread of its own after the lock has been dropped
+             * Static, and capturing only values and the profile registry, deliberately: a factory
+             * which captured the session would be a cycle through the pool the session owns, and
+             * the pool calls it from a thread of its own after the lock has been dropped - which is
+             * why the registry, shared with the session, takes a lock of its own
+             * (SessionProfileRegistryT)
              */
 
             static auto makeConnectionFactory(
                 SAA_in          driver_factory_ptr_t                            driverFactory,
                 SAA_in          tasks::Http2ConnectionConfig                    http2Config,
                 SAA_in          tasks::ClientConnectionConfig                   connectionConfig,
-                SAA_in          tasks::ProxyConfig                              proxyConfig
+                SAA_in          tasks::ProxyConfig                              proxyConfig,
+                SAA_in          std::shared_ptr< SessionProfileRegistry >       registry
                 )
                 -> connection_factory_t
             {
-                return [ driverFactory, http2Config, connectionConfig, proxyConfig ](
+                return [ driverFactory, http2Config, connectionConfig, proxyConfig, registry ](
                     SAA_in          const ConnectionKey&                        key,
                     SAA_in          const ConnectionPoolPolicy&                 policy
                     )
                     -> ConnectionAttempt
                 {
                     auto h2config = http2Config;
+
+                    /*
+                     * A BROWSER PROFILE'S LAYERS, BY THE KEY'S OWN NAMES - see
+                     * SessionProfileRegistryT: the HTTP/2 profile named by the key, its h2-only
+                     * marker taken off, and the TLS context and ALPN offer named by it. A name the
+                     * registry does not hold is the session's own configuration, as before
+                     */
+
+                    if( const auto http2Entry = registry -> http2Entry( SessionHeaders::http2ProfileIdOf( key ) ) )
+                    {
+                        h2config.profile = *http2Entry;
+                    }
 
                     /*
                      * THE TWO POLICY KNOBS WHICH REACH NOTHING ELSE - see the class note. The
@@ -1972,6 +2869,17 @@ namespace bl
                     h2config.idleTimeout = policy.idleTimeout;
 
                     auto config = connectionConfig;
+
+                    if( const auto tlsEntry = registry -> tlsEntry( key.tlsProfileId ) )
+                    {
+                        config.clientContext = tlsEntry -> context;
+                        config.alpnOffer = tlsEntry -> alpnOffer;
+                    }
+
+                    /*
+                     * After the profile's offer, so that the h2-only key keeps its h2-only offer
+                     * whatever the profile's list (the L7-F note, 3.4)
+                     */
 
                     if( SessionHeaders::isH2OnlyKey( key ) )
                     {
@@ -2073,6 +2981,8 @@ namespace bl
                 plan.isStrictContentEncoding = m_config.isStrictContentEncoding.value();
                 plan.isProtocolNegotiated = mayProduceHttp2() && mayProduceHttp11();
 
+                plan.acceptLanguages = m_config.acceptLanguages;
+
                 return om::qi< ClientRequestTask >(
                     SessionRequestTaskImpl::createInstance(
                         std::move( plan ),
@@ -2110,6 +3020,40 @@ namespace bl
             virtual void profile( SAA_in HeaderProfile profile ) OVERRIDE
             {
                 m_config.headerProfile = BL_PARAM_FWD( profile );
+            }
+
+            virtual void profile( SAA_in impersonation::BrowserProfile profile ) OVERRIDE
+            {
+                applyBrowserProfile(
+                    std::integral_constant< bool, STREAM::isProtocolHandshakeNeeded >(),
+                    BL_PARAM_FWD( profile )
+                    );
+            }
+
+            virtual auto browserProfile() const -> std::shared_ptr< const impersonation::BrowserProfile > OVERRIDE
+            {
+                return m_browserProfile;
+            }
+
+            virtual const std::vector< std::string >& acceptLanguages() const NOEXCEPT OVERRIDE
+            {
+                return m_config.acceptLanguages;
+            }
+
+            virtual void acceptLanguages( SAA_in std::vector< std::string > languages ) OVERRIDE
+            {
+                chkAcceptLanguages( languages );
+
+                m_config.acceptLanguages = BL_PARAM_FWD( languages );
+            }
+
+            /**
+             * @brief The registry of this session's browser profile layers - for its tests
+             */
+
+            const SessionProfileRegistry& profileRegistry() const NOEXCEPT
+            {
+                return *m_registry;
             }
 
             virtual const om::ObjPtr< ConnectionPool >& pool() const NOEXCEPT OVERRIDE
@@ -2154,6 +3098,106 @@ namespace bl
                 const auto& offer = m_config.connectionConfig.alpnOffer;
 
                 return offer.end() != std::find( offer.begin(), offer.end(), identifier );
+            }
+
+            /**
+             * @brief profile( BrowserProfile ) on a cleartext session: refused (the L7-F note, 3.6,
+             * its Q4)
+             *
+             * A browser profile is a TLS layer, an HTTP/2 layer and secure-context headers. A
+             * cleartext session can carry neither of the first two as the browser does, nor send
+             * the third as the browser would - Fetch Metadata 3 sends its headers to potentially
+             * trustworthy URLs only. Chosen at compile time, so that a cleartext session
+             * instantiates none of the TLS profile code
+             */
+
+            void applyBrowserProfile(
+                SAA_in          const std::false_type&                          /* isTls */,
+                SAA_inout       impersonation::BrowserProfile&&                 /* profile */
+                )
+            {
+                BL_THROW(
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "A cleartext session cannot carry a browser profile: its TLS and HTTP/2 "
+                        << "layers need TLS, and its secure-context headers a secure context"
+                    );
+            }
+
+            /**
+             * @brief profile( BrowserProfile ) on a TLS session (the L7-F note, 3.0 to 3.6)
+             *
+             * EVERY REFUSAL COMES BEFORE ANYTHING CHANGES: the OpenSSL version, the HTTP/2 engine's
+             * three refusals of a client profile (http2::Session::chkClientProfile( )), the ALPN
+             * list's two refusals, and then TlsProfileContext::create( ), which refuses a name the
+             * linked OpenSSL does not implement. Both registry entries are made before the
+             * session's ids move. The context is therefore built even when the registry already
+             * holds its layer, and the registry then keeps the one it was first made with
+             *
+             * THE h2 REFUSAL READS THE POOL'S RIDER, as the note's Q3 (B) was taken: the rider is
+             * fixed when the pool is built, so on a profile without h2 every new connection's first
+             * request would spend an attempt on a bet it cannot win. A caller who turned ridePreface
+             * off bets nothing, and such a profile breaks none of the session's decisions there - a
+             * streaming upload still takes the h2-only key, whose offer is h2 alone
+             */
+
+            void applyBrowserProfile(
+                SAA_in          const std::true_type&                           /* isTls */,
+                SAA_inout       impersonation::BrowserProfile&&                 profile
+                )
+            {
+                BL_CHK_T(
+                    false,
+                    impersonation::TlsProfileContext::isSupported(),
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "A browser profile requires OpenSSL 3.5 or later, to build its TLS layer"
+                    );
+
+                http2::Session::chkClientProfile( profile.http2 );
+
+                auto offer = narrowedAlpnOffer( profile.tls.alpnProtocols, m_config.connectionConfig.alpnOffer );
+
+                BL_CHK_T(
+                    false,
+                    ! offer.empty(),
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "The browser profile's ALPN list names no protocol this session offers, "
+                        << "so its connections would offer none"
+                    );
+
+                BL_CHK_T(
+                    false,
+                    ! m_config.poolPolicy.ridePreface.value() ||
+                        offer.end() != std::find( offer.begin(), offer.end(), g_alpnHttp2 ),
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "The browser profile's ALPN list, narrowed to this session's offer, has no "
+                        << "h2 while the session's pool rides each new connection's first request "
+                        << "on HTTP/2"
+                    );
+
+                SessionProfileRegistry::TlsEntry tls;
+
+                tls.context = std::shared_ptr< asio::ssl::context >(
+                    impersonation::TlsProfileContext::create( profile.tls )
+                    );
+
+                tls.alpnOffer = std::move( offer );
+
+                const auto held =
+                    std::make_shared< const impersonation::BrowserProfile >( BL_PARAM_FWD( profile ) );
+
+                auto headerProfile = held -> headers;
+
+                auto names = m_registry -> add( held -> id, held -> tls, std::move( tls ), held -> http2 );
+
+                m_config.tlsProfileId = std::move( names.first );
+                m_config.http2ProfileId = std::move( names.second );
+                m_config.headerProfile = std::move( headerProfile );
+
+                m_browserProfile = held;
             }
 
         private:

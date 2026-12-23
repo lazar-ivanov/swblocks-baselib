@@ -115,24 +115,21 @@ namespace
         "            ],"
         "            \"callerHeaderPlacement\": \"BeforeAnchor\","
         "            \"callerHeaderAnchor\": \"test-second\","
-        "            \"http1CaseMap\": { \"test-first\": \"Test-First\" },"
-        "            \"priorityHeaderValue\": \"u=0, i\""
+        "            \"http1CaseMap\": { \"test-first\": \"Test-First\" }"
         "        },"
         "        \"fetch\":"
         "        {"
         "            \"defaultHeaders\": [ { \"name\": \"test-third\", \"value\": \"three\" } ],"
         "            \"callerHeaderPlacement\": \"Appended\","
         "            \"callerHeaderAnchor\": \"\","
-        "            \"http1CaseMap\": {},"
-        "            \"priorityHeaderValue\": \"u=1, i\""
+        "            \"http1CaseMap\": {}"
         "        },"
         "        \"subresource\":"
         "        {"
         "            \"defaultHeaders\": [ { \"name\": \"test-fourth\", \"value\": \"four\" } ],"
         "            \"callerHeaderPlacement\": \"Prepended\","
         "            \"callerHeaderAnchor\": \"\","
-        "            \"http1CaseMap\": {},"
-        "            \"priorityHeaderValue\": \"u=3\""
+        "            \"http1CaseMap\": {}"
         "        },"
         "        \"acceptEncoding\": [ \"enc-a\", \"enc-b\" ],"
         "        \"acceptLanguageQValues\": [ \"0.9\", \"0.8\" ]"
@@ -235,7 +232,6 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE( forKind.defaultHeaders.empty() );
     UTF_REQUIRE( forKind.callerHeaderAnchor.empty() );
     UTF_REQUIRE( forKind.http1CaseMap.empty() );
-    UTF_REQUIRE( forKind.priorityHeaderValue.empty() );
     UTF_REQUIRE( forKind.callerHeaderPlacement.value() == httpclient::CallerHeaderPlacement::Appended );
 
     const httpclient::ProfileHeader header;
@@ -402,7 +398,6 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
         UTF_REQUIRE_EQUAL( navigation -> defaultHeaders()[ 1 ] -> isComputed(), true );
         UTF_REQUIRE_EQUAL( navigation -> callerHeaderPlacement(), "BeforeAnchor" );
         UTF_REQUIRE_EQUAL( navigation -> callerHeaderAnchor(), "test-second" );
-        UTF_REQUIRE_EQUAL( navigation -> priorityHeaderValue(), "u=0, i" );
 
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().size(), 1U );
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().at( "test-first" ), "Test-First" );

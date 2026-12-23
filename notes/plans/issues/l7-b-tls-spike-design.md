@@ -363,7 +363,8 @@ Public forwarders stay in `CryptoBaseT` (`:1558-1611`).
 ### 3.7 What changes for a caller today
 
 - Only `utf_baselib_h2profiles` calls the builder (grep: `TestTlsClientHello.h:539`,
-  `TestTlsClientContext.h:403-889`); L7-F has not landed.
+  `TestTlsClientContext.h:403-889`); L7-F has not landed. *(Dated: L7-F landed on 2026-12-22, and the session
+  calls the builder since.)*
 - A profile naming no groups, algorithms or switches no longer sends `encrypt_then_mac`: `createTestProfile( )`'s
   hello goes from 1503 to 1499 bytes, and its JA4 to `t13d0510h2_1f640057409a_2799c81099c1` (MEASURED,
   `run.log:489-497`). No existing case asserts the padding or EtM bits, the hello's size or its JA4
@@ -616,7 +617,8 @@ commit *(r5)*. Every case is in memory; none touches a network.
   - before the commit, the modules that call a changed function, directly or through other code, at gcc
     release first and then clang debug. The changed functions are the context builder, the ClientHello parser,
     and the profile loader with its data model. Only `utf_baselib_h2profiles` calls any of them (§3.7, and L7-F
-    has not landed), and part 2 records the grep that shows it;
+    has not landed), and part 2 records the grep that shows it *(true when part 2 landed; L7-F landed on
+    2026-12-22)*;
   - `utf_baselib_io`'s size, at clang debug (§6).
 
   Not run, by the exception: gcc debug and clang release, and any build of the modules other than these two,
