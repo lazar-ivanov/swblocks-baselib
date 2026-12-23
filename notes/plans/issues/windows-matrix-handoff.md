@@ -965,3 +965,38 @@ itself, and record the tip in the result.
   - Its field-count pins (`TestSessionProfileRegistry.h`, `hasExactlyFields( )`) rely on aggregate initialization
     inside SFINAE, the device Boost.PFR uses. If MSVC answered wrongly, the case would fail there for that reason,
     not because a field was added - say which.
+
+## CS-13, 2026-12-23 — what one rule for a request's method and `Host` owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-13's commit, and record the tip in the result.
+
+**What the unit changed** (`cs13-rider-host-refusal-design.md` §3 and §10):
+- A new header, `http/RequestFields.h`: the `Host` rule the HTTP/2 driver kept, moved out unchanged, and a method
+  rule, a token by RFC 9110 §9.1.
+- `httpclient/Http1ConnectionTask.h`: `submit( )` throws, before it accepts anything, for a method which is not a
+  token, more than one `Host`, a `Host` which is not the URL's authority, and a caller's `Transfer-Encoding`, which it
+  used to refuse at render. An agreeing `Host` goes out as the URL's authority. The render asserts, in a debug build,
+  that no `Transfer-Encoding` reached it.
+- `http2/Http2ConnectionTask.h`: the same rule, with messages which name no protocol; `toSessionRequest( )` refuses a
+  method which is not a token.
+- Comments only in `httpclient/HttpClientRequestTask.h` and `httpclient/ClientConnection.h`.
+- New cases in `utf_baselib_httpclient11` (four), `utf_baselib_h2client8` (one) and `utf_baselib_h2client4` (one).
+  `utf_baselib_httpclient3`'s `Transfer-Encoding` block expects the throw.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- The cases which build at the parent are red there. Eight controls, each the unit with one mechanism taken out and
+  run on its whole module, red only the cases about that mechanism (`http2-l0-state/logs/l7/cs13/reds/`).
+- The 21 modules whose code calls a changed function, read by symbol, and `utf_baselib_h2client4` are green at gcc
+  release and then clang debug: 168 of 168 cases, with no warning.
+- The whole-suite gate, gcc debug and clang release, against a composite of CS-12's change captures and L7-F's modules
+  captured afresh at `cebdd6f`: nothing moved but CS-13's own cases and a randomised case (the note's §10).
+- 50 runs each of the four modules whose cases changed, all clean.
+
+**What Linux cannot settle:**
+- **N1. The sizes, on `win-x86-*-debug`.** At a64 clang debug `utf_baselib_httpclient11` is 31.39 MiB, about 36.1 to
+  39.2 there; `utf_baselib_h2client4` is 28.21 MiB, about 32.4 to 35.3; and `utf_baselib_h2client8` is 33.72 MiB, about
+  38.8 to 42.1, by the L7 plan's ratio (inferred). `h2client8` is the one which may be over the 40 MB target there:
+  the maintainer kept its one new pure case in it on 2026-12-22 (the note's §7). Measure all three, and record each
+  measured figure in its module's main.
+- **N2. Run the whole suite on every flavor.** The refusals reach every request on both drivers, and the HTTP/1.1
+  render's assertion is live in every debug flavor.

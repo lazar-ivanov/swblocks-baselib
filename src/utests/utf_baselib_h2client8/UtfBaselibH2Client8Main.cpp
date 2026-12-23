@@ -37,8 +37,12 @@
  * driver was at or near the target: utf_baselib_h2client2, where the cases would naturally go, and
  * utf_baselib_h2client6, its teardown sibling, at 35.07 MB a64 clang debug with its room kept for
  * the owed teardown cases. This module was comfortably under, at 23.05 MB. The first case cost it
- * 12.24 MB and the second, which shares its driver, 0.16 MB: it measures 35.45 MB a64 clang debug
- * with both, which puts it near the target too, so a further case goes to a numbered sibling
+ * 12.24 MB and the second, which shares its driver, 0.16 MB: it measured 35.45 MB (10^6 bytes) a64
+ * clang debug with both, which puts it near the target too. After CS-13 it is 35,355,472 B,
+ * 33.72 MiB, and about 38.8 to 42.1 MiB on win-x86-*-debug by the L7 plan's 1.15 to 1.25
+ * (inferred). So a further case which needs more than the module already instantiates goes to a
+ * numbered sibling. CS-13's pure case at the request boundary needs nothing more, and cost
+ * 43,392 B here (taken by the maintainer on 2026-12-22)
  *
  * Sockets: those two cases use loopback and ephemeral ports, so they do not take the machine
  * global test lock
@@ -69,3 +73,4 @@
 
 #include "TestHttp2RequestBoundary.h"
 #include "TestHttp2DataBlockCapacity.h"
+#include "TestHttp2RequestFields.h"

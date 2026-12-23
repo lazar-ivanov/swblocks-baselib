@@ -292,6 +292,15 @@ namespace bl
              * before any event can arrive - but nothing is written synchronously. A connection
              * which cannot take the request returns INVALID_STREAM_HANDLE and delivers nothing
              *
+             * A REQUEST WHICH IS AT FAULT IS A THROW, and delivers nothing: a method or a Host
+             * field which no protocol may carry (http::RequestFields), and a framing field the
+             * caller may not set, which the driver does not honour - a caller's Transfer-Encoding,
+             * which the HTTP/1.1 driver refuses and the HTTP/2 driver removes (CS-13). A request
+             * which is well formed but which this connection cannot carry - a streamed body, on
+             * the HTTP/1.1 driver - is refused instead, with INVALID_STREAM_HANDLE. The request
+             * task reads a throw as the request's fault: it is not retried, and the connection
+             * stays the pool's
+             *
              * The sink is held for the life of the stream and released after onClosed( ... )
              */
 

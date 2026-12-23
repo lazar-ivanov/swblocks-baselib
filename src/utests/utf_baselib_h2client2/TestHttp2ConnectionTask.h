@@ -1782,10 +1782,10 @@ UTF_AUTO_TEST_CASE( H2Driver_EstablishmentFailureBouncesAndKeepsItsCauseTests )
  * @brief S6R.2 H16 - protocol-specific fields are normalized at the HTTP/2 driver boundary
  *
  * THE HTTP/1.1 RENDERER ALREADY DID THIS AND THE HTTP/2 PATH DID NOT, which is the whole finding.
- * serializeRequestHead( ) refuses Transfer-Encoding, supplies Host and SETS Content-Length from
- * the body that will actually be written; toSessionRequest( ) copied request.headers( ) through
- * unchanged, and submitRequest( ) checked only that the three pseudo-headers were non-empty
- * before appending every field the caller had.
+ * serializeRequestHead( ) refused Transfer-Encoding - submit( ) does since CS-13 - supplied Host and
+ * SET Content-Length from the body that would actually be written; toSessionRequest( ) copied
+ * request.headers( ) through unchanged, and submitRequest( ) checked only that the three
+ * pseudo-headers were non-empty before appending every field the caller had.
  *
  * THE INTERNAL TRIGGER IS REAL AND IT IS THREE STATUS CODES, NOT ONE.
  * RedirectPolicy::rewriteMethod( ) sets dropBody for a 303 on any method but GET and HEAD, AND

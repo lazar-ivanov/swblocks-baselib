@@ -17,3 +17,13 @@
 
 --log_level=message --run_test=Http1Driver_NoWriteStartsBeforeTheFirstReadStartReturnsTests
 --log_level=message --run_test=Http1Driver_CancelBeforeStartEndsTheConnectionTests
+
+# CS-13 - one rule for a request's method and Host field on both protocols, http::RequestFields
+# (notes/plans/issues/cs13-rider-host-refusal-design.md). The two rule cases are pure; the driver's
+# two are red at cebdd6f, which sent a Host naming another authority and the caller's spelling of
+# one which agrees, and refused a bad method or a Transfer-Encoding only at render:
+
+--log_level=message --run_test=RequestFields_HostMustNameTheUrlsAuthorityTests
+--log_level=message --run_test=RequestFields_MethodMustBeATokenTests
+--log_level=message --run_test=Http1Driver_SubmitRefusesARequestAtFaultTests
+--log_level=message --run_test=Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests

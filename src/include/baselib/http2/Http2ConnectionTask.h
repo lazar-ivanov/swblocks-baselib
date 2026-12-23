@@ -25,6 +25,7 @@
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
 
+#include <baselib/http/RequestFields.h>
 #include <baselib/http/HeaderList.h>
 
 #include <baselib/tasks/MultiOperationTask.h>
@@ -3119,71 +3120,6 @@ namespace bl
             }
 
             /**
-             * @brief Parses a Host field as the authority it claims to be - D7
-             *
-             * RFC 9110 7.2 gives the field the grammar uri-host [ ":" port ], which is an RFC 3986
-             * authority without its userinfo, so net::Uri's own parser is the one to read it with:
-             * "//" followed by the field is a network-path reference, and parseImpl( ) takes what
-             * follows a leading "//" as its authority. That parser validates the host, an IP
-             * literal included, folds it to lower ASCII, refuses a port which is not all digits or
-             * is above 65535, and reads an empty port as none (RFC 3986 6.2.3) - where the
-             * hand-rolled split this replaced read ':garbage' and ':0' as no port at all and
-             * wrapped ':4294967739' to 443. What it ALSO accepts, and a Host may not carry, is
-             * anything beyond the authority: a userinfo, a path, a query or a fragment
-             *
-             * Returns false for a field which is not a host and an optional port
-             */
-
-            static bool tryParseHostField(
-                SAA_in          const std::string&                              hostField,
-                SAA_out         net::Uri&                                       authority
-                )
-            {
-                if( ! net::Uri::tryParse( "//" + hostField, authority ) )
-                {
-                    return false;
-                }
-
-                return
-                    ! authority.hasUserInfo() &&
-                    authority.path().empty() &&
-                    ! authority.hasQuery() &&
-                    ! authority.hasFragment();
-            }
-
-            /**
-             * @brief Whether a Host field, once parsed, names the same origin as the URL's - H16
-             * and D7
-             *
-             * IT IS A COMPARISON OF AUTHORITIES AND NOT OF STRINGS, which is what stops this from
-             * rejecting a request that is perfectly ordinary. ':authority' is
-             * request.url( ).authority( ), which carries ':port' only when the URL SPELLS one, so
-             * a caller who writes 'Host: example.com:443' against 'https://example.com/' names
-             * exactly the same origin. Both sides come out of net::Uri's parser, so each host is
-             * already folded to lower ASCII and an IP literal carries no brackets on either side;
-             * isIpLiteral( ) is compared as well, because '[v1.x]' and 'v1.x' have the same host( )
-             * and are not the same host
-             *
-             * A PORT THE FIELD LEAVES OUT IS THE SCHEME'S, NEVER THE URL'S: 'Host: example.com'
-             * names port 443, and so disagrees with 'https://example.com:8443/'. The URL's side is
-             * its effective port - the one it spells, or its scheme's
-             */
-
-            static bool isSameAuthority(
-                SAA_in          const net::Uri&                                 hostAuthority,
-                SAA_in          const net::Uri&                                 url
-                )
-            {
-                const auto hostPort = hostAuthority.hasPort() ?
-                    hostAuthority.port() : net::Uri::defaultPort( url.scheme() );
-
-                return
-                    hostAuthority.isIpLiteral() == url.isIpLiteral() &&
-                    hostAuthority.host() == url.host() &&
-                    hostPort == url.effectivePort();
-            }
-
-            /**
              * @brief Every element of every field with this name, trimmed, in field order - D6
              *
              * A list-based field may be sent as several field lines, which RFC 9110 5.3 makes
@@ -3250,10 +3186,11 @@ namespace bl
             /**
              * @brief Makes a caller's protocol-neutral header list into a legal HTTP/2 one - H16
              *
-             * THE h1 RENDERER ALREADY DOES THIS AND THE h2 PATH DID NOT, which is the whole
-             * finding: serializeRequestHead( ) refuses Transfer-Encoding, supplies Host and SETS
-             * Content-Length from the body that will actually be written, while this side copied
-             * request.headers( ) through unchanged and submitRequest( ) appended every field.
+             * THE h1 DRIVER ALREADY DOES THIS AND THE h2 PATH DID NOT, which is the whole
+             * finding: it refuses Transfer-Encoding (in submit( ) since CS-13), and its
+             * serializeRequestHead( ) sets Host from the URL and SETS Content-Length from the body
+             * that will actually be written, while this side copied request.headers( ) through
+             * unchanged and submitRequest( ) appended every field.
              *
              * THE INTERNAL TRIGGER IS REAL AND IS THREE STATUS CODES, NOT ONE.
              * RedirectPolicy::rewriteMethod( ) sets dropBody for a 303 on any method but GET and
@@ -3395,44 +3332,17 @@ namespace bl
                  * 3.2 has a server answer 400 to that, so no caller can mean it, and checking only
                  * the first used to drop the rest unread. Each refusal gives its own reason, and
                  * none echoes the field, which can carry a userinfo and its credentials
+                 *
+                 * THE RULE IS BOTH DRIVERS' SINCE CS-13, and lives in http::RequestFields: RFC 9112
+                 * 3.2 asks the same of an HTTP/1.1 client, whose driver refuses exactly this at its
+                 * own submit( ), so the outcome no longer depends on which protocol the connection
+                 * turns out to speak - nor, on a negotiating session, on whether the request rode
+                 * the preface
                  */
 
-                {
-                    BL_CHK_T(
-                        true,
-                        result.headers.count( "host" ) > 1U,
-                        ArgumentException(),
-                        BL_MSG()
-                            << "An HTTP/2 request carries more than one Host field"
-                        );
+                http::RequestFields::chkRequestHost( request.url(), result.headers );
 
-                    const auto* host = result.headers.tryGet( "host" );
-
-                    if( nullptr != host )
-                    {
-                        net::Uri hostAuthority;
-
-                        BL_CHK_T(
-                            false,
-                            tryParseHostField( *host, hostAuthority ),
-                            ArgumentException(),
-                            BL_MSG()
-                                << "An HTTP/2 request carries a Host field which is not a valid "
-                                << "host with an optional port"
-                            );
-
-                        BL_CHK_T(
-                            false,
-                            isSameAuthority( hostAuthority, request.url() ),
-                            ArgumentException(),
-                            BL_MSG()
-                                << "An HTTP/2 request carries a Host field which names a "
-                                << "different authority than its URL"
-                            );
-
-                        ( void ) result.headers.removeAll( "host" );
-                    }
-                }
+                ( void ) result.headers.removeAll( "host" );
             }
 
             /**
@@ -3446,6 +3356,13 @@ namespace bl
             static auto toSessionRequest( SAA_in const httpclient::ClientRequest& request )
                 -> http2::SessionRequest
             {
+                /*
+                 * A method is a token on every protocol, and nothing past this point checks its
+                 * octets: the engine requires only that it is not empty (CS-13)
+                 */
+
+                http::RequestFields::chkRequestMethod( request.method() );
+
                 http2::SessionRequest result;
 
                 result.method = request.method();

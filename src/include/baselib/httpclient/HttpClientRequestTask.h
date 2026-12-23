@@ -861,7 +861,8 @@ namespace bl
              * draining or closed - refuses everything, and the connection is what is wrong. An
              * HTTP/1.1 driver refuses EVERY request whose body is a BodySource, unconditionally
              * and before it so much as looks at its own state ( Http1ConnectionTask.h's submit( )
-             * tests it first ): HTTP/1.1 would need request-side chunked framing for a body of
+             * tests it before its state; since CS-13 only the request's own refusals, which
+             * throw, come first ): HTTP/1.1 would need request-side chunked framing for a body of
              * unknown length and the S2.5 serializer has none. That refusal is a statement about
              * the request, and the connection it was made on is healthy
              *
@@ -945,11 +946,17 @@ namespace bl
                     /*
                      * A THROW IS ALWAYS THE REQUEST'S FAULT, where a refusal is the connection's
                      * unless the branch below finds otherwise. A driver which cannot turn THIS
-                     * request into a submission - the h2 driver's ArgumentException over a header
-                     * it will not put on the wire - has nothing wrong with it, so the outcome is
-                     * Failed and the connection stays poolable; a retry would only reproduce the
-                     * same exception on the same request, on any connection, so it is not marked
-                     * retryable either
+                     * request into a submission - either driver's ArgumentException over a method
+                     * or a Host field no protocol may carry (http::RequestFields, CS-13), or the
+                     * HTTP/1.1 driver's NotSupportedException over a caller's Transfer-Encoding,
+                     * framing which is the driver's own - has nothing wrong with it, so the
+                     * outcome is Failed and the connection stays poolable. It is not marked
+                     * retryable either: a retry would only reproduce the same exception on the
+                     * same request - on any connection for a method or a Host, and for a
+                     * Transfer-Encoding on every HTTP/1.1 one. A retry goes to the same key, and
+                     * the pool does not choose a connection by protocol, so only an origin whose
+                     * connections answer ALPN differently could give it HTTP/2. CS-13 refuses once
+                     * rather than spend the retries on that chance (its note's Q1)
                      *
                      * It is caught at all because this call is in phase one: see the class comment.
                      * An escape here reaches onDrain( )'s BL_NOEXCEPT_END, which is BL_RIP_MSG
@@ -978,13 +985,15 @@ namespace bl
                      * THE OUTCOME IS WHERE THE TWO KINDS OF REFUSAL PART. A driver which refuses
                      * because it is on its way out is not one to hand out again, and that is
                      * ConnectionUnusable. A driver which refuses because THIS REQUEST is not one
-                     * its protocol can carry - isRequestUnsuitableForConnection( ) above - is
+                     * it can carry - isRequestUnsuitableForConnection( ) above - is
                      * healthy, and reporting it unusable retires it; since the pool cancels what
                      * it forgets, that DESTROYS a working HTTP/1.1 connection once per streaming
                      * upload a caller sends its way. So it is Failed, exactly as the throw above
                      * is, and the connection stays poolable. The retry is still worth making, on a
-                     * connection which negotiated h2 - which is the one thing that separates this
-                     * from the throw, where the request is malformed for every connection alike
+                     * connection which negotiated h2, since nothing is wrong with the request -
+                     * which is what separates this from the throw, where the request itself is at
+                     * fault: malformed for every connection alike, or carrying framing which is the
+                     * driver's own (CS-13)
                      *
                      * THE SLOT GOES BACK either way, and the earlier reading that it could not -
                      * "there is no stream, so there is nothing releaseStream( ) can name" - was the

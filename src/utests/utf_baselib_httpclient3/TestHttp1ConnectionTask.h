@@ -674,8 +674,11 @@ UTF_AUTO_TEST_CASE( Http1Driver_RequestsThisDriverRefusesTests )
             }
 
             /*
-             * A caller supplied transfer coding - accepted as a handle and then failed as a
-             * stream, because nothing of it was written
+             * A caller supplied transfer coding - refused by a throw out of submit( ... ) since
+             * CS-13, before anything is accepted, which the request task reads as the request's
+             * fault and does not retry. It used to be accepted as a handle and then failed as a
+             * retryable stream, which spent the retry budget on a request no HTTP/1.1 connection
+             * can carry
              */
 
             {
@@ -683,25 +686,14 @@ UTF_AUTO_TEST_CASE( Http1Driver_RequestsThisDriverRefusesTests )
 
                 request.headers().append( "Transfer-Encoding", "chunked" );
 
-                const auto handle = driver -> submit(
-                    request,
-                    om::qi< httpclient::ClientStreamEventSink >( refusedSink )
+                UTF_REQUIRE_THROW_MESSAGE(
+                    ( void ) driver -> submit(
+                        request,
+                        om::qi< httpclient::ClientStreamEventSink >( refusedSink )
+                        ),
+                    NotSupportedException,
+                    "does not implement a request-side transfer coding"
                     );
-
-                UTF_REQUIRE( httpclient::ClientConnection::INVALID_STREAM_HANDLE != handle );
-
-                chkOrFail(
-                    refusedSink -> waitForClosed(),
-                    "the refused stream never ended"
-                    );
-
-                UTF_REQUIRE( refusedSink -> errorCode() );
-
-                /*
-                 * Nothing was written, so the request is provably unprocessed
-                 */
-
-                UTF_REQUIRE( refusedSink -> isRetryable() );
             }
 
             /*
@@ -732,8 +724,11 @@ UTF_AUTO_TEST_CASE( Http1Driver_RequestsThisDriverRefusesTests )
 
     UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
 
-    UTF_REQUIRE_EQUAL( refusedSink -> events().size(), 1U );
-    UTF_REQUIRE_EQUAL( refusedSink -> events()[ 0 ], std::string( "closed:error" ) );
+    /*
+     * Neither refusal opened a stream, so the sink they were offered heard nothing at all
+     */
+
+    UTF_REQUIRE_EQUAL( joinEvents( refusedSink -> events() ), std::string() );
 
     UTF_REQUIRE_EQUAL(
         joinEvents( acceptedSink -> events() ),

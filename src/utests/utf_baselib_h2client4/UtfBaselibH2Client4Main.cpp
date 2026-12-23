@@ -78,3 +78,4 @@
 
 #include "TestConnectionPool.h"
 #include "TestConnectionPoolRetiredEntry.h"
+#include "TestConnectionPoolRequestTask.h"

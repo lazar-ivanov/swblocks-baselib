@@ -44,3 +44,8 @@
 # failed attempt, charged once by that arm; the second case is the control, an entry which served one
 --log_level=test_suite --run_test=H2Pool_ANeverUsableEntryRetiredByAnUnusableReleaseIsChargedTests
 --log_level=test_suite --run_test=H2Pool_AnEntryWhichServedARequestIsNotChargedByAnUnusableReleaseTests
+
+# CS-13 - a submit( ) which throws, as either driver's does for a request at fault: the real request
+# task over the real pool fails the request unretried and keeps the connection
+# (notes/plans/issues/cs13-rider-host-refusal-design.md, section 6)
+--log_level=test_suite --run_test=H2Pool_ASubmitWhichThrowsFailsTheRequestAndKeepsTheConnectionTests

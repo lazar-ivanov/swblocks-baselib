@@ -61,3 +61,4 @@
  */
 
 #include "TestHttp1DriverStartup.h"
+#include "TestRequestFields.h"

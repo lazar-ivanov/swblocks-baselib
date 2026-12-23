@@ -26,6 +26,7 @@
 #include <baselib/tasks/TaskBase.h>
 #include <baselib/tasks/TasksIncludes.h>
 
+#include <baselib/http/RequestFields.h>
 #include <baselib/http/HeaderList.h>
 
 #include <baselib/data/DataBlock.h>
@@ -509,35 +510,45 @@ namespace bl
             /**
              * @brief The head this driver puts on the wire, with the framing fields as ITS OWN
              *
-             * Host is added when the caller did not supply one, because the serializer refuses a
-             * request without it and because deriving it from the URL is the only correct answer.
+             * Host is the URL's authority, because the serializer refuses a request without one
+             * and because deriving it from the URL is the only correct answer: added when the
+             * caller did not supply one, and put in the caller's place, under the caller's name,
+             * when the caller did. submit( ) has refused a Host which does not agree with the URL,
+             * so one which reaches here names the same authority, possibly spelled otherwise - and
+             * RFC 9112 3.2 asks for one IDENTICAL to the authority, which is also what HTTP/2 sends
+             * as :authority (CS-13, its Q3)
+             *
              * The framing is not negotiable: Content-Length is SET from the body which will
              * actually be written, and removed when there is no body, because a declared length
              * this driver does not write is what makes the server read the next request's bytes as
              * this request's body. A caller supplied Transfer-Encoding is refused outright for the
              * same reason - this driver has no request-side chunked framing to honour it with, and
-             * writing the head as if it did would be a smuggled request rather than a failure
+             * writing the head as if it did would be a smuggled request rather than a failure. That
+             * refusal is submit( )'s since CS-13, made before the request is accepted, and only
+             * asserted here
              */
 
             std::string serializeRequestHead( SAA_in const httpclient::ClientRequest& request ) const
             {
                 auto headers = cpp::copy( request.headers() );
 
-                BL_CHK_T(
-                    true,
-                    headers.has( "transfer-encoding" ),
-                    NotSupportedException(),
-                    BL_MSG()
-                        << "The HTTP/1.1 driver does not implement a request-side transfer coding"
-                    );
+                BL_ASSERT( ! headers.has( "transfer-encoding" ) );
 
-                if( ! headers.has( "host" ) )
+                const auto authority = httpclient::Http1RequestSerializer::hostHeaderValue( request.url() );
+
+                std::string hostName( "Host" );
+
+                for( std::size_t i = 0U; i < headers.size(); ++i )
                 {
-                    headers.set(
-                        "Host",
-                        httpclient::Http1RequestSerializer::hostHeaderValue( request.url() )
-                        );
+                    if( http::HeaderList::equalsIgnoreCase( headers.at( i ).name(), "host" ) )
+                    {
+                        hostName = headers.at( i ).name();
+
+                        break;
+                    }
                 }
+
+                headers.set( std::move( hostName ), cpp::copy( authority ) );
 
                 if( request.body() )
                 {
@@ -2412,6 +2423,31 @@ namespace bl
                 )
                 -> stream_handle_t OVERRIDE
             {
+                /*
+                 * THE REQUEST'S OWN REFUSALS COME FIRST - before the early returns and before the
+                 * lock, since they are a pure function of the request (CS-13). Each is a throw,
+                 * which the request task reads as the request's fault: it is not retried, and the
+                 * connection stays the pool's. Made at render instead, a refusal was answered as a
+                 * retryable stream failure, which spent the retry budget on a request no
+                 * connection of this driver can carry
+                 *
+                 * The method and the Host fields are held to http::RequestFields, the rule the
+                 * HTTP/2 driver keeps too, so the outcome does not depend on the protocol. A
+                 * caller's Transfer-Encoding is this driver's own refusal - HTTP/2 frames its own
+                 * data and removes the field - see serializeRequestHead( )
+                 */
+
+                http::RequestFields::chkRequestMethod( request.method() );
+                http::RequestFields::chkRequestHost( request.url(), request.headers() );
+
+                BL_CHK_T(
+                    true,
+                    request.headers().has( "transfer-encoding" ),
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "The HTTP/1.1 driver does not implement a request-side transfer coding"
+                    );
+
                 if( ! eventSink || nullptr != request.bodySource() )
                 {
                     return httpclient::ClientConnection::INVALID_STREAM_HANDLE;

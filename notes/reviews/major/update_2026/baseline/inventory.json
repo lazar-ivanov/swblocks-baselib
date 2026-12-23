@@ -6323,8 +6323,20 @@
    "namespaces": []
   },
   {
+   "body_sha": "4791c760f20991f98e7e26c2fa24b8b2",
+   "doc_sha": "659405a5066fe114361dee5775f5cfce",
+   "file": "utf_baselib_h2client8/TestHttp2RequestFields.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 51,
+   "module": "utf_baselib_h2client8",
+   "name": "H2Driver_RequestFieldsAreRefusedAsOnEveryProtocolTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "aee3b05da3fcfb591a46fd05af59b855",
-   "doc_sha": "6d34fcb31ae90a5ede1962afb78c5235",
+   "doc_sha": "b8e60ca73b9571f91ed350e123394a6a",
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",
    "fixture": null,
    "guards": [],
@@ -6512,6 +6524,18 @@
    "line": 141,
    "module": "utf_baselib_h2client4",
    "name": "H2Pool_ARetiredEntryIsChargedOnceWhileItsRiderIsOutTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "fb9df5a313841a0510b4f72445033d4f",
+   "doc_sha": "8a765724bb8f2a48a0a648d403773f46",
+   "file": "utf_baselib_h2client4/TestConnectionPoolRequestTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 263,
+   "module": "utf_baselib_h2client4",
+   "name": "H2Pool_ASubmitWhichThrowsFailsTheRequestAndKeepsTheConnectionTests",
    "namespaces": []
   },
   {
@@ -7445,9 +7469,21 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 841,
+   "line": 836,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_AgainstTheLibraryHttpServerTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "81ff887cdfce054fb6352304ee67fb65",
+   "doc_sha": "e9c17e99d0afd2879be8dab82ec4fe28",
+   "file": "utf_baselib_httpclient11/TestRequestFields.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 778,
+   "module": "utf_baselib_httpclient11",
+   "name": "Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests",
    "namespaces": []
   },
   {
@@ -7589,7 +7625,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 751,
+   "line": 746,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_RequestOnTheWireIsNotRetryableTests",
    "namespaces": []
@@ -7607,7 +7643,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "b6bf57082df9eb047336bba7420bde1a",
+   "body_sha": "71a4e6c1e85d0453ba82522cd12faf68",
    "doc_sha": null,
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
    "fixture": null,
@@ -7688,6 +7724,18 @@
    "line": 893,
    "module": "utf_baselib_httpclient7",
    "name": "Http1Driver_StrandSeamRefusesReuseAfterAResetWriteTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "845e86eeb6a8a68fc649ba1e5105913a",
+   "doc_sha": "5cecc03412cbeeca8e13fe5133da0a9c",
+   "file": "utf_baselib_httpclient11/TestRequestFields.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 577,
+   "module": "utf_baselib_httpclient11",
+   "name": "Http1Driver_SubmitRefusesARequestAtFaultTests",
    "namespaces": []
   },
   {
@@ -10810,6 +10858,30 @@
    "line": 642,
    "module": "utf_baselib_httpclient",
    "name": "RedirectPolicy_TargetResolutionAndLocationTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "64d5aa54eb983b61b0da21972f4c40f2",
+   "doc_sha": "b8f5ef755a1149679d3f39e5d13ae5ce",
+   "file": "utf_baselib_httpclient11/TestRequestFields.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 304,
+   "module": "utf_baselib_httpclient11",
+   "name": "RequestFields_HostMustNameTheUrlsAuthorityTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "82d93f146d4bcf54aa29bd52c26dd6de",
+   "doc_sha": "edf6afd4c1bc949f1ffe46628b981bc8",
+   "file": "utf_baselib_httpclient11/TestRequestFields.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 491,
+   "module": "utf_baselib_httpclient11",
+   "name": "RequestFields_MethodMustBeATokenTests",
    "namespaces": []
   },
   {
@@ -19943,6 +20015,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_h2client4/TestConnectionPoolRequestTask.h",
+   "guards": [],
+   "label": "namespace pooledrequest",
+   "line": 69,
+   "module": "utf_baselib_h2client4",
+   "ns": "utest",
+   "sha": "78b15cc2d389e22a94ad1109597b1671"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_h2client4/TestConnectionPoolRetiredEntry.h",
    "guards": [],
    "label": "namespace connpoolretired",
@@ -20896,6 +20978,16 @@
    "module": "utf_baselib_httpclient10",
    "ns": "utest",
    "sha": "3a17faf5410d839cf71aa76be310cf01"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient11/TestRequestFields.h",
+   "guards": [],
+   "label": "namespace requestfields",
+   "line": 56,
+   "module": "utf_baselib_httpclient11",
+   "ns": "utest",
+   "sha": "724083a48185bfc58d02b7f2bb4bb39e"
   },
   {
    "conditional_only": false,
@@ -25121,6 +25213,7 @@
   "utf_baselib_h2client4": {
    "data_files": {},
    "data_literals": [
+    "attacker.example",
     "example.com"
    ],
    "data_refs": [],
@@ -25150,6 +25243,28 @@
     },
     {
      "includes": [
+      "<baselib/httpclient/HttpClientRequestTask.h>",
+      "<baselib/httpclient/ConnectionPool.h>",
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/httpclient/ClientTypes.h>",
+      "<baselib/http/RequestFields.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/TaskBase.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<atomic>",
+      "<cstddef>",
+      "<cstdint>",
+      "<memory>",
+      "<string>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2client4/TestConnectionPoolRequestTask.h"
+    },
+    {
+     "includes": [
       "<baselib/httpclient/ConnectionPool.h>",
       "<baselib/httpclient/ClientConnection.h>",
       "<baselib/tasks/Task.h>",
@@ -25168,7 +25283,8 @@
       "<utests/baselib/UtfMain.h>",
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestConnectionPool.h\"",
-      "\"TestConnectionPoolRetiredEntry.h\""
+      "\"TestConnectionPoolRetiredEntry.h\"",
+      "\"TestConnectionPoolRequestTask.h\""
      ],
      "path": "utf_baselib_h2client4/UtfBaselibH2Client4Main.cpp"
     }
@@ -25182,6 +25298,7 @@
     "H2Pool_ANeverUsableConnectionIsChargedAndBoundedTests",
     "H2Pool_ANeverUsableEntryRetiredByAnUnusableReleaseIsChargedTests",
     "H2Pool_ARetiredEntryIsChargedOnceWhileItsRiderIsOutTests",
+    "H2Pool_ASubmitWhichThrowsFailsTheRequestAndKeepsTheConnectionTests",
     "H2Pool_AnEntryWhichServedARequestIsNotChargedByAnUnusableReleaseTests",
     "H2Pool_AnEntryWhichServedARequestIsNotChargedWhenItsTaskEndsTests",
     "H2Pool_AssumedLimitIsNotDispatchedAgainstTests",
@@ -25377,11 +25494,22 @@
     },
     {
      "includes": [
+      "<baselib/http2/Http2ConnectionTask.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<string>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2client8/TestHttp2RequestFields.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/http2/PreCompiled.h>",
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestHttp2RequestBoundary.h\"",
-      "\"TestHttp2DataBlockCapacity.h\""
+      "\"TestHttp2DataBlockCapacity.h\"",
+      "\"TestHttp2RequestFields.h\""
      ],
      "path": "utf_baselib_h2client8/UtfBaselibH2Client8Main.cpp"
     }
@@ -25391,6 +25519,7 @@
     "H2Driver_DataBlockIsSizedToItsPayloadTests",
     "H2Driver_HostFieldIsParsedAsAnAuthorityTests",
     "H2Driver_PooledDataBlockIsUsedOrReplacedTests",
+    "H2Driver_RequestFieldsAreRefusedAsOnEveryProtocolTests",
     "H2Driver_TeIsCanonicalizedAcrossRepeatedFieldsTests"
    ],
    "notes_index": true
@@ -26781,7 +26910,10 @@
   },
   "utf_baselib_httpclient11": {
    "data_files": {},
-   "data_literals": [],
+   "data_literals": [
+    "attacker.example",
+    "example.com"
+   ],
    "data_refs": [],
    "files": [
     {
@@ -26796,16 +26928,39 @@
     },
     {
      "includes": [
+      "<baselib/http/RequestFields.h>",
+      "<baselib/http/HeaderList.h>",
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/httpclient/ClientTypes.h>",
+      "<baselib/core/Uri.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<string>",
+      "<utility>",
+      "<vector>",
+      "<utests/baselib/Http1DriverStartupHook.h>",
+      "<utests/baselib/Http1DriverTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_httpclient11/TestRequestFields.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/httpclient/PreCompiled.h>",
-      "\"TestHttp1DriverStartup.h\""
+      "\"TestHttp1DriverStartup.h\"",
+      "\"TestRequestFields.h\""
      ],
      "path": "utf_baselib_httpclient11/UtfBaselibHttpClient11Main.cpp"
     }
    ],
    "notes_cases": [
+    "Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests",
     "Http1Driver_CancelBeforeStartEndsTheConnectionTests",
-    "Http1Driver_NoWriteStartsBeforeTheFirstReadStartReturnsTests"
+    "Http1Driver_NoWriteStartsBeforeTheFirstReadStartReturnsTests",
+    "Http1Driver_SubmitRefusesARequestAtFaultTests",
+    "RequestFields_HostMustNameTheUrlsAuthorityTests",
+    "RequestFields_MethodMustBeATokenTests"
    ],
    "notes_index": true
   },
@@ -29621,6 +29776,13 @@
    "sha": "2384b91bdac258641c60d7cced24d206"
   },
   {
+   "file": "utf_baselib_h2client4/TestConnectionPoolRequestTask.h",
+   "line": 67,
+   "module": "utf_baselib_h2client4",
+   "name": "utest",
+   "sha": "88b7bb372d5094951e2a84e36b94f200"
+  },
+  {
    "file": "utf_baselib_h2client4/TestConnectionPoolRetiredEntry.h",
    "line": 66,
    "module": "utf_baselib_h2client4",
@@ -30032,6 +30194,13 @@
    "module": "utf_baselib_httpclient10",
    "name": "utest",
    "sha": "b5812083f988834c4d8453c115967e9f"
+  },
+  {
+   "file": "utf_baselib_httpclient11/TestRequestFields.h",
+   "line": 54,
+   "module": "utf_baselib_httpclient11",
+   "name": "utest",
+   "sha": "0a697ffeed636a773c622753de8d42ba"
   },
   {
    "file": "utf_baselib_httpclient13/TestTlsTruncationTeardown.h",

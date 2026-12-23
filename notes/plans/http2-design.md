@@ -185,6 +185,7 @@ pushes the rest outward, and the author accepted the result:
 | `crypto/CryptoBase.h` | `bl::crypto` | shaped client contexts, floor check (3.3) *(since the TLS isolation, 2026-12-22)* |
 | `httpclient/impersonation/*.h` | `bl::httpclient::impersonation` | TLS client profiles, their name rules and contexts; ClientHello parsing, JA3 and JA4; browser profiles and their loader (3.3, 6.2) *(moved from `crypto/` and `httpclient/` by the TLS isolation, 2026-12-22, `issues/tls-impersonation-isolation-design.md`)* |
 | `http/HeaderList.h` | `bl::http` | ordered multi-value header list (3.5) |
+| `http/RequestFields.h` | `bl::http` | the rules a request's method and `Host` field are held to, by both drivers *(since CS-13, 2026-12-23, `issues/cs13-rider-host-refusal-design.md`)* |
 | `http2/*.h` | `bl::http2` | frames, HPACK, flow control, stream states, `Session`, fingerprint |
 | `http2/Http2ConnectionTask.h` | `bl::tasks` | the HTTP/2 I/O shell |
 | `httpclient/*.h` | `bl::httpclient` | session, pool, HTTP/1.1 codec, cookies, redirects, decoder seam, header profiles |
@@ -193,6 +194,8 @@ pushes the rest outward, and the author accepted the result:
 
 Dependency direction is one way: `httpclient/` depends on `http2/`; `http2/` depends on
 `http/HeaderList.h`, `core/` and, for its task only, `tasks/`. Nothing generic depends on either.
+*Since CS-13 (2026-12-23) the task also depends on `http/RequestFields.h`, the rule both drivers keep, which
+depends only on `http/HeaderList.h` and `core/Uri.h`.*
 *Since the TLS isolation (2026-12-22):* `httpclient/impersonation/` depends on `core/`, `crypto/`, `data/`,
 `http/HeaderList.h`, `http2/` and `httpclient/HeaderProfile.h`, and nothing in `crypto/`, `tasks/`, `http2/` or the
 rest of `httpclient/` depends on it. The session will (5.8), from above, and no header under `impersonation/`
@@ -1160,6 +1163,12 @@ had broken it; both were fixed.
 `Http1ConnectionTaskT< STREAM >` serves one request at a time and returns to the pool if the response
 was fully consumed and neither side said `Connection: close`.
 
+*Since CS-13 (2026-12-23, `issues/cs13-rider-host-refusal-design.md`):* its `submit( )` refuses, with a throw and
+before it accepts anything, a method which is not a token, more than one `Host`, or a `Host` which is not the URL's
+authority - the rule `http/RequestFields.h` holds and the HTTP/2 driver keeps too, so the outcome does not depend on
+the protocol - and a caller's `Transfer-Encoding`, which it used to refuse at render. A `Host` which agrees goes out
+as the URL's authority, as RFC 9112 §3.2 asks, in the caller's position.
+
 **Boost.Beast (D15).** The codec starts on Beast, to see where it goes - and, as of S2.5, stays there. Beast is header-only, so there
 is no dist rebuild; it is C++11, usable sans-I/O, and heavily fuzzed; and HTTP/1.1 response parsing is
 exactly where hand-written code goes subtly wrong. Against it: Beast is template-heavy, and test module
@@ -1646,7 +1655,9 @@ are here to show the schema covers the known shapes. They **must** be re-capture
 different headers for each. For each kind: an ordered list of default headers, some with computed
 values (`sec-fetch-site` depends on the origin relationship); the placement rule for caller-supplied
 headers; the HTTP/1.1 case map. `accept-language` is caller-configurable and rendered in the profile's
-q-value style. Under HTTP/2, `:authority` replaces `host`.
+q-value style. Under HTTP/2, `:authority` replaces `host`. *Since CS-13 (2026-12-23) one rule holds on both
+protocols: a request carries at most one `Host`, naming the URL's authority, or it is refused at submit; HTTP/2 then
+drops it for `:authority`, and HTTP/1.1 sends the URL's authority in its place (`http/RequestFields.h`).*
 
 **`accept-encoding` and the decoder seam.** A browser profile dictates
 `gzip, deflate, br, zstd`. The value actually sent is that list **intersected with the registered

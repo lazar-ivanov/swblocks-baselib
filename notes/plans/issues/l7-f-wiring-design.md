@@ -450,7 +450,9 @@ repository's rule *(R2-8)*:
   raw: the shared HTTP/2 test peer consumes the SETTINGS without recording them.*
 - *The HTTP/1.1 cases of the caller's `Host` and of the casing run a session which offers `http/1.1` alone, so that
   nothing rides the preface. On a negotiating session the rider's HTTP/2 check refuses a `Host` naming another
-  authority before the fallback - a defect older than this unit, which is CS-13's (the plan's order line).*
+  authority before the fallback - a defect older than this unit, which is CS-13's (the plan's order line).* *Since
+  CS-13 (2026-12-23) every connection refuses such a `Host` at submit, whatever its protocol, so the outcome no
+  longer depends on whether the request rode the preface (`issues/cs13-rider-host-refusal-design.md`).*
 - *Each layer struct's field count is pinned, so a field added later cannot be left out of the canonical text: at
   build time on clang, and when the case runs on gcc.*
 - *No case yet composes a loaded profile with the session; that is L7-E's (§8).*
@@ -591,9 +593,10 @@ another host is recorded where those debts live (§6, §7 step 3).
 
 *2026-12-22, from the code review, both taken by the maintainer that day: its CP1-1, the preface rider's refusal of
 a caller's `Host` naming another authority, is CS-13, a core change-set of its own, right after L7-F (the
-maintainer's "Fix next, own change-set"); its design note settles the shape. And its CP1-2, the first case to
-compose a loaded profile with the session, is an L7-E acceptance item, in a new module `utf_baselib_h2profiles4`
-(the maintainer's "In L7-E, new module"; the plan's order line and L7-E row).*
+maintainer's "Fix next, own change-set"); its design note settles the shape. *That note took "One rule, both
+protocols" instead of a change to the rider, and CS-13 landed on 2026-12-23 (that note's §10, As built).* And its
+CP1-2, the first case to compose a loaded profile with the session, is an L7-E acceptance item, in a new module
+`utf_baselib_h2profiles4` (the maintainer's "In L7-E, new module"; the plan's order line and L7-E row).*
 
 ## 9. Questions for the maintainer
 
