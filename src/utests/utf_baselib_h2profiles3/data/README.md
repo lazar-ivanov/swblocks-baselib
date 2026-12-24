@@ -55,8 +55,9 @@ the story behind it. The design is `notes/plans/issues/l7-e-builtin-profiles-des
 
 ## How they are used
 
-- `scripts/impersonation/builtin_profiles.py generate` reads these files and writes the header.
-  `scripts/tests/test_impersonation_builtin_profiles_unit.py` fails unless the committed header is exactly its output.
+- `scripts/impersonation/builtin_profiles.py generate` reads these files and writes the header, and the browsers' own
+  values beside `utf_baselib_h2profiles5`'s vectors, its `data/browser-<family>.txt`.
+  `scripts/tests/test_impersonation_builtin_profiles_unit.py` fails unless the committed files are exactly its output.
 - `utf_baselib_h2profiles3`'s match check reads them with readers of its own, and holds each built-in profile to them.
   It also holds each file to its sha256 in `PROVENANCE`.
 - The `.gitattributes` in this directory's module keeps a checkout from converting their line ends, which would break
@@ -64,16 +65,7 @@ the story behind it. The design is `notes/plans/issues/l7-e-builtin-profiles-des
 
 ## Refreshing them
 
-1. Clone the fork at its new release, outside the repository:
-   `git clone --depth 1 --branch <tag> https://github.com/lexiforest/curl-impersonate <dir>`. The clone is untrusted;
-   the script only reads it.
-2. Edit `FAMILIES` and `EDGE` in the script, which name each family's recording and target-table entry, and any text
-   there which no longer holds.
-3. Import: `.venv/bin/python -I scripts/impersonation/builtin_profiles.py import --release <tag> <dir>`. The original
-   project's licence is carried over. To refresh it as well, take the commit from
-   `git ls-remote https://github.com/lwthiker/curl-impersonate HEAD`, download
-   `https://raw.githubusercontent.com/lwthiker/curl-impersonate/<commit>/LICENSE`, and add
-   `--original-licence <file> --original-commit <commit>`.
-4. Generate: `.venv/bin/python -I scripts/impersonation/builtin_profiles.py generate`. Then review both diffs.
-5. Bring this file up to date. The pytest file and the match check's module both fail unless it names
-   `PROVENANCE`'s release and both its commits in full, and every full commit it names is one of those two.
+The whole refresh, every file it touches included, is `scripts/impersonation/refreshing-the-builtin-profiles.md`: the
+clone, the import, the generation, the hand-written pins, the vectors, the checks and the commit. This file is one of
+those it brings up to date: the pytest file and the match check's module both fail unless it names `PROVENANCE`'s
+release and both its commits in full, and every full commit it names is one of those two.

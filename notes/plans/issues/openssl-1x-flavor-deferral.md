@@ -231,8 +231,17 @@ until this is reopened:
       `FidelityReport_AMissingFingerprintSaysWhyTests` builds its reports from records which carry no
       ClientHello to read, so both are expected to pass there.
     - **Still owed:** build and run `utf_baselib_h2client13` and `utf_baselib_h2profiles5` under
-      `BL_USE_OPENSSL_1X=1`, and read `h2profiles5`'s twelve as the refusal, and its other two and
-      `h2client13`'s ten as passes.
+      `BL_USE_OPENSSL_1X=1`, and read `h2profiles5`'s twelve as the refusal - sixteen of eighteen since L7-H
+      (below) - and its other two and `h2client13`'s ten as passes.
+  - **L7-H has landed (2026-12-24)** (`l7-h-vectors-and-refresh-design.md`). It changes no library code and adds no
+    OpenSSL call.
+    - Its four cases in `utf_baselib_h2profiles5`, `ProfileVectors_ChromeTests` and its Edge, Firefox and Safari
+      siblings, each apply a built-in profile to a session. So they are expected to fail on 1.1.1w, by design, by
+      the same choice of this record over a skip.
+    - Their TLS vectors are pinned against 3.5.4's ClientHello, so they would not hold on another OpenSSL in any
+      case (the note's §8, and the Windows section's H2).
+    - **Still owed:** in L7-G's run of `utf_baselib_h2profiles5` above, read sixteen of its eighteen cases as the
+      refusal, and the other two as passes.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

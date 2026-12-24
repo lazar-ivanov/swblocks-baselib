@@ -19,3 +19,14 @@
 --log_level=message --run_test=FidelityReport_WhatTheSessionChangesIsReportedTests
 --log_level=message --run_test=FidelityReport_TheRequestsRulesAreReportedTests
 --log_level=message --run_test=FidelityReport_AMissingFingerprintSaysWhyTests
+
+# L7-H - the vectors of each built-in profile (notes/plans/issues/l7-h-vectors-and-refresh-design.md,
+# 3.1 to 3.3 and 6): each case holds what is sent to data/vectors-<family>.txt, and logs the
+# browser's own fingerprints from data/browser-<family>.txt beside ours. Given "-- --output-path DIR"
+# (after the --, which Boost.Test needs to leave it alone), a case writes its vector file to DIR
+# instead and fails: the pin mode of scripts/impersonation/refreshing-the-builtin-profiles.md, step 9.
+
+--log_level=message --run_test=ProfileVectors_ChromeTests
+--log_level=message --run_test=ProfileVectors_EdgeTests
+--log_level=message --run_test=ProfileVectors_FirefoxTests
+--log_level=message --run_test=ProfileVectors_SafariTests

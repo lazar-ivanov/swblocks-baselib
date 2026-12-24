@@ -1,0 +1,204 @@
+# The vectors of the built-in safari profile: what the library sends for it, read off the wire by
+# utf_baselib_h2profiles5's ProfileVectors_ cases, which hold every run to this file. Written by their pin mode,
+# never by hand (scripts/impersonation/refreshing-the-builtin-profiles.md); {port} is the wire peer's port
+
+[profile]
+safari-26.0.1-macos
+
+[tls.ja3]
+771,4866-4867-4865-49196-49195-52393-49200-49199-52392-49162-49161-49172-49171-157-156-53-47,65281-0-11-10-5-16-18-23-13-43-45-51,4588-29-23-24-25,0-1-2
+
+[tls.ja3-hash]
+88dc407c6f055c111f4cc0b541ec7d39
+
+[tls.ja4]
+t13d1712h2_5b57614c22b0_363650bf9bb3
+
+[http2.fingerprint]
+2:0;3:100;4:2097152;9:1|10420225|0|m,s,a,p
+
+[http2.opening]
+505249202a20485454502f322e300d0a0d0a534d0d0a0d0a
+000018 04 00 00000000 000200000000000300000064000400200000000900000001
+000004 08 00 00000000 009f0001
+
+[http2.first-headers.no-decoders]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+literal with incremental indexing: name index 1, value huffman
+literal with incremental indexing: name index 4, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 58, value huffman
+literal with incremental indexing: name index 19, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 17, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+
+[http2.first-headers.decoders]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+literal with incremental indexing: name index 1, value huffman
+literal with incremental indexing: name index 4, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 58, value huffman
+literal with incremental indexing: name index 19, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 17, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 16, value huffman
+
+[headers.http2.navigation.no-decoders]
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.fetch.no-decoders]
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.subresource.no-decoders]
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.navigation.decoders]
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[headers.http2.fetch.decoders]
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[headers.http2.subresource.decoders]
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[headers.http11.navigation.no-decoders]
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.fetch.no-decoders]
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.subresource.no-decoders]
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.navigation.decoders]
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+
+[headers.http11.fetch.decoders]
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+
+[headers.http11.subresource.decoders]
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br

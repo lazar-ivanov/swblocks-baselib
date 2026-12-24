@@ -1172,3 +1172,43 @@ iteration, so its assertion count no longer depends on its random draws.
   every list reads Honored but Firefox's and Safari's signature schemes, whose SHA-1 schemes are not sent. Record
   whether the four cases pass, and each profile's knob table, which a run at `--log_level=test_suite` writes once
   per profile as the report's debug line.
+
+## L7-H, 2026-12-24 — what the vectors of the built-in profiles owe Windows
+
+**Run only from a tip the maintainer has pushed** that contains L7-H's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/l7-h-vectors-and-refresh-design.md` §8's As built):
+- `utf_baselib_h2profiles5` gains four cases, `ProfileVectors_ChromeTests` and its Edge, Firefox and Safari siblings,
+  in `TestProfileVectors.h`.
+  - Each holds what its profile sends to a committed file in the module's new `data/`, `vectors-<family>.txt`:
+    JA3, JA3 hash and JA4; the HTTP/2 fingerprint, the opening's bytes before the first HEADERS, and that frame's
+    representation; and each request's fields, over HTTP/2 and HTTP/1.1, in two decoder states.
+  - Each logs the browser's own fingerprints beside ours, computed from `browser-<family>.txt`, which
+    `builtin_profiles.py generate` writes.
+- `scripts/impersonation/builtin_profiles.py` writes and checks the browser files, and its pytest file holds them.
+- The refresh procedure is a document of its own, `scripts/impersonation/refreshing-the-builtin-profiles.md`.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- The vectors were pinned at clang debug, against OpenSSL 3.5.4, and hold at gcc release.
+- Each control is red where it should be (`http2-l0-state/logs/l7/l7h/reds/`).
+- The module is 50 of 50 clean.
+
+**What Linux cannot settle:**
+- **H1. The size on `win-x86-*-debug`.** At a64 clang debug `utf_baselib_h2profiles5` is 50.12 MiB, about 57.6 to
+  62.7 on x86 by the L7 plan's ratio (inferred). Measure it and record the figure in its main. A module over 63.5 MiB
+  (65,000 KB) is at or past the line the maintainer drew on 2026-12-23 for a session module, as L7-G's V1 says:
+  record which, so that its split is put to the maintainer.
+- **H2. The vectors on every flavor.** The TLS vectors are pinned against Linux's OpenSSL 3.5.4, which writes the
+  ClientHello. A flavor whose OpenSSL writes another hello fails the four cases in their `tls.*` sections alone.
+  - Run the module on every flavor, and record which cases pass.
+  - Where a case fails, run its pin mode into a scratch directory and keep the diff against the committed file:
+    `utf-baselib-h2profiles5.exe --run_test=ProfileVectors_* -- --output-path <scratch>`. The `--` is needed, since
+    Boost.Test refuses the option without it.
+  - A difference outside `tls.*` is a defect, not a flavor. Report it, and change nothing.
+- **H3. The line ends.** `utf_baselib_h2profiles5/.gitattributes` keeps `data/` from end-of-line conversion. The
+  cases read the files with CR LF folded to LF, the pytest file compares the browser files the same way, and tier 1's
+  hashes fold CR LF too, so even a converting checkout should pass all three (inferred). Record which
+  `core.autocrlf` the host has, and the cases' outcome.
+- **H4. The pytest file on Windows,** with the provisioned CPython (`scripts/devenv7/AGENTS.md`): its 14 new cases.
+  One holds the committed browser files to the generator; four derive them from the stored recordings, one of them
+  by running `generate` into a scratch directory; four read Chrome's recording; and five read no file.

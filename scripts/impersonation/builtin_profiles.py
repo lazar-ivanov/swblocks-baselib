@@ -32,17 +32,18 @@ the data directory's README.md tells where each stored file came from and under 
   regular files, and nothing outside it, and runs nothing in it, git included.
 - generate reads only those stored sources and writes httpclient/impersonation/BuiltinProfileDocuments.h: every value
   the sources supply derived from them by the note's 3.2 table, and every value they do not taken from this script and
-  named among the profile's deviations.
+  named among the profile's deviations. It also writes the browsers' own values beside utf_baselib_h2profiles5's
+  vectors, that module's data/browser-<family>.txt: each recording's hello as code points, its opening, and the
+  fingerprints it states (notes/plans/issues/l7-h-vectors-and-refresh-design.md, 3.3).
 
-check says whether the header is what generate would write, and scripts/tests/test_impersonation_builtin_profiles_unit.py
-asserts it, so that the header is never edited by hand.
+check says whether the header and the browser files are what generate would write, and
+scripts/tests/test_impersonation_builtin_profiles_unit.py asserts it, so that none of them is ever edited by hand.
 
 A source this script cannot account for - a code point or an extension it does not know, or a frame or a key it
-does not read - stops it with an error, because a refresh must decide what the new thing means; the hello's four fixed
-fields, and an extension's fields beyond those it derives, are taken as present only. A refresh is: a clone of the
-fork's new release; an edit of FAMILIES and EDGE, and of any text here which no longer holds; import, then generate; a
-review of both diffs; and the data directory's README.md brought up to date, which the same test file holds to
-PROVENANCE's release and commits.
+does not read - stops it with an error, because a refresh must decide what the new thing means; the hello's
+comp_methods, record_version and session_id_length, and an extension's fields beyond those it reads, are taken as
+present only. The whole refresh, every file it touches included, is
+scripts/impersonation/refreshing-the-builtin-profiles.md.
 """
 
 import argparse
@@ -58,6 +59,7 @@ import yaml
 REPOSITORY = Path(__file__).resolve().parents[2]
 DATA = REPOSITORY / "src" / "utests" / "utf_baselib_h2profiles3" / "data"
 HEADER = REPOSITORY / "src" / "include" / "baselib" / "httpclient" / "impersonation" / "BuiltinProfileDocuments.h"
+BROWSER_FILES = REPOSITORY / "src" / "utests" / "utf_baselib_h2profiles5" / "data"
 
 UPSTREAM = "https://github.com/lexiforest/curl-impersonate"
 ORIGINAL = "https://github.com/lwthiker/curl-impersonate"
@@ -195,6 +197,39 @@ EXTENSIONS = {
     "encrypted_client_hello": "encrypted_client_hello (65037) is not sent: the library offers no ECH",
 }
 
+# Each of those extensions' code point - IANA's, but for ALPS's two, which are Chromium's - by the same names: the
+# browser files carry a hello's extensions as code points (the L7-H note, 3.3), so a new extension goes into both
+# tables, which the pytest file holds to the same names
+EXTENSION_CODES = {
+    "server_name": 0,
+    "status_request": 5,
+    "supported_groups": 10,
+    "ec_point_formats": 11,
+    "signature_algorithms": 13,
+    "application_layer_protocol_negotiation": 16,
+    "signed_certificate_timestamp": 18,
+    "padding": 21,
+    "encrypt_then_mac": 22,
+    "extended_master_secret": 23,
+    "session_ticket": 35,
+    "supported_versions": 43,
+    "psk_key_exchange_modes": 45,
+    "keyshare": 51,
+    "renegotiation_info": 65281,
+    "compress_certificate": 27,
+    "record_size_limit": 28,
+    "delegated_credentials": 34,
+    "application_settings": 17513,
+    "application_settings_new": 17613,
+    "encrypted_client_hello": 65037,
+}
+
+# The recordings' TLS version names, and the value the browser files write for a GREASE one, which the recordings
+# write as GREASE: any value of RFC 8701's form is dropped alike by JA3 and JA4
+VERSION_CODES = {"TLS_VERSION_1_0": 0x0301, "TLS_VERSION_1_1": 0x0302, "TLS_VERSION_1_2": 0x0303,
+                 "TLS_VERSION_1_3": 0x0304}
+GREASE_CODE = 0x0a0a
+
 # The profile's TLS switches, each the presence of an extension in the recording
 SWITCHES = (
     ("sessionTicket", "session_ticket"),
@@ -308,8 +343,8 @@ def read_recording(path):
     where = path.name
     with open(str(path), "rb") as stream:
         document = yaml.safe_load(stream)
-    # third_party is other services' fingerprints of the same capture - Akamai's text, JA3 - each derived from the
-    # fields read here, so it is no further source and is not read
+    # third_party is other services' fingerprints of the same capture - Akamai's text, JA3 and JA3N, with their hashes
+    # - each derived from the fields read here, so it is no source of a profile: it is read for the browser files only
     expect_keys(document, ("browser", "signature", "third_party"), where, required=("browser", "signature"))
     browser = document["browser"]
     expect_keys(browser, ("name", "os", "version"), where + ": browser")
@@ -321,14 +356,18 @@ def read_recording(path):
                 required=("http2", "tls_client_hello"))
     options = signature.get("options") or {}
     expect_keys(options, ("tls_permute_extensions",), where + ": options", required=())
+    # read_hello( ) first, which refuses what read_codes( ) relies on not meeting
+    hello = read_hello(signature["tls_client_hello"], where + ": tls_client_hello")
     return {
         "file": path.name,
         "name": browser["name"],
         "os": browser["os"],
         "version": browser["version"],
         "permutes": options.get("tls_permute_extensions") is True,
-        "hello": read_hello(signature["tls_client_hello"], where + ": tls_client_hello"),
+        "hello": hello,
+        "codes": read_codes(signature["tls_client_hello"], where + ": tls_client_hello"),
         "http2": read_http2(signature["http2"], where + ": http2"),
+        "stated": read_stated(document.get("third_party"), where + ": third_party"),
     }
 
 
@@ -356,6 +395,93 @@ def read_hello(hello, where):
         else:
             result["extensions"][kind] = extension
     return result
+
+
+def code_point(value, where, bits=16):
+    """A code point as the browser files write it: GREASE as GREASE_CODE, and any other a number which fits."""
+    if value == GREASE and bits == 16:
+        return GREASE_CODE
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < 1 << bits:
+        raise ProfileError("%s: %r is not a code point" % (where, value))
+    return value
+
+
+def read_codes(hello, where):
+    """The hello as the browser files carry it (the L7-H note, 3.3): each list in the order sent, as code points,
+    repeats and GREASE included, since the browser's fingerprints are of the hello as sent; and the ALPN protocols as
+    strings. An extension the hello does not carry gives an empty list, as JA3 and JA4 read its absence."""
+
+    def listed(kind, key):
+        found = [extension for extension in hello["extensions"] if extension.get("type") == kind]
+        if found and not isinstance(found[0].get(key), list):
+            raise ProfileError("%s: %s carries no list %s" % (where, kind, key))
+        return found[0][key] if found else []
+
+    if hello.get("handshake_version") not in VERSION_CODES:
+        raise ProfileError("%s: handshake_version %r" % (where, hello.get("handshake_version")))
+    extensions = []
+    for extension in hello["extensions"]:
+        kind = extension["type"]
+        if kind != GREASE and kind not in EXTENSION_CODES:
+            raise ProfileError("%s: extension %s, which EXTENSION_CODES does not name" % (where, kind))
+        extensions.append(GREASE_CODE if kind == GREASE else EXTENSION_CODES[kind])
+    versions = []
+    for name in listed("supported_versions", "supported_versions"):
+        if name != GREASE and name not in VERSION_CODES:
+            raise ProfileError("%s: supported version %r" % (where, name))
+        versions.append(GREASE_CODE if name == GREASE else VERSION_CODES[name])
+    shares = []
+    for share in listed("keyshare", "key_shares"):
+        if not isinstance(share, dict) or "group" not in share:
+            raise ProfileError("%s: a key share %r" % (where, share))
+        shares.append(code_point(share["group"], where + ": key share"))
+    protocols = listed("application_layer_protocol_negotiation", "alpn_list")
+    for protocol in protocols:
+        if not isinstance(protocol, str) or not protocol or not all(32 < ord(char) < 127 for char in protocol):
+            raise ProfileError("%s: the ALPN protocol %r" % (where, protocol))
+    return {
+        "legacy-version": VERSION_CODES[hello["handshake_version"]],
+        "cipher-suites": [code_point(suite, where + ": cipher suite") for suite in hello["ciphersuites"]],
+        "extensions": extensions,
+        "supported-groups": [code_point(group, where + ": group")
+                             for group in listed("supported_groups", "supported_groups")],
+        "ec-point-formats": [code_point(point, where + ": point format", 8)
+                             for point in listed("ec_point_formats", "ec_point_formats")],
+        "signature-algorithms": [code_point(scheme, where + ": signature algorithm")
+                                 for scheme in listed("signature_algorithms", "sig_hash_algs")],
+        "supported-versions": versions,
+        "alpn-protocols": list(protocols),
+        "key-share-groups": shares,
+    }
+
+
+# What a recording's third_party may state, each by the section the browser files give it, in their order; its
+# user_agent is the recording's own header, which the profile carries already
+STATED = (("ja3_text", "stated.ja3"), ("ja3_hash", "stated.ja3-hash"), ("ja3n_text", "stated.ja3n"),
+          ("ja3n_hash", "stated.ja3n-hash"), ("akamai_text", "stated.akamai"), ("akamai_hash", "stated.akamai-hash"))
+STATED_HASHES = (("ja3_text", "ja3_hash"), ("ja3n_text", "ja3n_hash"), ("akamai_text", "akamai_hash"))
+
+
+def read_stated(third_party, where):
+    """The fingerprints a recording states of its capture, each held to itself: a hash must be its text's MD5, which
+    is what each of the three is."""
+    if third_party is None:
+        return {}
+    expect_keys(third_party, [key for key, _ in STATED] + ["user_agent"], where, required=())
+    stated = {}
+    for key, _ in STATED:
+        if key in third_party:
+            value = third_party[key]
+            if not isinstance(value, str) or not value or not all(32 < ord(char) < 127 for char in value):
+                raise ProfileError("%s: %s is not a printable string" % (where, key))
+            stated[key] = value
+    for text, digest in STATED_HASHES:
+        if (text in stated) != (digest in stated):
+            raise ProfileError("%s: %s without %s" % (where, text if text in stated else digest,
+                                                      digest if text in stated else text))
+        if text in stated and hashlib.md5(stated[text].encode("ascii")).hexdigest() != stated[digest]:
+            raise ProfileError("%s: %s is not the MD5 of %s" % (where, digest, text))
+    return stated
 
 
 def read_http2(http2, where):
@@ -1156,6 +1282,76 @@ def header_text(data):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The browser files: the browsers' own values beside utf_baselib_h2profiles5's vectors (the L7-H note, 3.3)
+# ---------------------------------------------------------------------------------------------------------------------
+
+BROWSER_FILE = "browser-%s.txt"
+
+# The format is the vector files' own, which the module's cases read and write: a comment, then sections, each a line
+# "[name]" and a line per value, with a blank line before each section
+BROWSER_TOP = """\
+# The browser's own values beside utf_baselib_h2profiles5's vectors of the built-in %(family)s profile (the L7-H note,
+# 3.3): the fields of the recording the profile was derived from, from which the vector cases compute the browser's
+# fingerprints, and what the recording states of them, where it states any. Written by
+# scripts/impersonation/builtin_profiles.py generate from utf_baselib_h2profiles3's stored sources: never edit it by
+# hand. A GREASE value, which a recording writes as GREASE, is written 0x0a0a
+"""
+
+BROWSER_STAND_IN = """\
+# Edge's profile takes its TLS and HTTP/2 layers from Chrome's (the L7-E note, 3.3), so these are the values of the
+# recording below, Chrome's, standing in for Edge's own
+"""
+
+
+def browser_sections(recording, where):
+    """A recording's sections, in the browser files' order: what it is, what it states, its hello and its opening."""
+    codes, http2 = recording["codes"], recording["http2"]
+    numbers = [number for setting in http2["settings"] for number in setting] + [http2["window"]]
+    if any(isinstance(number, bool) or not isinstance(number, int) for number in numbers):
+        raise ProfileError("%s: a SETTINGS entry or the WINDOW_UPDATE of the opening is not a number" % where)
+    sections = [("recording", [recording["file"]]),
+                ("permutes-extensions", ["true" if recording["permutes"] else "false"])]
+    sections += [(name, [recording["stated"][key]]) for key, name in STATED if key in recording["stated"]]
+    sections.append(("hello.legacy-version", ["0x%04x" % codes["legacy-version"]]))
+    for key in ("cipher-suites", "extensions", "supported-groups"):
+        sections.append(("hello." + key, ["0x%04x" % value for value in codes[key]]))
+    sections.append(("hello.ec-point-formats", ["0x%02x" % value for value in codes["ec-point-formats"]]))
+    for key in ("signature-algorithms", "supported-versions"):
+        sections.append(("hello." + key, ["0x%04x" % value for value in codes[key]]))
+    sections.append(("hello.alpn-protocols", list(codes["alpn-protocols"])))
+    sections.append(("hello.key-share-groups", ["0x%04x" % value for value in codes["key-share-groups"]]))
+    sections.append(("http2.settings", ["%d:%d" % (key, value) for key, value in http2["settings"]]))
+    sections.append(("http2.window-update", ["%d" % http2["window"]]))
+    sections.append(("http2.pseudo-header-order", list(http2["headers"]["pseudo"])))
+    return sections
+
+
+def browser_files(data):
+    """The four browser files from the stored sources in data, as (name, text), in FAMILIES' order. Edge's is the
+    recording its profile is derived from, Chrome's, and says so."""
+    recordings, files = {}, []
+    for family in FAMILIES:
+        name = BROWSER_FILE % family["family"]
+        base = family.get("base")
+        recording = recordings[base] if base else read_recording(data / family["recording"])
+        recordings[family["family"]] = recording
+        text = BROWSER_TOP % {"family": family["family"]}
+        if base:
+            text += BROWSER_STAND_IN
+        for section, lines in browser_sections(recording, name):
+            text += "\n[%s]\n" % section
+            for line in lines:
+                # an empty line would end the section, so a value which is one cannot be written
+                if not line or "\n" in line:
+                    raise ProfileError("%s: [%s] has a value %r, which a line cannot hold" % (name, section, line))
+                text += line + "\n"
+        if not all(ord(char) < 128 for char in text):
+            raise ProfileError("%s is not ASCII" % name)
+        files.append((name, text))
+    return files
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The import: the clone is read as files, and nothing in it runs
 # ---------------------------------------------------------------------------------------------------------------------
 
@@ -1382,28 +1578,39 @@ def main(argv=None):
                        "(default: the one an earlier import stored)")
     store.add_argument("--original-commit", help="the full commit of lwthiker/curl-impersonate it was downloaded at")
     store.add_argument("clone", help="a clone of lexiforest/curl-impersonate with the release checked out")
-    for name, text in (("generate", "write the header from the stored sources"),
-                       ("check", "exit 1 unless the header is what generate would write")):
+    for name, text in (("generate", "write the header and the browser files from the stored sources"),
+                       ("check", "exit 1 unless the header and the browser files are what generate would write")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--data", default=str(DATA), help="the data directory (default: utf_baselib_h2profiles3's)")
         command.add_argument("--header", default=str(HEADER), help="the header (default: the library's)")
+        command.add_argument("--browser-files", default=str(BROWSER_FILES),
+                             help="the browser files' directory (default: utf_baselib_h2profiles5's data directory)")
     args = parser.parse_args(argv)
     try:
         if args.command == "import":
             licence = Path(args.original_licence) if args.original_licence else None
             for name in import_release(Path(args.clone), args.release, Path(args.data), licence, args.original_commit):
                 print("wrote %s" % (Path(args.data) / name))
-        elif args.command == "generate":
-            Path(args.header).write_bytes(header_text(Path(args.data)).encode("ascii"))
-            print("wrote %s" % args.header)
+            return 0
+        # every file is derived before any is written, so that a source the script stops on changes none of them
+        files = [(Path(args.header), header_text(Path(args.data)))]
+        files += [(Path(args.browser_files) / name, text) for name, text in browser_files(Path(args.data))]
+        if args.command == "generate":
+            Path(args.browser_files).mkdir(parents=True, exist_ok=True)
+            for path, text in files:
+                path.write_bytes(text.encode("ascii"))
+                print("wrote %s" % path)
         else:
-            expected = header_text(Path(args.data)).encode("ascii")
-            header = Path(args.header)
-            # a checkout which converts line ends converts the header too: what is committed ends its lines LF
-            if not header.is_file() or header.read_bytes().replace(b"\r\n", b"\n") != expected:
-                print("%s is not what generate writes from %s" % (args.header, args.data))
+            different = False
+            for path, text in files:
+                # a checkout which converts line ends converts these too: what is committed ends its lines LF
+                if not path.is_file() or path.read_bytes().replace(b"\r\n", b"\n") != text.encode("ascii"):
+                    print("%s is not what generate writes from %s" % (path, args.data))
+                    different = True
+                else:
+                    print("%s is what generate writes" % path)
+            if different:
                 return 1
-            print("%s is what generate writes" % args.header)
     except (ProfileError, OSError, UnicodeError, yaml.YAMLError) as error:
         print("Error: %s" % error)
         return 1

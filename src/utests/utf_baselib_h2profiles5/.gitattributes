@@ -1,0 +1,3 @@
+# The vectors are compared as the pin mode writes them, and the browser files as builtin_profiles.py generate writes
+# them: no checkout may convert their line ends
+data/** -text

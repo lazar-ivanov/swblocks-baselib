@@ -11197,6 +11197,54 @@
    "namespaces": []
   },
   {
+   "body_sha": "57d3d49e5dcd585ed780e71d6d24bc16",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1462,
+   "module": "utf_baselib_h2profiles5",
+   "name": "ProfileVectors_ChromeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "0305bbbf5a752a8c2636ff73355a03ef",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1467,
+   "module": "utf_baselib_h2profiles5",
+   "name": "ProfileVectors_EdgeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "597f7e0f2b9f2a59d08840948b4323b4",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1472,
+   "module": "utf_baselib_h2profiles5",
+   "name": "ProfileVectors_FirefoxTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "1ce6d9d433d14f3bc610b3415389fdbc",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1477,
+   "module": "utf_baselib_h2profiles5",
+   "name": "ProfileVectors_SafariTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "ebe551ce7ccf58a407100b05f318466d",
    "doc_sha": null,
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
@@ -21081,6 +21129,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
+   "guards": [],
+   "label": "namespace profilevectors",
+   "line": 99,
+   "module": "utf_baselib_h2profiles5",
+   "ns": "utest",
+   "sha": "786f72330057711395a42a4fa79e7a4d"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_http/TestClientHttpTasks.h",
    "guards": [],
    "label": "/**",
@@ -26829,7 +26887,7 @@
     "LICENSE": "c25fc35eb1692c95fa1406efca2f08cc",
     "LICENSE.original": "7538e1f01a782e5b12011973e370e2d4",
     "PROVENANCE": "9f519b16c8b81b96d25530377083a75b",
-    "README.md": "73d99e4f4165e9912df24afc44c9f986",
+    "README.md": "0ac6ee3e67435abd9c2dc62be528e56f",
     "chrome_120.0.6099.71_linux.yaml": "c631390d84b13ff7349d51b625622a5b",
     "chrome_150.0.7871.127_macOS.yaml": "fdbacde62ad8139a38a539d2cfb0f538",
     "curl.patch.excerpt": "fb0926a64b5947cafe26092becddd4a0",
@@ -26951,12 +27009,36 @@
    "notes_index": true
   },
   "utf_baselib_h2profiles5": {
-   "data_files": {},
+   "data_files": {
+    "browser-chrome.txt": "29d12c00ef2a3ca4b408bbf08beeb302",
+    "browser-edge.txt": "7f2f8b08b6a99c87ebd126ba688861fa",
+    "browser-firefox.txt": "8e90c383dd23470a8af530ef8dea232a",
+    "browser-safari.txt": "6861f6116cdaa56cc1dc1ec1ded3e1ae",
+    "vectors-chrome.txt": "e47c6cb28c709014a233f2530db9b731",
+    "vectors-edge.txt": "4d163da8a662fd3a8cf78d0529812266",
+    "vectors-firefox.txt": "9cf6a7d373b2bf4ea2f4846fbb504fdd",
+    "vectors-safari.txt": "cc7fed00edb0052b40fc5734b45a887f"
+   },
    "data_literals": [
     "TLSv1.3",
+    "browser-chrome.txt",
+    "browser-edge.txt",
+    "browser-firefox.txt",
+    "browser-safari.txt",
     "headers.layer",
+    "http2.first-headers.decoders",
+    "http2.opening",
     "http2.settings",
-    "tls.padding"
+    "stated.akamai",
+    "stated.ja3",
+    "stated.ja3n",
+    "tls.ja3",
+    "tls.ja4",
+    "tls.padding",
+    "vectors-chrome.txt",
+    "vectors-edge.txt",
+    "vectors-firefox.txt",
+    "vectors-safari.txt"
    ],
    "data_refs": [],
    "files": [
@@ -26998,10 +27080,43 @@
     },
     {
      "includes": [
+      "<baselib/httpclient/impersonation/BrowserProfiles.h>",
+      "<baselib/httpclient/impersonation/TlsClientHello.h>",
+      "<baselib/httpclient/ClientSession.h>",
+      "<baselib/httpclient/ContentDecoder.h>",
+      "<baselib/httpclient/ClientTypes.h>",
+      "<baselib/http2/Fingerprint.h>",
+      "<baselib/http2/HpackDecoder.h>",
+      "<baselib/http2/Http2Profile.h>",
+      "<baselib/http2/Globals.h>",
+      "<baselib/data/DataBlock.h>",
+      "<baselib/core/FileEncoding.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/StringUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<algorithm>",
+      "<cstddef>",
+      "<cstdint>",
+      "<string>",
+      "<utility>",
+      "<vector>",
+      "<utests/baselib/HttpClientSessionTlsTestUtils.h>",
+      "<utests/baselib/TestUtils.h>",
+      "<utests/baselib/TlsWirePeer.h>",
+      "<utests/baselib/UtfArgsParser.h>",
+      "<utests/baselib/Utf.h>",
+      "\"TestFidelityReport.h\""
+     ],
+     "path": "utf_baselib_h2profiles5/TestProfileVectors.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/http2/PreCompiled.h>",
       "<baselib/httpclient/PreCompiled.h>",
-      "\"TestFidelityReport.h\""
+      "\"TestFidelityReport.h\"",
+      "\"TestProfileVectors.h\""
      ],
      "path": "utf_baselib_h2profiles5/UtfBaselibH2Profiles5Main.cpp"
     }
@@ -27020,7 +27135,11 @@
     "FidelityReport_TheLogIsOncePerProfileAndBackendTests",
     "FidelityReport_TheProfileIsTheRequestsOwnTests",
     "FidelityReport_TheRequestsRulesAreReportedTests",
-    "FidelityReport_WhatTheSessionChangesIsReportedTests"
+    "FidelityReport_WhatTheSessionChangesIsReportedTests",
+    "ProfileVectors_ChromeTests",
+    "ProfileVectors_EdgeTests",
+    "ProfileVectors_FirefoxTests",
+    "ProfileVectors_SafariTests"
    ],
    "notes_index": true
   },
@@ -30857,6 +30976,13 @@
    "module": "utf_baselib_h2profiles5",
    "name": "utest",
    "sha": "2e6c779d1574ea48f381d0e5c8e1403f"
+  },
+  {
+   "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
+   "line": 97,
+   "module": "utf_baselib_h2profiles5",
+   "name": "utest",
+   "sha": "0b8b19454c4fdbd883a10a09765f10d6"
   },
   {
    "file": "utf_baselib_http/TestClientHttpTasks.h",

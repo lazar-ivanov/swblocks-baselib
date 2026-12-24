@@ -1,0 +1,258 @@
+# The vectors of the built-in chrome profile: what the library sends for it, read off the wire by
+# utf_baselib_h2profiles5's ProfileVectors_ cases, which hold every run to this file. Written by their pin mode,
+# never by hand (scripts/impersonation/refreshing-the-builtin-profiles.md); {port} is the wire peer's port
+
+[profile]
+chrome-150-macos
+
+[tls.ja3]
+771,4865-4866-4867-49195-49199-49196-49200-52393-52392-49171-49172-156-157-47-53,65281-0-11-10-35-5-16-18-23-13-43-45-51,4588-29-23-24,0-1-2
+
+[tls.ja3-hash]
+a0d2fdcd072976438ce3cad779eba20f
+
+[tls.ja4]
+t13d1513h2_8daaf6152771_814117079121
+
+[http2.fingerprint]
+1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p
+
+[http2.opening]
+505249202a20485454502f322e300d0a0d0a534d0d0a0d0a
+000018 04 00 00000000 000100010000000200000000000400600000000600040000
+000004 08 00 00000000 00ef0001
+
+[http2.first-headers.no-decoders]
+flags: END_STREAM, END_HEADERS, PRIORITY
+priority: exclusive, stream dependency 0, weight octet 255
+indexed field, index 2
+literal with incremental indexing: name index 1, value huffman
+indexed field, index 7
+literal with incremental indexing: name index 4, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 58, value huffman
+literal with incremental indexing: name index 19, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 17, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+
+[http2.first-headers.decoders]
+flags: END_STREAM, END_HEADERS, PRIORITY
+priority: exclusive, stream dependency 0, weight octet 255
+indexed field, index 2
+literal with incremental indexing: name index 1, value huffman
+indexed field, index 7
+literal with incremental indexing: name index 4, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 58, value huffman
+literal with incremental indexing: name index 19, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 16, value huffman
+literal with incremental indexing: name index 17, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+
+[headers.http2.navigation.no-decoders]
+:method: GET
+:authority: localhost:{port}
+:scheme: https
+:path: /navigation
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+upgrade-insecure-requests: 1
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+sec-fetch-site: none
+sec-fetch-mode: navigate
+sec-fetch-user: ?1
+sec-fetch-dest: document
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.fetch.no-decoders]
+:method: GET
+:authority: localhost:{port}
+:scheme: https
+:path: /fetch
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+sec-fetch-dest: empty
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.subresource.no-decoders]
+:method: GET
+:authority: localhost:{port}
+:scheme: https
+:path: /subresource
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+sec-fetch-dest: image
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.navigation.decoders]
+:method: GET
+:authority: localhost:{port}
+:scheme: https
+:path: /navigation
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+upgrade-insecure-requests: 1
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+sec-fetch-site: none
+sec-fetch-mode: navigate
+sec-fetch-user: ?1
+sec-fetch-dest: document
+accept-encoding: gzip, deflate, br, zstd
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.fetch.decoders]
+:method: GET
+:authority: localhost:{port}
+:scheme: https
+:path: /fetch
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+sec-fetch-dest: empty
+accept-encoding: gzip, deflate, br, zstd
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http2.subresource.decoders]
+:method: GET
+:authority: localhost:{port}
+:scheme: https
+:path: /subresource
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+sec-fetch-dest: image
+accept-encoding: gzip, deflate, br, zstd
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+
+[headers.http11.navigation.no-decoders]
+Host: localhost:{port}
+Connection: keep-alive
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+Upgrade-Insecure-Requests: 1
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Sec-Fetch-User: ?1
+Sec-Fetch-Dest: document
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.fetch.no-decoders]
+Host: localhost:{port}
+Connection: keep-alive
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Sec-Fetch-Dest: empty
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.subresource.no-decoders]
+Host: localhost:{port}
+Connection: keep-alive
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Sec-Fetch-Dest: image
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.navigation.decoders]
+Host: localhost:{port}
+Connection: keep-alive
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+Upgrade-Insecure-Requests: 1
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Sec-Fetch-User: ?1
+Sec-Fetch-Dest: document
+Accept-Encoding: gzip, deflate, br, zstd
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.fetch.decoders]
+Host: localhost:{port}
+Connection: keep-alive
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Sec-Fetch-Dest: empty
+Accept-Encoding: gzip, deflate, br, zstd
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+
+[headers.http11.subresource.decoders]
+Host: localhost:{port}
+Connection: keep-alive
+sec-ch-ua: "Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "macOS"
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Sec-Fetch-Dest: image
+Accept-Encoding: gzip, deflate, br, zstd
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i

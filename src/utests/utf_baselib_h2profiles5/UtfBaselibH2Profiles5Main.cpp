@@ -21,7 +21,10 @@
  * A numbered sibling of utf_baselib_h2profiles - see src/utests/AGENTS.md for the numbering scheme.
  * Created by L7-G, the fidelity report (notes/plans/issues/l7-g-fidelity-report-design.md 3.3 to 3.7
  * and 6), for its cases: the report on each response of a session with a browser profile, built
- * from what the connection sent, and observed against what a loopback wire peer received
+ * from what the connection sent, and observed against what a loopback wire peer received. L7-H
+ * adds the vectors (notes/plans/issues/l7-h-vectors-and-refresh-design.md 3.1 to 3.3 and 6): what
+ * each built-in profile sends, held to the committed files in data/, which the .gitattributes
+ * beside this file keeps from line-end conversion
  *
  * WHAT THIS MODULE PAYS FOR. The TLS session, ClientSessionT over the stranded TLS policy, with
  * both of its drivers; a browser profile's TLS context; the profile loader; the report with both of
@@ -30,14 +33,14 @@
  * case, with the reason recorded here as src/utests/AGENTS.md asks: a translation unit which names
  * the TLS session is 30.09 MB clang debug (a64) before any case (utf_baselib_h2profiles2's measure),
  * and every case here but one needs the session and the peer, so no split could make it smaller.
- * Its sizes are the L7-G note's As built
+ * Its sizes are the L7-G and L7-H notes' As built
  *
  * Sockets: loopback, ephemeral ports, so these cases do not take the machine global test lock.
  *
  * Logging: two cases push the global log level and a line logger of their own, to read the
  * report's debug line; each restores both before it ends
  *
- * OpenSSL: twelve of the fourteen cases apply a browser profile, whose context needs 3.5, so on a
+ * OpenSSL: sixteen of the eighteen cases apply a browser profile, whose context needs 3.5, so on a
  * build below it those fail by design, as notes/plans/issues/openssl-1x-flavor-deferral.md records,
  * and the other two pass there. The 1.1.1w flavor is deferred, not tested
  *
@@ -59,3 +62,4 @@
  */
 
 #include "TestFidelityReport.h"
+#include "TestProfileVectors.h"

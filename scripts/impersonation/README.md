@@ -8,7 +8,8 @@ and a `fetch`. A second run offers only HTTP/1.1, for the header casing and orde
 This tool is the diagnostic for a browser profile which misbehaves: what a real browser sends, recorded
 where a server sees it. Since the L7 plan's D-L7-1 was revised on 2026-12-20, the built-in profiles are not
 derived from its recordings: they come from lexiforest/curl-impersonate's published data, by
-`builtin_profiles.py` beside it (`src/utests/utf_baselib_h2profiles3/data/README.md`).
+`builtin_profiles.py` beside it (`src/utests/utf_baselib_h2profiles3/data/README.md`). Refreshing them is
+`refreshing-the-builtin-profiles.md`, beside this page.
 
 This page is the whole procedure for capture day. It takes about fifteen minutes to set up a machine, then
 about fifteen minutes per browser, most of it waiting.

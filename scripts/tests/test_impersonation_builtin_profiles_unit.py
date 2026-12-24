@@ -21,7 +21,9 @@ library's built-in browser profiles from it (notes/plans/issues/l7-e-builtin-pro
 The first three hold the committed files to the script: the header is byte for byte its output from the stored
 sources, each stored file is the one PROVENANCE records, and each profile cites what is stored. The rest exercise the
 script's rules on inputs of their own, each where a refresh would meet it - most of them a source the script must
-refuse rather than guess at.
+refuse rather than guess at. The last group holds the browser files beside utf_baselib_h2profiles5's vectors to the
+script as the first holds the header, and exercises what they carry (notes/plans/issues/l7-h-vectors-and-refresh-design.md,
+3.3).
 """
 
 import copy
@@ -503,4 +505,131 @@ def test_the_import_reads_nothing_outside_the_clone(tmp_path, what):
     with pytest.raises(bp.ProfileError, match="is not a regular file inside the clone"):
         bp.import_release(root, "v2.4.2", tmp_path / "data", bp.DATA / bp.ORIGINAL_LICENCE, ORIGINAL_COMMIT)
     assert not (tmp_path / "data").exists()
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The browser files beside utf_baselib_h2profiles5's vectors
+# ---------------------------------------------------------------------------------------------------------------------
+
+def sections_of(text):
+    """A browser file's sections by name, as the vector cases read them: a comment, then a blank line before each
+    "[name]" line and its values."""
+    top, _, rest = text.partition("\n\n[")
+    assert all(line.startswith("#") for line in top.split("\n")), "the comment holds a line which is not one"
+    sections = {}
+    for block in ("[" + rest).rstrip("\n").split("\n\n"):
+        lines = block.split("\n")
+        assert lines[0].startswith("[") and lines[0].endswith("]") and lines[0][1:-1] not in sections, lines[0]
+        sections[lines[0][1:-1]] = lines[1:]
+    return sections
+
+
+def chrome_hello():
+    """Chrome 150's hello as its recording holds it, which read_codes( ) is given."""
+    with open(str(bp.DATA / bp.FAMILIES[0]["recording"]), "rb") as stream:
+        return bp.yaml.safe_load(stream)["signature"]["tls_client_hello"]
+
+
+def test_the_browser_files_are_the_scripts_output():
+    expected = bp.browser_files(bp.DATA)
+    assert sorted(path.name for path in bp.BROWSER_FILES.glob("browser-*")) == sorted(name for name, _ in expected)
+    for name, text in expected:
+        # what is committed, whose lines end LF, as the header's case compares it
+        assert (bp.BROWSER_FILES / name).read_bytes().replace(b"\r\n", b"\n") == text.encode("ascii"), \
+            "%s was edited by hand, or the script or its sources changed: run its generate command" % name
+
+
+def test_generate_writes_the_header_and_the_browser_files(tmp_path):
+    # the path a refresh's step 5 runs: the browser files' directory made, and every file derived before any is written
+    header, files = tmp_path / "h", tmp_path / "b" / "new"
+    assert bp.main(["generate", "--header", str(header), "--browser-files", str(files)]) == 0
+    assert header.read_bytes() == bp.header_text(bp.DATA).encode("ascii")
+    expected = bp.browser_files(bp.DATA)
+    assert sorted(path.name for path in files.iterdir()) == sorted(name for name, _ in expected)
+    for name, text in expected:
+        assert (files / name).read_bytes() == text.encode("ascii"), name
+
+
+def test_check_takes_converted_browser_files_and_refuses_an_altered_one(tmp_path, capsys):
+    for name, text in bp.browser_files(bp.DATA):
+        (tmp_path / name).write_bytes(text.replace("\n", "\r\n").encode("ascii"))
+    assert bp.main(["check", "--browser-files", str(tmp_path)]) == 0
+    altered = tmp_path / "browser-safari.txt"
+    altered.write_bytes(altered.read_bytes().replace(b"\r\n0x0805\r\n", b"\r\n0x0806\r\n", 1))
+    capsys.readouterr()
+    assert bp.main(["check", "--browser-files", str(tmp_path)]) == 1
+    assert "browser-safari.txt is not what generate writes" in capsys.readouterr().out
+
+
+def test_every_extension_the_script_knows_has_one_code_point_of_its_own():
+    assert set(bp.EXTENSION_CODES) == set(bp.EXTENSIONS)
+    assert len(set(bp.EXTENSION_CODES.values())) == len(bp.EXTENSION_CODES)
+
+
+def test_a_browser_file_carries_the_hello_as_sent():
+    files = dict(bp.browser_files(bp.DATA))
+    chrome = sections_of(files["browser-chrome.txt"])
+    # GREASE wherever Chrome's recording has it: first among the suites, first and last among the extensions, and
+    # first in each list which carries it
+    assert chrome["hello.cipher-suites"][0] == "0x0a0a"
+    assert chrome["hello.extensions"][0] == chrome["hello.extensions"][-1] == "0x0a0a"
+    assert chrome["hello.supported-groups"][0] == chrome["hello.key-share-groups"][0] == "0x0a0a"
+    assert chrome["hello.supported-versions"] == ["0x0a0a", "0x0304", "0x0303"]
+    assert chrome["hello.alpn-protocols"] == ["h2", "http/1.1"]
+    assert chrome["permutes-extensions"] == ["true"]
+    assert [name for name in chrome if name.startswith("stated.")] == []
+    # a repeat stays where it is, since the browser's JA4 hashes the algorithms as sent
+    assert sections_of(files["browser-safari.txt"])["hello.signature-algorithms"][4:6] == ["0x0805", "0x0805"]
+    # Edge's is Chrome 150's recording, and its comment says so
+    edge, base = files["browser-edge.txt"].partition("\n\n["), files["browser-chrome.txt"].partition("\n\n[")
+    assert edge[2] == base[2] and "standing in for Edge's own" in edge[0]
+
+
+def test_a_browser_file_states_what_its_recording_states():
+    firefox = sections_of(dict(bp.browser_files(bp.DATA))["browser-firefox.txt"])
+    assert firefox["recording"] == [bp.FAMILIES[2]["recording"]] and firefox["permutes-extensions"] == ["false"]
+    assert [name for name in firefox if name.startswith("stated.")] == [name for _, name in bp.STATED]
+    assert firefox["stated.ja3-hash"] == ["6f7889b9fb1a62a9577e685c1fcfa919"]
+    assert firefox["stated.akamai"] == ["1:65536;2:0;4:131072;5:16384|12517377|0|m,p,a,s"]
+
+
+@pytest.mark.parametrize("third_party, message", [
+    ({"ja3_text": "771,4865,0,29,0", "ja3_hash": "0" * 32}, "ja3_hash is not the MD5 of ja3_text"),
+    ({"ja3n_text": "771,4865,0,29,0"}, "ja3n_text without ja3n_hash"),
+    ({"ja4": "t13d0000h2_000000000000_000000000000"}, "which this script does not read"),
+    ({"akamai_text": "", "akamai_hash": "0" * 32}, "akamai_text is not a printable string"),
+])
+def test_a_statement_the_script_cannot_hold_to_itself_stops_it(third_party, message):
+    with pytest.raises(bp.ProfileError, match=message):
+        bp.read_stated(third_party, "test")
+
+
+def unknown_extension(hello):
+    hello["extensions"].append({"type": "an_extension_of_tomorrow"})
+
+
+def unknown_version(hello):
+    hello["handshake_version"] = "TLS_VERSION_9_9"
+
+
+def oversized_suite(hello):
+    hello["ciphersuites"].append(0x10000)
+
+
+def unnamed_share(hello):
+    next(extension for extension in hello["extensions"] if extension["type"] == "keyshare")["key_shares"].append({})
+
+
+@pytest.mark.parametrize("change, message", [
+    (unknown_extension, "EXTENSION_CODES does not name"),
+    (unknown_version, "handshake_version"),
+    (oversized_suite, "is not a code point"),
+    (unnamed_share, "a key share"),
+])
+def test_a_hello_the_browser_files_cannot_carry_stops_the_script(change, message):
+    sample = chrome_hello()
+    assert bp.read_codes(copy.deepcopy(sample), "test")["extensions"][0] == bp.GREASE_CODE
+    change(sample)
+    with pytest.raises(bp.ProfileError, match=message):
+        bp.read_codes(sample, "test")
 
