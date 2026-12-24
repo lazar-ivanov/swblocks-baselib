@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -396,6 +397,13 @@ namespace bl
 
             ClientResponse                                                      m_response;
             std::vector< InterimResponse >                                      m_interimResponses;
+
+            /*
+             * What the connection the response came over sent at its opening, read beside
+             * negotiated( ) by completeResponse( ) - null when that connection captured nothing
+             */
+
+            std::shared_ptr< const ConnectionOpening >                          m_connectionOpening;
 
             std::string                                                         m_responseBody;
             std::deque< om::ObjPtrCopyable< data::DataBlock > >                 m_pendingDownload;
@@ -1917,6 +1925,20 @@ namespace bl
                 if( m_connection )
                 {
                     m_response.negotiated( m_connection -> negotiated() );
+
+                    /*
+                     * WHAT THE CONNECTION SENT AT ITS OPENING, read the same way and for the same
+                     * reason: off the connection's own publication, which is safe from any thread
+                     * (ClientConnection.h, ConnectionOpeningSource). A connection which captured
+                     * nothing, or which does not implement the query, answers null
+                     */
+
+                    const auto source = om::tryQI< ConnectionOpeningSource >( m_connection );
+
+                    if( source )
+                    {
+                        m_connectionOpening = source -> opening();
+                    }
                 }
 
                 if( ! m_bodySink )
@@ -2414,6 +2436,21 @@ namespace bl
             const ClientResponse& response() const NOEXCEPT
             {
                 return m_response;
+            }
+
+            /**
+             * @brief What the connection the response came over sent at its opening, or null
+             *
+             * Read when the response completed, from the connection's own record
+             * (ClientConnection.h, ConnectionOpening) - so it describes the connection this
+             * response really came over, which on a fallback is the HTTP/1.1 driver's. It is the
+             * evidence a fidelity report is built from, and it is pool-side: the bytes it holds
+             * carry the first request's header block, and are never handed above the session
+             */
+
+            auto connectionOpening() const NOEXCEPT -> const std::shared_ptr< const ConnectionOpening >&
+            {
+                return m_connectionOpening;
             }
 
             /**

@@ -1081,3 +1081,34 @@ check shown red on purpose (the note's step 2 As built).
   ceiling.
 - **U2. Run the 8 modules whose objects carry `buildRequestHeaders( )` on every flavor:** `utf_baselib_h2profiles2`
   and `h2profiles4`, and `utf_baselib_httpclient`, `httpclient4`, `5`, `6`, `9` and `10`.
+
+## CS-16, 2026-12-23 — what a connection's capture of its own opening owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-16's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/l7-g-fidelity-report-design.md` §8, step 1):
+- A connection whose configuration asks captures what it sent at its opening: its ClientHello, the version and cipher
+  its handshake settled, and its HTTP/2 opening up to the frame which ends the first request's header block. It
+  publishes that record once, and both drivers answer it through a queried interface (`httpclient/ClientConnection.h`).
+- The session's connection factory asks for it on a key which names a registered TLS profile.
+- `http2/PreCompiled.h` includes `Fingerprint.h` (the plan's L7-D row).
+- A new module, `utf_baselib_h2client13`, holds its ten cases.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- Each case is red against a control which breaks the property it pins (`http2-l0-state/logs/l7/cs16/reds/`).
+- The 27 modules whose objects carry a function CS-16 changes, read by symbol, are green at gcc release and then
+  clang debug: 277 of 277 cases, with no warning.
+- The whole-suite gate, gcc debug and clang release, against CS-15's change captures: nothing moved but the new
+  module and, at clang release, the randomised `BaseLib_Base64UrlTests`.
+
+**What Linux cannot settle:**
+- **J1. `utf_baselib_h2client13`'s size on `win-x86-*-debug`:** 42.37 MiB at a64 clang debug, about 48.7 to 53.0
+  there by the L7 plan's ratio (inferred) - over the 40 MB target from its first case, as its main records, and under
+  the 75 MB ceiling. Measure it, and record the figure in its main.
+- **J2. Run the 27 modules whose objects carry a function CS-16 changes on every flavor,** and
+  `utf_baselib_h2client4` through tier 3's runner, where W18's harness race alone reproduced (G5): CS-16 changes both
+  drivers, which `h2client4`'s pool cases drive.
+- **J3. The retry case's premise.** `ConnectionOpening_ARetryRecordsTheAttemptWhichConnectedTests` ends the client's
+  first connection in the middle of its handshake, after reading its ClientHello whole, and needs the establisher to
+  retry. On Windows a peer's close can arrive as `connection_reset` or `connection_aborted` (`AGENTS.md`, networking
+  error codes). Record whether the case passes, and if it does not, the code the first attempt ended with.

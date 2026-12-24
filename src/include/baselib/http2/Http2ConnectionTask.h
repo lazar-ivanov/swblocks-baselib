@@ -18,6 +18,7 @@
 #define __BL_HTTP2_HTTP2CONNECTIONTASK_H_
 
 #include <baselib/http2/Session.h>
+#include <baselib/http2/FrameCodec.h>
 #include <baselib/http2/Globals.h>
 #include <baselib/http2/Http2Profile.h>
 
@@ -43,9 +44,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -220,7 +223,8 @@ namespace bl
         >
         class Http2ConnectionTaskT :
             public ClientConnectionTaskBaseT< STREAM >,
-            public httpclient::ClientConnection
+            public httpclient::ClientConnection,
+            public httpclient::ConnectionOpeningSource
         {
         public:
 
@@ -236,6 +240,7 @@ namespace bl
 
             BL_QITBL_BEGIN()
                 BL_QITBL_ENTRY( httpclient::ClientConnection )
+                BL_QITBL_ENTRY( httpclient::ConnectionOpeningSource )
                 BL_QITBL_ENTRY_CHAIN_BASE( base_type )
             BL_QITBL_END( Task )
 
@@ -244,12 +249,13 @@ namespace bl
             /**
              * @brief The reference this task's own handlers hold on it
              *
-             * om::Object is a base of this type TWICE - once through the task chain and once
-             * through ClientConnection - so a plain om::ObjPtrCopyable< this_type > cannot be
-             * formed at all: its acquireRef( ) converts to om::Object to call addRef( ) and that
-             * conversion is ambiguous. Naming the interface half of the pointer resolves it to the
-             * task subobject, which is the one the object model's implementation lives in, and the
-             * pointer still points at this_type so a handler can be a member of it
+             * om::Object is a base of this type THREE TIMES - once through the task chain, once
+             * through ClientConnection and once through ConnectionOpeningSource - so a plain
+             * om::ObjPtrCopyable< this_type > cannot be formed at all: its acquireRef( ) converts
+             * to om::Object to call addRef( ) and that conversion is ambiguous. Naming the
+             * interface half of the pointer resolves it to the task subobject, which is the one the
+             * object model's implementation lives in, and the pointer still points at this_type so
+             * a handler can be a member of it
              *
              * It is the same answer TcpServerBase reaches, which has the same double base and
              * spells om::ObjPtrCopyable< Task > at its one call site
@@ -396,6 +402,15 @@ namespace bl
             std::string                                                         m_connectionErrorReason;
 
             /*
+             * The opening's record while it is captured (httpclient::ConnectionOpening): made when
+             * the protocol is settled, if the configuration asks for the capture, and handed to
+             * m_opening once the opening is over or past its bound (captureOpening( )). Null
+             * otherwise, and after it is handed over
+             */
+
+            std::shared_ptr< httpclient::ConnectionOpening >                    m_openingUnderway;
+
+            /*
              * The command mailbox and its leaf lock - design 5.2 rules L3 and L4
              */
 
@@ -412,6 +427,15 @@ namespace bl
 
             std::atomic< ConnectionState >                                      m_connectionState;
             std::atomic< std::size_t >                                          m_freeStreamSlots;
+
+            /*
+             * The opening's record, written once by publishOpening( ) and never again. Off the
+             * strand it is read ONLY through opening( ), which loads the flag first - the way the
+             * establishing task publishes negotiated( ) (ClientConnectionTaskBase.h)
+             */
+
+            std::shared_ptr< const httpclient::ConnectionOpening >              m_opening;
+            std::atomic< bool >                                                 m_isOpeningPublished;
 
             Http2ConnectionTaskT(
                 SAA_in              httpclient::ConnectionKey                   key,
@@ -435,7 +459,8 @@ namespace bl
                 m_isStrandReady( false ),
                 m_isSubmitClosed( false ),
                 m_connectionState( ConnectionState::Connecting ),
-                m_freeStreamSlots( 0U )
+                m_freeStreamSlots( 0U ),
+                m_isOpeningPublished( false )
             {
                 /*
                  * The inherited shutdown of design 3.2 - for a TLS policy this is what performs
@@ -1711,6 +1736,132 @@ namespace bl
              */
 
             /**
+             * @brief Hands the opening's record to off-strand readers - the one write of m_opening,
+             * then its flag
+             *
+             * AT MOST ONCE PER CONNECTION: captureOpening( ) publishes when the opening is over or
+             * past its bound, and its record moves here as it does, so nothing captures afterwards.
+             * The assertion is the tripwire for a route which would publish twice, as
+             * publishNegotiated( )'s is (ClientConnectionTaskBase.h)
+             */
+
+            void publishOpening()
+            {
+                BL_ASSERT( ! m_isOpeningPublished.load() );
+
+                m_opening = std::move( m_openingUnderway );
+
+                m_isOpeningPublished.store( true );
+            }
+
+            /**
+             * @brief Adds what is about to go out to the opening's record, and publishes the record
+             * once the opening is over (httpclient::ConnectionOpening; the L7-G note, 3.2)
+             *
+             * The opening is the client preface and every frame up to and including the one which
+             * ends the first request's header block. produce( ) writes whole frames - the control
+             * frames, then the header blocks, then DATA - so that frame is found by walking this
+             * write's frames, and nothing after it is kept: not the request's DATA, which can be
+             * large and is the caller's, and not a later request's headers
+             *
+             * Usually the first write holds all of it (the class note's one opening write). When no
+             * request was waiting at the negotiation, the first write ends before any HEADERS and
+             * the capture runs on into the write which carries the first; what went out between -
+             * a SETTINGS ACK, a PING ACK - is kept as it went out, and the fingerprint reader skips
+             * it
+             *
+             * An opening which grows past the bound keeps nothing and is published as such, so a
+             * report reads "not available" rather than a part of it
+             */
+
+            void captureOpening()
+            {
+                if( ! m_openingUnderway )
+                {
+                    return;
+                }
+
+                auto& bytes = m_openingUnderway -> http2Opening;
+
+                const auto& preface = http2::Globals::g_connectionPreface;
+
+                std::size_t pos = 0U;
+
+                if(
+                    bytes.empty() &&
+                    m_writeBuffer.size() >= preface.size() &&
+                    std::equal( preface.begin(), preface.end(), m_writeBuffer.begin() )
+                    )
+                {
+                    pos = preface.size();
+                }
+
+                std::size_t kept = m_writeBuffer.size();
+                bool isOpeningOver = false;
+
+                while( pos + http2::Globals::FRAME_HEADER_SIZE <= m_writeBuffer.size() )
+                {
+                    const auto header = http2::FrameCodec::parseFrameHeader( &m_writeBuffer[ pos ] );
+
+                    const std::size_t end =
+                        pos +
+                        static_cast< std::size_t >( http2::Globals::FRAME_HEADER_SIZE ) +
+                        static_cast< std::size_t >( header.length.value() );
+
+                    if( end > m_writeBuffer.size() )
+                    {
+                        /*
+                         * Not reached: produce( ) writes whole frames. Kept whole, the write is
+                         * the reader's to judge
+                         */
+
+                        break;
+                    }
+
+                    const bool isHeaderBlockFrame =
+                        http2::Globals::FRAME_TYPE_HEADERS == header.type.value() ||
+                        http2::Globals::FRAME_TYPE_CONTINUATION == header.type.value();
+
+                    const bool isEndHeaders =
+                        0U != ( header.flags.value() & http2::Globals::FRAME_FLAG_END_HEADERS );
+
+                    if( isHeaderBlockFrame && isEndHeaders )
+                    {
+                        kept = end;
+                        isOpeningOver = true;
+
+                        break;
+                    }
+
+                    pos = end;
+                }
+
+                if( bytes.size() + kept > httpclient::ConnectionOpening::MAX_HTTP2_OPENING_SIZE )
+                {
+                    std::vector< std::uint8_t >().swap( bytes );
+
+                    m_openingUnderway -> http2State = httpclient::ConnectionOpening::Http2Opening::OverBound;
+
+                    publishOpening();
+
+                    return;
+                }
+
+                bytes.insert(
+                    bytes.end(),
+                    m_writeBuffer.begin(),
+                    m_writeBuffer.begin() + static_cast< std::ptrdiff_t >( kept )
+                    );
+
+                if( isOpeningOver )
+                {
+                    m_openingUnderway -> http2State = httpclient::ConnectionOpening::Http2Opening::Captured;
+
+                    publishOpening();
+                }
+            }
+
+            /**
              * @brief Called immediately before each async_write with what is about to go out
              *
              * Virtual because nothing on the wire can distinguish one write from two - TCP does
@@ -1751,6 +1902,8 @@ namespace bl
                 }
 
                 chkArmSettingsTimer();
+
+                captureOpening();
 
                 onWriteScheduled( m_writeBuffer );
 
@@ -2805,6 +2958,23 @@ namespace bl
                     );
 
                 /*
+                 * THE OPENING'S CAPTURE, when the configuration asks for it: the TLS half now, off
+                 * the stream which made the handshake, and the HTTP/2 half from the writes which
+                 * follow (captureOpening( )). A cleartext connection has no TLS half, so its record
+                 * starts empty
+                 */
+
+                if( base_type::m_config.isOpeningCaptured )
+                {
+                    m_openingUnderway = base_type::opening_ops_t::takeTlsHalf( base_type::getStream() );
+
+                    if( ! m_openingUnderway )
+                    {
+                        m_openingUnderway = std::make_shared< httpclient::ConnectionOpening >();
+                    }
+                }
+
+                /*
                  * Ready BEFORE the commands are drained, so that the first request's HEADERS can
                  * join the preface which the session queued in its constructor. The negotiated
                  * value was published before this, by continueAfterConnected( ) (see the class
@@ -3117,6 +3287,24 @@ namespace bl
             virtual auto negotiated() const NOEXCEPT -> const httpclient::NegotiatedProtocol& OVERRIDE
             {
                 return base_type::negotiated();
+            }
+
+            /**
+             * @brief What this connection sent at its opening - httpclient::ConnectionOpeningSource
+             *
+             * Null until the opening is over, and always when nothing was captured. The flag is
+             * loaded first, so a reader which sees the record sees all of it (publishOpening( ))
+             */
+
+            virtual auto opening() const NOEXCEPT
+                -> std::shared_ptr< const httpclient::ConnectionOpening > OVERRIDE
+            {
+                if( ! m_isOpeningPublished.load() )
+                {
+                    return nullptr;
+                }
+
+                return m_opening;
             }
 
             /**

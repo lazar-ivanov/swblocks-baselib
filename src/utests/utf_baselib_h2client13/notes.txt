@@ -1,0 +1,17 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-16, L7-G's core change-set - what a connection captures of its own opening, and how it publishes
+# the record (notes/plans/issues/l7-g-fidelity-report-design.md, 3.2 and 6). Each case is shown red
+# against a control which breaks the property it pins, since the capture is new API and nothing here
+# compiles at the parent.
+
+--log_level=message --run_test=ConnectionOpening_ACapturingConnectionRecordsTheClientHelloItSentTests
+--log_level=message --run_test=ConnectionOpening_AConnectionNotAskedRecordsNothingTests
+--log_level=message --run_test=ConnectionOpening_TheOpeningEndsWithTheFirstHeaderBlockTests
+--log_level=message --run_test=ConnectionOpening_AnOpeningOverSeveralWritesEndsWithTheFirstHeaderBlockTests
+--log_level=message --run_test=ConnectionOpening_AnOpeningPastTheBoundKeepsNothingTests
+--log_level=message --run_test=ConnectionOpening_TheFallbackRecordsItsTlsHalfTests
+--log_level=message --run_test=ConnectionOpening_ARetryRecordsTheAttemptWhichConnectedTests
+--log_level=message --run_test=ConnectionOpening_ARecordWrittenButNotPublishedIsNotReadTests
+--log_level=message --run_test=ConnectionOpening_TheRequestTaskCarriesTheConnectionsRecordTests
+--log_level=message --run_test=ConnectionOpening_TheSessionFactoryAsksOnAShapedKeyOnlyTests

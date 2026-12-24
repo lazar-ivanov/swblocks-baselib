@@ -5021,6 +5021,126 @@
    "namespaces": []
   },
   {
+   "body_sha": "8c3231d29fdddf10f1ddb0adc5bd60bb",
+   "doc_sha": "482b2c8a82bf9437994630bcb85fba40",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 986,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_ACapturingConnectionRecordsTheClientHelloItSentTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "753d521ee5d001d9319ce689717ceffc",
+   "doc_sha": "73a720d9890995526eb6119c52c6b00e",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1017,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_AConnectionNotAskedRecordsNothingTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "297a65a74d0564d7b6fc3e008a64db3c",
+   "doc_sha": "9fbc0ef1ac165a63278598a32a4030af",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1382,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_ARecordWrittenButNotPublishedIsNotReadTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "ab3a917683c640a4ad3dc7477af6f9a4",
+   "doc_sha": "ed8ac76e535417b79ff8ebc134a585c2",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1288,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_ARetryRecordsTheAttemptWhichConnectedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "ccc9f922e441afa50c7840751ea6b093",
+   "doc_sha": "c6b883ef60194886150bd8b36aa8f8fc",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1119,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_AnOpeningOverSeveralWritesEndsWithTheFirstHeaderBlockTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "75f7b94619d932d38272fd78ea26617a",
+   "doc_sha": "7fbe44a5a71e6e8f3d9da671c49b8a19",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1172,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_AnOpeningPastTheBoundKeepsNothingTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "257eaa0139c22edf5d46914789ba2563",
+   "doc_sha": "73dc6b3166170261271bb42c62734e48",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1214,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_TheFallbackRecordsItsTlsHalfTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2fd563023c6b0d01498c6728fe36280e",
+   "doc_sha": "16d8e96fc78a097444c034c55d7dde19",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1042,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_TheOpeningEndsWithTheFirstHeaderBlockTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "aac5db8181bb46bd80b0c61bc77984d2",
+   "doc_sha": "a7793f68080ee337fba3634688244f0d",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1439,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_TheRequestTaskCarriesTheConnectionsRecordTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "432041f4318cae00c4a000e2061e5dbd",
+   "doc_sha": "7b022b37bf89981f248dbb8d8ac9eaee",
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1512,
+   "module": "utf_baselib_h2client13",
+   "name": "ConnectionOpening_TheSessionFactoryAsksOnAShapedKeyOnlyTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "3ac07eda35b86f95d5f5a019dfa19310",
    "doc_sha": null,
    "file": "utf_baselib_httpclient/TestContentDecoder.h",
@@ -20161,6 +20281,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "guards": [],
+   "label": "namespace connectionopening",
+   "line": 77,
+   "module": "utf_baselib_h2client13",
+   "ns": "utest",
+   "sha": "7fcafa7a4b072242e06ba3d688b279b4"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",
    "guards": [],
    "label": "namespace h2driver",
@@ -25327,6 +25457,72 @@
    ],
    "notes_index": true
   },
+  "utf_baselib_h2client13": {
+   "data_files": {},
+   "data_literals": [
+    "TLSv1.3"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/http2/Http2ConnectionTask.h>",
+      "<baselib/http2/FrameCodec.h>",
+      "<baselib/http2/Globals.h>",
+      "<baselib/httpclient/ClientSession.h>",
+      "<baselib/httpclient/ConnectionPool.h>",
+      "<baselib/httpclient/HttpClientRequestTask.h>",
+      "<baselib/httpclient/Http1ConnectionTask.h>",
+      "<baselib/httpclient/ClientConnectionTaskBase.h>",
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/httpclient/ClientTypes.h>",
+      "<baselib/crypto/CryptoBase.h>",
+      "<baselib/tasks/TcpSslStrandedStreams.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/data/DataBlock.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/Uri.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<algorithm>",
+      "<cstddef>",
+      "<cstdint>",
+      "<memory>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Http1DriverTestUtils.h>",
+      "<utests/baselib/TlsTeardownTestUtils.h>",
+      "<utests/baselib/TlsWirePeer.h>",
+      "<utests/baselib/UtfCrypto.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2client13/TestConnectionOpening.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestConnectionOpening.h\""
+     ],
+     "path": "utf_baselib_h2client13/UtfBaselibH2Client13Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "ConnectionOpening_ACapturingConnectionRecordsTheClientHelloItSentTests",
+    "ConnectionOpening_AConnectionNotAskedRecordsNothingTests",
+    "ConnectionOpening_ARecordWrittenButNotPublishedIsNotReadTests",
+    "ConnectionOpening_ARetryRecordsTheAttemptWhichConnectedTests",
+    "ConnectionOpening_AnOpeningOverSeveralWritesEndsWithTheFirstHeaderBlockTests",
+    "ConnectionOpening_AnOpeningPastTheBoundKeepsNothingTests",
+    "ConnectionOpening_TheFallbackRecordsItsTlsHalfTests",
+    "ConnectionOpening_TheOpeningEndsWithTheFirstHeaderBlockTests",
+    "ConnectionOpening_TheRequestTaskCarriesTheConnectionsRecordTests",
+    "ConnectionOpening_TheSessionFactoryAsksOnAShapedKeyOnlyTests"
+   ],
+   "notes_index": true
+  },
   "utf_baselib_h2client2": {
    "data_files": {},
    "data_literals": [
@@ -30108,6 +30304,13 @@
    "module": "utf_baselib_h2client12",
    "name": "utest",
    "sha": "3355005d2c3024ac5d1c8d3dc3b24488"
+  },
+  {
+   "file": "utf_baselib_h2client13/TestConnectionOpening.h",
+   "line": 75,
+   "module": "utf_baselib_h2client13",
+   "name": "utest",
+   "sha": "2675b00e8ec85be4bd45db6cdd686426"
   },
   {
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",

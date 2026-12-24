@@ -2886,6 +2886,14 @@ namespace bl
                     {
                         config.clientContext = tlsEntry -> context;
                         config.alpnOffer = tlsEntry -> alpnOffer;
+
+                        /*
+                         * A connection the profile shapes records what it sent, for the fidelity
+                         * report to read (ConnectionOpening; the L7-G note, 3.2). Nothing else
+                         * captures, so a session without a profile pays nothing for it
+                         */
+
+                        config.isOpeningCaptured = true;
                     }
 
                     /*

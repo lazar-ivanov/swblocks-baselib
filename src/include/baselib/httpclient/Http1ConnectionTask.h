@@ -39,6 +39,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -129,7 +130,8 @@ namespace bl
         >
         class Http1ConnectionTaskT :
             public MultiOperationTaskT< STREAM >,
-            public httpclient::ClientConnection
+            public httpclient::ClientConnection,
+            public httpclient::ConnectionOpeningSource
         {
         public:
 
@@ -143,6 +145,7 @@ namespace bl
             BL_QITBL_BEGIN()
                 BL_QITBL_ENTRY_CHAIN_BASE( base_type )
                 BL_QITBL_ENTRY( httpclient::ClientConnection )
+                BL_QITBL_ENTRY( httpclient::ConnectionOpeningSource )
             BL_QITBL_END( Task )
 
         public:
@@ -178,6 +181,16 @@ namespace bl
              */
 
             const httpclient::NegotiatedProtocol                                m_negotiated;
+
+            /*
+             * What this connection sent at its opening - only its TLS half, since it speaks
+             * HTTP/1.1 - taken off the stream it is handed, at construction, and read from any
+             * thread afterwards, as m_negotiated is. Null when the stream captured nothing:
+             * cleartext, or a TLS stream whose capture was never armed (ClientConnection.h)
+             */
+
+            const std::shared_ptr< const httpclient::ConnectionOpening >        m_opening;
+
             const httpclient::ConnectionKey                                     m_key;
             const httpclient::Http1ResponseLimits                               m_limits;
 
@@ -282,6 +295,25 @@ namespace bl
             httpclient::ClientRequest                                           m_request;
             om::ObjPtr< sink_t >                                                m_sink;
 
+            /**
+             * @brief The TLS half of the opening, off the stream this driver is handed - which on the
+             * fallback is the stream the establishing task armed and made the handshake on
+             *
+             * The stream wrapper is held by pointer and moves with it, so its capture comes along;
+             * a null stream is the constructor's to refuse, below
+             */
+
+            static auto takeOpening( SAA_in const typename STREAM::stream_ref& connectedStream )
+                -> std::shared_ptr< const httpclient::ConnectionOpening >
+            {
+                if( nullptr == connectedStream.get() )
+                {
+                    return nullptr;
+                }
+
+                return httpclient::detail::ConnectionOpeningStreamOps< STREAM >::takeTlsHalf( *connectedStream );
+            }
+
             Http1ConnectionTaskT(
                 SAA_in              httpclient::NegotiatedProtocol              negotiated,
                 SAA_inout           typename STREAM::stream_ref&&               connectedStream,
@@ -293,6 +325,7 @@ namespace bl
                 )
                 :
                 m_negotiated( BL_PARAM_FWD( negotiated ) ),
+                m_opening( takeOpening( connectedStream ) ),
                 m_key( BL_PARAM_FWD( key ) ),
                 m_limits( BL_PARAM_FWD( limits ) ),
                 m_idleTimeout( BL_PARAM_FWD( idleTimeout ) ),
@@ -325,10 +358,10 @@ namespace bl
              * @brief A counted reference to this task, for the handlers it binds
              *
              * The interface is named EXPLICITLY, and it has to be. This class reaches om::Object
-             * down two paths - through the task chain and through ClientConnection - so the
-             * ref-counting calls of an om::ObjPtrCopyable< this_type > are ambiguous and the file
-             * does not compile. Naming Task picks one of them, which is the right one because it
-             * is the task's own lifetime these handlers extend
+             * down three paths - through the task chain, through ClientConnection and through
+             * ConnectionOpeningSource - so the ref-counting calls of an om::ObjPtrCopyable< this_type >
+             * are ambiguous and the file does not compile. Naming Task picks one of them, which is
+             * the right one because it is the task's own lifetime these handlers extend
              */
 
             auto selfRef() NOEXCEPT -> om::ObjPtrCopyable< this_type, Task >
@@ -2612,6 +2645,19 @@ namespace bl
             virtual auto negotiated() const NOEXCEPT -> const httpclient::NegotiatedProtocol& OVERRIDE
             {
                 return m_negotiated;
+            }
+
+            /**
+             * @brief What this connection sent at its opening - httpclient::ConnectionOpeningSource
+             *
+             * Its TLS half, held const from construction, so this is safe from any thread at any
+             * time; null when the stream captured nothing (m_opening's note)
+             */
+
+            virtual auto opening() const NOEXCEPT
+                -> std::shared_ptr< const httpclient::ConnectionOpening > OVERRIDE
+            {
+                return m_opening;
             }
 
             auto key() const NOEXCEPT -> const httpclient::ConnectionKey&

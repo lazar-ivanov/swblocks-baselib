@@ -29,10 +29,13 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
+#include <vector>
 
 BL_IID_DECLARE( ClientStreamEventSink, "f2642719-a67a-42c5-8b26-7385bcfa9979" )
 BL_IID_DECLARE( ClientConnection, "075efa1e-c818-480a-9698-59abb3b6501c" )
+BL_IID_DECLARE( ConnectionOpeningSource, "5243223e-aaff-4e5a-9f1c-b075e5f3caac" )
 BL_IID_DECLARE( ConnectionPool, "60c0d216-2279-4246-aa9c-04dbbdaa08c9" )
 
 namespace bl
@@ -381,6 +384,186 @@ namespace bl
 
             virtual const NegotiatedProtocol& negotiated() const NOEXCEPT = 0;
         };
+
+        /**
+         * @brief What a connection sent at its opening - captured only when its configuration
+         * asks, and published once (notes/plans/issues/l7-g-fidelity-report-design.md 3.2)
+         *
+         * The connection is the one object which knows what went out: the ClientHello OpenSSL
+         * wrote, the version and the cipher the handshake settled, and the bytes which opened
+         * HTTP/2. A fidelity report states what was SENT, not what was asked for, and these are its
+         * evidence. Nothing here is parsed; the impersonation layer reads it
+         *
+         * IMMUTABLE ONCE PUBLISHED. A connection builds one on its strand and hands it out only
+         * through ConnectionOpeningSource::opening( ), after which nothing writes it
+         *
+         * THE HTTP/2 BYTES CARRY THE FIRST REQUEST'S HEADER BLOCK - its cookie, its credentials and
+         * its URL, encoded. They are what a fingerprint of the opening reads, so they stop at the
+         * frame which ends that block and never hold a request's body; and a caller above the
+         * session is handed what is read from them, never the bytes themselves (the note, 3.7)
+         */
+
+        struct ConnectionOpening
+        {
+            enum : std::size_t
+            {
+                /**
+                 * The most the HTTP/2 opening may take; one which grows past it keeps nothing. A
+                 * browser's opening is a few kilobytes, and the fingerprint reader bounds the
+                 * decoded first header block at the same 64 KB (http2/Fingerprint.h)
+                 */
+
+                MAX_HTTP2_OPENING_SIZE              = 64U * 1024U,
+            };
+
+            /**
+             * @brief What the HTTP/2 opening's bytes are - and when there are none, why
+             */
+
+            enum class Http2Opening : std::uint8_t
+            {
+                /**
+                 * There are none: the connection speaks HTTP/1.1
+                 */
+
+                NotSpoken,
+
+                /**
+                 * The client preface, then every frame up to and including the one which ends the
+                 * first request's header block - over as many writes as that took
+                 */
+
+                Captured,
+
+                /**
+                 * There are none: the opening grew past MAX_HTTP2_OPENING_SIZE before that frame
+                 */
+
+                OverBound,
+            };
+
+            /*
+             * The first ClientHello the stream wrote, the whole handshake message with its four
+             * byte header - empty on cleartext, which has none - then the version and the cipher
+             * the handshake settled, as OpenSSL names them
+             */
+
+            std::vector< unsigned char >                                        clientHello;
+            std::string                                                         tlsVersion;
+            std::string                                                         tlsCipher;
+
+            cpp::ScalarTypeIniter< Http2Opening >                               http2State;
+            std::vector< std::uint8_t >                                         http2Opening;
+        };
+
+        /**
+         * @brief A connection's record of its opening, asked for by query and not part of
+         * ClientConnection
+         *
+         * A SECOND INTERFACE AND NOT A MEMBER OF ClientConnection, so that neither that interface
+         * nor anything implementing it changes: a connection which does not implement this one is
+         * asked with om::tryQI( ) and answers nothing, exactly as one which captured nothing does
+         * (the L7-G note, 9's Q1). Both drivers implement it
+         *
+         * A REQUIREMENT ON EVERY IMPLEMENTATION: safe from any thread at any time. Null until the
+         * record is published and the published record from then on - published the way
+         * negotiated( ) is (ClientConnectionTaskBase.h), so a reader which sees a record sees the
+         * whole of it
+         */
+
+        class ConnectionOpeningSource : public om::Object
+        {
+            BL_DECLARE_INTERFACE( ConnectionOpeningSource )
+
+        public:
+
+            virtual auto opening() const NOEXCEPT -> std::shared_ptr< const ConnectionOpening > = 0;
+        };
+
+        namespace detail
+        {
+            /**
+             * @brief The opening's capture on a stream - only TLS has a ClientHello to capture
+             *
+             * Here and not beside ClientConnectionTaskBase.h's stream operations because both
+             * drivers take the TLS half off a stream, and the HTTP/1.1 driver - handed its stream
+             * on the fallback (ClientConnectionTaskBase.h, onProtocolNegotiated( )) - does not
+             * include the establishing task
+             */
+
+            template
+            <
+                typename STREAM,
+                bool ProtocolHandshakeNeeded = STREAM::isProtocolHandshakeNeeded
+            >
+            class ConnectionOpeningStreamOps;
+
+            template
+            <
+                typename STREAM
+            >
+            class ConnectionOpeningStreamOps< STREAM, true >
+            {
+            public:
+
+                /**
+                 * @brief Arms the stream's capture of the ClientHello it is about to send - before
+                 * the handshake, on each attempt
+                 */
+
+                static void armCapture( SAA_inout typename STREAM::stream_t& stream )
+                {
+                    stream.enableClientHelloCapture();
+                }
+
+                /**
+                 * @brief A record holding the TLS half, or null when the stream captured no
+                 * ClientHello because its capture was never armed
+                 */
+
+                static auto takeTlsHalf( SAA_in const typename STREAM::stream_t& stream )
+                    -> std::shared_ptr< ConnectionOpening >
+                {
+                    const auto& clientHello = stream.getCapturedClientHello();
+
+                    if( clientHello.empty() )
+                    {
+                        return nullptr;
+                    }
+
+                    auto opening = std::make_shared< ConnectionOpening >();
+
+                    opening -> clientHello = clientHello;
+                    opening -> tlsVersion = stream.getNegotiatedVersion();
+                    opening -> tlsCipher = stream.getNegotiatedCipher();
+
+                    return opening;
+                }
+            };
+
+            template
+            <
+                typename STREAM
+            >
+            class ConnectionOpeningStreamOps< STREAM, false >
+            {
+            public:
+
+                static void armCapture( SAA_inout typename STREAM::stream_t& stream )
+                {
+                    BL_UNUSED( stream );
+                }
+
+                static auto takeTlsHalf( SAA_in const typename STREAM::stream_t& stream )
+                    -> std::shared_ptr< ConnectionOpening >
+                {
+                    BL_UNUSED( stream );
+
+                    return nullptr;
+                }
+            };
+
+        } // detail
 
         /**
          * @brief What decides that two requests may share a connection (design 5.4)

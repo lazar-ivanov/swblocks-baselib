@@ -123,6 +123,19 @@ namespace bl
             std::shared_ptr< asio::ssl::context >                               clientContext;
 
             /**
+             * @brief Whether the connection captures what it sends at its opening, for a fidelity
+             * report to read (httpclient::ConnectionOpening)
+             *
+             * That is its ClientHello, the version and cipher its handshake settles, and its HTTP/2
+             * opening. Off by default: the capture costs a copy of each, and only a session with a
+             * browser profile has a report to build from them - so the session's connection
+             * factory turns it on for a key which names a registered TLS profile, beside the
+             * profile's context (notes/plans/issues/l7-g-fidelity-report-design.md, 3.2)
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       isOpeningCaptured;
+
+            /**
              * @brief What a CLEARTEXT connection speaks, since nothing negotiates it
              *
              * Http11, or Http2 for a peer known to speak it by prior knowledge (RFC 9113 section
@@ -409,6 +422,7 @@ namespace bl
         protected:
 
             typedef detail::ClientTlsStreamOps< STREAM >                        tls_ops_t;
+            typedef httpclient::detail::ConnectionOpeningStreamOps< STREAM >    opening_ops_t;
 
             const httpclient::ConnectionKey                                     m_key;
             const factory_ptr_t                                                 m_driverFactory;
@@ -643,7 +657,8 @@ namespace bl
             }
 
             /**
-             * @brief Arms the deadline and offers ALPN, BEFORE the pre-handshake stage is entered
+             * @brief Arms the deadline, offers ALPN and arms the opening's capture, BEFORE the
+             * pre-handshake stage is entered
              *
              * The deadline has to be armed before the stage and not after it. The stage owns no
              * timer, deliberately - one inside it would acquire obligation 2 of
@@ -668,7 +683,9 @@ namespace bl
              *
              * Entered once per attempt, so a retry re-arms the deadline on the new socket and
              * re-offers ALPN on the new stream - neither can be carried over, because
-             * scheduleTaskFinishContinuation creates both again
+             * scheduleTaskFinishContinuation creates both again. The opening's capture is armed on
+             * that new stream as well, so what it records is the ClientHello of the attempt which
+             * connected (httpclient::ConnectionOpening)
              */
 
             virtual bool beginPreHandshakeStage( SAA_in const cpp::bool_callback_t& continueCallback ) OVERRIDE
@@ -676,6 +693,11 @@ namespace bl
                 armConnectDeadline();
 
                 tls_ops_t::setAlpnOffer( base_type::getStream(), m_config.alpnOffer );
+
+                if( m_config.isOpeningCaptured )
+                {
+                    opening_ops_t::armCapture( base_type::getStream() );
+                }
 
                 return base_type::beginPreHandshakeStage( continueCallback );
             }

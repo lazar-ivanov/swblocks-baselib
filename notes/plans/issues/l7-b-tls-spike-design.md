@@ -607,6 +607,7 @@ commit *(r5)*. Every case is in memory; none touches a network.
       *Reversed in revision 5* *(r5)*: under the maintainer's one-time exception below, part 2's validation
       reaches none of the 14 includers. So the line moves as this clause says, to the next change-set whose
       gate reaches them, and failing that to L7-G.
+      *Carried 2026-12-23 by CS-16 (the plan's L7-D row).*
 - **Validation** *(r5)*. The rule in force (plan §3, the validation bullet) would have run the whole-suite gate
   here, because this note called for one for a change to existing code in `crypto/CryptoBase.h` (the plan's
   second refinement). On 2026-12-21 the maintainer made a one-time exception for L7-B part 2, which leaves the

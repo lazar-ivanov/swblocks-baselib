@@ -1679,6 +1679,12 @@ level. It states: the profile and its grade; the TLS backend and version; every 
 actually sent**; the HTTP/2 fingerprint of the frames actually sent; the `accept-encoding` actually
 sent; the deviation list.
 
+*Amended 2026-12-23 by the maintainer's answer to the L7-G note's Q1, (c)
+(`issues/l7-g-fidelity-report-design.md` §9).* The first sentence now reads: "Available on each
+response; the connection publishes what it sent, and the report on each response is built from it.
+Logged once per profile and backend at debug level." No caller of the session can reach a
+connection, so the connection carries what only it knows, and the report is built from that.
+
 This report is what D3's "honest reporting" means in practice.
 
 ### 6.7 Ground truth and maintenance
