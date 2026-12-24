@@ -1,0 +1,21 @@
+# each slice appends the recipes for the cases it lands here
+
+# L7-G - the fidelity report on each response of a session with a browser profile
+# (notes/plans/issues/l7-g-fidelity-report-design.md, 3.3 to 3.7 and 6). Each case is shown red
+# against a control which breaks the property it pins, since the report is new API and nothing here
+# compiles at the parent.
+
+--log_level=message --run_test=FidelityReport_ChromeReportsWhatWasSentTests
+--log_level=message --run_test=FidelityReport_EdgeReportsWhatWasSentTests
+--log_level=message --run_test=FidelityReport_FirefoxReportsWhatWasSentTests
+--log_level=message --run_test=FidelityReport_SafariReportsWhatWasSentTests
+--log_level=message --run_test=FidelityReport_TheAcceptEncodingIsTheOneSentTests
+--log_level=message --run_test=FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests
+--log_level=message --run_test=FidelityReport_ARefusedOpeningReadsNotAvailableTests
+--log_level=message --run_test=FidelityReport_TheProfileIsTheRequestsOwnTests
+--log_level=message --run_test=FidelityReport_NeverShowsTheOpeningsBytesTests
+--log_level=message --run_test=FidelityReport_TheLogIsOncePerProfileAndBackendTests
+--log_level=message --run_test=FidelityReport_ASessionWithNoProfileSetsNoReportTests
+--log_level=message --run_test=FidelityReport_WhatTheSessionChangesIsReportedTests
+--log_level=message --run_test=FidelityReport_TheRequestsRulesAreReportedTests
+--log_level=message --run_test=FidelityReport_AMissingFingerprintSaysWhyTests

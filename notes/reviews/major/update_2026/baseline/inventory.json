@@ -5849,6 +5849,174 @@
    "namespaces": []
   },
   {
+   "body_sha": "29b381ab1d6b8e9a21f13bad0f636451",
+   "doc_sha": "bd39a618919df2ba43d41658d74d8f1b",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 2050,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_AMissingFingerprintSaysWhyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2c59d5d85577becb168cfbfcc5282af4",
+   "doc_sha": "83e3ac1947a9629c95dbb9ca1923be5b",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1278,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_ARefusedOpeningReadsNotAvailableTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "003f3ff291f027a66d9b1feb06d62976",
+   "doc_sha": "945bafca324e5e8405506db9e96fc12a",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1732,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_ASessionWithNoProfileSetsNoReportTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "26ab2cb40026fce43f8ab30e304cc22a",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 975,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_ChromeReportsWhatWasSentTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "8eeb837d1d50e6308cdbc237c98b0f95",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 980,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_EdgeReportsWhatWasSentTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "8eaabe061545d5ae4fbfad0f968dadee",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 985,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_FirefoxReportsWhatWasSentTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2d3b404d8b7ef78ebd23c0fc3f16ec0c",
+   "doc_sha": "79e977e66658da043cda5a6f7db01417",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1494,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_NeverShowsTheOpeningsBytesTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "d9cf8bcac8b147a10eb78db6251ef624",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 990,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_SafariReportsWhatWasSentTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5c9c9dcb6676e09f85e08b4b480216bc",
+   "doc_sha": "39d935cc85fe221215b3db1a2d0d0f32",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 999,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_TheAcceptEncodingIsTheOneSentTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "24d70df676d95a19a47d8c9f16ffcd40",
+   "doc_sha": "063bf28c03abb655222d340f2078fc53",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1119,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "c52b1285d5eedef3bfc99a2b0642ce59",
+   "doc_sha": "3cc721037b574fc9b926663b25be5467",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1637,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_TheLogIsOncePerProfileAndBackendTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7d218af1bd0488c226cd54047c4d0a6a",
+   "doc_sha": "7b3a8fb7fe12f6b764e72da85957fbc7",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1384,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_TheProfileIsTheRequestsOwnTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "bbaeedc2e33b139a2bc05b7924d8bdc3",
+   "doc_sha": "aa8b196f11be909ddb6a5333a9e36d54",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1916,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_TheRequestsRulesAreReportedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "989d02be45387e9af3a4f50b71945a2e",
+   "doc_sha": "11a8cefe89933b0cc9e7e2314a3151a7",
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1763,
+   "module": "utf_baselib_h2profiles5",
+   "name": "FidelityReport_WhatTheSessionChangesIsReportedTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "dfb17769544c8fad72e50e4b6ef0bd3b",
    "doc_sha": null,
    "file": "utf_baselib_h2core/TestFlowControl.h",
@@ -20903,6 +21071,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "guards": [],
+   "label": "namespace fidelityreport",
+   "line": 78,
+   "module": "utf_baselib_h2profiles5",
+   "ns": "utest",
+   "sha": "04634a59f54e24efb31674f2d04a2530"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_http/TestClientHttpTasks.h",
    "guards": [],
    "label": "/**",
@@ -26772,6 +26950,80 @@
    ],
    "notes_index": true
   },
+  "utf_baselib_h2profiles5": {
+   "data_files": {},
+   "data_literals": [
+    "TLSv1.3",
+    "headers.layer",
+    "http2.settings",
+    "tls.padding"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/httpclient/impersonation/FidelityReport.h>",
+      "<baselib/httpclient/impersonation/BrowserProfiles.h>",
+      "<baselib/httpclient/impersonation/TlsClientHello.h>",
+      "<baselib/httpclient/ClientSession.h>",
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/httpclient/ContentDecoder.h>",
+      "<baselib/httpclient/HeaderProfile.h>",
+      "<baselib/httpclient/ClientTypes.h>",
+      "<baselib/http2/Fingerprint.h>",
+      "<baselib/http2/HpackDecoder.h>",
+      "<baselib/http2/Http2Profile.h>",
+      "<baselib/http2/Globals.h>",
+      "<baselib/data/DataBlock.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<openssl/crypto.h>",
+      "<algorithm>",
+      "<cstddef>",
+      "<cstdint>",
+      "<cstring>",
+      "<limits>",
+      "<memory>",
+      "<string>",
+      "<utility>",
+      "<vector>",
+      "<utests/baselib/HttpClientSessionTlsTestUtils.h>",
+      "<utests/baselib/TlsRegistryNames.h>",
+      "<utests/baselib/TlsWirePeer.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2profiles5/TestFidelityReport.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "<baselib/http2/PreCompiled.h>",
+      "<baselib/httpclient/PreCompiled.h>",
+      "\"TestFidelityReport.h\""
+     ],
+     "path": "utf_baselib_h2profiles5/UtfBaselibH2Profiles5Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "FidelityReport_AMissingFingerprintSaysWhyTests",
+    "FidelityReport_ARefusedOpeningReadsNotAvailableTests",
+    "FidelityReport_ASessionWithNoProfileSetsNoReportTests",
+    "FidelityReport_ChromeReportsWhatWasSentTests",
+    "FidelityReport_EdgeReportsWhatWasSentTests",
+    "FidelityReport_FirefoxReportsWhatWasSentTests",
+    "FidelityReport_NeverShowsTheOpeningsBytesTests",
+    "FidelityReport_SafariReportsWhatWasSentTests",
+    "FidelityReport_TheAcceptEncodingIsTheOneSentTests",
+    "FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests",
+    "FidelityReport_TheLogIsOncePerProfileAndBackendTests",
+    "FidelityReport_TheProfileIsTheRequestsOwnTests",
+    "FidelityReport_TheRequestsRulesAreReportedTests",
+    "FidelityReport_WhatTheSessionChangesIsReportedTests"
+   ],
+   "notes_index": true
+  },
   "utf_baselib_http": {
    "data_files": {},
    "data_literals": [
@@ -30598,6 +30850,13 @@
    "module": "utf_baselib_h2profiles4",
    "name": "utest",
    "sha": "4d4eb49c975cc431489b8857c8c77678"
+  },
+  {
+   "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
+   "line": 76,
+   "module": "utf_baselib_h2profiles5",
+   "name": "utest",
+   "sha": "2e6c779d1574ea48f381d0e5c8e1403f"
   },
   {
    "file": "utf_baselib_http/TestClientHttpTasks.h",

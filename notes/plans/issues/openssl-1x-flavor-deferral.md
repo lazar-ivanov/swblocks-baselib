@@ -211,6 +211,28 @@ until this is reopened:
     pass there.
     - **Still owed:** build and run `utf_baselib_h2profiles3` and `utf_baselib_h2profiles4` under
       `BL_USE_OPENSSL_1X=1`, and read the four as the refusal and the seven as passes.
+  - **L7-G has landed (2026-12-24), in two steps** (`l7-g-fidelity-report-design.md`).
+    - **Step 1, CS-16, adds no OpenSSL call:** a connection's record of its opening takes the ClientHello
+      through the capture hook S1.6 added. What it adds to this run is `utf_baselib_h2client13`, whose ten
+      cases apply no browser profile, and so are expected to pass there. Seven of them arm that hook.
+    - **Step 2, the report, adds the calls of its read-back** (`httpclient/impersonation/FidelityReport.h`):
+      - `OpenSSL_version( )`, for the backend the report names;
+      - a default client context and SSL object, which the two name lookups need;
+      - `SSL_CIPHER_find( )` with `SSL_CIPHER_standard_name( )`, for the suites;
+      - and `SSL_group_to_name( )`, for the groups. It is OpenSSL 3.0's, and is compiled out below 3.0, so
+        there the groups read as their numbers.
+
+      The header requires 1.1.1, for `SSL_CIPHER_standard_name( )`, which is the floor `TlsProfileContext.h`
+      already holds. Every other call is in 1.1.1k's headers, the nearest flavor on this host; they were read
+      there, not compiled. Nothing was read for 1.1.1w.
+    - What step 2 adds to this run is `utf_baselib_h2profiles5`. Twelve of its fourteen cases apply a browser
+      profile, and so are expected to fail on 1.1.1w, by design, by the same choice of this record over a
+      skip. `FidelityReport_ASessionWithNoProfileSetsNoReportTests` applies none, and
+      `FidelityReport_AMissingFingerprintSaysWhyTests` builds its reports from records which carry no
+      ClientHello to read, so both are expected to pass there.
+    - **Still owed:** build and run `utf_baselib_h2client13` and `utf_baselib_h2profiles5` under
+      `BL_USE_OPENSSL_1X=1`, and read `h2profiles5`'s twelve as the refusal, and its other two and
+      `h2client13`'s ten as passes.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

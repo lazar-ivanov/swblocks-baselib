@@ -18,6 +18,7 @@
 #define __BL_HTTPCLIENT_CLIENTSESSION_H_
 
 #include <baselib/httpclient/impersonation/TlsProfileContext.h>
+#include <baselib/httpclient/impersonation/FidelityReport.h>
 #include <baselib/httpclient/impersonation/BrowserProfile.h>
 #include <baselib/httpclient/ConnectionPool.h>
 #include <baselib/httpclient/HttpClientRequestTask.h>
@@ -247,6 +248,11 @@ namespace bl
              * ALPN list to the connections they open, its HTTP/2 layer to those connections' HTTP/2
              * sessions, and its header layer to the requests themselves (the L7-F note)
              *
+             * Each response to such a request carries its fidelity report, which states what the
+             * connection and the request sent against the profile they were planned under:
+             * om::qi< impersonation::FidelityReport >( response.impersonationReport( ) ) (the L7-G
+             * note, 3.3 to 3.7)
+             *
              * Set under redirectPolicy( )'s contract. Every refusal comes before anything changes:
              *
              * @throw NotSupportedException on a cleartext session, which carries none of the three
@@ -400,6 +406,17 @@ namespace bl
              */
 
             std::vector< std::string >                                          acceptLanguages;
+
+            /**
+             * @brief The browser profile this request was planned under, or null, and whether
+             * headerProfile is still that profile's own header layer
+             *
+             * What the fidelity report of each response reads (the L7-G note, 3.3): the request's
+             * own snapshot, never the session's member, which the setter may move between requests
+             */
+
+            std::shared_ptr< const impersonation::BrowserProfile >              browserProfile;
+            cpp::ScalarTypeIniter< bool >                                       isBrowserHeaderLayer;
         };
 
         /******************************************************************************************
@@ -969,6 +986,80 @@ namespace bl
                 }
 
                 return merged;
+            }
+
+            /**
+             * @brief What a request which went out was, for the fidelity report's per-request
+             * deviations (the L7-G note, 3.5) - facts read by the rules buildRequestHeaders( )
+             * applied, and never the request's own fields
+             *
+             * @param callerHeaders and @param kindProfile as buildRequestHeaders( ) was given them
+             * @param sent the request which went out
+             * @param headerProfile and @param languages the request's plan
+             * @param fetchSite the chain's sec-fetch-site as it stood for this hop
+             */
+
+            static impersonation::FidelityRequestFacts fidelityFacts(
+                SAA_in          const http::HeaderList&                         callerHeaders,
+                SAA_in          const HeaderProfileForKind*                     kindProfile,
+                SAA_in          const ClientRequest&                            sent,
+                SAA_in          const HeaderProfile&                            headerProfile,
+                SAA_in          const std::vector< std::string >&               languages,
+                SAA_in          const std::string&                              fetchSite
+                )
+            {
+                impersonation::FidelityRequestFacts facts;
+
+                facts.profileCodings = headerProfile.acceptEncoding;
+                facts.ladderSteps = headerProfile.acceptLanguageQValues.size();
+
+                if( kindProfile )
+                {
+                    for( std::size_t i = 0U; i < kindProfile -> defaultHeaders.size(); ++i )
+                    {
+                        const auto& header = kindProfile -> defaultHeaders[ i ];
+
+                        if( equalsIgnoreCase( header.name, g_headerAcceptEncoding ) )
+                        {
+                            facts.isAcceptEncodingNamed = true;
+
+                            continue;
+                        }
+
+                        /*
+                         * A computed name went out computed only when the caller gave none, and
+                         * there was something to compute it from - computedValueOf( )'s rule
+                         */
+
+                        if( ! header.isComputed || nullptr != callerHeaders.tryGet( header.name ) )
+                        {
+                            continue;
+                        }
+
+                        if( equalsIgnoreCase( header.name, g_headerAcceptLanguage ) )
+                        {
+                            if( ! acceptLanguageValue( languages, headerProfile.acceptLanguageQValues ).empty() )
+                            {
+                                facts.renderedLanguages = languages.size();
+                            }
+                        }
+                        else if( equalsIgnoreCase( header.name, g_headerSecFetchSite ) && ! fetchSite.empty() )
+                        {
+                            facts.isFetchSiteComputed = true;
+                        }
+                    }
+                }
+
+                if( const auto* const value = sent.headers().tryGet( g_headerAcceptEncoding ) )
+                {
+                    facts.isAcceptEncodingSent = true;
+                    facts.acceptEncoding = *value;
+                }
+
+                facts.hasBody = nullptr != sent.body().get();
+                facts.isHostAppended = nullptr == sent.headers().tryGet( g_headerHost );
+
+                return facts;
             }
 
         private:
@@ -1651,9 +1742,56 @@ namespace bl
                     return;
                 }
 
+                if( m_plan.browserProfile )
+                {
+                    attachFidelityReport();
+                }
+
                 storeCookies();
 
                 decodeBody();
+            }
+
+            /**
+             * @brief The fidelity report of design 6.6, on this hop's response (the L7-G note, 3.3)
+             *
+             * Built from the request's own snapshot of the profile, the record of what the hop's
+             * connection sent at its opening, and what the hop's request was. Its parts are
+             * computed when it is first read, except for the first report of each profile and
+             * backend, which is computed whole for the debug log
+             */
+
+            void attachFidelityReport()
+            {
+                const HeaderProfileForKind* kindProfile = nullptr;
+
+                const auto pos = m_plan.headerProfile.byRequestKind.find( m_request.kind() );
+
+                if( pos != m_plan.headerProfile.byRequestKind.end() )
+                {
+                    kindProfile = &pos -> second;
+                }
+
+                impersonation::FidelityReportInputs inputs;
+
+                inputs.profile = m_plan.browserProfile;
+                inputs.opening = m_hop -> connectionOpening();
+                inputs.protocol = m_response.protocol();
+                inputs.isHeaderLayerTheProfiles = m_plan.isBrowserHeaderLayer.value();
+                inputs.request = SessionHeaders::fidelityFacts(
+                    m_next.headers(),
+                    kindProfile,
+                    m_request,
+                    m_plan.headerProfile,
+                    m_plan.acceptLanguages,
+                    m_fetchSite
+                    );
+
+                const auto report = impersonation::FidelityReports::create( std::move( inputs ) );
+
+                impersonation::FidelityReports::logOnce( m_plan.browserProfile -> id, report );
+
+                m_response.impersonationReport( om::ObjPtrCopyable< om::Object >::acquireRef( report.get() ) );
             }
 
             void storeCookies()
@@ -2616,6 +2754,14 @@ namespace bl
 
             std::shared_ptr< const impersonation::BrowserProfile >              m_browserProfile;
 
+            /*
+             * Whether m_config.headerProfile is still m_browserProfile's own header layer: set by
+             * profile( BrowserProfile ), cleared by profile( HeaderProfile ), which replaces the
+             * header layer only (the L7-G note, 3.3)
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isBrowserHeaderLayer;
+
             cpp::ScalarTypeIniter< bool >                                       m_isDisposed;
 
             ClientSessionT( SAA_in_opt ClientSessionConfig config = ClientSessionConfig() )
@@ -3003,6 +3149,9 @@ namespace bl
 
                 plan.acceptLanguages = m_config.acceptLanguages;
 
+                plan.browserProfile = m_browserProfile;
+                plan.isBrowserHeaderLayer = m_isBrowserHeaderLayer.value();
+
                 return om::qi< ClientRequestTask >(
                     SessionRequestTaskImpl::createInstance(
                         std::move( plan ),
@@ -3040,6 +3189,8 @@ namespace bl
             virtual void profile( SAA_in HeaderProfile profile ) OVERRIDE
             {
                 m_config.headerProfile = BL_PARAM_FWD( profile );
+
+                m_isBrowserHeaderLayer = false;
             }
 
             virtual void profile( SAA_in impersonation::BrowserProfile profile ) OVERRIDE
@@ -3218,6 +3369,7 @@ namespace bl
                 m_config.headerProfile = std::move( headerProfile );
 
                 m_browserProfile = held;
+                m_isBrowserHeaderLayer = true;
             }
 
         private:

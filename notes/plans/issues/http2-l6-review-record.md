@@ -464,7 +464,8 @@ prove, which for the concurrent regime and the establishment-failure path is not
 2. Two unwired header-casing paths (nit 13(b)); S7.3 must pick one and delete the other.
 3. `accept-encoding` omitted when no decoder is registered (`:385-387`, pinned at `:1394-1422`) is
    a fingerprint deviation under impersonation which S7.4's fidelity report has to report; the
-   session records nothing about it today.
+   session records nothing about it today. *(2026-12-24: the report lists it, since L7-G's step 2 -
+   `l7-g-fidelity-report-design.md` §8, step 2's As built.)*
 4. The unsynchronised `profile()` setter (nit 13(c)) if profiles are applied at run time.
 5. For S8.1: the process-default session is two sessions (finding 15's last item), and the facade's
    `isSecureMode` maps to which of the two.

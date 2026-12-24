@@ -613,10 +613,10 @@ namespace bl
             NegotiatedProtocol                                                  m_negotiated;
 
             /*
-             * The fidelity report of design 6.6, which S7.x defines and this layer must not
-             * depend on. It is carried as the base object interface and retrieved by the consumer
-             * with om::qi< ... >, which is what keeps L2 free of a type that does not exist yet
-             * and keeps this contract frozen when it does
+             * The fidelity report of design 6.6, impersonation::FidelityReport since L7-G, which
+             * this layer must not depend on. It is carried as the base object interface and
+             * retrieved by the consumer with om::qi< ... >, which is what keeps L2 free of that
+             * type, and kept this contract frozen when the type was added
              */
 
             om::ObjPtrCopyable< om::Object >                                    m_impersonationReport;

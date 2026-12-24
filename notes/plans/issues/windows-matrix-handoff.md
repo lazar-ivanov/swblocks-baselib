@@ -1132,3 +1132,43 @@ iteration, so its assertion count no longer depends on its random draws.
   re-captured.** The committed passes hold 16372 and 16384 for it. At the refresh which re-captures both over
   a tip containing CS-17, drop the name, citing CS-17. The merge rule (`src/utests/AGENTS.md`) would keep it,
   and while it stays, tier 3 compares the case on outcome alone.
+
+## L7-G, 2026-12-24 — what the fidelity report owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains L7-G's step 2 commit, and record the tip in the result.
+
+**What the unit changed** (`issues/l7-g-fidelity-report-design.md` §8, step 2):
+- `httpclient/impersonation/FidelityReport.h`, new: the report on each response of a session with a browser profile.
+  - It reads back the record the connection keeps of its opening (CS-16): the ClientHello's JA3 and JA4, and each
+    TLS list, named through OpenSSL's own lookups; and L7-D's HTTP/2 fingerprint, with each HTTP/2 knob.
+  - It states by rule what the wire cannot show, and lists the deviations.
+  - It logs the first report of each profile and backend at debug level.
+- `httpclient/ClientSession.h`: each request's plan snapshots the browser profile, and whether the header layer is
+  still the profile's, and `absorbResponse( )` attaches the report.
+- A new module, `utf_baselib_h2profiles5`, holds its fourteen cases.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- Each case is red against a control which breaks the property it pins (`http2-l0-state/logs/l7/l7g/step2/reds/`).
+- The 9 modules whose objects carry a function step 2 changes, read by symbol, are green at gcc release and then
+  clang debug: 165 of 165 cases at each, with no warning.
+- `utf_baselib_h2profiles5` is 50 of 50 clean.
+
+**What Linux cannot settle:**
+- **V1. The sizes on `win-x86-*-debug`.** These are a64 clang debug, with the L7 plan's ratio for x86 (inferred):
+  - `utf_baselib_h2profiles5`: 49.33 MiB, about 56.7 to 61.7. That is over the 40 MB target from its first case, as
+    its main records, and under the 75 MB ceiling.
+  - Every module which compiles the session grew. The largest are `utf_baselib_h2profiles2`, 51.92 MiB, about 59.7
+    to 64.9; `httpclient4`, 50.35, about 57.9 to 62.9; `httpclient5`, 49.33, about 56.7 to 61.7; and `h2profiles4`
+    and `httpclient10`, 48.54 and 48.50, about 55.8 to 60.7 and 55.8 to 60.6.
+
+  Measure those five and `h2profiles5`, and record `h2profiles5`'s figure in its main. A module over 63.5 MiB
+  (65,000 KB) is at or past the line the maintainer drew on 2026-12-23 for a session module (the L7-G note's §7):
+  record which, so that its split is put to the maintainer.
+- **V2. Run the 9 modules on every flavor:** `utf_baselib_h2profiles2`, `4` and `5`, and `utf_baselib_httpclient`,
+  `httpclient4`, `5`, `6`, `9` and `10`.
+- **V3. The TLS lists, read back on each flavor's OpenSSL.** The four built-in profiles' cases work out each list's
+  status from the hello the peer received, through the tests' own table of names, and hold the report to it. The
+  report names the code points through OpenSSL's own lookups, which were probed on Linux's 3.5.4 only. On Linux
+  every list reads Honored but Firefox's and Safari's signature schemes, whose SHA-1 schemes are not sent. Record
+  whether the four cases pass, and each profile's knob table, which a run at `--log_level=test_suite` writes once
+  per profile as the report's debug line.

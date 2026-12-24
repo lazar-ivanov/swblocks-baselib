@@ -7,6 +7,7 @@ LG2-1 to LG2-5, were folded as worded, and they are. Revision 2 folded Round 1: 
 - **Q2 is read back from the hello.** It was put again after Round 1's LG1-1 showed that its first premise was wrong.
 
 §8 has the order of the work. **Step 1, CS-16, landed 2026-12-23, in its one commit (§8, step 1's As built).**
+**Step 2, the report, landed 2026-12-24, in its one commit (§8, step 2's As built).**
 
 ## 1. The goal
 
@@ -215,12 +216,20 @@ Each status names the source it rests on.
     - Signature schemes have no public lookup, so they are named by a table of the 14 the built-in profiles name, in
       the impersonation layer.
     - *These lookups were read from OpenSSL 3.5.4's headers and have not been probed. If they do not name what the
-      hello carries, suites and groups get table entries too.*
+      hello carries, suites and groups get table entries too.* *(Probed 2026-12-23, before step 2's code, against the
+      dist's 3.5.4: they named six of the seven suites and seven of the eight groups they were given - the misses
+      are 3DES's `0x000a`, which no hello here carries, and `0x9999`, which is no group - on a default context and on
+      one configured narrow alike (`http2-l0-state/logs/l7/l7g/step2/ssl-lookups-probe.txt`), so no table entries
+      were written. `SSL_group_to_name( )` takes the TLS group id ORed with `TLSEXT_nid_unknown`, since it reads a
+      bare value as a NID.)*
     - `SSL_group_to_name( )` is OpenSSL 3.0's. On a build below 3.0 the call is compiled out, and the groups read as
       their numbers. No report is built there, since no profile can be applied below 3.5 (D2), but every module which
       compiles the session compiles the report.
     - Both lookups take an SSL object. The report makes one once, from the TLS context the connection used, and holds
-      it until its parts are computed.
+      it until its parts are computed. *(Corrected 2026-12-24, with step 2's code: any SSL object will do, since both
+      lookups read OpenSSL's own tables whatever the context was configured with (the probe above). So the report
+      makes one from a default client context when its parts are computed, frees it after, and needs nothing of the
+      connection's.)*
   - **The statuses.** A list is `Honored` where the hello carries it as the profile names it. It is `Approximated`,
     with the difference, where it does not: the SHA-1 schemes security level 2 keeps out, or a suite whose
     authentication no scheme covers. A code point the lookups cannot name is reported as its number, and its list as
@@ -280,7 +289,9 @@ Each status names the source it rests on.
   - The bytes carry the first request's header block, credentials included, and the report is on every response the
     connection carries.
   - The report drops the bytes once its parts are computed.
-  - The record which holds them stays reachable only below the session.
+  - No accessor above the session reaches the record: the report holds it privately until its parts are computed,
+    and drops it then. *(Corrected 2026-12-24, with step 2's code, LGC1-6: this said the record stayed reachable
+    only below the session, but the report, which a caller holds, keeps it until its first read.)*
 - **`render( )` writes the HTTP/2 fingerprint as L7-D renders it,** which is the paper's and TrackMe's convention, and
   it says so. fingerproxy and the nginx module put HEADERS priority fields into the P part, so their strings differ
   from ours on Chrome-like profiles (`Fingerprint.h:120-130`).
@@ -384,7 +395,9 @@ the opening is complete.
   53.0 MiB on `win-x86-*-debug`. It is over the estimate because the module also carries the HTTP/1.1 driver, the
   request task and the session's factory, and its main records that.*
 - **`utf_baselib_h2profiles5`:** over the 40 MB target from its first case, as `h2profiles4` is (47.8). Its main
-  records the reason, and its Windows section the x86 estimate.
+  records the reason, and its Windows section the x86 estimate. *Measured 2026-12-24, at step 2's final matrix:
+  51,729,352 B (49.33 MiB) at a64 clang debug and 114,533,656 B (109.23 MiB) at gcc release - so about 56.7 to 61.7
+  MiB on `win-x86-*-debug`.*
 - **Every module which compiles the drivers grows by step 1's capture.** It is a few members and branches, and adds no
   include; the matrix measures it.
 - **Every module which compiles the session grows by step 2.** These are `utf_baselib_h2profiles2` and
@@ -394,6 +407,14 @@ the opening is complete.
   - The tightest on x86 are `httpclient5` and `httpclient10`, at about 55 MB (G7), and `h2profiles2`, at 58.8 to 63.9
     by estimate.
   - The matrix measures them, and step 2's Windows section asks for their x86 sizes.
+  - *Measured 2026-12-24, at step 2's final matrix (`http2-l0-state/logs/l7/l7g/step2/sizes/`): at a64 clang debug
+    each grew by 0.62 to 1.87 MiB, and at gcc release by 3.16 to 5.74 MiB. The largest are `h2profiles2`, 51.92 MiB,
+    about 59.7 to 64.9 on `win-x86-*-debug`; `httpclient4`, 50.35, about 57.9 to 62.9; `httpclient5`, 49.33, about
+    56.7 to 61.7; and `h2profiles4` and `httpclient10`, 48.54 and 48.50, about 55.8 to 60.7 and 55.8 to 60.6. By that
+    estimate, which is inferred, each is under the 75 MB ceiling and inside the line the maintainer drew for session
+    modules on 2026-12-23 - "if it fits without breaching 65K - 70K that's fine too" - so no module was split.
+    `h2profiles2`'s upper estimate is at that line's lower end, so the Windows section measures it (V1), and a
+    measured size over the line puts the split to the maintainer.*
 
 ## 8. The steps, and their validation
 
@@ -422,6 +443,25 @@ the opening is complete.
 2. **L7-G, the report,** as its own unit and commit. It changes nothing an unprofiled session runs but the snapshot
    every request's plan copies, which is null there. Its affected modules go at gcc release and then clang debug,
    and `h2profiles5` gets 50 runs.
+   - *As built (2026-12-24):* the report, its knob table, the read-back and the deviations are as §3.3 to §3.7
+     describe, with the dated corrections of §3.4 and §3.7: the lookups take a default client context, and the
+     report holds the record privately until its first read. They are in §5 step 2's files.
+     `httpclient/impersonation/FidelityReport.h` is new. In `httpclient/ClientSession.h`, each request's plan
+     snapshots the profile and whether the header layer is still the profile's, and `absorbResponse( )` attaches
+     the report. Three shapes the note left open:
+     - the per-request deviations are facts the session gathers, `SessionHeaders::fidelityFacts( )`, which hold
+       no field of the request but the accept-encoding sent, and the impersonation layer words them;
+     - the parsed hello is kept among the parts, as code points, and `render( )` does not print it;
+     - the debug log's computation never fails a request: a report it cannot compute is logged as such, and its
+       pair stays unmarked (code review LGC1-1).
+
+     `utf_baselib_h2profiles5` holds the fourteen cases. Validation (`http2-l0-state/logs/l7/l7g/step2/`):
+     - each case is red against a control which breaks the property it pins: 29 controls, each red on the cases
+       pinning its property, and every case red in at least one (`reds/summary.txt`);
+     - the 9 modules whose objects carry a function step 2 changes, read by symbol, are green at gcc release and
+       then clang debug: 165 of 165 cases at each, with no warning (`matrix-final/`);
+     - `utf_baselib_h2profiles5` is 50 of 50 clean, at 361 assertions on every run. It is 51,729,352 B at a64
+       clang debug (49.33 MiB) and 114,533,656 B at gcc release (109.23 MiB). Tier 1 is refreshed.
 
 ## 9. Questions for the maintainer
 
@@ -471,7 +511,7 @@ that premise. Applying a list is not sending it, so the premise was wrong.
   - Reading back names the hello's code points. Suites and groups are named through OpenSSL's own lookups
     (`SSL_CIPHER_find( )` with `SSL_CIPHER_standard_name( )`, and `SSL_group_to_name( )`). The 14 signature schemes,
     which have no public lookup, are named through a table in the impersonation layer. The lookups were read from the
-    headers and have not been probed.
+    headers and have not been probed. *(Probed 2026-12-23, before step 2's code: §3.4.)*
   - The test header which already maps them, `utests/baselib/TlsRegistryNames.h`, has 41 entries: 20 suites, 7 groups
     and 14 schemes.
 - **If it is not done,** each list's status is a rule which must encode OpenSSL's exclusions. Such a rule can drift
