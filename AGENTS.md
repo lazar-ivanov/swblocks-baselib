@@ -21,8 +21,8 @@ Do not make any assumptions. Use the AskUserQuestion tool to ask as many follow 
 
 **Fold in work that was decided and then blocked, the moment it unblocks — do not ask again.** The
 decision was already taken and the blocker was the only thing outstanding. This does **not** extend
-to work that was merely recommended, or whose shape is still open: that needs a decision and must be
-presented as one. Equally, an item that is the consequence of a decision already taken is **closed
+to work that was merely recommended, or whose shape is still open: that needs a decision, presented as
+one unless its answer is clear (below). Equally, an item that is the consequence of a decision already taken is **closed
 against that decision**, recorded where the decision lives, and never carried as pending work.
 
 **When a decision is needed, present it in this shape**, every time:
@@ -36,6 +36,12 @@ against that decision**, recorded where the decision lives, and never carried as
 - **A recommendation, and the condition that would reverse it.**
 
 Where several decisions are presented together, order them by what to do first and say why.
+
+**A choice with a clear answer is not a decision to put.** Where one option is clearly better and the
+costs are not close, or it is what the plan or design already intends, take it, record it where the
+decision lives with what would reverse it, and say so in the reply, so the maintainer can overrule
+it. Put to the maintainer only genuine tradeoffs, and what only the maintainer can weigh: scope,
+priorities, risk appetite and outward actions.
 
 **Sweep the consolidated owed list at the end of every change-set — not when asked.** Re-read it
 against what actually merged and report what moved, in either direction. This project has paid for
@@ -421,10 +427,11 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.17
-**Last Updated:** 2026-09-28
+**Document Version:** 2.18
+**Last Updated:** 2026-12-24
 
 **Changelog:**
+- v2.18 (2026-12-24): A choice with a clear answer is not a decision to put: take it, record it with what would reverse it, and say so; put only genuine tradeoffs to the maintainer
 - v2.17 (2026-09-28): The end-of-change-set sweep also reconciles every current-status statement about its items, found by searching notes/plans/ for their identifiers, never from memory
 - v2.16 (2026-09-28): Every agent you assign work to is yours to monitor, with a stall watch from launch and a status check on a fixed cadence; a completion notice is not a watch
 - v2.15 (2026-09-27): Fold what the implementation finds into the implementation. Ask each decision as soon as it is clear, so no later work waits on it, and ask again if the implementation undermines it. Replaces "batch what the work finds", which had let findings pile up as owed work
