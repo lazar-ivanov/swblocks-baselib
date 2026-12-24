@@ -2,8 +2,8 @@
 
 **Status:** design, not implemented. Written 2026-09-17; its open items were settled with the author
 the same day (section 0.2).
-*Since 2026-09-20 it is implemented through L6, and L7 is under way; the implementation plan's status line is
-the current state.*
+*Since 2026-09-20 it is implemented through L6, and since 2026-12-24 through L7; the implementation plan's status
+line is the current state. (Until 2026-12-24 this read "and L7 is under way".)*
 
 **Goal.** Add a comprehensive HTTP/2 client to the library, built on the existing task, stream-policy
 and object-model idioms and on Boost.Asio, in C++11. Protocol capability is to match what curl gets

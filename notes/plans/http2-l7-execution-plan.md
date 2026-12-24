@@ -3,7 +3,8 @@
 **Date:** 2026-09-29. **Status: approved by the maintainer on 2026-09-29, with the start held.** Phase 1
 begins when the maintainer says so.
 *Since 2026-09-30 L7 is under way: L7-A, L7-C and L7-D landed that day, and the rest runs as sequential units
-(§3, "Taken on 2026-12-20"), whose order note says what has landed since.*
+(§3, "Taken on 2026-12-20"), whose order note says what has landed since.* *Done 2026-12-24: L7-H, the last
+unit, landed, so L7 is executed (§3's landed lines).*
 - D-L7-1 to D-L7-5 in §3 were all taken on 2026-09-29.
 - **Reviewed 2026-09-29** by a one-off Fable review, `http2-l0-state/l7/reviews/plan-fable-r1.md`: agree
   with changes, with no P1. All seventeen findings were checked at the source and taken

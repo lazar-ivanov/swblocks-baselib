@@ -1,6 +1,6 @@
 # HTTP/2 Client Library: Implementation Plan
 
-**Status, 2026-12-22: layers L0 to L6 are executed and remediated; L7 is under way; L8 is not started.**
+**Status, 2026-12-24: layers L0 to L7 are executed, L0 to L6 remediated; L8 is not started.**
 - **L0 to L6:** executed 2026-09-17 to 2026-09-20. The L6R remediation of astra's first review
   (§8a) landed after them. The change-sets of astra's second review (CS-1 to CS-6), third review
   (CS-7, CS-8), fourth review (CS-9) and fifth review (CS-10) landed on 2026-09-27 to 29 (§8, and
@@ -8,19 +8,21 @@
 - **Still owed for them:** only runs on other hosts — the Windows matrix, the x86-64 Linux matrix
   (deferred by the maintainer), and a compile on a devenv2 or devenv3 host — plus the deferrals the
   maintainer took, each recorded (`issues/astra-remediation-owed-work.md`).
-- **L7 (impersonation, §9):** under way, by its own plan, `http2-l7-execution-plan.md`. L7-A, L7-C
+- **L7 (impersonation, §9):** executed, by its own plan, `http2-l7-execution-plan.md`. L7-A, L7-C
   and L7-D landed on 2026-09-30. CS-11, that plan's Decision 4, landed on 2026-12-21, and the shared
   error raiser, the ASCII fold and L7-B's part 2 after it the same day; the TLS isolation, which moved
-  browser impersonation out of core crypto, on 2026-12-22. The rest runs as sequential units, in the order
-  that plan's §3 gives ("Taken on 2026-12-20"). Still owed for what has landed: the runs on other hosts, as
-  for L0 to L6, and on the OpenSSL 1.1.1 flavors - devenv4 to devenv6, and devenv7's 1.1.1w
-  (`issues/openssl-1x-flavor-deferral.md`).
+  browser impersonation out of core crypto, on 2026-12-22. The rest ran as sequential units, in the order
+  that plan's §3 gives ("Taken on 2026-12-20"), the last of them L7-H on 2026-12-24. Still owed for it:
+  the runs on other hosts, as for L0 to L6, and on the OpenSSL 1.1.1 flavors - devenv4 to devenv6, and
+  devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
 - **L8 (facade, tooling, verification, §10):** not started.
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*
 *Corrected again 2026-12-21, in the shared error raiser's unit. It had read, as written 2026-09-29:
 "L7 and L8 are not started", which stopped being true when L7-A, L7-C and L7-D landed.*
+*Corrected again 2026-12-24, after L7-H, whose sweep missed it. It had read, as written 2026-12-22: "layers L0
+to L6 are executed and remediated; L7 is under way".*
 
 **History.** Written 2026-09-17 as a plan with nothing built, run or probed. **Layer L0 was executed
 on 2026-09-17/18** - slices S0.1-S0.4 implemented in parallel worktrees, merged, release-validated, and
