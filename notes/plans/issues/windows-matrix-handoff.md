@@ -1112,3 +1112,23 @@ check shown red on purpose (the note's step 2 As built).
   first connection in the middle of its handshake, after reading its ClientHello whole, and needs the establisher to
   retry. On Windows a peer's close can arrive as `connection_reset` or `connection_aborted` (`AGENTS.md`, networking
   error codes). Record whether the case passes, and if it does not, the code the first attempt ended with.
+
+## CS-17, 2026-12-23 — what making a random test count fixed owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-17's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/utf-runlog-nondeterministic-sampling-record.md`, option 2): in
+`utf_baselib/TestBaselibDefault.h`, `BaseLib_Base64UrlTests` makes its three size-dependent assertions on every
+iteration, so its assertion count no longer depends on its random draws.
+
+**What Linux established**, at a64: fifty runs of the case gave four counts before the change and one, 16396, after
+(`http2-l0-state/logs/l7/cs17/`); `utf_baselib` is 189 of 189 at clang debug and at gcc release.
+
+**What Linux cannot settle:**
+- **L1. The case's count on every flavor:** 16396 on each run. None of its assertions is conditional, and none
+  sits under a preprocessor condition, so a different count would mean an assertion skipped on that flavor,
+  which is a finding.
+- **L2. The committed win-x86 nondeterministic list names the case, and must until the baseline is
+  re-captured.** The committed passes hold 16372 and 16384 for it. At the refresh which re-captures both over
+  a tip containing CS-17, drop the name, citing CS-17. The merge rule (`src/utests/AGENTS.md`) would keep it,
+  and while it stays, tier 3 compares the case on outcome alone.

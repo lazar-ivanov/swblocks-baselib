@@ -566,7 +566,10 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
   L7-F's R1-9 (`issues/cs15-caller-accept-encoding-record.md`), found while mapping L7-G's code. The maintainer's
   answer: "Now, own change-set", gated on the whole suite.* *Since 2026-12-23, CS-16, L7-G's core change-set, comes
   before L7-G's code, by the answer to that note's Q1 (`issues/l7-g-fidelity-report-design.md` §8). The connection
-  captures and publishes what it sent, and the change-set is gated on the whole suite.*
+  captures and publishes what it sent, and the change-set is gated on the whole suite.* *Since 2026-12-23, CS-17
+  comes between CS-16 and L7-G's step 2, by the maintainer's answer to CS-16's review (its CS16-P1):
+  `BaseLib_Base64UrlTests`, a case whose assertion count was random and which the clang release gate's list missed,
+  is made deterministic, a test-only change-set.*
   - **Landed 2026-12-21:** CS-11, then the shared raiser, then the ASCII fold, then L7-B's part 2, each in its
     own unit's commit.
   - **Landed 2026-12-22:** the TLS isolation, as its two commits (§3, "The commit shape"); then CS-12, in its one
@@ -575,8 +578,9 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
     its one commit (`issues/l7-e-builtin-profiles-design.md` §8, step 1's As built); then L7-E, in its one commit
     (the same note's §8, step 2's As built); then CS-15, in its one commit
     (`issues/cs15-caller-accept-encoding-record.md` §4's As built); then CS-16, L7-G's core change-set, in its one
-    commit, which carries L7-G's agreed note (`issues/l7-g-fidelity-report-design.md` §8, step 1's As built). L7-G's
-    step 2 is next.
+    commit, which carries L7-G's agreed note (`issues/l7-g-fidelity-report-design.md` §8, step 1's As built); then
+    CS-17, in its one commit, which makes `BaseLib_Base64UrlTests`' assertion count fixed
+    (`issues/utf-runlog-nondeterministic-sampling-record.md`). L7-G's step 2 is next.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 

@@ -8391,10 +8391,15 @@ UTF_AUTO_TEST_CASE( BaseLib_Base64UrlTests )
 
         const auto cbVerifyEncoded = [ & ]( SAA_in const std::string& encoded ) -> void
         {
-            if( bufferSize )
-            {
-                UTF_REQUIRE( encoded.size() );
-            }
+            /*
+             * Every assertion here is made on every iteration, whatever size was drawn: an empty
+             * buffer passes the size-dependent ones by their first operand. A count which depended
+             * on the draws was reported as moved by any gate whose list of unstable cases missed
+             * the case, whenever its two sides drew different numbers of empty buffers (CS-17;
+             * option 2 of notes/plans/issues/utf-runlog-nondeterministic-sampling-record.md)
+             */
+
+            UTF_REQUIRE( 0U == bufferSize || 0U != encoded.size() );
 
             UTF_REQUIRE( ! cpp::contains( encoded, '=' ) );
             UTF_REQUIRE( ! cpp::contains( encoded, '+' ) );
@@ -8405,10 +8410,7 @@ UTF_AUTO_TEST_CASE( BaseLib_Base64UrlTests )
 
                 UTF_REQUIRE_EQUAL( decoded.size(), bufferSize );
 
-                if( bufferSize )
-                {
-                    UTF_REQUIRE_EQUAL( 0, ::memcmp( decoded.data(), buffer.data(), bufferSize ) );
-                }
+                UTF_REQUIRE( 0U == bufferSize || 0 == ::memcmp( decoded.data(), buffer.data(), bufferSize ) );
             }
 
             {
@@ -8416,10 +8418,7 @@ UTF_AUTO_TEST_CASE( BaseLib_Base64UrlTests )
 
                 UTF_REQUIRE_EQUAL( decoded.size(), bufferSize );
 
-                if( bufferSize )
-                {
-                    UTF_REQUIRE_EQUAL( 0, ::memcmp( decoded.data(), buffer.data(), bufferSize ) );
-                }
+                UTF_REQUIRE( 0U == bufferSize || 0 == ::memcmp( decoded.data(), buffer.data(), bufferSize ) );
             }
         };
 

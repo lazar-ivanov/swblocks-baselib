@@ -579,7 +579,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "58834e05ff6f0dcef78791da13ccc71e",
+   "body_sha": "6803f810193ca30b1f89eafedb0252ee",
    "doc_sha": "15ce34ec1ce482838c0bbe904d124aaf",
    "file": "utf_baselib/TestBaselibDefault.h",
    "fixture": null,
@@ -633,7 +633,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10782,
+   "line": 10781,
    "module": "utf_baselib",
    "name": "BaseLib_CopyDirectoryWithContentTests",
    "namespaces": []
@@ -849,7 +849,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9088,
+   "line": 9087,
    "module": "utf_baselib",
    "name": "BaseLib_FloatingPointEqualTests",
    "namespaces": []
@@ -861,7 +861,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9396,
+   "line": 9395,
    "module": "utf_baselib",
    "name": "BaseLib_GetSPNEGOTokenTests",
    "namespaces": []
@@ -873,7 +873,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9297,
+   "line": 9296,
    "module": "utf_baselib",
    "name": "BaseLib_GetUserDomainTests",
    "namespaces": []
@@ -885,7 +885,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10068,
+   "line": 10067,
    "module": "utf_baselib",
    "name": "BaseLib_GroupByTest",
    "namespaces": []
@@ -897,7 +897,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9679,
+   "line": 9678,
    "module": "utf_baselib",
    "name": "BaseLib_HttpGlobalsTests",
    "namespaces": []
@@ -1077,7 +1077,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10672,
+   "line": 10671,
    "module": "utf_baselib",
    "name": "BaseLib_LoggableCounterTests",
    "namespaces": []
@@ -1723,7 +1723,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10520,
+   "line": 10519,
    "module": "utf_baselib",
    "name": "BaseLib_OSRegistryValueTest",
    "namespaces": []
@@ -2003,7 +2003,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10829,
+   "line": 10828,
    "module": "utf_baselib",
    "name": "BaseLib_ProfilesDirectoryTests",
    "namespaces": []
@@ -2039,7 +2039,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9460,
+   "line": 9459,
    "module": "utf_baselib",
    "name": "BaseLib_RandomTests",
    "namespaces": []
@@ -2099,7 +2099,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9099,
+   "line": 9098,
    "module": "utf_baselib",
    "name": "BaseLib_SafeCoerceToTests",
    "namespaces": []
@@ -2111,7 +2111,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9777,
+   "line": 9776,
    "module": "utf_baselib",
    "name": "BaseLib_SafeStringStreamTests",
    "namespaces": []
@@ -2171,7 +2171,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10287,
+   "line": 10286,
    "module": "utf_baselib",
    "name": "BaseLib_SortedVectorHelperTests",
    "namespaces": []
@@ -2257,7 +2257,7 @@
     "if defined( BL_DEVENV_VERSION ) && BL_DEVENV_VERSION < 6"
    ],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8672,
+   "line": 8671,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsFromUtfTests",
    "namespaces": []
@@ -2353,7 +2353,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10236,
+   "line": 10235,
    "module": "utf_baselib",
    "name": "BaseLib_TableTests",
    "namespaces": []
@@ -2629,7 +2629,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8857,
+   "line": 8856,
    "module": "utf_baselib",
    "name": "BaseLib_TextFilesEncodingTests",
    "namespaces": []
@@ -2677,7 +2677,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10108,
+   "line": 10107,
    "module": "utf_baselib",
    "name": "BaseLib_TreeTests",
    "namespaces": []
@@ -2701,7 +2701,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8698,
+   "line": 8697,
    "module": "utf_baselib",
    "name": "BaseLib_URIEncodeDecodeTests",
    "namespaces": []
@@ -2725,7 +2725,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9008,
+   "line": 9007,
    "module": "utf_baselib",
    "name": "BaseLib_UnorderedMapTests",
    "namespaces": []
@@ -2737,7 +2737,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8511,
+   "line": 8510,
    "module": "utf_baselib",
    "name": "BaseLib_Utf8ToIso88591SimpleTests",
    "namespaces": []
@@ -2787,7 +2787,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10048,
+   "line": 10047,
    "module": "utf_baselib",
    "name": "BaseLib_copyDirectoryPermissions_Tests",
    "namespaces": []
@@ -6107,7 +6107,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9892,
+   "line": 9891,
    "module": "utf_baselib",
    "name": "FsUtils_SafeFileStreamWrapperTests",
    "namespaces": []
@@ -18258,7 +18258,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "void TestFileEncoding(",
-   "line": 8826,
+   "line": 8825,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "d8c3d9838642fe89f6694c9695ef0ea9"
@@ -18268,7 +18268,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "/*",
-   "line": 9246,
+   "line": 9245,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "96752ce91ff74976d363c44215154dae"
@@ -18278,7 +18278,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "std::string expectedUserDomainFromEnvironment()",
-   "line": 9254,
+   "line": 9253,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "dce12d20c51a4b6ec3658f7214865d9e"
@@ -18288,7 +18288,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "bool isLocalUserOnWindows()",
-   "line": 9280,
+   "line": 9279,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "d3287bb8d6356d00fc8f76628876fa21"
@@ -18300,7 +18300,7 @@
     "if defined( _WIN32 )"
    ],
    "label": "/*",
-   "line": 9723,
+   "line": 9722,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "e92ce0c788b5fb2affed5dd20f6ecda9"
@@ -18312,7 +18312,7 @@
     "if defined( _WIN32 )"
    ],
    "label": "template",
-   "line": 9728,
+   "line": 9727,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "24909aaab1f68dfd616feb7964f10b7d"
@@ -18324,7 +18324,7 @@
     "if defined( _WIN32 )"
    ],
    "label": "typedef std::basic_istringstream< char, std::char_traits< ch",
-   "line": 9772,
+   "line": 9771,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "3bae68ecff9fcf1a1fc63f46ce6015ac"
@@ -29922,21 +29922,21 @@
   },
   {
    "file": "utf_baselib/TestBaselibDefault.h",
-   "line": 8824,
+   "line": 8823,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "485df7081edcb1159a5880ee99e3d0c5"
   },
   {
    "file": "utf_baselib/TestBaselibDefault.h",
-   "line": 9244,
+   "line": 9243,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "82c3f3d18e6df05a38cec33ddc7ef8d0"
   },
   {
    "file": "utf_baselib/TestBaselibDefault.h",
-   "line": 9721,
+   "line": 9720,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "bbf1e4afcc61e2fd4dfe8e02647fd9b1"
