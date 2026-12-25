@@ -18,7 +18,6 @@
 #define __BL_APPS_BL_TOOL_COMMANDS_HTTPCLIENT_H_
 
 #include <apps/bl-tool/GlobalOptions.h>
-#include <apps/bl-tool/commands/HttpRequest.h>
 
 #include <baselib/httpclient/impersonation/BrowserProfiles.h>
 #include <baselib/httpclient/impersonation/FidelityReport.h>
@@ -414,6 +413,26 @@ namespace bltool
                 return std::string( body -> begin() + body -> offset1(), body -> begin() + body -> size() );
             }
 
+            /**
+             * @brief The body, exactly as it was received
+             *
+             * The old command's saveResponse( ) writes a body line by line, which ends one that
+             * lacks a final newline with one, as most binary bodies do. --out is opened "wb", so
+             * its file holds the body alone, exact on every platform. Standard output also holds
+             * the command's own lines, the banner and the status line before the body, since
+             * bl-tool logs there; and it keeps the C runtime's text mode on Windows, unless a
+             * program sets it to binary, which this one does not
+             */
+
+            static void writeBody(
+                SAA_in              const std::string&                  body,
+                SAA_inout           std::ostream&                       os
+                )
+            {
+                os.write( body.data(), static_cast< std::streamsize >( body.size() ) );
+                os.flush();
+            }
+
             static void logReport( SAA_in const bl::httpclient::ClientResponse& response )
             {
                 using namespace bl;
@@ -677,11 +696,19 @@ namespace bltool
                 if( m_out.hasValue() )
                 {
                     fs::SafeOutputFileStreamWrapper file( m_out.getValue() );
-                    HttpRequest::saveResponse( body, file.stream() );
+                    writeBody( body, file.stream() );
+                    file.flushAndCheck();
                 }
                 else
                 {
-                    HttpRequest::saveResponse( body, std::cout );
+                    writeBody( body, std::cout );
+
+                    BL_CHK_USER(
+                        false,
+                        ! std::cout.fail(),
+                        BL_MSG()
+                            << "The body could not be written to standard output"
+                        );
                 }
 
                 if( m_report.hasValue() )

@@ -1,23 +1,25 @@
 # L8, S8.2 — the bl-tool command over the HTTP client: design note
 
-**Date:** 2026-12-25. **Status:** revision 5. **S8.2 is done: it landed 2026-12-25, in its one commit,** validated
-as §7 says: bl-tool, `utf_baselib_apps` and both new modules at gcc release and then clang debug with no warning, 50
-of 50 runs of each new module, 27 controls each red where it should be, tier 1 refreshed and the manual runs
-(`http2-l0-state/logs/l8/s8-2/`). Revision 5 folds the code's first review round, C1-1 to C1-9 and its proposals P1
-and P2 (`http2-l0-state/l8/reviews/s8-2-unit-review.md`): the comment check's reason, T12's reversing condition,
-the as-built sizes from a file, §7's two modules, §3.4's order, §3.7's two changes to the old command, the reasons
-no case pins T10 and T11, T11's exit code beside `tryParseCommandLine( )`'s, and §6's renamed case and closed
-module. Revision 4 recorded the code's first refinements, each marked "As built, revision 4": the run split by
-transport through a policy and the tests in two modules (§3.7, §6), `--headers` taking several values (§3.2), and
-bl-tool's exit code on an invalid command line (§3.7), with T10 to T12. Revision 3 was **agreed** in review Round 2
-on the condition of R2-1 to R2-5, folded as worded; their check rides with the code round's first review. Nothing in
-it needs the maintainer: every choice is taken in §8, each with what would reverse it, under `AGENTS.md` v2.18.
-Revision 3 folds Round 2: the comment check reads the preprocessed unit or the gcc object; the comment's wording;
-every refusal `profile( )` documents; the 1.1.1w entry's case; and §6's peers. Revision 2 folds review Round 1, N1-1
-to N1-11 (`http2-l0-state/l8/reviews/s8-2-unit-review.md`): `--cookies` stays the request's `Cookie` field, which
-the session merges rather than drops; the URL leaves the default port out, as the facade's does; §3.7's constraints,
-the refusals the user reads, §6's size line, peers and manual server, §2.3's units, T8's reading, §7's 1.1.1w entry,
-and T9.
+**Date:** 2026-12-25. **Status:** revision 6, written by S8.3: the body is written exactly as it was received, by the
+maintainer's decision of 2026-12-25 after S8.3's interop (§3.5, `--out`'s row, §6 and T7). **S8.2 is done: it
+landed 2026-12-25, in its one commit,** validated as §7 says: bl-tool, `utf_baselib_apps` and both new modules at gcc
+release and then clang debug with no warning, 50 of 50 runs of each new module, 27 controls each red where it
+should be, tier 1 refreshed and the manual runs (`http2-l0-state/logs/l8/s8-2/`). Revision 5 folds the code's
+first review round, C1-1 to C1-9 and its proposals P1 and P2 (`http2-l0-state/l8/reviews/s8-2-unit-review.md`): the
+comment check's reason, T12's reversing condition, the as-built sizes from a file, §7's two modules, §3.4's order,
+§3.7's two changes to the old command, the reasons no case pins T10 and T11, T11's exit code beside
+`tryParseCommandLine( )`'s, and §6's renamed case and closed module. Revision 4 recorded the code's first
+refinements, each marked "As built, revision 4": the run split by transport through a policy and the tests in two
+modules (§3.7, §6), `--headers` taking several values (§3.2), and bl-tool's exit code on an invalid command line
+(§3.7), with T10 to T12. Revision 3 was **agreed** in review Round 2 on the condition of R2-1 to R2-5, folded as
+worded; their check rides with the code round's first review. Nothing in it needs the maintainer: every choice is
+taken in §8, each with what would reverse it, under `AGENTS.md` v2.18. Revision 3 folds Round 2: the comment check
+reads the preprocessed unit or the gcc object; the comment's wording; every refusal `profile( )` documents; the
+1.1.1w entry's case; and §6's peers. Revision 2 folds review Round 1, N1-1 to N1-11
+(`http2-l0-state/l8/reviews/s8-2-unit-review.md`): `--cookies` stays the request's `Cookie` field, which the session
+merges rather than drops; the URL leaves the default port out, as the facade's does; §3.7's constraints, the
+refusals the user reads, §6's size line, peers and manual server, §2.3's units, T8's reading, §7's 1.1.1w entry, and
+T9.
 
 **Why it exists:** S8.2 (`notes/plans/http2-implementation-plan.md` §10; design §11 P7): "an `http2`/`httpclient`
 command in `bl-tool` for manual runs and interop, mirroring `HttpRequest.h`. Dep: S6.1. Accept: manual GET/POST; not a
@@ -124,7 +126,7 @@ which fails the build there, the one platform which enforces it. And these are t
 | `--cookies,-c` | As before: the request's `Cookie` field. The session merges it with its jar's, which a run with a session of its own leaves empty, and sends one `Cookie` field, last (`ClientSession.h:761-816`, `:976-986`) |
 | `--agent,-a` | The request's `User-Agent` field, rather than the process's default. With `--profile` it takes the profile's place for the field, as every caller value does (`ClientSession.h:821-866`) |
 | `--verify-root-ca` | As before: one more trusted root, registered before the session is made |
-| `--out,-o` | As before: where the body goes, line by line, as the old command writes it |
+| `--out,-o` | As before: where the body goes. *Changed by S8.3, 2026-12-25:* exactly as it was received, see §3.5 |
 
 *As built, revision 4:* **`--headers` takes several values** (`bl::cmdline::MultiValue`), in both commands (T10). Its
 help has always named the form `name1=value1 name2=value2`, which the old command refused, "too many positional
@@ -186,6 +188,19 @@ them.
 
 - **The body** goes to `--out` or standard output, line by line, through the same routine as the old command's
   (`saveResponse( )`), whatever the status.
+  - *Changed by S8.3, 2026-12-25, by the maintainer's decision:* the body is written **exactly as it was received**,
+    to `--out` or standard output (`writeBody( )`). S8.3's interop against nginx and nghttpd showed that the
+    line-by-line copy ends a body which lacks a final newline with one, so every binary download came out one byte
+    longer than the file served (`issues/http2-manual-interop-procedure.md`). `--out` is opened `"wb"`, so it is exact
+    on every platform. Standard output keeps the C runtime's text mode on Windows, unless a program sets it to
+    binary, which this one does not. Standard output also carries the command's own lines, its banner and its status
+    line, before the body, since bl-tool logs to standard output. Only `--out` holds the body alone; *the maintainer
+    decided on 2026-12-25 to leave standard output so*, rather than log elsewhere while a body goes there.
+  - A write to `--out` which fails now fails the command (`flushAndCheck( )`), where the old routine's failure was
+    lost; and a write to standard output which fails fails it too (S8.3's review, P1, taken under `AGENTS.md`
+    v2.18; it reverses if the maintainer keeps standard output as the old command left it).
+  - The old command keeps `saveResponse( )`, which stays static, as §3.7 made it, and `HttpClient.h` no longer
+    includes `HttpRequest.h`. `HttpClient_BodyIsWrittenByteForByteTests` (`utf_baselib_apps4`) pins the new behaviour.
 - **A 2xx status succeeds,** and the command exits 0. **Any other status fails it** after the body is written, with a
   `UserMessageException` naming the status, so that `CmdLineAppBase::main( )` logs it and exits with
   `ERROR_CODE_DEFAULT`. The old command took only 200, since its task throws on any other status (§2.1). The
@@ -272,7 +287,7 @@ so that it does not include `CmdLine.h`'s other commands.
 - **Over TLS:** a GET which negotiates h2; `--alpn http/1.1`, against `Http1DriverTlsTestUtils.h`'s peer, which
   negotiates HTTP/1.1; a POST with `--in`, whose body and `Content-Type` the peer sees; `--headers`, `--agent` and
   `--cookies`, as the peer sees them; `--profile`, with `--report` logging a report; `--out`, whose file holds the
-  body as `saveResponse( )` writes it.
+  body exactly as it was received (*changed by S8.3*).
 - **Over cleartext:** a GET over HTTP/1.1; `--h2c` against `Http2TestServer.h`'s peer, which speaks HTTP/2 by prior
   knowledge; `--profile`, refused with the command's message.
 - **The refusals:** `--alpn` on cleartext and `--h2c` on TLS, before anything is made.
@@ -339,7 +354,7 @@ Each is taken under v2.18, with what would reverse it.
 | T4 | No secure mode (§3.2) | the maintainer wants the path out of failure messages too, under `--cookies` or `--headers` |
 | T5 | Four options more, and nothing else of the session's (§3.3, §5) | an interop run needs one of §5's |
 | T6 | Any 2xx succeeds; any other status fails after the body is written (§3.5) | the maintainer wants the old command's 200 alone |
-| T7 | The body through `saveResponse( )`, as the old command writes it (§3.5) | binary bodies are wanted byte for byte |
+| T7 | The body through `saveResponse( )`, as the old command writes it (§3.5). *Reversed by the maintainer on 2026-12-25, after S8.3's interop:* written exactly as it was received | binary bodies are wanted byte for byte |
 | T8 | Guarded on `BL_DEVENV_VERSION` 7 (§3.7) | the client is shown to build on an older devenv |
 | T9 | A test module of its own, with controls, beyond the plan's manual runs (§6); as built, two, split by transport | the maintainer would keep S8.2 to the plan's manual acceptance |
 | T10 | `--headers` takes several values, in both commands, as its help has always said (§3.2) | the maintainer would keep the old command's parsing, and correct its help instead |

@@ -601,6 +601,9 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
   - **Landed 2026-12-25:** S8.2, the bl-tool command, in its one commit, which carries its agreed note
     (`issues/l8-s8-2-bl-tool-command-design.md`): `bl-tool httpclient request`, compiled in bl-tool's second
     translation unit, with its cases in `utf_baselib_apps3` and `utf_baselib_apps4`. S8.3 is next.
+  - **Landed 2026-12-25:** S8.3, the final verification, in its one commit, which carries its agreed note and its
+    record (`issues/l8-s8-3-final-verification-design.md`, `issues/l8-s8-3-traceability-record.md`). So L8 is done,
+    and the plan with it. CS-20, the two logging races its ThreadSanitizer pass found, is next.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 

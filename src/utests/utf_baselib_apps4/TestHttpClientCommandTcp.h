@@ -21,7 +21,10 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <iostream>
+#include <iterator>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -75,6 +78,70 @@ namespace utest
             return h2peer::Http2TestServer::createInstance<>( controlToken );
         }
 
+        /**
+         * @brief Standard output, captured for the life of the object: the command writes the body there when no --out
+         * is given
+         */
+
+        class CoutCapture
+        {
+            BL_NO_COPY_OR_MOVE( CoutCapture )
+
+        private:
+
+            std::ostringstream                                                  m_captured;
+            std::streambuf*                                                     m_prev;
+
+        public:
+
+            CoutCapture()
+                :
+                m_prev( std::cout.rdbuf( m_captured.rdbuf() ) )
+            {
+            }
+
+            ~CoutCapture() NOEXCEPT
+            {
+                std::cout.rdbuf( m_prev );
+            }
+
+            auto str() const -> std::string
+            {
+                return m_captured.str();
+            }
+        };
+
+        /**
+         * @brief Standard output which cannot be written, for the life of the object: its badbit is set, so that
+         * a write to it does nothing and fails, as one to a full disk does
+         */
+
+        class CoutFailure
+        {
+            BL_NO_COPY_OR_MOVE( CoutFailure )
+
+        public:
+
+            CoutFailure()
+            {
+                std::cout.setstate( std::ios::badbit );
+            }
+
+            ~CoutFailure() NOEXCEPT
+            {
+                std::cout.clear();
+            }
+        };
+
+        inline auto readBinaryFile( SAA_in const bl::fs::path& path ) -> std::string
+        {
+            bl::fs::SafeInputFileStreamWrapper file( path );
+
+            auto& is = file.stream();
+
+            return std::string( std::istreambuf_iterator< char >( is ), std::istreambuf_iterator< char >() );
+        }
+
     } // blhttpclienttcp
 
 } // utest
@@ -121,7 +188,7 @@ UTF_AUTO_TEST_CASE( HttpClient_CleartextGetOverHttp1Tests )
 
     UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/1.1, with no ALPN" ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "hello\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "hello" ) );
 }
 
 /**
@@ -189,7 +256,7 @@ UTF_AUTO_TEST_CASE( HttpClient_CleartextH2cTests )
 
     UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/2, with no ALPN" ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "h2c\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "h2c" ) );
 }
 
 /**
@@ -224,7 +291,7 @@ UTF_AUTO_TEST_CASE( HttpClient_StatusTests )
 
     UTF_REQUIRE( peer.waitForRecords( 1U ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "missing\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "missing" ) );
 }
 
 /**
@@ -377,5 +444,143 @@ UTF_AUTO_TEST_CASE( HttpClient_CmdLineTreeTests )
         UTF_REQUIRE(
             nullptr != other.parseCommandLine( "httpclient request --host h --path / --headers a=1 --headers b=2" )
             );
+    }
+}
+
+/**
+ * @brief The body exactly as it was received, to --out and to standard output: one which holds a CR LF, a NUL and a
+ * byte above 0x7f and ends in no newline comes back byte for byte, where the old command's line-by-line copy ends it
+ * with one (S8.3's interop, notes/plans/issues/http2-manual-interop-procedure.md); and a standard output which cannot
+ * be written fails the command
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_BodyIsWrittenByteForByteTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    const std::string body( "a\r\nb\0c\xff", 7U );
+
+    const std::string response = "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n" + body;
+
+    TestDirectory dir;
+
+    const auto out = dir.testFile( "out.bin" );
+
+    {
+        ScriptedPeer peer( answering( std::string( response ) ) );
+
+        LogLines log;
+
+        {
+            const Logging::LineLoggerPusher pushLogger( log.logger() );
+
+            run(
+                args(
+                    {
+                        "httpclient", "request", "--host", "127.0.0.1", "--port", portText( peer.port() ),
+                        "--path", "/binary", "--out", out.string()
+                    }
+                    )
+                );
+        }
+
+        UTF_REQUIRE( peer.waitForRecords( 1U ) );
+    }
+
+    UTF_REQUIRE_EQUAL( readBinaryFile( out ), body );
+
+    /*
+     * Standard output: the same bytes and nothing else, since the command's own lines go to the line logger. The
+     * command line is parsed and checked before the capture starts: at --log_level=success Boost.Test writes each
+     * passing check to std::cout, which the capture would hold
+     */
+
+    {
+        ScriptedPeer peer( answering( std::string( response ) ) );
+
+        LogLines log;
+
+        std::string written;
+
+        {
+            const Logging::LineLoggerPusher pushLogger( log.logger() );
+
+            TestRootT< transport_t > root;
+
+            auto commandLine = args(
+                {
+                    "httpclient", "request", "--host", "127.0.0.1", "--port", portText( peer.port() ),
+                    "--path", "/binary"
+                }
+                );
+
+            const auto command = root.parseCommandLine( commandLine );
+
+            UTF_REQUIRE( command != nullptr );
+
+            {
+                CoutCapture capture;
+
+                command -> execute();
+
+                written = capture.str();
+            }
+        }
+
+        UTF_REQUIRE( peer.waitForRecords( 1U ) );
+
+        UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/1.1, with no ALPN" ) );
+
+        UTF_REQUIRE_EQUAL( written, body );
+    }
+
+    /*
+     * A standard output which cannot be written fails the command, as a --out which cannot be written does. The
+     * stream is put back before anything is checked, since Boost.Test writes to it too
+     */
+
+    {
+        ScriptedPeer peer( answering( std::string( response ) ) );
+
+        LogLines log;
+
+        std::string failure;
+
+        {
+            const Logging::LineLoggerPusher pushLogger( log.logger() );
+
+            TestRootT< transport_t > root;
+
+            auto commandLine = args(
+                {
+                    "httpclient", "request", "--host", "127.0.0.1", "--port", portText( peer.port() ),
+                    "--path", "/binary"
+                }
+                );
+
+            const auto command = root.parseCommandLine( commandLine );
+
+            UTF_REQUIRE( command != nullptr );
+
+            {
+                CoutFailure broken;
+
+                try
+                {
+                    command -> execute();
+                }
+                catch( UserMessageException& e )
+                {
+                    failure = e.what();
+                }
+            }
+        }
+
+        UTF_REQUIRE( peer.waitForRecords( 1U ) );
+
+        UTF_REQUIRE( std::string::npos != failure.find( "The body could not be written to standard output" ) );
     }
 }

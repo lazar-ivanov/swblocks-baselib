@@ -89,7 +89,7 @@ namespace utest
 
 /**
  * @brief A GET over TLS, which the h2 peer settles as h2: the request the peer sees, the status line the command
- * logs, and the body in --out as saveResponse( ) writes it
+ * logs, and the body in --out exactly as it was received
  */
 
 UTF_AUTO_TEST_CASE( HttpClient_TlsGetOverHttp2Tests )
@@ -157,7 +157,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsGetOverHttp2Tests )
 
     UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/2, ALPN h2" ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "hello\nworld\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "hello\nworld" ) );
 }
 
 /**
@@ -209,7 +209,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsHttp11Tests )
 
     UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/1.1, ALPN http/1.1" ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "abc\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "abc" ) );
 }
 
 /**
@@ -266,7 +266,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsAlpnH2OnlyTests )
 
     UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/2, ALPN h2" ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "h2 only\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "h2 only" ) );
 }
 
 /**
@@ -339,7 +339,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsPostTests )
 
     UTF_REQUIRE( log.has( "HTTP status 201 over HTTP/2, ALPN h2" ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "created\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "created" ) );
 }
 
 /**
@@ -467,7 +467,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsProfileReportTests )
 
     UTF_REQUIRE( log.hasStartingWith( "browser profile ", ", family chrome, grade " ) );
 
-    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "profiled\n" ) );
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "profiled" ) );
 
     /*
      * A name no built-in profile has: refused before any connection, with the message the user reads

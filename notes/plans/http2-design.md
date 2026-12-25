@@ -2,8 +2,10 @@
 
 **Status:** design, not implemented. Written 2026-09-17; its open items were settled with the author
 the same day (section 0.2).
-*Since 2026-09-20 it is implemented through L6, and since 2026-12-24 through L7; the implementation plan's status
-line is the current state. (Until 2026-12-24 this read "and L7 is under way".)*
+*Since 2026-09-20 it is implemented through L6, since 2026-12-24 through L7, and since 2026-12-25 through L8, so the
+plan is implemented in full; the implementation plan's status line is the current state, and
+`issues/l8-s8-3-traceability-record.md` maps each decision and section to what built and holds it. (Until 2026-12-24
+this read "and L7 is under way", and until 2026-12-25 "through L7".)*
 
 **Goal.** Add a comprehensive HTTP/2 client to the library, built on the existing task, stream-policy
 and object-model idioms and on Boost.Asio, in C++11. Protocol capability is to match what curl gets
@@ -13,6 +15,13 @@ achievable fidelity of each layer stated rather than implied.
 **Non-goal.** Changing the behavior of the existing HTTP/1.0 client in `src/include/baselib/http/`.
 Nothing here alters `SimpleHttpTask`, the process-global TLS client context, or the TLS floor recorded
 in `notes/plans/issues/tls-legacy-protocol-opt-in-removal-decision.md`.
+*As built, recorded by S8.3 on 2026-12-25:* `SimpleHttpTask` changed in two change-sets, each by the maintainer's
+decision. CS-6 (2026-09-28) made it arm its request timer before the TLS handshake, so that its timeout now covers
+the handshake, and hold that deadline through a retry's resolve (`e1cd9d4`, `d13859c`;
+`issues/astra2-cs6-lost-forced-cancel-design.md` §8). It also made the task ask its stream policy whether a read was
+truncated (`9a8c81b`). CS-18 (2026-12-24) made its response framing locale-free, and moved the rules it applies into
+`http/SimpleHttpResponseRules.h`, which the compatibility facade shares
+(`issues/simplehttptask-locale-dependent-framing-record.md`).
 
 **Companion records.**
 
@@ -1816,6 +1825,12 @@ headroom permitting.
 Each new module pays the roughly 21 MB floor. The sans-I/O cores being non-templates is what keeps the
 first module light. Check with `make utests-sizes` before and after.
 
+*As built, recorded by S8.3 on 2026-12-25 (`issues/l8-s8-3-traceability-record.md` §8):* the four modules grew
+into numbered families under `src/utests/AGENTS.md`'s scheme, 35 modules in all: `h2core` to `h2core2`, `h2client`
+to `h2client15`, `httpclient` to `httpclient13`, and `h2profiles` to `h2profiles5`. The `h2core` split itself: S3.1's
+probe needed none, at 25.9 MB at clang debug, and L7-D created `utf_baselib_h2core2` (`47c110a`, 2026-09-30) once
+`h2core` had passed the 40 MB target.
+
 ### 8.2 The test peer (D8)
 
 In `src/utests/include/utests/baselib/`, in the `T< E = void >` idiom:
@@ -1836,12 +1851,20 @@ for TSan-found lock inversions in this codebase
 (`notes/plans/issues/async-executor-tsan-inversion-record.md`), and 5.2's rules are exactly what it
 checks.
 
+*As built, recorded by S8.3 on 2026-12-25:* P6 and P7 had no pass until S8.3 ran one, over every client module
+and CS-18's two, by the maintainer's decision of 2026-12-25. Every case passed; it found two logging races of 2017,
+outside the plan's code, which are CS-20's (`issues/l8-s8-3-traceability-record.md` §7).
+
 ### 8.4 Outside the unit tests
 
 No unit test touches the network. Documented manual procedures cover: interop against nghttpd and
 nginx; the effective fingerprint against a fingerprint-echo endpoint. The four pure byte consumers -
 `Session::feed`, the HPACK decoder, the HTTP/1.1 parser, `net::Uri` - get libFuzzer harnesses as an
 optional target, since clang is in the devenv.
+
+*As built, recorded by S8.3 on 2026-12-25:* the procedures are `issues/http2-manual-interop-procedure.md`. The
+interop against nginx and nghttpd was run on 2026-12-25. The fingerprint's run is owed to the maintainer's own, by the
+maintainer's decision of that day. The optional harnesses were not built.
 
 ### 8.5 Matrix
 

@@ -1315,3 +1315,17 @@ iteration, so its assertion count no longer depends on its random draws.
 - **U3. The command on every flavor.** Both modules' cases; `bl-tool --help` listing `httpclient request`; and an
   invalid command line, such as `bl-tool http request --path /`, exiting non-zero with "Invalid command line: the
   option '--host' is required but missing".
+
+*Added by S8.3, 2026-12-25:* the command writes the body **exactly as it was received**, by the maintainer's decision
+after S8.3's interop showed that the old command's line-by-line copy ends a body which lacks a final newline with one
+(`issues/http2-manual-interop-procedure.md`). `utf_baselib_apps4` gains `HttpClient_BodyIsWrittenByteForByteTests`,
+eight cases in all, and U1 measures it with the case: 48.81 MiB at a64 clang debug, about 56.1 to 61.0 on x86
+(`http2-l0-state/logs/l8/s8-3/code/sizes-2.txt`). Run U4 and the new case from a tip which contains S8.3's commit.
+Linux established the change at gcc release and clang debug, with its controls, and 50 runs of each module
+(`http2-l0-state/logs/l8/s8-3/code/`, and the S8.3 record's §10).
+- **U4. Standard output's text mode.** `--out` is opened `"wb"`, so it is exact on every platform. Standard output
+  keeps the C runtime's text mode, unless a program sets it to binary, which this one does not; so on Windows a body's
+  LF should reach a redirected file as CR LF (inferred, not measured). The case cannot see it, since it captures
+  `std::cout`'s buffer, above the C runtime. Fetch one body which holds a LF in two ways: with `--out body.bin`, and
+  with `> out.bin`. Standard output also carries bl-tool's banner and status line before the body, since its log goes
+  there. Record whether the bytes of `out.bin` after the `HTTP status` line equal `body.bin`'s.

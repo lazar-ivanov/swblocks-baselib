@@ -8,3 +8,6 @@
 --log_level=message --run_test=HttpClient_RequestUrlTests
 --log_level=message --run_test=HttpClient_AlpnOfferTests
 --log_level=message --run_test=HttpClient_CmdLineTreeTests
+
+# S8.3 - the body written byte for byte, which the interop with nginx and nghttpd showed the line-by-line copy did not
+--log_level=message --run_test=HttpClient_BodyIsWrittenByteForByteTests

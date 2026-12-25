@@ -8957,31 +8957,43 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 301,
+   "line": 368,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_AlpnOfferTests",
    "namespaces": []
   },
   {
-   "body_sha": "7ec26233fe2ba8360dfa2e858ed3bf0b",
+   "body_sha": "41f592e2fdb9489b435bfacc0adb9daf",
+   "doc_sha": "d76c60e1554edcbaf8189e85df22704c",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 457,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_BodyIsWrittenByteForByteTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5f2ea1a6dcb82f1a4a795eda5c2d4e1c",
    "doc_sha": "217e1de8d2e9ae1d548f373faa276346",
    "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 87,
+   "line": 154,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_CleartextGetOverHttp1Tests",
    "namespaces": []
   },
   {
-   "body_sha": "593b8ebfdb1b586a4bc2f62816e9a166",
+   "body_sha": "a0d806f8e58ebc03417de5d9da02978c",
    "doc_sha": "1074246d3bc08b37a12a4682e9f95d5e",
    "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 131,
+   "line": 198,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_CleartextH2cTests",
    "namespaces": []
@@ -8993,7 +9005,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 339,
+   "line": 406,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_CmdLineTreeTests",
    "namespaces": []
@@ -9005,7 +9017,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 235,
+   "line": 302,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_RefusalsTests",
    "namespaces": []
@@ -9017,25 +9029,25 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 281,
+   "line": 348,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_RequestUrlTests",
    "namespaces": []
   },
   {
-   "body_sha": "582af0025da06dfde09d3012defb9a40",
+   "body_sha": "632155421b3bc2150cf8d1f7fd35b824",
    "doc_sha": "78f3d59a3d4c8e9597477389b936171e",
    "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 199,
+   "line": 266,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_StatusTests",
    "namespaces": []
   },
   {
-   "body_sha": "0e92cf6a91d205ce9b363f6e927112b4",
+   "body_sha": "6b77138b360d1d60302853fbf84f9168",
    "doc_sha": "e1133985240d8254a7ec365be6954fb7",
    "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
    "fixture": null,
@@ -9047,8 +9059,8 @@
    "namespaces": []
   },
   {
-   "body_sha": "16323b46264193dba2fc03b1e7b81af6",
-   "doc_sha": "33b1a38fb18e80144c7041e7f14b4bed",
+   "body_sha": "c54f542133866db41d9bbfdf38916205",
+   "doc_sha": "f758675cd27277a6d80e28ddb1916b83",
    "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
    "fixture": null,
    "guards": [],
@@ -9059,7 +9071,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "4632bf7e34a20aba4440806c73ed2b06",
+   "body_sha": "36a26fbcd632382b54d6dabdc60aa679",
    "doc_sha": "e5a4e51ab61a27b1a30b807dc54241fd",
    "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
    "fixture": null,
@@ -9071,7 +9083,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "e967ea8a65ba12e9e810d6764e968efa",
+   "body_sha": "b7e5a9e6c811bb08acc31238ba64e4aa",
    "doc_sha": "899bb1b953f555b4d5b1536ec731f63c",
    "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
    "fixture": null,
@@ -9083,7 +9095,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "8ad23c8748a4c23bc3f443f044f7fbf8",
+   "body_sha": "09aad0dfc3f3e10eb961d59302b15b30",
    "doc_sha": "35ebb72dd494349672e1b21a7c5cd9ba",
    "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
    "fixture": null,
@@ -19806,10 +19818,10 @@
    "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
    "guards": [],
    "label": "namespace blhttpclienttcp",
-   "line": 44,
+   "line": 47,
    "module": "utf_baselib_apps4",
    "ns": "utest",
-   "sha": "399584219ca5be22c2842c9716eca810"
+   "sha": "30fa5e45cde0f87cf9f2d3f115107f46"
   },
   {
    "conditional_only": false,
@@ -25710,6 +25722,7 @@
    "data_literals": [
     "127.0.0.1",
     "example.com",
+    "out.bin",
     "out.txt"
    ],
    "data_refs": [],
@@ -25721,7 +25734,10 @@
       "<baselib/core/Logging.h>",
       "<baselib/core/ObjModel.h>",
       "<baselib/core/BaseIncludes.h>",
+      "<iostream>",
+      "<iterator>",
       "<memory>",
+      "<sstream>",
       "<string>",
       "<vector>",
       "<utests/baselib/BlToolHttpClientTestUtils.h>",
@@ -25743,6 +25759,7 @@
    ],
    "notes_cases": [
     "HttpClient_AlpnOfferTests",
+    "HttpClient_BodyIsWrittenByteForByteTests",
     "HttpClient_CleartextGetOverHttp1Tests",
     "HttpClient_CleartextH2cTests",
     "HttpClient_CmdLineTreeTests",
@@ -31264,10 +31281,10 @@
   },
   {
    "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
-   "line": 42,
+   "line": 45,
    "module": "utf_baselib_apps4",
    "name": "utest",
-   "sha": "389fb10aa25066530432226965928fd0"
+   "sha": "48e6b2833f8f68c6944578d89410d327"
   },
   {
    "file": "utf_baselib_async/TestAsyncCB.h",

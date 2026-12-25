@@ -1,6 +1,8 @@
 # HTTP/2 Client Library: Implementation Plan
 
-**Status, 2026-12-24: layers L0 to L7 are executed, L0 to L6 remediated; L8 is under way.**
+**Status, 2026-12-25: layers L0 to L8 are executed, so the plan is in full; L0 to L6 are also remediated.**
+*(Until 2026-12-25 this read "Status, 2026-12-24: layers L0 to L7 are executed, L0 to L6 remediated; L8 is under
+way.")*
 - **L0 to L6:** executed 2026-09-17 to 2026-09-20. The L6R remediation of astra's first review
   (§8a) landed after them. The change-sets of astra's second review (CS-1 to CS-6), third review
   (CS-7, CS-8), fourth review (CS-9) and fifth review (CS-10) landed on 2026-09-27 to 29 (§8, and
@@ -15,12 +17,16 @@
   that plan's §3 gives ("Taken on 2026-12-20"), the last of them L7-H on 2026-12-24. Still owed for it:
   the runs on other hosts, as for L0 to L6, and on the OpenSSL 1.1.1 flavors - devenv4 to devenv6, and
   devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
-- **L8 (facade, tooling, verification, §10):** under way since 2026-12-24, as sequential units in the order the L7
-  plan's §3 gives ("Taken on 2026-12-20"): S8.1's design note first, agreed; then CS-18, S8.1's core change-set,
-  landed 2026-12-24; then the facade, landed the same day, so S8.1 is done; then CS-19, the recipes, landed the same
-  day; then S8.2, the bl-tool command, landed 2026-12-25; S8.3 next. Still owed for S8.1 and S8.2: the runs on other
-  hosts, as for L0 to L7 - CS-18's, the facade's and S8.2's Windows sections - and `utf_baselib_h2client14`, bl-tool
-  and `utf_baselib_apps3` on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
+- **L8 (facade, tooling, verification, §10):** done 2026-12-25, as sequential units in the order the L7 plan's §3
+  gives ("Taken on 2026-12-20"): S8.1's design note first, agreed; then CS-18, S8.1's core change-set, landed
+  2026-12-24; then the facade, landed the same day, so S8.1 is done; then CS-19, the recipes, landed the same day;
+  then S8.2, the bl-tool command, landed 2026-12-25; then S8.3, the final verification, landed the same day, so L8 is
+  done, and the plan with it (`issues/l8-s8-3-traceability-record.md`). Next: CS-20, the two logging races of 2017
+  which S8.3's ThreadSanitizer pass found, by the maintainer's decision of 2026-12-25 (the record's §7). Still owed:
+  the runs on other hosts, as for L0 to L7 - CS-18's, the facade's and S8.2's Windows sections - and
+  `utf_baselib_h2client14`, bl-tool and `utf_baselib_apps3` on devenv7's 1.1.1w
+  (`issues/openssl-1x-flavor-deferral.md`); and the fingerprint's run of design §8.4, the maintainer's own
+  (`issues/http2-manual-interop-procedure.md`).
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*
@@ -2213,6 +2219,13 @@ capture them (S7.5).
 - Dep: all. Accept: the matrix has no empty cell; §7 and §12 hold; grep invariants pass.
 - *Taken 2026-12-24 by the maintainer, the breadth: the whole suite on Linux a64 in all four cells - gcc and clang,
   debug and release - with Windows through the handoff as usual, and x86-64 Linux still deferred.*
+- *Done 2026-12-25, in its one commit, which carries its agreed note and its record
+  (`issues/l8-s8-3-final-verification-design.md`, `issues/l8-s8-3-traceability-record.md`).* The matrix of §13 is
+  completed there, design §7 and §12 hold, and the grep invariants pass where the plan's rules put them. The whole
+  suite passes in all four cells, 69 of 69 modules and 1331 cases each. By the maintainer's decisions of that day, it
+  also ran a ThreadSanitizer pass, whose two logging races of 2017 are CS-20's, and design §8.4's interop
+  (`issues/http2-manual-interop-procedure.md`). The interop led to the body being written byte for byte by bl-tool's
+  command.
 
 ---
 
@@ -2266,7 +2279,10 @@ modules per the cadence in §0, so parallel work is not serialized behind the su
 
 ---
 
-## 13. Traceability matrix (to be completed by S8.3)
+## 13. Traceability matrix
+
+*Completed by S8.3 on 2026-12-25: each row's evidence, design §7 and §12, the invariants and the whole suite are in
+`issues/l8-s8-3-traceability-record.md`. The tables below are the plan's mapping, kept as written.*
 
 **Decisions.** Every decision maps to at least one slice; S8.3 records the proving evidence.
 
