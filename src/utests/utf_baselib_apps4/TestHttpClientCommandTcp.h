@@ -1,0 +1,381 @@
+/*
+ * This file is part of the swblocks-baselib library.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <apps/bl-tool/commands/HttpClient.h>
+
+#include <baselib/core/FileEncoding.h>
+#include <baselib/core/Logging.h>
+#include <baselib/core/ObjModel.h>
+#include <baselib/core/BaseIncludes.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <utests/baselib/BlToolHttpClientTestUtils.h>
+#include <utests/baselib/Http1DriverTestUtils.h>
+#include <utests/baselib/Http2DriverTestUtils.h>
+#include <utests/baselib/Http2TestServer.h>
+#include <utests/baselib/UtfDirectoryFixture.h>
+#include <utests/baselib/Utf.h>
+
+/*
+ * S8.2's 'httpclient request' over cleartext (notes/plans/issues/l8-s8-2-bl-tool-command-design.md 6), each run parsed
+ * under a bare root of its own over the cleartext transport alone, so that this module makes the cleartext session
+ * alone: against the HTTP/1.1 scripted peer and the h2 peer by prior knowledge; and the cases which need no peer -
+ * the refusals, the status rule's failure, the URL, the ALPN list and the tree
+ */
+
+namespace utest
+{
+    namespace blhttpclienttcp
+    {
+        typedef bltool::commands::HttpClientTcpTransport                        transport_t;
+        typedef bltool::commands::HttpClientRequestT< transport_t >             command_t;
+        typedef http1driver::ScriptedPeer                                       ScriptedPeer;
+
+        inline void run( SAA_in std::vector< std::string > commandLine )
+        {
+            blhttpclient::runCommand< transport_t >( std::move( commandLine ) );
+        }
+
+        /**
+         * @brief A cleartext HTTP/1.1 peer's script: it records the request it is sent and answers it as given
+         */
+
+        inline auto answering( SAA_in std::string&& response ) -> ScriptedPeer::script_t
+        {
+            return [ response ]( SAA_inout ScriptedPeer& peer, SAA_inout bl::asio::ip::tcp::socket& socket ) -> void
+            {
+                peer.record( ScriptedPeer::readRequest( socket ) );
+
+                ScriptedPeer::send( socket, response );
+            };
+        }
+
+        inline auto makeCleartextHttp2Peer() -> bl::om::ObjPtr< h2peer::Http2TestServer >
+        {
+            using namespace bl::tasks;
+
+            const auto controlToken = SimpleTaskControlTokenImpl::createInstance< TaskControlTokenRW >();
+
+            return h2peer::Http2TestServer::createInstance<>( controlToken );
+        }
+
+    } // blhttpclienttcp
+
+} // utest
+
+/**
+ * @brief A GET over cleartext, which speaks HTTP/1.1 since nothing negotiates it: the request line and the Host the
+ * scripted peer reads, the status line the command logs, and the body
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_CleartextGetOverHttp1Tests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    ScriptedPeer peer( answering( "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello" ) );
+
+    TestDirectory dir;
+
+    const auto out = dir.testFile( "out.txt" );
+
+    LogLines log;
+
+    {
+        const Logging::LineLoggerPusher pushLogger( log.logger() );
+
+        run(
+            args(
+                {
+                    "httpclient", "request", "--host", "127.0.0.1", "--port", portText( peer.port() ),
+                    "--path", "/plain", "--out", out.string()
+                }
+                )
+            );
+    }
+
+    UTF_REQUIRE( peer.waitForRecords( 1U ) );
+
+    const auto request = str::ascii::to_lower_copy( peer.records()[ 0 ] );
+
+    UTF_REQUIRE( 0U == request.find( "get /plain http/1.1\r\n" ) );
+    UTF_REQUIRE( std::string::npos != request.find( "\r\nhost: 127.0.0.1:" + portText( peer.port() ) + "\r\n" ) );
+
+    UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/1.1, with no ALPN" ) );
+
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "hello\n" ) );
+}
+
+/**
+ * @brief --h2c over cleartext, against the h2 peer, which speaks HTTP/2 by prior knowledge
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_CleartextH2cTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    const auto seen = std::make_shared< Seen >();
+
+    const auto peer = makeCleartextHttp2Peer();
+
+    peer -> setResponder(
+        [ seen ]( SAA_in const h2peer::Http2TestRequest& request ) -> h2peer::Http2ResponseScript
+        {
+            seen -> add( request.method + " " + request.scheme + " " + request.authority + " " + request.path );
+
+            return h2peer::Http2ResponseScript()
+                .headers( 200U )
+                .data( "h2c" )
+                .endStream();
+        }
+        );
+
+    TestDirectory dir;
+
+    const auto out = dir.testFile( "out.txt" );
+
+    LogLines log;
+
+    unsigned short peerPort = 0U;
+
+    {
+        const Logging::LineLoggerPusher pushLogger( log.logger() );
+
+        h2driver::withPeer(
+            peer,
+            [ & ]( SAA_in const unsigned short port ) -> void
+            {
+                peerPort = port;
+
+                run(
+                    args(
+                        {
+                            "httpclient", "request", "--host", "127.0.0.1", "--port", portText( port ),
+                            "--path", "/h2c", "--h2c", "--out", out.string()
+                        }
+                        )
+                    );
+            }
+            );
+    }
+
+    UTF_REQUIRE( peer -> recorder().failure().empty() );
+
+    const auto entries = seen -> entries();
+
+    UTF_REQUIRE_EQUAL( entries.size(), 1U );
+    UTF_REQUIRE_EQUAL( entries[ 0 ], "GET http 127.0.0.1:" + portText( peerPort ) + " /h2c" );
+
+    UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/2, with no ALPN" ) );
+
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "h2c\n" ) );
+}
+
+/**
+ * @brief A status outside 2xx: the body is written, and then the command fails with the status, which the user reads
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_StatusTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    ScriptedPeer peer( answering( "HTTP/1.1 404 Not Found\r\nContent-Length: 7\r\n\r\nmissing" ) );
+
+    TestDirectory dir;
+
+    const auto out = dir.testFile( "out.txt" );
+
+    UTF_CHECK_THROW_MESSAGE(
+        run(
+            args(
+                {
+                    "httpclient", "request", "--host", "127.0.0.1", "--port", portText( peer.port() ),
+                    "--path", "/missing", "--out", out.string()
+                }
+                )
+            ),
+        UserMessageException,
+        "The server answered with HTTP status 404"
+        );
+
+    UTF_REQUIRE( peer.waitForRecords( 1U ) );
+
+    UTF_REQUIRE_EQUAL( encoding::readTextFile( out ), std::string( "missing\n" ) );
+}
+
+/**
+ * @brief The refusals of a contradictory or malformed command line, each before anything is made: no peer listens,
+ * and the port named is one nothing is connected to
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_RefusalsTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    UTF_CHECK_THROW_MESSAGE(
+        run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/", "--alpn", "h2" } ) ),
+        UserMessageException,
+        "--alpn applies to a TLS request only: ALPN is a TLS extension"
+        );
+
+    UTF_CHECK_THROW_MESSAGE(
+        run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/", "--profile", "chrome" } ) ),
+        UserMessageException,
+        "--profile applies to a TLS request only: a browser profile's TLS and HTTP/2 layers need TLS"
+        );
+
+    UTF_CHECK_THROW_MESSAGE(
+        run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/", "--ssl", "--h2c" } ) ),
+        UserMessageException,
+        "--h2c applies to a cleartext request only: over TLS, ALPN settles the protocol"
+        );
+
+    UTF_CHECK_THROW_MESSAGE(
+        run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "nothing" } ) ),
+        UserMessageException,
+        "The path of an HTTP request must begin with '/'"
+        );
+
+    /*
+     * A field name which is no token: http::HeaderList refuses it, and the command says so to the user
+     */
+
+    UTF_CHECK_THROW(
+        run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/", "--headers", "x@y=1" } ) ),
+        UserMessageException
+        );
+}
+
+/**
+ * @brief The request's URL, as the facade builds its own: the default port left out, any other kept, an IPv6
+ * literal in brackets, and a path which does not begin with '/' refused
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_RequestUrlTests )
+{
+    using namespace bl;
+    using namespace utest::blhttpclienttcp;
+
+    UTF_REQUIRE_EQUAL( command_t::requestUrl( true, "example.com", 443U, "/" ).toString(), "https://example.com/" );
+    UTF_REQUIRE_EQUAL( command_t::requestUrl( true, "example.com", 8443U, "/x" ).toString(), "https://example.com:8443/x" );
+    UTF_REQUIRE_EQUAL( command_t::requestUrl( false, "example.com", 80U, "/a/b" ).toString(), "http://example.com/a/b" );
+    UTF_REQUIRE_EQUAL( command_t::requestUrl( false, "example.com", 443U, "/" ).toString(), "http://example.com:443/" );
+    UTF_REQUIRE_EQUAL( command_t::requestUrl( false, "::1", 80U, "/" ).toString(), "http://[::1]/" );
+    UTF_REQUIRE_EQUAL( command_t::requestUrl( true, "::1", 8443U, "/" ).toString(), "https://[::1]:8443/" );
+
+    UTF_CHECK_THROW( command_t::requestUrl( true, "example.com", 443U, "x" ), UserMessageException );
+    UTF_CHECK_THROW( command_t::requestUrl( true, "example.com", 443U, "" ), UserMessageException );
+}
+
+/**
+ * @brief --alpn's list: h2 and http/1.1 only, each at most once, in the order given
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_AlpnOfferTests )
+{
+    using namespace bl;
+    using namespace utest::blhttpclienttcp;
+
+    {
+        const auto offer = command_t::alpnOffer( "h2, http/1.1" );
+
+        UTF_REQUIRE_EQUAL( offer.size(), 2U );
+        UTF_REQUIRE_EQUAL( offer[ 0 ], std::string( "h2" ) );
+        UTF_REQUIRE_EQUAL( offer[ 1 ], std::string( "http/1.1" ) );
+    }
+
+    {
+        const auto offer = command_t::alpnOffer( "http/1.1,h2" );
+
+        UTF_REQUIRE_EQUAL( offer.size(), 2U );
+        UTF_REQUIRE_EQUAL( offer[ 0 ], std::string( "http/1.1" ) );
+        UTF_REQUIRE_EQUAL( offer[ 1 ], std::string( "h2" ) );
+    }
+
+    {
+        const auto offer = command_t::alpnOffer( "http/1.1" );
+
+        UTF_REQUIRE_EQUAL( offer.size(), 1U );
+        UTF_REQUIRE_EQUAL( offer[ 0 ], std::string( "http/1.1" ) );
+    }
+
+    UTF_CHECK_THROW( command_t::alpnOffer( "spdy/3" ), UserMessageException );
+    UTF_CHECK_THROW( command_t::alpnOffer( "h2,h2" ), UserMessageException );
+    UTF_CHECK_THROW( command_t::alpnOffer( "" ), UserMessageException );
+    UTF_CHECK_THROW( command_t::alpnOffer( "h2," ), UserMessageException );
+}
+
+/**
+ * @brief The group under its parent: its one command found by its full name, and the command line of the leaf parsed
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_CmdLineTreeTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    TestRootT< transport_t > root;
+
+    const auto command = root.parseCommandLine( "httpclient request --host localhost --path /" );
+
+    UTF_REQUIRE( command != nullptr );
+    UTF_REQUIRE_EQUAL( command -> getFullName(), std::string( "httpclient request" ) );
+    UTF_REQUIRE( nullptr != dynamic_cast< command_t* >( command ) );
+
+    /*
+     * A root of its own for each line: an option keeps the value a parse gave it
+     */
+
+    {
+        TestRootT< transport_t > other;
+
+        UTF_CHECK_THROW( other.parseCommandLine( "httpclient request --path /" ), UserMessageException );
+    }
+
+    /*
+     * --headers takes the several values its help names, and may be given more than once
+     */
+
+    {
+        TestRootT< transport_t > other;
+
+        UTF_REQUIRE( nullptr != other.parseCommandLine( "httpclient request --host h --path / --headers a=1 b=2" ) );
+    }
+
+    {
+        TestRootT< transport_t > other;
+
+        UTF_REQUIRE(
+            nullptr != other.parseCommandLine( "httpclient request --host h --path / --headers a=1 --headers b=2" )
+            );
+    }
+}

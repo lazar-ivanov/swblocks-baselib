@@ -60,7 +60,7 @@ namespace bltool
             BL_CMDLINE_OPTION( m_in,        StringOption,       "in,i",         "Input file to load the request from" )
             BL_CMDLINE_OPTION( m_method,    StringOption,       "method,m",     "Method - GET/PUT/POST/DELETE (default: GET)", "GET" /* default */ )
             BL_CMDLINE_OPTION( m_cookies,   StringOption,       "cookies,c",    "The request cookies" )
-            BL_CMDLINE_OPTION( m_headers,   MultiStringOption,  "headers",      "Custom headers in format: name1=value1 name2=value2" )
+            BL_CMDLINE_OPTION( m_headers,   MultiStringOption,  "headers",      "Custom headers in format: name1=value1 name2=value2", bl::cmdline::MultiValue )
             BL_CMDLINE_OPTION( m_agent,     StringOption,       "agent,a",      "The user agent string to use" )
 
             BL_CMDLINE_OPTION(
@@ -193,7 +193,7 @@ namespace bltool
                 return response;
             }
 
-            void saveResponse(
+            static void saveResponse(
                 SAA_in              const std::string&                  response,
                 SAA_inout           std::ostream&                       os
                 )

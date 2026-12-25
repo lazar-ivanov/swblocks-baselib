@@ -248,6 +248,15 @@ until this is reopened:
       expected to pass there. `utf_baselib_h2client15` makes no TLS connection.
     - **Still owed:** build and run `utf_baselib_h2client14` under `BL_USE_OPENSSL_1X=1`, and read its eleven
       cases as passes.
+  - **S8.2's command has landed (2026-12-25)** (`l8-s8-2-bl-tool-command-design.md`). It adds no OpenSSL call:
+    bl-tool's `httpclient request` connects through a session of its own, and applies a browser profile only under
+    `--profile`.
+    - What it adds to this run is `utf_baselib_apps3`. Its TLS `--profile` case is refused there by the session's
+      OpenSSL 3.5 floor (`ClientSession.h`'s `applyBrowserProfile( )`), and its other five apply no profile, and so
+      are expected to pass. `utf_baselib_apps4` makes no TLS connection. bl-tool's second translation unit compiles
+      the client in that flavor too (inferred, since nothing here builds it).
+    - **Still owed:** build bl-tool and run `utf_baselib_apps3` under `BL_USE_OPENSSL_1X=1`, and read its TLS
+      `--profile` case as the refusal, by the OpenSSL 3.5 floor, and the rest as passes.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

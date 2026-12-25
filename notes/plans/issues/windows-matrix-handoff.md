@@ -1282,3 +1282,36 @@ iteration, so its assertion count no longer depends on its random draws.
   any case which fails, with its run's log, before re-running.
 - **T3. The equivalence case** runs the library's HTTP server on the UTF port under the machine global test lock, as
   the old task's own cases do. Record that it passes, and the header maps it prints for each path.
+
+## S8.2's command, 2026-12-25 — what the bl-tool command over the HTTP client owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains S8.2's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/l8-s8-2-bl-tool-command-design.md`):
+- bl-tool gains `httpclient request`: every option of `http request`, and `--profile`, `--alpn`, `--h2c` and
+  `--report`, over a session of its own. It is compiled in a second translation unit of bl-tool,
+  `src/apps/bl-tool/HttpClientCommand.cpp`, and attached to the tree at run time, so bl-tool is the first app with
+  two. The old command's `--headers` takes several values, and bl-tool exits non-zero on an invalid command line.
+- Two modules, split by transport so that each makes one session: `utf_baselib_apps3`, six cases over TLS, and
+  `utf_baselib_apps4`, seven over cleartext and with no peer. Their shared helpers are
+  `utests/baselib/BlToolHttpClientTestUtils.h`.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- bl-tool, `utf_baselib_apps` and both new modules at gcc release, then clang debug, with no warning; 50 of 50 runs
+  of each new module clean (`http2-l0-state/logs/l8/s8-2/f-gcc/`, `f-clang/` and `runs50/`).
+- Each of 27 controls is red where it should be, at clang debug (`http2-l0-state/logs/l8/s8-2/reds/`).
+- The plan's manual GET and POST, over cleartext and over TLS against a local server
+  (`http2-l0-state/logs/l8/s8-2/manual/m2/`).
+
+**What Linux cannot settle:**
+- **U1. The sizes on `win-x86-*-debug`.** At a64 clang debug `utf_baselib_apps3` is 53.75 MiB and
+  `utf_baselib_apps4` 48.73, about 61.8 to 67.2 and 56.0 to 60.9 on x86 by the L7 plan's ratio (inferred). Measure
+  both and record them in their mains. A module over 63.5 MiB (65,000 KB) is at or past the line the maintainer drew
+  on 2026-12-23 for a session module: record which, so that its split is put to the maintainer (the note's T12).
+- **U2. bl-tool's two objects on every cell.** The second holds the client's whole weight, 42.58 MiB at a64 clang
+  debug and 96.78 at gcc release, and neither is gated, since the size gate judges `utf*` targets alone. Record both
+  objects' sizes on x86, and whether `win-x86-ccl16-release` compiles the second, where peak optimizer memory and not
+  object size is the limit (`src/utests/AGENTS.md`, the x86 release caveat).
+- **U3. The command on every flavor.** Both modules' cases; `bl-tool --help` listing `httpclient request`; and an
+  invalid command line, such as `bl-tool http request --path /`, exiting non-zero with "Invalid command line: the
+  option '--host' is required but missing".

@@ -8951,6 +8951,162 @@
    "namespaces": []
   },
   {
+   "body_sha": "0cd73383f0ef0672f9b79b0d70cd0781",
+   "doc_sha": "cc83ba9d821ed738cb5f83e509bc0fc8",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 301,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_AlpnOfferTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7ec26233fe2ba8360dfa2e858ed3bf0b",
+   "doc_sha": "217e1de8d2e9ae1d548f373faa276346",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 87,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_CleartextGetOverHttp1Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "593b8ebfdb1b586a4bc2f62816e9a166",
+   "doc_sha": "1074246d3bc08b37a12a4682e9f95d5e",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 131,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_CleartextH2cTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "a86fd2130fbbe2785a2a6ec2deddb654",
+   "doc_sha": "5c012f7384f84e2ae771f1ba494c0bf9",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 339,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_CmdLineTreeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "386ec2e0091f5e5701a276bfefb92124",
+   "doc_sha": "7ad5aa604ae1a867c318adc45298f386",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 235,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_RefusalsTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "130e7d01a900d119d5306743f972603f",
+   "doc_sha": "9b1d3e2283b4340054948f86abca5dc3",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 281,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_RequestUrlTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "582af0025da06dfde09d3012defb9a40",
+   "doc_sha": "78f3d59a3d4c8e9597477389b936171e",
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 199,
+   "module": "utf_baselib_apps4",
+   "name": "HttpClient_StatusTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "0e92cf6a91d205ce9b363f6e927112b4",
+   "doc_sha": "e1133985240d8254a7ec365be6954fb7",
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 221,
+   "module": "utf_baselib_apps3",
+   "name": "HttpClient_TlsAlpnH2OnlyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "16323b46264193dba2fc03b1e7b81af6",
+   "doc_sha": "33b1a38fb18e80144c7041e7f14b4bed",
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 95,
+   "module": "utf_baselib_apps3",
+   "name": "HttpClient_TlsGetOverHttp2Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "4632bf7e34a20aba4440806c73ed2b06",
+   "doc_sha": "e5a4e51ab61a27b1a30b807dc54241fd",
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 168,
+   "module": "utf_baselib_apps3",
+   "name": "HttpClient_TlsHttp11Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "e967ea8a65ba12e9e810d6764e968efa",
+   "doc_sha": "899bb1b953f555b4d5b1536ec731f63c",
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 277,
+   "module": "utf_baselib_apps3",
+   "name": "HttpClient_TlsPostTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "8ad23c8748a4c23bc3f443f044f7fbf8",
+   "doc_sha": "35ebb72dd494349672e1b21a7c5cd9ba",
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 407,
+   "module": "utf_baselib_apps3",
+   "name": "HttpClient_TlsProfileReportTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2e720cb799594e564c7c321c089a1cab",
+   "doc_sha": "32f67bc8288f193852ac03922b7acb43",
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 350,
+   "module": "utf_baselib_apps3",
+   "name": "HttpClient_TlsRequestFieldsTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "88f866f9bc38f8a4468090e5cefd1e88",
    "doc_sha": "016d9def03e5af740411c3329707a312",
    "file": "utf_baselib_http3/TestHttpServerLostCancel.h",
@@ -16745,6 +16901,16 @@
  "members": [
   {
    "conditional_only": false,
+   "file": "include/utests/baselib/BlToolHttpClientTestUtils.h",
+   "guards": [],
+   "label": "namespace blhttpclient",
+   "line": 43,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "d1ea69fb367c23adb7862f34ad661b16"
+  },
+  {
+   "conditional_only": false,
    "file": "include/utests/baselib/DataModelTestUtils.h",
    "guards": [],
    "label": "/**",
@@ -19624,6 +19790,26 @@
    "module": "utf_baselib_apps2",
    "ns": "<anonymous>",
    "sha": "0dea40e6584836214a17b5d4b2d687be"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "guards": [],
+   "label": "namespace blhttpclienttls",
+   "line": 49,
+   "module": "utf_baselib_apps3",
+   "ns": "utest",
+   "sha": "00fc54060da9b0f6d44f7ef5e76de5b7"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "guards": [],
+   "label": "namespace blhttpclienttcp",
+   "line": 44,
+   "module": "utf_baselib_apps4",
+   "ns": "utest",
+   "sha": "399584219ca5be22c2842c9716eca810"
   },
   {
    "conditional_only": false,
@@ -25473,6 +25659,99 @@
    "notes_cases": [],
    "notes_index": false
   },
+  "utf_baselib_apps3": {
+   "data_files": {},
+   "data_literals": [
+    "in.txt",
+    "out.txt"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<apps/bl-tool/commands/HttpClient.h>",
+      "<baselib/http2/HpackDynamicTable.h>",
+      "<baselib/core/FileEncoding.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<memory>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/BlToolHttpClientTestUtils.h>",
+      "<utests/baselib/Http1DriverTlsTestUtils.h>",
+      "<utests/baselib/Http2DriverTestUtils.h>",
+      "<utests/baselib/Http2TlsTestServer.h>",
+      "<utests/baselib/UtfDirectoryFixture.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_apps3/TestHttpClientCommandTls.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestHttpClientCommandTls.h\""
+     ],
+     "path": "utf_baselib_apps3/UtfBaselibApps3Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "HttpClient_TlsAlpnH2OnlyTests",
+    "HttpClient_TlsGetOverHttp2Tests",
+    "HttpClient_TlsHttp11Tests",
+    "HttpClient_TlsPostTests",
+    "HttpClient_TlsProfileReportTests",
+    "HttpClient_TlsRequestFieldsTests"
+   ],
+   "notes_index": true
+  },
+  "utf_baselib_apps4": {
+   "data_files": {},
+   "data_literals": [
+    "127.0.0.1",
+    "example.com",
+    "out.txt"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<apps/bl-tool/commands/HttpClient.h>",
+      "<baselib/core/FileEncoding.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<memory>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/BlToolHttpClientTestUtils.h>",
+      "<utests/baselib/Http1DriverTestUtils.h>",
+      "<utests/baselib/Http2DriverTestUtils.h>",
+      "<utests/baselib/Http2TestServer.h>",
+      "<utests/baselib/UtfDirectoryFixture.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_apps4/TestHttpClientCommandTcp.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestHttpClientCommandTcp.h\""
+     ],
+     "path": "utf_baselib_apps4/UtfBaselibApps4Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "HttpClient_AlpnOfferTests",
+    "HttpClient_CleartextGetOverHttp1Tests",
+    "HttpClient_CleartextH2cTests",
+    "HttpClient_CmdLineTreeTests",
+    "HttpClient_RefusalsTests",
+    "HttpClient_RequestUrlTests",
+    "HttpClient_StatusTests"
+   ],
+   "notes_index": true
+  },
   "utf_baselib_async": {
    "data_files": {},
    "data_literals": [],
@@ -30473,6 +30752,13 @@
  },
  "namespaces": [
   {
+   "file": "include/utests/baselib/BlToolHttpClientTestUtils.h",
+   "line": 41,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "d56b694f66b5584ffab4669c3ee1200e"
+  },
+  {
    "file": "include/utests/baselib/DataModelTestUtils.h",
    "line": 29,
    "module": "<shared>",
@@ -30968,6 +31254,20 @@
    "module": "utf_baselib_apps2",
    "name": "<anonymous>",
    "sha": "15ee1cc0db0014d70fd302b3e352d0ef"
+  },
+  {
+   "file": "utf_baselib_apps3/TestHttpClientCommandTls.h",
+   "line": 47,
+   "module": "utf_baselib_apps3",
+   "name": "utest",
+   "sha": "a424c3c4a117b6780d1877ae9b33e55d"
+  },
+  {
+   "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
+   "line": 42,
+   "module": "utf_baselib_apps4",
+   "name": "utest",
+   "sha": "389fb10aa25066530432226965928fd0"
   },
   {
    "file": "utf_baselib_async/TestAsyncCB.h",
@@ -32274,6 +32574,20 @@
  ],
  "shared": {
   "files": [
+   {
+    "includes": [
+     "<apps/bl-tool/commands/HttpClient.h>",
+     "<baselib/cmdline/CmdLineBase.h>",
+     "<baselib/core/Logging.h>",
+     "<baselib/core/BaseIncludes.h>",
+     "<algorithm>",
+     "<initializer_list>",
+     "<string>",
+     "<vector>",
+     "<utests/baselib/Utf.h>"
+    ],
+    "path": "include/utests/baselib/BlToolHttpClientTestUtils.h"
+   },
    {
     "includes": [
      "<baselib/data/DataModelObjectDefs.h>",

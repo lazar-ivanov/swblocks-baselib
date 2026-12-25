@@ -18,6 +18,7 @@
 #define __APPS_BLTOOL_BASELIBTOOLAPP_H_
 
 #include <apps/bl-tool/CmdLine.h>
+#include <apps/bl-tool/commands/HttpClientAttach.h>
 
 #include <baselib/cmdline/CmdLineAppBase.h>
 
@@ -65,33 +66,22 @@ namespace bltool
                 )
             {
                 CmdLine cmdLine;
-                bl::cmdline::CommandBase* command = nullptr;
 
-                try
-                {
-                    command = cmdLine.parseCommandLine( argc, argv );
-                }
-                catch ( bl::po::error& e )
-                {
-                    BL_LOG(
-                        bl::Logging::error(),
-                        BL_MSG()
-                            << "Invalid command line: "
-                            << e.what()
-                        );
+                /*
+                 * The HTTP client's group, made in bl-tool's second translation unit and attached to the tree
+                 * before it is parsed (commands/HttpClientAttach.h); declared after the tree, so that it leaves
+                 * the tree before the tree is destroyed
+                 */
 
-                    return;
-                }
-                catch ( bl::UserMessageException& e )
-                {
-                    BL_LOG(
-                        bl::Logging::error(),
-                        BL_MSG()
-                            << e.what()
-                        );
+                const auto httpClient = commands::attachHttpClient( &cmdLine, cmdLine.getGlobalOptions() );
 
-                    return;
-                }
+                /*
+                 * An invalid command line is CmdLineAppBase::main( )'s to report: it logs a po::error as "Invalid
+                 * command line: " and its message, and a UserMessageException as its message, as this function did,
+                 * and it also sets the exit code to ERROR_CODE_DEFAULT, where catching them here exited 0
+                 */
+
+                const auto command = cmdLine.parseCommandLine( argc, argv );
 
                 bl::Logging::setLevel(
                     cmdLine.getGlobalOptions().m_debug.getValue()

@@ -1,0 +1,10 @@
+# each slice appends the recipes for the cases it lands here
+
+# S8.2 - the bl-tool command over the HTTP client, over cleartext, apps/bl-tool/commands/HttpClient.h
+--log_level=message --run_test=HttpClient_CleartextGetOverHttp1Tests
+--log_level=message --run_test=HttpClient_CleartextH2cTests
+--log_level=message --run_test=HttpClient_StatusTests
+--log_level=message --run_test=HttpClient_RefusalsTests
+--log_level=message --run_test=HttpClient_RequestUrlTests
+--log_level=message --run_test=HttpClient_AlpnOfferTests
+--log_level=message --run_test=HttpClient_CmdLineTreeTests

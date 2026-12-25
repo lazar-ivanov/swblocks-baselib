@@ -1,0 +1,9 @@
+# each slice appends the recipes for the cases it lands here
+
+# S8.2 - the bl-tool command over the HTTP client, over TLS, apps/bl-tool/commands/HttpClient.h
+--log_level=message --run_test=HttpClient_TlsGetOverHttp2Tests
+--log_level=message --run_test=HttpClient_TlsHttp11Tests
+--log_level=message --run_test=HttpClient_TlsAlpnH2OnlyTests
+--log_level=message --run_test=HttpClient_TlsPostTests
+--log_level=message --run_test=HttpClient_TlsRequestFieldsTests
+--log_level=message --run_test=HttpClient_TlsProfileReportTests

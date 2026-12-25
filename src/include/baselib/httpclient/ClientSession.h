@@ -1140,8 +1140,8 @@ namespace bl
              * @brief The header names a caller may not set, because the session or the driver owns
              * them
              *
-             * cookie is not here: it is merged rather than refused, which is the whole of the
-             * merge above.
+             * cookie is here only so that the copies above - the profile's defaults and the caller's - skip it:
+             * its value is taken first, merged with the jar's and sent once, last. It is never dropped.
              *
              * proxy-authorization IS here, and that is the L2 review's second item settled.
              * Proxy credentials in this client are SESSION CONFIGURATION applied by the tunnel

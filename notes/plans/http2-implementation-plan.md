@@ -18,8 +18,9 @@
 - **L8 (facade, tooling, verification, §10):** under way since 2026-12-24, as sequential units in the order the L7
   plan's §3 gives ("Taken on 2026-12-20"): S8.1's design note first, agreed; then CS-18, S8.1's core change-set,
   landed 2026-12-24; then the facade, landed the same day, so S8.1 is done; then CS-19, the recipes, landed the same
-  day; S8.2 next. Still owed for S8.1: the runs on other hosts, as for L0 to L7 - CS-18's and the facade's Windows
-  sections - and `utf_baselib_h2client14` on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
+  day; then S8.2, the bl-tool command, landed 2026-12-25; S8.3 next. Still owed for S8.1 and S8.2: the runs on other
+  hosts, as for L0 to L7 - CS-18's, the facade's and S8.2's Windows sections - and `utf_baselib_h2client14`, bl-tool
+  and `utf_baselib_apps3` on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*
@@ -2200,6 +2201,9 @@ capture them (S7.5).
 - Deliver: an `http2`/`httpclient` command in `bl-tool` for manual runs and interop, mirroring
   `HttpRequest.h`. Dep: S6.1. Accept: manual GET/POST; not a unit-test dependency.
 - *Taken 2026-12-24 by the maintainer: S8.2 is in L8, after S8.1 ("Yes, after S8.1").*
+- *Its design note, 2026-12-25: `issues/l8-s8-2-bl-tool-command-design.md`. S8.2 landed 2026-12-25, in its one
+  commit: `bl-tool httpclient request`, compiled in bl-tool's second translation unit, with its cases in
+  `utf_baselib_apps3` and `utf_baselib_apps4`.*
 
 ### S8.3 — Final verification against the design
 - Deliver: fill in the traceability matrix of §13 (every `D1`-`D26` and every design section → slice →

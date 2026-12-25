@@ -598,6 +598,9 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
     modules which passed the tests' own options before any `--` now passes them after one, where Boost.Test takes
     them from 1.60 on, devenv3 to devenv7 (devenv2's 1.58 does not, the L7-H note). The decision named 37; the count
     had missed one whose option was in brackets.
+  - **Landed 2026-12-25:** S8.2, the bl-tool command, in its one commit, which carries its agreed note
+    (`issues/l8-s8-2-bl-tool-command-design.md`): `bl-tool httpclient request`, compiled in bl-tool's second
+    translation unit, with its cases in `utf_baselib_apps3` and `utf_baselib_apps4`. S8.3 is next.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 
