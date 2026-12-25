@@ -19,3 +19,5 @@
 
 #include "TestBaselibUtils.h"
 #include "TestStringUtilsAscii.h"
+#include "TestProcessDisposables.h"
+#include "TestSimpleHttpResponseRules.h"

@@ -451,9 +451,10 @@ dependencies.
 
 `http/HeaderList.h`, `bl::http::HeaderListT`: a vector of name/value pairs preserving insertion order
 and original case, with case-insensitive lookup, multi-value access, and conversion to and from
-`http::HeadersMap` for the compatibility facade. Validation helpers reject CR, LF and NUL in values
-and non-token characters in names; the HTTP/2 encoder additionally lowercases and the HTTP/1.1
-serializer keeps the case given.
+`http::HeadersMap`, whose `fromMap( )` can build the compatibility facade's request; the facade folds its
+response by the old task's rule, which it shares (`issues/l8-s8-1-compatibility-facade-design.md` §3.3,
+§3.8). Validation helpers reject CR, LF and NUL in values and non-token characters in names; the HTTP/2
+encoder additionally lowercases and the HTTP/1.1 serializer keeps the case given.
 
 ### 3.6 Tunnel stage (D5, D18, D19)
 
@@ -1487,7 +1488,7 @@ reason 5.6 gives. `ClientRequestTask`, which `createRequestTask` returns, is the
 task however many hops and retries it runs.
 
 **Compatibility facade.** `SimpleHttp2GetTaskImpl`, `...PutTaskImpl` and so on, with the constructor
-shape of `BL_TASKS_DECLARE_HTTP_TASK_*` (`SimpleHttpTask.h:1051`) and the same getters -
+shape of `BL_TASKS_DECLARE_HTTP_TASK_*` (`http/SimpleHttpTask.h`) and the same getters -
 `getResponse()`, `getHttpStatus()`, `getResponseHeaders()`, `isSecureMode`, `addExpectedHttpStatuses` -
 over a process-default session. An existing caller opts in by changing a type name. Nothing migrates
 automatically.

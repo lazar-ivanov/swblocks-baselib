@@ -570,7 +570,14 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
   captures and publishes what it sent, and the change-set is gated on the whole suite.* *Since 2026-12-23, CS-17
   comes between CS-16 and L7-G's step 2, by the maintainer's answer to CS-16's review (its CS16-P1):
   `BaseLib_Base64UrlTests`, a case whose assertion count was random and which the clang release gate's list missed,
-  is made deterministic, a test-only change-set.*
+  is made deterministic, a test-only change-set.* *Since 2026-12-24, by the maintainer's answers that day, L8's
+  order is S8.1, its note first, in two units: CS-18, its core change-set, gated on the whole suite - the generic
+  disposal hook which `AppInitDone` runs before its thread pools (the note's Q1, "(A) AppInitDone hook"), the shared
+  response rules, and the decided `SimpleHttpTask` locale fix, which so leaves its place after L8 ("Ride in (A)'s
+  change-set") - and then the facade (`issues/l8-s8-1-compatibility-facade-design.md` §3.8, §8). Then CS-19, a
+  text-only change-set which makes the 37 `notes.txt` recipes of seven other modules pass the tests' own options
+  after the `--` Boost 1.90 needs ("Fix all 37, after S8.1"); then S8.2 ("Yes, after S8.1"); then S8.3, on Linux a64
+  in all four cells (the implementation plan's §10).*
   - **Landed 2026-12-21:** CS-11, then the shared raiser, then the ASCII fold, then L7-B's part 2, each in its
     own unit's commit.
   - **Landed 2026-12-22:** the TLS isolation, as its two commits (§3, "The commit shape"); then CS-12, in its one
@@ -584,7 +591,9 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
     (`issues/utf-runlog-nondeterministic-sampling-record.md`).
   - **Landed 2026-12-24:** L7-G's step 2, the report, in its one commit (`issues/l7-g-fidelity-report-design.md` §8,
     step 2's As built), so L7-G is done; then L7-H, the vectors and the refresh procedure, in its one commit
-    (`issues/l7-h-vectors-and-refresh-design.md` §8's As built), so L7 is done. L8 is next.
+    (`issues/l7-h-vectors-and-refresh-design.md` §8's As built), so L7 is done. L8 is next. Then CS-18, S8.1's core
+    change-set, in its one commit, which carries S8.1's agreed note (`issues/l8-s8-1-compatibility-facade-design.md`
+    §3.8's As built, §8).
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 

@@ -1,6 +1,6 @@
 # HTTP/2 Client Library: Implementation Plan
 
-**Status, 2026-12-24: layers L0 to L7 are executed, L0 to L6 remediated; L8 is not started.**
+**Status, 2026-12-24: layers L0 to L7 are executed, L0 to L6 remediated; L8 is under way.**
 - **L0 to L6:** executed 2026-09-17 to 2026-09-20. The L6R remediation of astra's first review
   (§8a) landed after them. The change-sets of astra's second review (CS-1 to CS-6), third review
   (CS-7, CS-8), fourth review (CS-9) and fifth review (CS-10) landed on 2026-09-27 to 29 (§8, and
@@ -15,7 +15,9 @@
   that plan's §3 gives ("Taken on 2026-12-20"), the last of them L7-H on 2026-12-24. Still owed for it:
   the runs on other hosts, as for L0 to L6, and on the OpenSSL 1.1.1 flavors - devenv4 to devenv6, and
   devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
-- **L8 (facade, tooling, verification, §10):** not started.
+- **L8 (facade, tooling, verification, §10):** under way since 2026-12-24, as sequential units in the order the L7
+  plan's §3 gives ("Taken on 2026-12-20"): S8.1's design note first, agreed; then CS-18, S8.1's core change-set,
+  landed 2026-12-24; the facade next.
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*
@@ -2188,10 +2190,13 @@ capture them (S7.5).
   the same getters (`getResponse`, `getHttpStatus`, `getResponseHeaders`, `isSecureMode`,
   `addExpectedHttpStatuses`) over a process-default session.
 - Dep: S6.1. Accept: an existing-style call works by changing only a type name. Tests → `h2client`.
+- *Its design note, 2026-12-24: `issues/l8-s8-1-compatibility-facade-design.md`. CS-18, its core change-set, landed
+  2026-12-24, in its one commit (the note's §3.8 and §8); the facade is next.*
 
 ### S8.2 — bl-tool command (optional, §11 P7)
 - Deliver: an `http2`/`httpclient` command in `bl-tool` for manual runs and interop, mirroring
   `HttpRequest.h`. Dep: S6.1. Accept: manual GET/POST; not a unit-test dependency.
+- *Taken 2026-12-24 by the maintainer: S8.2 is in L8, after S8.1 ("Yes, after S8.1").*
 
 ### S8.3 — Final verification against the design
 - Deliver: fill in the traceability matrix of §13 (every `D1`-`D26` and every design section → slice →
@@ -2199,6 +2204,8 @@ capture them (S7.5).
   whole suite on the matrix breadth the maintainer approves; confirm no `boost::beast` name outside
   S1.5's layers and no OpenSSL include in a `PreCompiled.h`.
 - Dep: all. Accept: the matrix has no empty cell; §7 and §12 hold; grep invariants pass.
+- *Taken 2026-12-24 by the maintainer, the breadth: the whole suite on Linux a64 in all four cells - gcc and clang,
+  debug and release - with Windows through the handoff as usual, and x86-64 Linux still deferred.*
 
 ---
 

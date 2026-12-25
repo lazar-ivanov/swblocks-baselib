@@ -806,7 +806,9 @@ DECIDED 2026-09-19, each as its own change-set, "scheduled after L4", which has 
 locale** ([`simplehttptask-locale-dependent-framing-record.md`](simplehttptask-locale-dependent-framing-record.md)),
 OPEN since 2026-09-19 and on no owed list until now. It is pre-existing core code that nothing in the HTTP/2 client
 reaches. The maintainer decided on 2026-12-21 that it is fixed after L8, as its own change-set gated on the whole
-suite, using `str::ascii`. Owed, as core work the maintainer requires as its own change-set. Not done.
+suite, using `str::ascii`. Owed, as core work the maintainer requires as its own change-set. *Moved 2026-12-24 by
+the maintainer into CS-18, S8.1's core change-set, and landed there that day, on the whole-suite gate: the record's
+"Fixed" line says what landed.* Done.
 
 ## Review of `tier1-filescope` (`9c029df`..`c1689ca`), 2026-09-24 — the third blind spot closed, and what closing it turned up
 

@@ -439,7 +439,9 @@ flag away and should be recorded as the reversal path rather than as impossible.
   reopen it: finding 1, today; and L8's "process-default session" (design 5.8), which must be one
   session per scheme - and then either shares a jar across the two, reopening the surface, or does
   not, and non-`Secure` cookies set over `https` are not sent over `http` to the same host, which
-  browsers do send. Design 5.6 should say which before S8.1.
+  browsers do send. Design 5.6 should say which before S8.1. *(2026-12-24: moot for the facade, whose default
+  sessions keep no cookie, so no jar is shared; the S8.1 note's §3.3.5. It stays design 5.6's question for a pair
+  of sessions a caller makes.)*
 
 ## What is not safe to leave as it stands
 
@@ -468,7 +470,8 @@ prove, which for the concurrent regime and the establishment-failure path is not
    `l7-g-fidelity-report-design.md` §8, step 2's As built.)*
 4. The unsynchronised `profile()` setter (nit 13(c)) if profiles are applied at run time.
 5. For S8.1: the process-default session is two sessions (finding 15's last item), and the facade's
-   `isSecureMode` maps to which of the two.
+   `isSecureMode` maps to which of the two. *(2026-12-24: two sessions, one per transport; `isSecureMode` is the old
+   task's redaction flag, and picks no session, since the facade's type does; the S8.1 note's §3.1, §3.2 and §3.4.)*
 
 ## What was verified versus inferred
 

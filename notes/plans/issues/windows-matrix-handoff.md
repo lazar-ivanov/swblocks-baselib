@@ -1212,3 +1212,44 @@ iteration, so its assertion count no longer depends on its random draws.
 - **H4. The pytest file on Windows,** with the provisioned CPython (`scripts/devenv7/AGENTS.md`): its 14 new cases.
   One holds the committed browser files to the generator; four derive them from the stored recordings, one of them
   by running `generate` into a scratch directory; four read Chrome's recording; and five read no file.
+
+## CS-18, 2026-12-24 — what S8.1's core change-set owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-18's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/l8-s8-1-compatibility-facade-design.md` §3.8's As built):
+- `core/ProcessDisposables.h`, new: `bl::ProcessDisposables`, the registry of process-default objects. An
+  `AppInitDone` which makes a pool of its own opens it, and disposes it first in its `dispose( )`, before those
+  pools. Its process instance is made on first use through `core/Singleton.h` and never destroyed.
+- `core/AppInitDone.h` opens and disposes it. `UtfMain.h` includes that header, so every test module compiles it.
+- `http/SimpleHttpResponseRules.h`, new: how `SimpleHttpTask` reads a response - the field line's split and fold,
+  the `Content-Length` parse, the charset and its decoding, the redirect URL - none of it through `std::locale( )`.
+  `http/SimpleHttpTask.h` calls it, and refuses a `Content-Length` which is not ASCII digits, is past
+  `std::size_t`, or is its largest value, through its own `UnexpectedException`.
+- `utf_baselib_utils` gains seven cases, in `TestProcessDisposables.h` and `TestSimpleHttpResponseRules.h`, and
+  `utf_baselib_http`'s `Client_SimpleHttpContentLengthValidationTests` changes.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- The whole suite at gcc debug and at clang release, against the parent built fresh: nothing moved but the seven new
+  cases and that case's count, and every module exits as it did at the parent.
+- The two modules at gcc release and then clang debug, with no warning; 50 of 50 runs clean.
+- Each control is red where it should be, at clang debug on libc++ (`http2-l0-state/logs/l8/cs18/reds/`), the
+  harness's exit check among them. At gcc release, on libstdc++, the locale case's own checks show each facet
+  biting, and the case is green.
+
+**What Linux cannot settle:**
+- **M1. The whole suite on every flavor.** `core/AppInitDone.h` reaches every test module. Watch the seven new cases,
+  `Client_SimpleHttpContentLengthValidationTests`, and each module's exit. A run which fails at exit with "baselib
+  object references leaked at exit", or ends in "The process-default objects must be disposed before the default
+  thread pools", is CS-18's.
+- **M2. The classic locale on MSVC's standard library.** `SimpleHttpResponseRules_FieldTests` compares the rules'
+  trim and upper-casing with `std::locale::classic( )`'s, octet for octet, and MSVC's is the third standard library
+  it meets. If it differs at an octet, record the octet and the two answers. That is a fact about the library, and it
+  qualifies the note's claim that nothing the old task read under the classic locale reads differently.
+- **M3. The regexes.** On Windows Boost.Regex's default traits are `w32_regex_traits`, which read no `std::locale`.
+  So `SimpleHttpResponseRules_LocaleIndependenceTests` takes its `#else` there, and asserts that a regex made under
+  the hostile facet is not perturbed (the S8.1 code review's CR2-1, INFERRED from the header). Record that it passes
+  on each flavor. If it fails on that requirement, the traits read the C++ locale on that flavor: record the flavor
+  and the build's `BOOST_REGEX_USE_*`, and change nothing.
+- **M4. `utf_baselib_utils` on `win-x86-*-debug`.** Record its object size. At a64 gcc debug it went from 26.3 MB
+  to 27.96 MB with CS-18's two headers (29,315,592 B), far under the 40 MB target.

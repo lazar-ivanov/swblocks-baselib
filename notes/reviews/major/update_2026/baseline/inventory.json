@@ -4667,13 +4667,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1553,
+   "line": 1531,
    "module": "utf_baselib_http",
    "name": "Client_SimpleHttpContentCharsetTests",
    "namespaces": []
   },
   {
-   "body_sha": "a414924a66990b233e73942f71cb7234",
+   "body_sha": "2a015fa9aabad81890b4f2c9ddc9ee4a",
    "doc_sha": null,
    "file": "utf_baselib_http/TestClientHttpTasks.h",
    "fixture": null,
@@ -4691,7 +4691,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2409,
+   "line": 2387,
    "module": "utf_baselib_http",
    "name": "Client_SimpleHttpPerfTests",
    "namespaces": []
@@ -4703,7 +4703,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1760,
+   "line": 1738,
    "module": "utf_baselib_http",
    "name": "Client_SimpleHttpRequestFramingTests",
    "namespaces": []
@@ -4715,7 +4715,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1416,
+   "line": 1394,
    "module": "utf_baselib_http",
    "name": "Client_SimpleHttpResponseHeaderParsingTests",
    "namespaces": []
@@ -4739,7 +4739,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1950,
+   "line": 1928,
    "module": "utf_baselib_http",
    "name": "Client_SimpleHttpSecureModeRedactionTests",
    "namespaces": []
@@ -4751,13 +4751,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1236,
+   "line": 1214,
    "module": "utf_baselib_http",
    "name": "Client_SimpleHttpStatusLineParsingTests",
    "namespaces": []
   },
   {
-   "body_sha": "039603155dfbabf0356fe7f3e69a488b",
+   "body_sha": "cd581cb65add8dff1f523ee4d31a54d1",
    "doc_sha": null,
    "file": "utf_baselib_http/TestClientHttpTasks.h",
    "fixture": null,
@@ -4775,7 +4775,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2183,
+   "line": 2161,
    "module": "utf_baselib_http",
    "name": "Client_SimpleHttpTimeoutTests",
    "namespaces": []
@@ -4799,7 +4799,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2470,
+   "line": 2448,
    "module": "utf_baselib_http",
    "name": "Client_SimpleSecureHttpSslGetTests",
    "namespaces": []
@@ -11197,6 +11197,30 @@
    "namespaces": []
   },
   {
+   "body_sha": "03e0b09d6dc55b2a499696df4eb45ba6",
+   "doc_sha": "03ff6713bb912a7cee3b865fb74998ec",
+   "file": "utf_baselib_utils/TestProcessDisposables.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 262,
+   "module": "utf_baselib_utils",
+   "name": "ProcessDisposables_ProcessRegistryTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "d64696d17ae9d6215cf222f4bf6cf8b5",
+   "doc_sha": "5770c303ef88816784a29c61bbeb482f",
+   "file": "utf_baselib_utils/TestProcessDisposables.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 179,
+   "module": "utf_baselib_utils",
+   "name": "ProcessDisposables_RulesTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "57d3d49e5dcd585ed780e71d6d24bc16",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
@@ -12070,6 +12094,66 @@
    "line": 2701,
    "module": "utf_baselib_h2core",
    "name": "Session_WriteSchedulingTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "fc52c1ca0210d743304a510e8151b8d2",
+   "doc_sha": "224dcf55c22a2ea7cc8c9aeb31ac7969",
+   "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 480,
+   "module": "utf_baselib_utils",
+   "name": "SimpleHttpResponseRules_CharsetAndDecodeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "72d37efd4dd69c785982d25f6629af33",
+   "doc_sha": "2af0f91e2a13efcef53b2a4e2cc0a094",
+   "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 402,
+   "module": "utf_baselib_utils",
+   "name": "SimpleHttpResponseRules_ContentLengthTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5b935ce2184cf98dfe88f655ae94a107",
+   "doc_sha": "3ad7700a864f332ab4076d9b4503caa1",
+   "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 258,
+   "module": "utf_baselib_utils",
+   "name": "SimpleHttpResponseRules_FieldTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "6db04f523d1ccd29210ba11d1de87f14",
+   "doc_sha": "c33b895095fc42ab429424a00000601f",
+   "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 587,
+   "module": "utf_baselib_utils",
+   "name": "SimpleHttpResponseRules_LocaleIndependenceTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "a844de023eb63bb8672bc43674b80d19",
+   "doc_sha": "992b70c95edc523527e606625a6d1de8",
+   "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 551,
+   "module": "utf_baselib_utils",
+   "name": "SimpleHttpResponseRules_RedirectUrlTests",
    "namespaces": []
   },
   {
@@ -24405,6 +24489,26 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_utils/TestProcessDisposables.h",
+   "guards": [],
+   "label": "namespace processdisposables",
+   "line": 43,
+   "module": "utf_baselib_utils",
+   "ns": "utest",
+   "sha": "77b8c9615f3c89f93cb87d21d26ed7dc"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
+   "guards": [],
+   "label": "namespace responserules",
+   "line": 53,
+   "module": "utf_baselib_utils",
+   "ns": "utest",
+   "sha": "25117f5cb2cdca69cf5025dac2504021"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_utils/TestStringUtilsAscii.h",
    "guards": [],
    "label": "namespace ascii",
@@ -29943,7 +30047,9 @@
   },
   "utf_baselib_utils": {
    "data_files": {},
-   "data_literals": [],
+   "data_literals": [
+    "1.0"
+   ],
    "data_refs": [],
    "files": [
     {
@@ -29952,6 +30058,39 @@
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_utils/TestBaselibUtils.h"
+    },
+    {
+     "includes": [
+      "<baselib/core/AppInitDone.h>",
+      "<baselib/core/ProcessDisposables.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<utility>",
+      "<vector>",
+      "<utests/baselib/UtfArgsParser.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_utils/TestProcessDisposables.h"
+    },
+    {
+     "includes": [
+      "<baselib/http/SimpleHttpResponseRules.h>",
+      "<baselib/http/Globals.h>",
+      "<baselib/core/Utils.h>",
+      "<baselib/core/StringUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<algorithm>",
+      "<cstddef>",
+      "<limits>",
+      "<locale>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Utf.h>",
+      "\"TestStringUtilsAscii.h\""
+     ],
+     "path": "utf_baselib_utils/TestSimpleHttpResponseRules.h"
     },
     {
      "includes": [
@@ -29969,12 +30108,21 @@
      "includes": [
       "<utests/baselib/UtfMain.h>",
       "\"TestBaselibUtils.h\"",
-      "\"TestStringUtilsAscii.h\""
+      "\"TestStringUtilsAscii.h\"",
+      "\"TestProcessDisposables.h\"",
+      "\"TestSimpleHttpResponseRules.h\""
      ],
      "path": "utf_baselib_utils/UtfBaselibUtilsMain.cpp"
     }
    ],
    "notes_cases": [
+    "ProcessDisposables_ProcessRegistryTests",
+    "ProcessDisposables_RulesTests",
+    "SimpleHttpResponseRules_CharsetAndDecodeTests",
+    "SimpleHttpResponseRules_ContentLengthTests",
+    "SimpleHttpResponseRules_FieldTests",
+    "SimpleHttpResponseRules_LocaleIndependenceTests",
+    "SimpleHttpResponseRules_RedirectUrlTests",
     "StringTemplateTests",
     "StringUtilsAscii_FoldAndTrimTests",
     "StringUtilsAscii_LocaleIndependenceTests"
@@ -31739,6 +31887,20 @@
    "module": "utf_baselib_tasks4",
    "name": "utest",
    "sha": "342ae93f6be0be45e932f0cdc44c1ca6"
+  },
+  {
+   "file": "utf_baselib_utils/TestProcessDisposables.h",
+   "line": 41,
+   "module": "utf_baselib_utils",
+   "name": "utest",
+   "sha": "51cfd320ab9548687d68841745bfe372"
+  },
+  {
+   "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
+   "line": 51,
+   "module": "utf_baselib_utils",
+   "name": "utest",
+   "sha": "0f700b73b9050ab4fd036d6f0c94c8bc"
   },
   {
    "file": "utf_baselib_utils/TestStringUtilsAscii.h",

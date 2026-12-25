@@ -651,9 +651,9 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpTests )
                          *
                          * addExpectedHttpStatuses does not make the task succeed either; all
                          * it does is make isExpectedException() return true, which suppresses
-                         * the diagnostic dump in chk2DumpException. That dump is itself gated
-                         * on a non-empty task name and SimpleHttpTask never sets one, so on
-                         * this task the setter has no observable effect at all - which is
+                         * the debug dump in chk2DumpException. That dump is gated on a
+                         * non-empty task name, which the connector base sets, TcpTask_Connector,
+                         * so the setter quiets one debug line and changes no outcome - which is
                          * what the two identical outcomes below record
                          */
 
@@ -1107,17 +1107,15 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
     /*
      * std::stoul( "-1" ) returns SIZE_MAX by wraparound and std::stoul( "12abc" ) returns 12,
      * so a Content-Length which is not a plain unsigned number must be rejected explicitly
-     * rather than cast. The two failure modes deliberately produce different exception types:
-     * the sign / emptiness guard goes through createException<>() and is enhanced, while a
-     * value the cast cannot consume throws bad_lexical_cast, which reaches the task through
-     * the catch( std::exception& ) arm and is not
+     * rather than cast. It must be ASCII digits, and no more than a std::size_t holds
+     * (http::SimpleHttpResponseRules::tryParseContentLength), and every value which is not is
+     * refused the same way: through createException<>(), enhanced, with the value echoed back.
+     * A value the old sign guard passed and a lexical cast could not consume used to escape as
+     * bad_lexical_cast instead, and a digit separator the global locale grouped digits with
+     * was read as a digit (notes/plans/issues/simplehttptask-locale-dependent-framing-record.md)
      */
 
-    const auto fnRunCase = [](
-        SAA_in      const std::string&      headerValue,
-        SAA_in      const bool              isUnexpectedException
-        )
-        -> void
+    const auto fnRunCase = []( SAA_in const std::string& headerValue ) -> void
     {
         RawHttpResponder responder(
             RawHttpResponder::makeResponse(
@@ -1131,7 +1129,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
             );
 
         scheduleAndExecuteInParallel(
-            [ &responder, &headerValue, isUnexpectedException ](
+            [ &responder, &headerValue ](
                 SAA_in const om::ObjPtr< ExecutionQueue >& eq
                 ) -> void
             {
@@ -1149,23 +1147,11 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
 
                 eq -> push_back( task );
 
-                if( isUnexpectedException )
-                {
-                    UTF_REQUIRE_THROW_MESSAGE(
-                        eq -> waitForSuccess( task ),
-                        bl::UnexpectedException,
-                        "returned invalid response"
-                        );
-                }
-                else
-                {
-                    ( void ) eq -> pop( true );
-
-                    UTF_REQUIRE_THROW(
-                        cpp::safeRethrowException( taskImpl -> exception() ),
-                        utils::bad_lexical_cast
-                        );
-                }
+                UTF_REQUIRE_THROW_MESSAGE(
+                    eq -> waitForSuccess( task ),
+                    bl::UnexpectedException,
+                    "returned invalid response"
+                    );
 
                 UTF_REQUIRE( taskImpl -> isFailed() );
                 UTF_REQUIRE( nullptr != taskImpl -> exception() );
@@ -1180,40 +1166,24 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
                 catch( std::exception& e )
                 {
                     /*
-                     * Both paths end up enhanced, but for different reasons: the guard throws
-                     * through createException<>(), which calls chk2EnhanceException() itself,
-                     * while boost::lexical_cast raises its bad_lexical_cast through
-                     * boost::throw_exception() - so what is actually thrown is a
-                     * wrapexcept< bad_lexical_cast >, which IS a boost::exception and is
-                     * therefore picked up by the catch( bl::eh::exception& ) arm of
-                     * BL_TASKS_HANDLER_END_IMPL rather than by its catch( std::exception& ) one
+                     * The refusal throws through createException<>(), which calls
+                     * chk2EnhanceException() itself
                      */
 
                     UTF_REQUIRE( nullptr != eh::get_error_info< eh::errinfo_http_url >( e ) );
 
                     const std::string message( e.what() );
 
-                    if( isUnexpectedException )
-                    {
-                        UTF_REQUIRE( cpp::contains( message, "returned invalid response" ) );
+                    UTF_REQUIRE( cpp::contains( message, "returned invalid response" ) );
 
-                        if( ! headerValue.empty() )
-                        {
-                            /*
-                             * The offending value is echoed back, which is what makes a
-                             * misbehaving server diagnosable from the client side
-                             */
-
-                            UTF_REQUIRE( cpp::contains( message, headerValue ) );
-                        }
-                    }
-                    else
+                    if( ! headerValue.empty() )
                     {
                         /*
-                         * The guard did not fire here - the cast is what rejected the value
+                         * The offending value is echoed back, which is what makes a
+                         * misbehaving server diagnosable from the client side
                          */
 
-                        UTF_REQUIRE( ! cpp::contains( message, "returned invalid response" ) );
+                        UTF_REQUIRE( cpp::contains( message, headerValue ) );
                     }
                 }
 
@@ -1222,15 +1192,23 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
     };
 
     /*
-     * A negative value, an explicitly signed value and an empty value are caught by the guard;
-     * trailing garbage and a value past std::size_t are caught by the cast
+     * A negative value, an explicitly signed value, an empty value, trailing garbage, a value
+     * past std::size_t and a digit separator are all refused the same way
      */
 
-    fnRunCase( "-1", true /* isUnexpectedException */ );
-    fnRunCase( "+10", true /* isUnexpectedException */ );
-    fnRunCase( str::empty(), true /* isUnexpectedException */ );
-    fnRunCase( "12abc", false /* isUnexpectedException */ );
-    fnRunCase( "99999999999999999999999", false /* isUnexpectedException */ );
+    fnRunCase( "-1" );
+    fnRunCase( "+10" );
+    fnRunCase( str::empty() );
+    fnRunCase( "12abc" );
+    fnRunCase( "99999999999999999999999" );
+    fnRunCase( "1,000" );
+
+    /*
+     * ... and so is std::size_t's largest value, which is the task's mark for no Content-Length:
+     * taken, it would let the ten bytes sent pass as the whole body
+     */
+
+    fnRunCase( std::to_string( std::numeric_limits< std::size_t >::max() ) );
 }
 
 UTF_AUTO_TEST_CASE( Client_SimpleHttpStatusLineParsingTests )

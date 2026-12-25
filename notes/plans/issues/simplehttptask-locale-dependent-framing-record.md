@@ -1,22 +1,49 @@
 # `SimpleHttpTask` parses response framing through the global locale
 
 **Found:** 2026-09-19, by the lane fixing the same class of defect in the new HTTP/1.1 codec
-(`Http1Codec.h`). **Status:** OPEN — pre-existing, in core code, deliberately not fixed there.
+(`Http1Codec.h`). **Status:** FIXED 2026-12-24, in CS-18 (below). It was OPEN until then - pre-existing, in core
+code, deliberately not fixed where it was found.
 **Not introduced by the HTTP/2 work**, and not reachable from it: the new client does not use
 `SimpleHttpTask`. *Decided 2026-12-21 by the maintainer: fixed after L8, as its own change-set gated on
-the whole suite, with `str::ascii` (`core/StringUtils.h`), which the ASCII fold built. Not done.*
+the whole suite, with `str::ascii` (`core/StringUtils.h`), which the ASCII fold built.*
+*Moved 2026-12-24 by the maintainer: it rides in CS-18, S8.1's core change-set, gated on the whole suite, which
+moves the code it edits into rules the compatibility facade shares (`http/SimpleHttpResponseRules.h`), so that "not
+reachable" above stops holding (`l8-s8-1-compatibility-facade-design.md` §3.5 and §3.8). CS-18 corrects this
+record's site list and line numbers with the fix.*
+
+*Fixed 2026-12-24, in CS-18's commit, on the whole-suite gate (the S8.1 note's §3.8 and §8 say what was built and
+how it was validated).* The response is read by `http::SimpleHttpResponseRules`, and none of it reads
+`std::locale( )`:
+- names fold with `str::ascii`, and the charset upper-cases by the rules' own ASCII function;
+- the field line's trim is the classic locale's six whitespace characters, not an OWS trim, since the line still
+  ends in the CR `std::getline( )` leaves, and boost's trim stripped CR, VT and FF under the classic locale;
+- a `Content-Length` is ASCII digits within `std::size_t`, read by the rules' own parse, not by `lexical_cast`;
+- the two case-insensitive regexes were left as they were: they are static, made before `main( )` (the note's
+  R3-2), and on Windows Boost.Regex's default traits read no `std::locale` at all (its code Round 2's CR2-1).
+
+So under the classic locale nothing reads differently, but for one refusal which changed and one which is new. A
+`Content-Length` its sign check passed and the cast refused now fails through the task's own
+`UnexpectedException`, where it escaped as `bad_lexical_cast`. And `std::size_t`'s largest value, the task's own
+mark for no `Content-Length`, is refused, where taking it let a short body pass as whole. "Not reachable" no longer
+matters: the facade will read through these rules, fixed before it reads anything.
 
 ## What is there
 
 `src/include/baselib/http/SimpleHttpTask.h` parses a response using functions that take
 `std::locale()`, so their behaviour depends on a global an embedder may install:
 
-- `:780` — `utils::lexical_cast< std::size_t >( contentLength )` on the response **`Content-Length`**.
+- `:808` — `utils::lexical_cast< std::size_t >( contentLength )` on the response **`Content-Length`**.
   This is the closest analogue of the defect just fixed: a **framing** field parsed through a
-  locale-sensitive path. `lexical_cast` runs the value through a stream, and a stream carries a
-  `numpunct`, so digit grouping is a locale's to define.
-- `:512`, `:745-748`, `:763`, `:787` — `str::to_lower_copy`, `str::trim`, `str::iequals` on header
-  names and values.
+  locale-sensitive path. `lexical_cast` takes digit grouping from the global locale's `numpunct`, so
+  what it accepts is a locale's to define.
+- `:540`, `:773-774`, `:776`, `:784`, `:791`, `:815` — `str::to_lower_copy`, `str::trim`, `str::iequals`
+  and `str::to_lower` on header names and values.
+- `:1050` — `str::to_upper` on the charset `tryGetContentCharset( )` extracts.
+
+*Corrected 2026-12-24, in CS-18: the line numbers had drifted, and are now those of the code CS-18 replaces
+(`f998cd1`); the list adds `str::to_upper`, which it had missed. The two case-insensitive regexes, `:1063`
+and `:1069`, are not on it: a `boost::regex` takes its locale when it is constructed, and these are static
+members, made before `main( )` (`l8-s8-1-compatibility-facade-design.md` §3.8, R3-2).*
 
 ## Why it was not fixed where it was found
 

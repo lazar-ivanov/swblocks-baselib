@@ -20,6 +20,7 @@
 #include <baselib/tasks/TaskBase.h>
 #include <baselib/tasks/TcpBaseTasks.h>
 
+#include <baselib/http/SimpleHttpResponseRules.h>
 #include <baselib/http/Globals.h>
 
 #include <baselib/data/DataBlock.h>
@@ -84,9 +85,6 @@ namespace bl
             };
 
             static const std::string                                                g_protocolDefault;
-
-            static const str::regex                                                 g_hrefRegex;
-            static const str::regex                                                 g_charsetRegex;
 
             const std::string                                                       m_path;
             const std::string                                                       m_action;
@@ -537,7 +535,7 @@ namespace bl
             {
                 os::string_ptr value;
 
-                const auto pos = m_responseHeaders.find( str::to_lower_copy( name ) );
+                const auto pos = m_responseHeaders.find( str::ascii::to_lower_copy( name ) );
 
                 if( pos != m_responseHeaders.end() )
                 {
@@ -756,39 +754,29 @@ namespace bl
                 std::istream rstream( &m_response );
                 std::string header;
 
-                cpp::SafeOutputStringStream cookiesBuffer;
+                std::string cookies;
+
+                /*
+                 * Each field by the shared rules, which read no std::locale( ) - see
+                 * http/SimpleHttpResponseRules.h, and
+                 * notes/plans/issues/simplehttptask-locale-dependent-framing-record.md
+                 */
 
                 while( std::getline( rstream, header ) && header != "\r" )
                 {
-                    const auto pos = header.find( HttpHeader::g_nameSeparator );
+                    std::string name;
+                    std::string value;
 
-                    if( pos == std::string::npos || pos == 0 )
+                    if( ! http::SimpleHttpResponseRules::splitFieldLine( header, name, value ) )
                     {
                         continue;
                     }
 
-                    auto name = header.substr( 0, pos );
-                    auto value = header.substr( pos + 1 );
-
-                    str::trim( name );
-                    str::trim( value );
-
-                    if( str::iequals( name, HttpHeader::g_setCookie) )
-                    {
-                        cookiesBuffer
-                            << value
-                            << HttpHeader::g_cookieSeparator;
-                    }
-                    else
-                    {
-                        str::to_lower( name );
-
-                        m_responseHeaders.emplace( std::move( name ), std::move( value ) );
-                    }
+                    http::SimpleHttpResponseRules::foldField( name, std::move( value ), m_responseHeaders, cookies );
                 }
 
                 const auto pos = m_responseHeaders.find(
-                    str::to_lower_copy( http::HttpHeader::g_contentLength )
+                    str::ascii::to_lower_copy( http::HttpHeader::g_contentLength )
                     );
 
                 if( pos != m_responseHeaders.end() )
@@ -796,24 +784,25 @@ namespace bl
                     const auto& contentLength = pos -> second;
 
                     /*
-                     * Note that a signed value must be rejected explicitly - a lexical cast
-                     * to an unsigned type would otherwise wrap a negative value silently
+                     * ASCII digits alone: a sign, which a lexical cast to an unsigned type would
+                     * wrap silently, is refused, and so is a digit separator a locale would group
+                     * digits with. The largest value is refused as well: it is this task's mark for
+                     * no Content-Length, so taking it would let a short body pass as whole, and a
+                     * body that long could never be delivered
                      */
 
+                    std::size_t length = 0U;
+
                     chkHttpResponse(
-                        ! contentLength.empty() && '-' != contentLength[ 0 ] && '+' != contentLength[ 0 ],
+                        http::SimpleHttpResponseRules::tryParseContentLength( contentLength, length ) &&
+                            static_cast< std::size_t >( -1 ) != length,
                         contentLength
                         );
 
-                    m_responseLength = utils::lexical_cast< std::size_t >( contentLength );
+                    m_responseLength = length;
                 }
 
-                auto cookies = cookiesBuffer.str();
-
-                if( ! cookies.empty() )
-                {
-                    m_responseHeaders.emplace( str::to_lower_copy( HttpHeader::g_cookie ), std::move( cookies ) );
-                }
+                http::SimpleHttpResponseRules::foldCookies( std::move( cookies ), m_responseHeaders );
 
                 if( m_response.size() > 0 )
                 {
@@ -953,17 +942,12 @@ namespace bl
                      * Try to extract the re-direct URL and add it to the exception
                      */
 
-                    str::smatch results;
+                    auto redirectUrl = http::SimpleHttpResponseRules::redirectUrlOfBody( m_contentOut );
 
-                    if( str::regex_search( m_contentOut, results, g_hrefRegex ) )
+                    if( ! redirectUrl.empty() )
                     {
-                        const auto& expression = results[ 1 ];
-
-                        if( expression.matched )
-                        {
-                            exception
-                                << eh::errinfo_http_redirect_url( expression );
-                        }
+                        exception
+                            << eh::errinfo_http_redirect_url( std::move( redirectUrl ) );
                     }
                 }
 
@@ -979,51 +963,16 @@ namespace bl
 
             std::string decodeContent()
             {
-                auto content = m_contentOutStream.str();
+                /*
+                 * The shared rule, which the compatibility facade decodes by as well - see
+                 * http/SimpleHttpResponseRules.h
+                 */
 
-                const auto charset = tryGetContentCharset();
-
-                if( ! charset.empty() )
-                {
-                    if(
-                        HttpHeader::g_iso8859_1   == charset ||
-                        HttpHeader::g_latin1      == charset ||
-                        HttpHeader::g_windows1252 == charset
-                        )
-                    {
-                    }
-                    else if( HttpHeader::g_utf8 == charset )
-                    {
-                        /*
-                         * If the charset is UTF-8 and the m_isExpectUtf8Content is true
-                         * then the content is expected to be UTF-8 and to contain non-ASCII
-                         * characters, so in this case we don't attempt to convert it to
-                         * ISO-8859-1 since that would fail
-                         */
-
-                        if( ! m_isExpectUtf8Content )
-                        {
-#if defined( BL_NO_BOOST_LOCALE_LIB )
-                            return str::utf8ToIso88591Simple( content );
-#else
-                            return str::from_utf( content, HttpHeader::g_iso8859_1, str::method_type::stop );
-#endif
-                        }
-                    }
-                    else
-                    {
-                        BL_LOG(
-                            Logging::warning(),
-                            BL_MSG()
-                                << "Unsupported "
-                                << HttpHeader::g_contentType
-                                << " charset: "
-                                << charset
-                            );
-                    }
-                }
-
-                return content;
+                return http::SimpleHttpResponseRules::decodeContent(
+                    m_contentOutStream.str(),
+                    tryGetContentCharset(),
+                    m_isExpectUtf8Content
+                    );
             }
 
             /**
@@ -1035,38 +984,11 @@ namespace bl
             {
                 const auto contentType = tryGetResponseHeader( HttpHeader::g_contentType );
 
-                if( contentType && ! contentType -> empty() )
-                {
-                    str::smatch results;
-
-                    if( str::regex_search( *contentType, results, g_charsetRegex ) )
-                    {
-                        const auto& expression = results[ 1 ];
-
-                        if( expression.matched )
-                        {
-                            auto charset = expression.str();
-
-                            str::to_upper( charset );
-
-                            return charset;
-                        }
-                    }
-                }
-
-                return std::string();
+                return contentType ? http::SimpleHttpResponseRules::contentCharset( *contentType ) : std::string();
             }
         };
 
         BL_DEFINE_STATIC_CONST_STRING( SimpleHttpTaskT, g_protocolDefault ) = "http";
-
-        BL_DEFINE_STATIC_MEMBER( SimpleHttpTaskT, const str::regex, g_hrefRegex )             ( "\\bhref\\s*=\\s*[\"']([^\"']+)[\"']", str::regex::icase );
-        /*
-         * RFC 7231 allows the charset parameter value to be a quoted string, so the quotes are
-         * excluded from the capture rather than becoming part of the charset name
-         */
-
-        BL_DEFINE_STATIC_MEMBER( SimpleHttpTaskT, const str::regex, g_charsetRegex )          ( "\\bcharset\\s*=\\s*\"?([^;\"\\s]+)\"?", str::regex::icase );
 
         typedef SimpleHttpTaskT<> SimpleHttpTask;
 
