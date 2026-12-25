@@ -4,7 +4,7 @@
 
 --log_level=message --run_test=AuthorizationCacheRestImplBasicTests
 --log_level=message --run_test=AuthorizationCacheRestImplFullTests
---log_level=message --run_test=AuthorizationCacheRestImplManualInvoke --is-client --path $config_path --password $token
+--log_level=message --run_test=AuthorizationCacheRestImplManualInvoke -- --is-client --path $config_path --password $token
 
 --log_level=message --run_test=AuthorizationServiceRest_TemplateEscapingTests
 --log_level=message --run_test=AuthorizationServiceRest_StatusCategoryGateTests

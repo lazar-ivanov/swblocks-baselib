@@ -309,7 +309,14 @@ One unit and one commit, with no library code, so no whole-suite gate. By the L7
   - **A check beyond §3:** the walk of the first HEADERS block must produce as many field lines as HPACK decodes from
     that block.
   - **Put to the maintainer, since it is not L7-H's:** 37 recipes in 7 other modules' `notes.txt` pass the tests'
-    own options without the `--`, which Boost 1.90 refuses.
+    own options without the `--`, which Boost 1.90 refuses. *Taken 2026-12-24 by the maintainer, "Fix all 37, after
+    S8.1", and landed that day as CS-19: 38 recipes, since the count had missed one whose option was in brackets; and
+    blobtransfer2's two lose a `--keyspace` which no parser defines. devenv3 to devenv6 take the `--` as devenv7 does.
+    devenv2's Boost 1.58 does not: it hands every token it does not know to the test, the `--` among them, and the
+    test's own parser ends its options at the `--` and drops what follows. So there these recipes, the nine which had
+    the `--` already, and `Tasks_ReactiveUnsubscribeFromCallbackTests`' child run without their options - read from
+    Boost's sources, not run. Recorded rather than fixed: `Utf.h`'s `main( )`, which already handles the `--`, can
+    drop it below Boost 1.60 once a devenv2 host is to run the suite.*
 - **Validation.**
   - **Controls** (`http2-l0-state/l7/l7h-reds.sh`; evidence in `logs/l7/l7h/reds/`, run again in full on the
     reviewed tree):

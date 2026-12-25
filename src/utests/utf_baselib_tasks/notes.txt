@@ -7,27 +7,27 @@
 --log_level=message --run_test=Tasks_ExecutionQueueOptionsTests
 --log_level=message --run_test=Tasks_ExecutionQueueWaitNoPrioritizeTests
 --log_level=message --run_test=Tasks_ExternalCompletionTaskTests
---log_level=message --run_test=Tasks_FilesPackagerUnitTests --path /foo
---log_level=message --run_test=Tasks_FilesPackagerUnitTests --path C:\foo
+--log_level=message --run_test=Tasks_FilesPackagerUnitTests -- --path /foo
+--log_level=message --run_test=Tasks_FilesPackagerUnitTests -- --path C:\foo
 --log_level=message --run_test=Tasks_PingerAutoAddInvalidHostTests
 --log_level=message --run_test=Tasks_PingerAutoAddUnreachableTests
 --log_level=message --run_test=Tasks_PingerAutoTests
 --log_level=message --run_test=Tasks_PingerManualTests
 --log_level=message --run_test=Tasks_PingerMatchersTests
---log_level=message --run_test=Tasks_ProcessingUnitTests --path /foo
---log_level=message --run_test=Tasks_ProcessingUnitTests --path c:\foo --relaxed-scan-mode
---log_level=message --run_test=Tasks_ProcessingUnitTests --path c:\foo --relaxed-scan-mode --verbose-mode
---log_level=message --run_test=Tasks_ProcessingUnitWithObserverTests --path /foo --relaxed-scan-mode
---log_level=message --run_test=Tasks_ProcessingUnitWithObserverTests --path c:\foo --relaxed-scan-mode
+--log_level=message --run_test=Tasks_ProcessingUnitTests -- --path /foo
+--log_level=message --run_test=Tasks_ProcessingUnitTests -- --path c:\foo --relaxed-scan-mode
+--log_level=message --run_test=Tasks_ProcessingUnitTests -- --path c:\foo --relaxed-scan-mode --verbose-mode
+--log_level=message --run_test=Tasks_ProcessingUnitWithObserverTests -- --path /foo --relaxed-scan-mode
+--log_level=message --run_test=Tasks_ProcessingUnitWithObserverTests -- --path c:\foo --relaxed-scan-mode
 --log_level=message --run_test=Tasks_ReactiveDisconnectObservableTests
 --log_level=message --run_test=Tasks_ReactiveDisconnectObserverTests
 --log_level=message --run_test=Tasks_ReactiveTests
 --log_level=message --run_test=Tasks_ReactiveTestsWithException
 --log_level=message --run_test=Tasks_ReactiveTestsWithThrottle
---log_level=message --run_test=Tasks_RecursiveDirectoryScannerTests --path /foo --relaxed-scan-mode
---log_level=message --run_test=Tasks_RecursiveDirectoryScannerTests --path c:\foo --relaxed-scan-mode
+--log_level=message --run_test=Tasks_RecursiveDirectoryScannerTests -- --path /foo --relaxed-scan-mode
+--log_level=message --run_test=Tasks_RecursiveDirectoryScannerTests -- --path c:\foo --relaxed-scan-mode
 --log_level=message --run_test=Tasks_RetryableWrapperTaskTests
---log_level=message --run_test=Tasks_ScanDirectoryTaskTests --path c:\foo --relaxed-scan-mode
+--log_level=message --run_test=Tasks_ScanDirectoryTaskTests -- --path c:\foo --relaxed-scan-mode
 --log_level=message --run_test=Tasks_SchedulingFailureTests
 --log_level=message --run_test=Tasks_ShutdownContinuationTests
 --log_level=message --run_test=Tasks_SimpleTimerTaskTests

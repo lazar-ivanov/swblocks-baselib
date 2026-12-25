@@ -17,9 +17,9 @@
   devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
 - **L8 (facade, tooling, verification, §10):** under way since 2026-12-24, as sequential units in the order the L7
   plan's §3 gives ("Taken on 2026-12-20"): S8.1's design note first, agreed; then CS-18, S8.1's core change-set,
-  landed 2026-12-24; then the facade, landed the same day, so S8.1 is done; CS-19 next. Still owed for S8.1: the
-  runs on other hosts, as for L0 to L7 - CS-18's and the facade's Windows sections - and `utf_baselib_h2client14` on
-  devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
+  landed 2026-12-24; then the facade, landed the same day, so S8.1 is done; then CS-19, the recipes, landed the same
+  day; S8.2 next. Still owed for S8.1: the runs on other hosts, as for L0 to L7 - CS-18's and the facade's Windows
+  sections - and `utf_baselib_h2client14` on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*

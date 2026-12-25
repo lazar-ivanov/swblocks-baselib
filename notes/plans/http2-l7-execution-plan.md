@@ -594,7 +594,10 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
     (`issues/l7-h-vectors-and-refresh-design.md` §8's As built), so L7 is done. L8 is next. Then CS-18, S8.1's core
     change-set, in its one commit, which carries S8.1's agreed note (`issues/l8-s8-1-compatibility-facade-design.md`
     §3.8's As built, §8); then the facade, S8.1's second unit, in its one commit (the same note's §8, step 2's As
-    built), so S8.1 is done.
+    built), so S8.1 is done; then CS-19, in its one commit, the recipes: each of the 38 `notes.txt` recipes of seven
+    modules which passed the tests' own options before any `--` now passes them after one, where Boost.Test takes
+    them from 1.60 on, devenv3 to devenv7 (devenv2's 1.58 does not, the L7-H note). The decision named 37; the count
+    had missed one whose option was in brackets.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 
