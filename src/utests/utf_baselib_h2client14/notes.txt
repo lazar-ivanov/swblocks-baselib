@@ -1,0 +1,14 @@
+# each slice appends the recipes for the cases it lands here
+
+# S8.1 - the compatibility facade over TLS, httpclient/SimpleHttp2Task.h
+--log_level=message --run_test=SimpleHttp2_SslGetOverHttp2Tests
+--log_level=message --run_test=SimpleHttp2_SslTypesTests
+--log_level=message --run_test=SimpleHttp2_SslStatusTests
+--log_level=message --run_test=SimpleHttp2_SslTimeoutTests
+--log_level=message --run_test=SimpleHttp2_SslMaxResponseSizeTests
+--log_level=message --run_test=SimpleHttp2_SslPoolingAndRetryTests
+--log_level=message --run_test=SimpleHttp2_SslCancelTests
+--log_level=message --run_test=SimpleHttp2_SslRequestFieldsTests
+--log_level=message --run_test=SimpleHttp2_SslSecureModeTests
+--log_level=message --run_test=SimpleHttp2_SslCookiesNotKeptTests
+--log_level=message --run_test=SimpleHttp2_SslUrlTests

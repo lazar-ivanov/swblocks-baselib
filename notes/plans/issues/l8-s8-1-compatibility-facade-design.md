@@ -1,16 +1,17 @@
 # L8, S8.1 — the compatibility facade: design note
 
-**Date:** 2026-12-24. **Status:** revision 6. **CS-18, the first of §8's two units, landed 2026-12-24** in its one
-commit, which carries this note: §3.8 says what was built, each part marked "As built (revision 6)", and §8 how it
-was validated. Revision 6 folded CS-18's code review, four rounds, the fourth on its records
-(`http2-l0-state/l8/reviews/cs18-unit-review.md`), into §3.3, §3.5, §3.8, §5 and §8. The facade, §8's second unit,
-is next. Revision 5 was **agreed** in review Round 4 on the condition of R4-1, folded as worded. **Both questions
-were answered by the maintainer on 2026-12-24, as recommended:** Q1 (A), a generic disposal hook in `AppInitDone`
-(§3.4); and the decided locale fix rides in (A)'s change-set, CS-18 (§3.5, §3.8). Everything else is taken, each
-with what would reverse it. Revision 4 folded review Round 3, R3-1 to R3-6, and its proposal P6; R3-7 is the L7
-plan's. Revision 3 folded Round 2, R2-1 to R2-9, and its proposal P5, and added §3.8, CS-18. Revision 2 folded
-Round 1, S1-1 to S1-11, and its proposals P1 to P4 (`http2-l0-state/l8/reviews/s8-1-unit-review.md`), and added
-§3.7, how a facade task runs.
+**Date:** 2026-12-24. **Status:** revision 7. **S8.1 is done: both of §8's units landed 2026-12-24,** each in its one
+commit - CS-18, whose commit first carried this note, and then the facade. §3 says what was built, each refinement
+marked "As built" with its revision, and §8 how each unit was validated. Revision 7 records the facade as built and
+folds its code review, three rounds, the third on its records (`http2-l0-state/l8/reviews/facade-unit-review.md`),
+into §3.1, §3.3, §3.6, §3.7, §5 and §7. Revision 6 folded CS-18's code review, four rounds, the fourth on its records
+(`http2-l0-state/l8/reviews/cs18-unit-review.md`), into §3.3, §3.5, §3.8, §5 and §8. Revision 5 was **agreed** in
+review Round 4 on the condition of R4-1, folded as worded. **Both questions were answered by the maintainer on
+2026-12-24, as recommended:** Q1 (A), a generic disposal hook in `AppInitDone` (§3.4); and the decided locale fix
+rides in (A)'s change-set, CS-18 (§3.5, §3.8). Everything else is taken, each with what would reverse it. Revision 4
+folded review Round 3, R3-1 to R3-6, and its proposal P6; R3-7 is the L7 plan's. Revision 3 folded Round 2, R2-1 to
+R2-9, and its proposal P5, and added §3.8, CS-18. Revision 2 folded Round 1, S1-1 to S1-11, and its proposals P1 to
+P4 (`http2-l0-state/l8/reviews/s8-1-unit-review.md`), and added §3.7, how a facade task runs.
 
 **Why it exists:** S8.1 (`notes/plans/http2-implementation-plan.md` §10; design §5.8): "`SimpleHttp2GetTaskImpl`
 etc. with the constructor shape of `BL_TASKS_DECLARE_HTTP_TASK_*` and the same getters ... over a process-default
@@ -99,6 +100,14 @@ content], HeadersMap&& requestHeaders = HeadersMap() )`. `SimpleSecureHttpSslTas
   getters once it has completed.
 - **The cleartext types speak HTTP/1.1,** so the name's "2" is the family's and not the wire's over cleartext. A
   server the old task reached over cleartext speaks HTTP/1.x, and prior-knowledge HTTP/2 would fail against it.
+- *As built (revision 7):* the logic is one abstract class, `SimpleHttp2TaskBaseT`, and the cleartext and TLS types
+  are its siblings, `SimpleHttp2TaskT` and `SimpleHttp2SslTaskT`, each naming the session of its own transport through
+  a factory the holder of the sessions calls. The holder keeps each session through the `ClientSession` interface
+  alone. So a binary instantiates only the sessions of the facade types it uses: the first two cases, one over each
+  transport, made a 55.32 MiB object at clang debug, and the eleven TLS cases alone make 51.22 MiB (§5). As with the
+  old types, the TLS type is not a kind of the cleartext one, and each transport has a macro family of its own, as
+  the old headers do, so no macro takes an empty argument. The getter `userAgent( )` is virtual, as the old one is.
+  It reverses to one class with a transport flag if the size stops mattering.
 
 ### 3.2 The getters
 
@@ -152,6 +161,9 @@ of its own (§3.6).
 5. **The default sessions** follow no redirect and keep no cookie (`maxCookiesTotal( 0 )`). They have no header
    profile, so they send no `accept-encoding` of their own, and a caller's own goes out, as before. They register no
    decoder, so a body coded at a caller's request comes back as it arrived, as before (S1-8).
+   *As built (revision 7):* a 3xx is not followed twice over: the default sessions' redirect policy is off, and a
+   session follows no redirect for a request with a body sink (`ClientSession.h`, `chkPrepareNextHop( )`), which
+   the facade always installs. So a control which turns the policy on leaves the 3xx case green, as it should.
 6. **The exceptions** carry the same `errinfo` fields, the same redaction in secure mode and the same messages,
    from the facade's own `enhanceException( )`. A failure of the session's own - a refused stream, a reset, a TLS
    error - passes through as the session raises it, with the same enrichment; none of those messages names the
@@ -253,7 +265,10 @@ compile-time fact (S1-5, P3, R2-6).
   `http/RequestFields.h`), and one naming the same is replaced. The old task sent its own and the caller's.
 - **The path** goes through `net::Uri`. One with a raw space, a control character, a backslash or a non-ASCII byte is
   refused; dot segments are removed and percent-encoding is normalized; a `#` and what follows is not sent; and an
-  IPv6 literal host is written in brackets. The old task wrote the path as given.
+  IPv6 literal host is written in brackets. The old task wrote the path as given. *As built (revision 7):* a path
+  which is empty or does not begin with `/` is refused with `ArgumentException`. One which does not begin with `/`
+  cannot follow an authority (RFC 3986 §3.3), and the old task wrote an empty one as no request target at all, so no
+  call which worked is refused. The old task put either after the method as it was.
 - **The caller's headers** go through `http::HeaderList`: an invalid name or value is refused with
   `InvalidDataFormatException`, and they go out ordered by name. The drivers' own rules then hold: a caller's
   `Transfer-Encoding` is refused over HTTP/1.1 and removed over HTTP/2, with HTTP/2's other connection-specific
@@ -271,8 +286,9 @@ compile-time fact (S1-5, P3, R2-6).
   `UnexpectedException`.
 - **`getRemoteEndpointId( )`** is the request's `host:port`, not the socket's address.
 - **A failure is not logged.** The old task logged an unexpected one at debug level, as `TcpTask_Connector` (R2-5).
-- **A cancelled task** fails with the session's `UnexpectedException`, carrying `errinfo_error_code(
-  operation_aborted )`, not the aborted operation's own system error (R2-8).
+- **A task cancelled once it is scheduled** fails with the session's `UnexpectedException`, carrying
+  `errinfo_error_code( operation_aborted )`, not the aborted operation's own system error (R2-8). One cancelled
+  before its scheduling fails as before (§3.7).
 - **The old task's transport base** is not carried (§3.2).
 
 ### 3.7 How a facade task runs
@@ -287,9 +303,11 @@ compile-time fact (S1-5, P3, R2-6).
 - **The response is mapped in `continuationTask( )`, once the session's request has finished.** The queue calls it
   on the facade alone, once the wrapped task has completed, failed or not (`tasks/ExecutionQueueImpl.h`,
   `onReady( )`). So it first hands the wrapped task its own continuation, through `handleContinuationForward( )`, as
-  `SessionRequestTaskT::continuationTask( )` does itself. While that returns a task - a retry on another connection -
-  the facade returns it, and the queue runs the facade again. Only when it returns none has the session absorbed its
-  response (R2-1), and then:
+  `SessionRequestTaskT::continuationTask( )` does itself. While that returns a task - a retry, on the same
+  connection or another - the facade returns it, and the queue runs the facade again. *As built (revision 7):*
+  when it throws instead - the next attempt could not start, as when the request's budget is spent - the throw is
+  put on the request task as its failure, and mapped as the request's own failure is, below. Only when it returns
+  none has the session absorbed its response (R2-1), and then:
   - whenever the session answered with a status, whatever it is, it first copies the status and the folded header
     map into the getters and decodes the body the sink gathered, as the old task does before it throws. Then, on
     200, it returns no continuation, and on any other status it throws the old task's `HttpException` (R2-3);
@@ -429,7 +447,15 @@ facade:
   which have moved (S1-11).
 - **The tests: a new numbered sibling of `utf_baselib_h2client`,** the plan's module for them. Every existing one is
   between 28 and 42 MB at clang debug, which is near or past the 40 MB target. The facade's cases need a TLS session
-  and a loopback peer, about 30 MB of floor (the L7-H note's LH1-10).
+  and a loopback peer, about 30 MB of floor (the L7-H note's LH1-10). *As built (revision 7): two modules, split by
+  transport so that each instantiates one session:* `utf_baselib_h2client14`*, the cases over TLS, and*
+  `utf_baselib_h2client15`*, the cases over cleartext, with the helpers they share in*
+  `utests/baselib/SimpleHttp2TestUtils.h`*. The split is the implementer's, under the maintainer's leave of 2026-12-23
+  to decide a session module's size, "if it fits without breaching 65K - 70K that's fine too". The first two cases,
+  one over each transport, made a 55.32 MiB object at a64 clang debug, about 63.6 to 69.2 on `win-x86-*-debug` by
+  estimate. Split,* `h2client14` *is 51.22 MiB and* `h2client15` *49.10, about 58.9 to 64.0 and 56.5 to 61.4, which
+  is inferred.* `h2client14`*'s upper estimate is at the line's lower end, so the Windows section measures it, and a
+  measured size over the line puts the split to the maintainer.*
 
 ## 6. Out of scope
 
@@ -462,9 +488,10 @@ facade:
   headers over each protocol; a caller's own `User-Agent` and `Accept`, each sent once; a response short of its
   `Content-Length`, failing with the session's exception; and `getRemoteEndpointId( )`, the request's `host:port`
   (R2-6).
-- **The pooling:** two facade tasks to one server reuse one connection, which is the facade's purpose; and a pooled
-  connection which the server has closed is retried by the session, under the facade as under the session alone
-  (R2-1).
+- **The pooling:** two facade tasks to one server reuse one connection, which is the facade's purpose; and a
+  stream the server refuses is retried by the session, under the facade as under the session alone (R2-1).
+  *As built (revision 7): a refused stream is retried only by the request task's half of the retry, the one the
+  facade forwards, where a closed pooled connection may be seen first by the pool.*
 - **The default sessions' disposal:** `AppInitDone::dispose( )` disposes them before its pools and leaves no object
   for the leak check, and a facade task after that fails with a message naming the teardown. The hook's own cases
   are CS-18's (§3.8; R3-6).
@@ -489,6 +516,22 @@ facade:
      - *The Windows section is the handoff's (`windows-matrix-handoff.md`, "CS-18, 2026-12-24", M1 to M4), not yet
        run.*
   2. **The facade**, additive: the new header and the new module.
+     *Landed 2026-12-24, in its one commit. Its validation, at a64 on its tree before the commit (evidence in
+     `http2-l0-state/logs/l8/facade/`):*
+     - *Sixteen controls, each breaking one property of the header (`reds/summary-all.txt`): every one turns the
+       cases which pin it red, the unregistered holder by the harness's exit check as well, but the one which turns
+       the redirect policy on, which stays green by design (§3.3 item 5). Every case is red against at least one.
+       Dropping the continuation forward reddens seven, since every request of the session completes through its
+       continuation.*
+     - *`utf_baselib_h2client14` and `utf_baselib_h2client15` at gcc release, then clang debug: 11 of 11 cases at
+       125 assertions, and 7 of 7 at 91, with no warning. 50 of 50 runs clean (`runs50/`).*
+     - *The equivalence case: against the library's own HTTP server, the old task and the facade gave the same
+       status, body, header map and failure message for a 200, a 301 and a 404.*
+     - *No whole-suite gate, as the unit is additive; tier 1 refreshed.*
+     - *The 1.1.1w flavor's run of `utf_baselib_h2client14` is owed in `openssl-1x-flavor-deferral.md`, as every
+       TLS module's is. Its cases apply no profile, so all are expected to pass.*
+     - *The Windows section is the handoff's (`windows-matrix-handoff.md`, "S8.1's facade, 2026-12-24", T1 to T3), not
+       yet run.*
 
 Each follows the L7 plan's §3 validation: clang debug through the review loop; the changed test modules once at gcc
 release before the first round; before the commit, the affected modules at gcc release and then clang debug; 50

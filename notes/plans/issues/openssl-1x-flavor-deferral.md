@@ -242,6 +242,12 @@ until this is reopened:
       case (the note's §8, and the Windows section's H2).
     - **Still owed:** in L7-G's run of `utf_baselib_h2profiles5` above, read sixteen of its eighteen cases as the
       refusal, and the other two as passes.
+  - **S8.1's facade has landed (2026-12-24)** (`l8-s8-1-compatibility-facade-design.md`). It adds no OpenSSL
+    call: its TLS types connect through a session with the default configuration and no browser profile.
+    - What it adds to this run is `utf_baselib_h2client14`, whose eleven cases apply no profile, and so are
+      expected to pass there. `utf_baselib_h2client15` makes no TLS connection.
+    - **Still owed:** build and run `utf_baselib_h2client14` under `BL_USE_OPENSSL_1X=1`, and read its eleven
+      cases as passes.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

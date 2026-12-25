@@ -12097,6 +12097,222 @@
    "namespaces": []
   },
   {
+   "body_sha": "dea3977f4722a09a143225235fda6a61",
+   "doc_sha": "7f728e3590fc43e64bf3cbbe6913cee9",
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 449,
+   "module": "utf_baselib_h2client15",
+   "name": "SimpleHttp2_CharsetOverHttp1Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5be1402737041b4ba57c82240cb45ebc",
+   "doc_sha": "5d225b29d483874c1d77c3ac270f9f07",
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 340,
+   "module": "utf_baselib_h2client15",
+   "name": "SimpleHttp2_EquivalenceTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "72c27e8e5aaabcb1c2a0cd356ae24534",
+   "doc_sha": "de940814de5190d656fa0faeb470b8ee",
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 137,
+   "module": "utf_baselib_h2client15",
+   "name": "SimpleHttp2_GetOverHttp1Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "b58fc3c5189e47a5e6ee7e2588485626",
+   "doc_sha": "6082ff9f339576edc0dc395312e6cffa",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 677,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslCancelTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7b5f4517919db6d38e82d010dfcede7b",
+   "doc_sha": "f544b505b5c1fd8dc77ae886959d2382",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 947,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslCookiesNotKeptTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "3704a40449f9eca0cd58903b8f3e9742",
+   "doc_sha": "7ce275a66102d166c907fb038da6d5e0",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 115,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslGetOverHttp2Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "ffa5fb0093b830f22e27b5d2af936844",
+   "doc_sha": "9217e132be558e1b53bac50843e0ed70",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 559,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslMaxResponseSizeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "255aef4e60700e35026c434446262d8a",
+   "doc_sha": "6dc61c6dab4efab4cc951f3002e9a996",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 611,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslPoolingAndRetryTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "abaff5d21f6302af8887bfb695b58565",
+   "doc_sha": "fb1944aa8178001bc7e6466e646c38c8",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 776,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslRequestFieldsTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "aded7c5aed7d8aabe5a1d19f7b8bd6a4",
+   "doc_sha": "0d0915619117516df36a90d54b2bc5b9",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 884,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslSecureModeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "f6a0242ae1d056dd212368f564d8f112",
+   "doc_sha": "231b60cd69dd8615ed0673b0666d2b3d",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 297,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslStatusTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "6f2606c95273731fd89f2aa06f9fdcee",
+   "doc_sha": "407b6f8630e43e750f2027a20d319a53",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 471,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslTimeoutTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "05059774bdb8825967ae014331c4fb78",
+   "doc_sha": "a93737d16d759737cd277a14b34b8f8e",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 214,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslTypesTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "0c2a89800a6e859ad3f83defb04977be",
+   "doc_sha": "b1934708604192ca7eb9303dfd116426",
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 1003,
+   "module": "utf_baselib_h2client14",
+   "name": "SimpleHttp2_SslUrlTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "9cee377921fba899184f1c6bf532eff1",
+   "doc_sha": "fe7441b529e05bab6a8a4866f7592073",
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 533,
+   "module": "utf_baselib_h2client15",
+   "name": "SimpleHttp2_TeardownTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2e7e0184eb0d319d8d05127a478ccafb",
+   "doc_sha": "024aca5753186538bada7135ec7270c2",
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 409,
+   "module": "utf_baselib_h2client15",
+   "name": "SimpleHttp2_TruncatedBodyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "b1b22e75a3ee3a7cd038013044c2f19c",
+   "doc_sha": "c8ed091881d0a55b3157bf21bfe2169f",
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 214,
+   "module": "utf_baselib_h2client15",
+   "name": "SimpleHttp2_TypesOverHttp1Tests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "4c9948de6f21a4fe8353b03eb0bafcff",
+   "doc_sha": "9594cd2190904af4469dd3a7bb53cd13",
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 509,
+   "module": "utf_baselib_h2client15",
+   "name": "SimpleHttp2_UrlOverHttp1Tests",
+   "namespaces": []
+  },
+  {
    "body_sha": "fc52c1ca0210d743304a510e8151b8d2",
    "doc_sha": "224dcf55c22a2ea7cc8c9aeb31ac7969",
    "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
@@ -16759,6 +16975,16 @@
   },
   {
    "conditional_only": false,
+   "file": "include/utests/baselib/SimpleHttp2TestUtils.h",
+   "guards": [],
+   "label": "namespace facade",
+   "line": 44,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "af785236953a9c462ee3be9e6171beaf"
+  },
+  {
+   "conditional_only": false,
    "file": "include/utests/baselib/TestAsyncCommon.h",
    "guards": [],
    "label": "/*",
@@ -20588,6 +20814,26 @@
    "module": "utf_baselib_h2client13",
    "ns": "utest",
    "sha": "7fcafa7a4b072242e06ba3d688b279b4"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "guards": [],
+   "label": "namespace facadetls",
+   "line": 50,
+   "module": "utf_baselib_h2client14",
+   "ns": "utest",
+   "sha": "90433ad13f609c6b9925fa832919ed35"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "guards": [],
+   "label": "namespace facadetcp",
+   "line": 49,
+   "module": "utf_baselib_h2client15",
+   "ns": "utest",
+   "sha": "49e7e6e4f23c693239776282fdd4b1c1"
   },
   {
    "conditional_only": false,
@@ -25863,6 +26109,101 @@
    ],
    "notes_index": true
   },
+  "utf_baselib_h2client14": {
+   "data_files": {},
+   "data_literals": [
+    "elsewhere.example"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/httpclient/SimpleHttp2Task.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<memory>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Http2DriverTestUtils.h>",
+      "<utests/baselib/Http2TlsTestServer.h>",
+      "<utests/baselib/SimpleHttp2TestUtils.h>",
+      "<utests/baselib/UtfCrypto.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestSimpleHttp2SslTask.h\""
+     ],
+     "path": "utf_baselib_h2client14/UtfBaselibH2Client14Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "SimpleHttp2_SslCancelTests",
+    "SimpleHttp2_SslCookiesNotKeptTests",
+    "SimpleHttp2_SslGetOverHttp2Tests",
+    "SimpleHttp2_SslMaxResponseSizeTests",
+    "SimpleHttp2_SslPoolingAndRetryTests",
+    "SimpleHttp2_SslRequestFieldsTests",
+    "SimpleHttp2_SslSecureModeTests",
+    "SimpleHttp2_SslStatusTests",
+    "SimpleHttp2_SslTimeoutTests",
+    "SimpleHttp2_SslTypesTests",
+    "SimpleHttp2_SslUrlTests"
+   ],
+   "notes_index": true
+  },
+  "utf_baselib_h2client15": {
+   "data_files": {},
+   "data_literals": [
+    "127.0.0.1"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/httpclient/SimpleHttp2Task.h>",
+      "<baselib/http/SimpleHttpTask.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ProcessDisposables.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Http1DriverTestUtils.h>",
+      "<utests/baselib/HttpServerHelpers.h>",
+      "<utests/baselib/SimpleHttp2TestUtils.h>",
+      "<utests/baselib/UtfArgsParser.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2client15/TestSimpleHttp2Task.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestSimpleHttp2Task.h\""
+     ],
+     "path": "utf_baselib_h2client15/UtfBaselibH2Client15Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "SimpleHttp2_CharsetOverHttp1Tests",
+    "SimpleHttp2_EquivalenceTests",
+    "SimpleHttp2_GetOverHttp1Tests",
+    "SimpleHttp2_TeardownTests",
+    "SimpleHttp2_TruncatedBodyTests",
+    "SimpleHttp2_TypesOverHttp1Tests",
+    "SimpleHttp2_UrlOverHttp1Tests"
+   ],
+   "notes_index": true
+  },
   "utf_baselib_h2client2": {
    "data_files": {},
    "data_literals": [
@@ -30237,6 +30578,13 @@
    "sha": "fc3846aaa9613e00e6cff0fff960a0e2"
   },
   {
+   "file": "include/utests/baselib/SimpleHttp2TestUtils.h",
+   "line": 42,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "24eea8dbd7f0ebc4fe88bd4bc2c806a5"
+  },
+  {
    "file": "include/utests/baselib/TestAsyncCommon.h",
    "line": 46,
    "module": "<shared>",
@@ -30830,6 +31178,20 @@
    "module": "utf_baselib_h2client13",
    "name": "utest",
    "sha": "2675b00e8ec85be4bd45db6cdd686426"
+  },
+  {
+   "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
+   "line": 48,
+   "module": "utf_baselib_h2client14",
+   "name": "utest",
+   "sha": "88c5528740641c288bf90ee2de378a4a"
+  },
+  {
+   "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
+   "line": 47,
+   "module": "utf_baselib_h2client15",
+   "name": "utest",
+   "sha": "bdd886e2c81758368f1cbdf7ba8ab80d"
   },
   {
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",
@@ -32213,6 +32575,21 @@
      "<vector>"
     ],
     "path": "include/utests/baselib/RawFrameScriptPeer.h"
+   },
+   {
+    "includes": [
+     "<baselib/tasks/Algorithms.h>",
+     "<baselib/tasks/ExecutionQueue.h>",
+     "<baselib/tasks/Task.h>",
+     "<baselib/core/ObjModel.h>",
+     "<baselib/core/OS.h>",
+     "<baselib/core/BaseIncludes.h>",
+     "<cstddef>",
+     "<string>",
+     "<vector>",
+     "<utests/baselib/Utf.h>"
+    ],
+    "path": "include/utests/baselib/SimpleHttp2TestUtils.h"
    },
    {
     "includes": [

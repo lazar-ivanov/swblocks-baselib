@@ -1253,3 +1253,32 @@ iteration, so its assertion count no longer depends on its random draws.
   and the build's `BOOST_REGEX_USE_*`, and change nothing.
 - **M4. `utf_baselib_utils` on `win-x86-*-debug`.** Record its object size. At a64 gcc debug it went from 26.3 MB
   to 27.96 MB with CS-18's two headers (29,315,592 B), far under the 40 MB target.
+
+## S8.1's facade, 2026-12-24 — what the compatibility facade owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains the facade's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/l8-s8-1-compatibility-facade-design.md` §8, step 2's As built):
+- `httpclient/SimpleHttp2Task.h`, new: the eleven facade types, with the old task's constructors and getters over a
+  request on one of two process-default sessions, which CS-18's registry has `AppInitDone` dispose before its pools.
+- Two modules, split by transport so that each instantiates one session: `utf_baselib_h2client14`, eleven cases over
+  TLS against the peer of design 8.2, and `utf_baselib_h2client15`, seven over cleartext, the old task and the facade
+  side by side against the library's own HTTP server among them. Their shared helpers are
+  `utests/baselib/SimpleHttp2TestUtils.h`.
+
+**What Linux established**, at a64 on the unit's tree before its commit:
+- Both modules at gcc release, then clang debug, with no warning; 50 of 50 runs clean.
+- Each control is red where it should be, at clang debug on libc++ (`http2-l0-state/logs/l8/facade/reds/`), the
+  harness's exit check among them. The one which turns the redirect policy on stays green by design.
+
+**What Linux cannot settle:**
+- **T1. The sizes on `win-x86-*-debug`.** At a64 clang debug `utf_baselib_h2client14` is 51.22 MiB and
+  `utf_baselib_h2client15` 49.10, about 58.9 to 64.0 and 56.5 to 61.4 on x86 by the L7 plan's ratio (inferred).
+  Measure both and record them in their mains. A module over 63.5 MiB (65,000 KB) is at or past the line the
+  maintainer drew on 2026-12-23 for a session module: record which, so that a further split is put to the
+  maintainer.
+- **T2. Both modules on every flavor.** The timeout case sets a 300 ms deadline against a peer which waits 3
+  seconds, and the cancel case cancels once the peer has the request, which it answers after 5 seconds. Record
+  any case which fails, with its run's log, before re-running.
+- **T3. The equivalence case** runs the library's HTTP server on the UTF port under the machine global test lock, as
+  the old task's own cases do. Record that it passes, and the header maps it prints for each path.

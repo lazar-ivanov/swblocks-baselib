@@ -593,7 +593,8 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
     step 2's As built), so L7-G is done; then L7-H, the vectors and the refresh procedure, in its one commit
     (`issues/l7-h-vectors-and-refresh-design.md` §8's As built), so L7 is done. L8 is next. Then CS-18, S8.1's core
     change-set, in its one commit, which carries S8.1's agreed note (`issues/l8-s8-1-compatibility-facade-design.md`
-    §3.8's As built, §8).
+    §3.8's As built, §8); then the facade, S8.1's second unit, in its one commit (the same note's §8, step 2's As
+    built), so S8.1 is done.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 

@@ -430,6 +430,9 @@ than assumed — the 48.0 figure is a64 clang debug, and the gate that matters i
    missing.
 2. **That any future caller will cancel a session request at all.** Today nothing outside the tests
    creates one (§2), so the defect's practical weight rests on a prediction about the L8 facade.
+   *(2026-12-24: the facade, S8.1, now makes session requests and forwards a cancel to them, but each carries
+   a body sink, so the session follows no redirect for it, and the window between hops never opens for a
+   facade request. The S8.1 note's §3.3 item 5.)*
 3. **That the probe of §5.1 compiles and composes as described.** It is derived by reading
    `ExecutionQueueImpl::onReady( )`, `scheduleTaskInternal( )` and `WrapperTaskBaseT`; a nested
    wrapper over `SessionRequestTaskT` has never been built in this tree. If it does not compose, §5
@@ -629,7 +632,10 @@ outliving a claim that was never true. With 9.2 in hand the case for taking the 
 2. Which `wait( task )` semantics let a failed task past `flushAndDiscardReady( )` — verified by the
    three existing cases, not by reading `wait( )`.
 3. Whether the L8 facade will shut down through `cancelAll( )`/`dispose( )` — §7.2, now with the
-   queue route in scope.
+   queue route in scope. *(2026-12-24: settled for the facade by the same. Whatever route cancels a facade
+   request - its own `requestCancel( )`, or the queue's `cancelAll( )` or `dispose( )` - it follows no
+   redirect, so the window cannot open. Its sessions are disposed through CS-18's registry, the S8.1 note's
+   §3.4.)*
 4. `utf_baselib_httpclient6`'s size after the additions — §6 already says measure.
 
 ---
