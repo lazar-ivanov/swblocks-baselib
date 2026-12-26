@@ -58,6 +58,21 @@ namespace utest
 
         os.flush();
 
+#if BOOST_VERSION >= 105900
+        if( ! test::UtfOtherThreads::isTestThread() )
+        {
+            /*
+             * Another thread's line goes neither to Boost.Test nor through std::cout (CS-20, Utf.h's
+             * test::utfLineFromAnotherThread( )); this logger never fails a case, as UTF_MESSAGE did not,
+             * so nothing of it is queued
+             */
+
+            test::utfLineFromAnotherThread( os.str(), false /* isWarningOrError */ );
+
+            return;
+        }
+#endif // BOOST_VERSION >= 105900
+
         BL_STDIO_TEXT(
             {
                 UTF_MESSAGE( os.str() );

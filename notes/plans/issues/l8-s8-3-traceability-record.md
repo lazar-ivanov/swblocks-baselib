@@ -13,12 +13,13 @@ and the whole suite on Linux a64 in four cells. Every command's output is logged
   showed bl-tool's command did not do (§10).
 - **Revision 3** folds the second review, RC2-1 to RC2-12, P1, and the maintainer's fifth decision: standard output
   is left carrying bl-tool's own lines before the body (§10).
+- *Amended 2026-12-25 by CS-20's commit:* §7's last bullet, §9's CS-20 line, and the opening's sentence on T1 and T2.
 
 **What it finds, in short.** Every row of §13 is evidenced, or its departure from the design's words recorded with
 the record of the departure. Five depart: D2, D3, D7, D14 and D21. The invariants hold where the plan's rules put
 them. Three pre-existing `PreCompiled.h` files reach OpenSSL through includes of 2017 and 2018, and are recorded as
 found (§1). The suite's four cells pass, and so does the ThreadSanitizer pass, but for two logging races of 2017
-which it found, T1 and T2, decided for CS-20 (§7). The parts owed are in §9.
+which it found, T1 and T2, which CS-20 fixed the same day (§7). The parts owed are in §9.
 
 ## 1. The invariants (the verification protocol's step 1, and step 2's `boost::` check)
 
@@ -214,6 +215,9 @@ built instrumented.
     the connection pool, after the command has returned.
   - **Both are CS-20's,** the next change-set, by the maintainer's decision of 2026-12-25: T2's fix in core and T1's
     in the harness, together, gated on the whole suite with a ThreadSanitizer red and green.
+  - *Fixed 2026-12-25, in CS-20's commit* (`issues/cs20-logging-thread-safety-design.md`). Each of its three reds
+    reported in 50 of 50 runs at the parent and in none of 50 with the fix. This pass, re-run on the change, was
+    clean but for its control, `utf_baselib_http` and `utf_baselib_apps4` among its 41 modules.
 
 ## 8. What the design owes back
 
@@ -226,7 +230,7 @@ built instrumented.
 ## 9. Owed
 
 By the maintainer's decisions of 2026-12-25:
-- **CS-20,** the next change-set: T1 and T2 (§7).
+- ~~**CS-20,** the next change-set: T1 and T2 (§7).~~ *Landed 2026-12-25 (§7).*
 - **The fingerprint against an echo endpoint,** the second half of design §8.4's procedures: written in
   `issues/http2-manual-interop-procedure.md`, and owed to the maintainer's own run, since it sends a request to a third
   party.

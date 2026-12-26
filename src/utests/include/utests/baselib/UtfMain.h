@@ -43,6 +43,11 @@
 
 #include <baselib/core/detail/BoostIncludeGuardPush.h>
 #include <boost/test/unit_test_monitor.hpp>
+#if BOOST_VERSION >= 105900
+#include <boost/test/tree/traverse.hpp>
+#include <boost/test/tree/visitor.hpp>
+#include <boost/make_shared.hpp>
+#endif // BOOST_VERSION >= 105900
 #include <baselib/core/detail/BoostIncludeGuardPop.h>
 
 /**
@@ -81,6 +86,124 @@ private:
         return "C:\\Program Files (x86)\\Windows Kits\\8.0\\Debuggers\\x86\\umdh.exe";
     }
 
+    static std::string formatLine(
+        SAA_in      const std::string&                prefix,
+        SAA_in      const std::string&                text,
+        SAA_in      const bl::Logging::Level          level
+        )
+    {
+        bl::cpp::SafeOutputStringStream os;
+
+        bl::Logging::defaultLineLoggerNoLock(
+            prefix,
+            text,
+            true /* enableTimestamp */,
+            level,
+            false /* addNewLine */,
+            os
+            );
+
+        os.flush();
+
+        return os.str();
+    }
+
+#if BOOST_VERSION >= 105900
+
+    /**
+     * @brief The fixture every test unit is given (CS-20, Utf.h's test::UtfOtherThreads): its teardown reports
+     * the warnings and errors other threads queued, on the test's thread and with the unit current, so that they
+     * fail it; the master suite's raises the flag other threads test, and lowers it as it takes the queue last
+     */
+
+    class OtherThreadsFixture : public boost::unit_test::test_unit_fixture
+    {
+    private:
+
+        const bool                                                  m_isMasterSuite;
+
+    public:
+
+        explicit OtherThreadsFixture( SAA_in const bool isMasterSuite ) NOEXCEPT
+            :
+            m_isMasterSuite( isMasterSuite )
+        {
+        }
+
+        virtual void setup() OVERRIDE
+        {
+            if( m_isMasterSuite )
+            {
+                test::UtfOtherThreads::raiseInProgress();
+            }
+        }
+
+        virtual void teardown() OVERRIDE
+        {
+            std::size_t dropped = 0U;
+
+            const auto lines = test::UtfOtherThreads::take( dropped, m_isMasterSuite /* lowerTheFlag */ );
+
+            for( const auto& line : lines )
+            {
+                UTF_ERROR_MESSAGE( "logged on another thread: " + line );
+            }
+
+            if( dropped )
+            {
+                UTF_ERROR_MESSAGE(
+                    BL_MSG()
+                        << "logged on another thread: "
+                        << dropped
+                        << " more lines, which were not kept"
+                    );
+            }
+        }
+    };
+
+    class UnitsCollector : public boost::unit_test::test_tree_visitor
+    {
+    public:
+
+        std::vector< boost::unit_test::test_unit_id >               ids;
+
+        virtual void visit( SAA_in const boost::unit_test::test_case& tc ) OVERRIDE
+        {
+            ids.push_back( tc.p_id );
+        }
+
+        virtual bool test_suite_start( SAA_in const boost::unit_test::test_suite& ts ) OVERRIDE
+        {
+            ids.push_back( ts.p_id );
+
+            return true;
+        }
+    };
+
+    static void giveEveryUnitTheOtherThreadsFixture()
+    {
+        using namespace boost::unit_test;
+
+        UnitsCollector collector;
+
+        traverse_test_tree( framework::master_test_suite(), collector, true /* ignore_status */ );
+
+        const test_unit_id masterId = framework::master_test_suite().p_id;
+
+        const test_unit_fixture_ptr shared( boost::make_shared< OtherThreadsFixture >( false /* isMasterSuite */ ) );
+
+        for( const auto id : collector.ids )
+        {
+            const test_unit_fixture_ptr fixture(
+                id == masterId ? test_unit_fixture_ptr( boost::make_shared< OtherThreadsFixture >( true ) ) : shared
+                );
+
+            framework::get( id, TUT_ANY ).p_fixtures.value.push_back( fixture );
+        }
+    }
+
+#endif // BOOST_VERSION >= 105900
+
     static void utfLineLogger(
         SAA_in      const std::string&                prefix,
         SAA_in      const std::string&                text,
@@ -88,6 +211,23 @@ private:
         SAA_in      const bl::Logging::Level          level
         )
     {
+#if BOOST_VERSION >= 105900
+        if( ! test::UtfOtherThreads::isTestThread() )
+        {
+            /*
+             * Another thread's line goes neither to Boost.Test nor through std::cout (CS-20, Utf.h's
+             * test::utfLineFromAnotherThread( ))
+             */
+
+            test::utfLineFromAnotherThread(
+                formatLine( prefix, text, level ),
+                bl::Logging::LL_ERROR == level || bl::Logging::LL_WARNING == level /* isWarningOrError */
+                );
+
+            return;
+        }
+#endif // BOOST_VERSION >= 105900
+
         /*
          * There were some API changes made in Boost.Test framework in 1.59 which we need
          * to accommodate - e.g. is_initialized() API was replaced with test_in_progress()
@@ -99,19 +239,7 @@ private:
         if( boost::unit_test::framework::test_in_progress() )
 #endif
         {
-            bl::cpp::SafeOutputStringStream os;
-
-            bl::Logging::defaultLineLoggerNoLock(
-                prefix,
-                text,
-                true /* enableTimestamp */,
-                level,
-                false /* addNewLine */,
-                os
-                );
-
-            os.flush();
-            const auto msg = os.str();
+            const auto msg = formatLine( prefix, text, level );
 
             BL_STDIO_TEXT(
                 {
@@ -155,6 +283,22 @@ public:
         :
         m_pushLineLogger( &this_type::utfLineLogger )
     {
+#if BOOST_VERSION >= 105900
+        /*
+         * The thread which runs every case is recorded first, before m_appInit makes the thread pools, so that
+         * their threads see it from their creation; and every test unit is given the fixture which reports what
+         * other threads queued (CS-20, Utf.h's test::UtfOtherThreads)
+         */
+
+        test::UtfOtherThreads::recordTestThread(
+            boost::unit_test::runtime_config::get< boost::unit_test::log_level >(
+                boost::unit_test::runtime_config::btrt_log_level
+                ) <= boost::unit_test::log_messages /* messagesShown */
+            );
+
+        giveEveryUnitTheOtherThreadsFixture();
+#endif // BOOST_VERSION >= 105900
+
         /*
          * The default abstract priority for unit tests should be 'Normal'
          */
@@ -268,6 +412,16 @@ public:
         {
             using namespace bl;
 
+#if BOOST_VERSION >= 105900
+            /*
+             * No line of another thread is queued from here (CS-20): what the pools log as they stop is
+             * written to stdout, and whatever is still queued is written there once they are gone - something
+             * is left only when a fatal error has skipped the teardowns, and the run has failed already
+             */
+
+            test::UtfOtherThreads::lowerInProgress();
+#endif // BOOST_VERSION >= 105900
+
             if( m_appInit )
             {
                 /*
@@ -279,6 +433,31 @@ public:
                 BL_ASSERT( ! bl::ThreadPoolDefault::getDefault( ThreadPoolId::GeneralPurpose ) );
                 BL_ASSERT( ! bl::ThreadPoolDefault::getDefault( ThreadPoolId::NonBlocking ) );
             }
+
+#if BOOST_VERSION >= 105900
+            {
+                std::size_t dropped = 0U;
+
+                const auto lines = test::UtfOtherThreads::take( dropped, true /* lowerTheFlag */ );
+
+                for( const auto& line : lines )
+                {
+                    test::UtfOtherThreads::writeToStdout( "logged on another thread: " + line );
+                }
+
+                if( dropped )
+                {
+                    test::UtfOtherThreads::writeToStdout(
+                        resolveMessage(
+                            BL_MSG()
+                                << "logged on another thread: "
+                                << dropped
+                                << " more lines, which were not kept"
+                            )
+                        );
+                }
+            }
+#endif // BOOST_VERSION >= 105900
 
             if( os::onWindows() && test::UtfArgsParser::isUmdhModeEnabled() )
             {

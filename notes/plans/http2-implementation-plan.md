@@ -21,12 +21,12 @@ way.")*
   gives ("Taken on 2026-12-20"): S8.1's design note first, agreed; then CS-18, S8.1's core change-set, landed
   2026-12-24; then the facade, landed the same day, so S8.1 is done; then CS-19, the recipes, landed the same day;
   then S8.2, the bl-tool command, landed 2026-12-25; then S8.3, the final verification, landed the same day, so L8 is
-  done, and the plan with it (`issues/l8-s8-3-traceability-record.md`). Next: CS-20, the two logging races of 2017
-  which S8.3's ThreadSanitizer pass found, by the maintainer's decision of 2026-12-25 (the record's §7). Still owed:
-  the runs on other hosts, as for L0 to L7 - CS-18's, the facade's and S8.2's Windows sections - and
-  `utf_baselib_h2client14`, bl-tool and `utf_baselib_apps3` on devenv7's 1.1.1w
-  (`issues/openssl-1x-flavor-deferral.md`); and the fingerprint's run of design §8.4, the maintainer's own
-  (`issues/http2-manual-interop-procedure.md`).
+  done, and the plan with it (`issues/l8-s8-3-traceability-record.md`). Then CS-20, the two logging races of 2017
+  which S8.3's ThreadSanitizer pass found, landed the same day, by the maintainer's decision of 2026-12-25
+  (`issues/cs20-logging-thread-safety-design.md`). Still owed: the runs on other hosts, as for L0 to L7 - CS-18's,
+  the facade's, S8.2's and CS-20's Windows sections - and `utf_baselib_h2client14`, bl-tool and `utf_baselib_apps3`
+  on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`); and the fingerprint's run of design §8.4, the
+  maintainer's own (`issues/http2-manual-interop-procedure.md`).
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*
@@ -2223,7 +2223,7 @@ capture them (S7.5).
   (`issues/l8-s8-3-final-verification-design.md`, `issues/l8-s8-3-traceability-record.md`).* The matrix of §13 is
   completed there, design §7 and §12 hold, and the grep invariants pass where the plan's rules put them. The whole
   suite passes in all four cells, 69 of 69 modules and 1331 cases each. By the maintainer's decisions of that day, it
-  also ran a ThreadSanitizer pass, whose two logging races of 2017 are CS-20's, and design §8.4's interop
+  also ran a ThreadSanitizer pass, whose two logging races of 2017 CS-20 then fixed, and design §8.4's interop
   (`issues/http2-manual-interop-procedure.md`). The interop led to the body being written byte for byte by bl-tool's
   command.
 

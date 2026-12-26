@@ -1083,6 +1083,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "54f8b72ce02bc853f1e33b8e8ca61d9b",
+   "doc_sha": "27a3daf5928a6f60d620e0b69c6c12a2",
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 195,
+   "module": "utf_baselib_utils",
+   "name": "BaseLib_LoggingAnEmptyLineLoggerDropsTheLineTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "f929fea39d84006b333c8f541a42d48e",
    "doc_sha": null,
    "file": "utf_baselib/TestBaselibDefault.h",
@@ -1116,6 +1128,18 @@
    "line": 213,
    "module": "utf_baselib",
    "name": "BaseLib_LoggingLevelPrecedenceTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "21693bcd5f84c1c1acf954fc1afe742d",
+   "doc_sha": "72f0348d23039c6ddaf0536c0cc2a326",
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 138,
+   "module": "utf_baselib_utils",
+   "name": "BaseLib_LoggingLineLoggerSwapWhileLoggingTests",
    "namespaces": []
   },
   {
@@ -16185,6 +16209,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "a43525f728905f60081e515da6cbc51b",
+   "doc_sha": "a5ecd46bf6eea40cb1db970550a842ae",
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 237,
+   "module": "utf_baselib_utils",
+   "name": "UtfDebugLineLoggerFromOtherThreadsTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "abfaf02d31359232dae279ad3ccbc22d",
    "doc_sha": "03f6ba63b1d9b6a7696a7dc8d5aadbfa",
    "file": "utf_baselib_utils/TestBaselibUtils.h",
@@ -16194,6 +16230,46 @@
    "line": 354,
    "module": "utf_baselib_utils",
    "name": "UtfExceptionMacrosTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2e84dc5c2a75c74863f3e820a7d09bd4",
+   "doc_sha": "f8ca5913a0b36c6f3fac4f89cd268cd1",
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 226,
+   "module": "utf_baselib_utils",
+   "name": "UtfOtherThreadsLinesStayOutOfBoostTestTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "aa3127afdf9e1313d0446414124f97a4",
+   "doc_sha": "08c91fa230bddc66ff5e21a35ee8e6fe",
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "fixture": null,
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 254,
+   "module": "utf_baselib_utils",
+   "name": "UtfOtherThreadsWarningChildTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "6e7ed3a3460e5432943f75f8767d2d68",
+   "doc_sha": "8f13c4714b4dbc518ed5a38c3ef286a0",
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "fixture": null,
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 286,
+   "module": "utf_baselib_utils",
+   "name": "UtfOtherThreadsWarningFailsTheCaseTests",
    "namespaces": []
   }
  ],
@@ -16238,7 +16314,7 @@
     "if BOOST_VERSION < 105900"
    ],
    "label": "#define UTF_INTERNAL_CHECK_IMPL( P, assertion_descr, TL, CT ",
-   "line": 60,
+   "line": 63,
    "module": "<shared>",
    "sha": "91aa4310b4f97f9ca5b65b8e5b8462a4"
   },
@@ -16248,7 +16324,7 @@
     "if BOOST_VERSION < 105900 | else "
    ],
    "label": "#define UTF_INTERNAL_CHECK_IMPL( P, assertion_descr, TL, CT ",
-   "line": 63,
+   "line": 66,
    "module": "<shared>",
    "sha": "aab7348916ce41dca962c701112d079d"
   },
@@ -16258,7 +16334,7 @@
     "if defined( UTF_TEST_MODULE )"
    ],
    "label": "class PrintTestCaseVisitor : public boost::unit_test::test_t",
-   "line": 109,
+   "line": 112,
    "module": "<shared>",
    "sha": "317a8f5e45cf171774ea463b5a8ce46e"
   },
@@ -16268,7 +16344,7 @@
     "if defined( UTF_TEST_MODULE )"
    ],
    "label": "int BOOST_TEST_CALL_DECL main(",
-   "line": 119,
+   "line": 122,
    "module": "<shared>",
    "sha": "43b9b67b14d1915bacc9782c0ef68c7c"
   },
@@ -16276,7 +16352,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_IMPL_WRAPPER_BEGIN() \\",
-   "line": 597,
+   "line": 600,
    "module": "<shared>",
    "sha": "d008fdfb63616c47518cfc1df6a9a529"
   },
@@ -16284,7 +16360,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_IMPL_WRAPPER_EXPR_BEGIN( expr, evaluated ) \\",
-   "line": 605,
+   "line": 608,
    "module": "<shared>",
    "sha": "92e1b9d4760779a61cec52b10aa0fb0d"
   },
@@ -16292,7 +16368,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_AUTO_TEST_CASE( testName )                      ",
-   "line": 614,
+   "line": 617,
    "module": "<shared>",
    "sha": "dbfb06ec29890675845142e3eddac8e6"
   },
@@ -16300,7 +16376,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK( expr )                                   ",
-   "line": 617,
+   "line": 620,
    "module": "<shared>",
    "sha": "630a35515a1244defcd4a3a34249d8dd"
   },
@@ -16308,7 +16384,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_SKIP_UNLESS( cond, reason ) \\",
-   "line": 633,
+   "line": 636,
    "module": "<shared>",
    "sha": "683c9d90bc6ca2f5c2ce4852b4a13351"
   },
@@ -16318,7 +16394,7 @@
     "if BOOST_VERSION < 105900"
    ],
    "label": "#define UTF_MESSAGE( msg )                                  ",
-   "line": 659,
+   "line": 662,
    "module": "<shared>",
    "sha": "cf76531c4338a77ada10c95cade0115b"
   },
@@ -16328,7 +16404,7 @@
     "if BOOST_VERSION < 105900 | else "
    ],
    "label": "#define UTF_MESSAGE( msg )                                  ",
-   "line": 661,
+   "line": 664,
    "module": "<shared>",
    "sha": "e7634ab10bc14b4274899456e86c6a44"
   },
@@ -16336,7 +16412,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_WARNING_MESSAGE( msg )                          ",
-   "line": 663,
+   "line": 666,
    "module": "<shared>",
    "sha": "1ffcf2a38aaf214d9e1077861e7a8ae9"
   },
@@ -16346,7 +16422,7 @@
     "if BOOST_VERSION < 105900"
    ],
    "label": "#define UTF_GLOBAL_FIXTURE( fixtureName )                   ",
-   "line": 672,
+   "line": 675,
    "module": "<shared>",
    "sha": "37787e0cdabb5c6ccf37bdca82752bc4"
   },
@@ -16356,7 +16432,7 @@
     "if BOOST_VERSION < 105900 | else "
    ],
    "label": "#define UTF_GLOBAL_FIXTURE( fixtureName )                   ",
-   "line": 674,
+   "line": 677,
    "module": "<shared>",
    "sha": "7f3ed10f71f4d54ab5f62f80033e9d2d"
   },
@@ -16364,7 +16440,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_FIXTURE_TEST_SUITE( suiteName, fixtureName )    ",
-   "line": 677,
+   "line": 680,
    "module": "<shared>",
    "sha": "d50e6abc8faa25caa3180ee7aa4525b3"
   },
@@ -16372,7 +16448,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_EQUAL( lhs, rhs )                         ",
-   "line": 680,
+   "line": 683,
    "module": "<shared>",
    "sha": "b1b2177ec9cee8144d8d06deb49c89d9"
   },
@@ -16380,7 +16456,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_THROW( expr, exception ) \\",
-   "line": 683,
+   "line": 686,
    "module": "<shared>",
    "sha": "f54cdef254eec3f22e413a6eae90e3c2"
   },
@@ -16388,7 +16464,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_REQUIRE_THROW( expr, exception ) \\",
-   "line": 699,
+   "line": 702,
    "module": "<shared>",
    "sha": "15c6133640fd18d7721f7bff6f3c3a0b"
   },
@@ -16396,7 +16472,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_THROW_MESSAGE( expr, exception, msg ) \\",
-   "line": 715,
+   "line": 718,
    "module": "<shared>",
    "sha": "cb41f7a6e525d007914a4b06a4796fe3"
   },
@@ -16404,7 +16480,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_REQUIRE_THROW_MESSAGE( expr, exception, msg ) \\",
-   "line": 748,
+   "line": 751,
    "module": "<shared>",
    "sha": "c5ce322dc50eb333230962e00c7df062"
   },
@@ -16412,7 +16488,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_THROW_ERROR_CODE( expr, exception, expecte",
-   "line": 789,
+   "line": 792,
    "module": "<shared>",
    "sha": "3410a156f03dd99901b26c1625b70900"
   },
@@ -16420,7 +16496,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_REQUIRE_THROW_ERROR_CODE( expr, exception, expec",
-   "line": 803,
+   "line": 806,
    "module": "<shared>",
    "sha": "a845c9cee48e6d972b34517c838b8773"
   },
@@ -16428,7 +16504,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_THROW_ERROR_CODE_AND_MESSAGE( expr, except",
-   "line": 823,
+   "line": 826,
    "module": "<shared>",
    "sha": "05675730b797689bc88e6597288c15aa"
   },
@@ -16436,7 +16512,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_REQUIRE_THROW_ERROR_CODE_AND_MESSAGE( expr, exce",
-   "line": 839,
+   "line": 842,
    "module": "<shared>",
    "sha": "db8548c85ee37153ca9e75fc491121da"
   },
@@ -16444,7 +16520,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_THROW_ERRNO( expr, exception, expectedErrN",
-   "line": 855,
+   "line": 858,
    "module": "<shared>",
    "sha": "92f8c68aa312c6be093e35b04c20788b"
   },
@@ -16452,7 +16528,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_REQUIRE_THROW_ERRNO( expr, exception, expectedEr",
-   "line": 869,
+   "line": 872,
    "module": "<shared>",
    "sha": "d9e594733b86e6a428f153ffe5711d2c"
   },
@@ -16460,7 +16536,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_EXCEPTION( expr, exception, predicate )   ",
-   "line": 883,
+   "line": 886,
    "module": "<shared>",
    "sha": "bd3ea86ce066f4f3ba0edbe270bfbc6e"
   },
@@ -16468,7 +16544,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "#define UTF_CHECK_EQUAL_COLLECTIONS( lhs_begin, lhs_end, rhs",
-   "line": 888,
+   "line": 891,
    "module": "<shared>",
    "sha": "b7d43472db44870d43936e9cb4db343d"
   },
@@ -16491,22 +16567,67 @@
   {
    "file": "include/utests/baselib/UtfMain.h",
    "guards": [
+    "if BOOST_VERSION >= 105900",
     "if BOOST_VERSION < 105900",
-    "if BOOST_VERSION < 105900 | else ",
+    "if BOOST_VERSION < 105900 | else "
+   ],
+   "label": "template",
+   "line": 57,
+   "module": "<shared>",
+   "sha": "06a87261c1517a4f65e885e577c1e737"
+  },
+  {
+   "file": "include/utests/baselib/UtfMain.h",
+   "guards": [],
+   "label": "static void translateException( const std::exception& ex )",
+   "line": 273,
+   "module": "<shared>",
+   "sha": "33691fb3920ee0749c750c575ba7176e"
+  },
+  {
+   "file": "include/utests/baselib/UtfMain.h",
+   "guards": [],
+   "label": "public:",
+   "line": 278,
+   "module": "<shared>",
+   "sha": "14cdb3d1d32867a688d1c3a88abc2203"
+  },
+  {
+   "file": "include/utests/baselib/UtfMain.h",
+   "guards": [],
+   "label": "typedef DefaultUtfConfigT< E > this_type;",
+   "line": 280,
+   "module": "<shared>",
+   "sha": "ee3f4f15267432a72108f3b433a06042"
+  },
+  {
+   "file": "include/utests/baselib/UtfMain.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900",
     "ifndef UTF_TEST_APP_INIT_UTF_ARGS_PARSER",
     "ifdef UTF_TEST_APP_INIT_DEACTIVATE_THREAD_POOLS",
     "ifdef UTF_TEST_APP_INIT_PHASE1_INIT"
    ],
-   "label": "template",
-   "line": 52,
+   "label": "DefaultUtfConfigT()",
+   "line": 282,
    "module": "<shared>",
-   "sha": "27af720d62aa013bcf997f04159caa89"
+   "sha": "718541e80eac6ccca36a325bc34c403c"
+  },
+  {
+   "file": "include/utests/baselib/UtfMain.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "~DefaultUtfConfigT() NOEXCEPT",
+   "line": 407,
+   "module": "<shared>",
+   "sha": "2f4ff42e22b35b5bbf96bcd80520c8b7"
   },
   {
    "file": "include/utests/baselib/UtfMain.h",
    "guards": [],
    "label": "template",
-   "line": 372,
+   "line": 551,
    "module": "<shared>",
    "sha": "c6fac2e8eb1ac5ab8eb6e0c7f23d504b"
   },
@@ -16514,7 +16635,7 @@
    "file": "include/utests/baselib/UtfMain.h",
    "guards": [],
    "label": "typedef DefaultUtfConfigT<> DefaultUtfConfig;",
-   "line": 379,
+   "line": 558,
    "module": "<shared>",
    "sha": "3c0b84a025fa6798e1ba27d7684f6e81"
   },
@@ -16524,7 +16645,7 @@
     "ifndef BL_NO_DEFAULT_UTF_GLOBAL_FIXTURE"
    ],
    "label": "UTF_GLOBAL_FIXTURE( DefaultUtfConfig )",
-   "line": 382,
+   "line": 561,
    "module": "<shared>",
    "sha": "e0f3b04ed84e2c65b96f2f22018ebd94"
   },
@@ -17079,14 +17200,24 @@
    "line": 33,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "b8b2294a200b89fa2c83e281d5fff931"
+   "sha": "9b3a1b92da1fd2f4788940f97e18f05d"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/LoggerUtils.h",
+   "guards": [],
+   "label": "BL_STDIO_TEXT(",
+   "line": 76,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "d192ec2ec01620efb08c6c8d983421bf"
   },
   {
    "conditional_only": false,
    "file": "include/utests/baselib/LoggerUtils.h",
    "guards": [],
    "label": "inline void warningToDebugLineLogger(",
-   "line": 68,
+   "line": 83,
    "module": "<shared>",
    "ns": "utest",
    "sha": "2175baed4d0d56c7041fe60b3fab5a34"
@@ -17096,7 +17227,7 @@
    "file": "include/utests/baselib/LoggerUtils.h",
    "guards": [],
    "label": "inline void errorToDebugLineLogger(",
-   "line": 78,
+   "line": 93,
    "module": "<shared>",
    "ns": "utest",
    "sha": "66a873f7ef415eef956028ed567cc0cb"
@@ -17966,7 +18097,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "/**",
-   "line": 70,
+   "line": 73,
    "module": "<shared>",
    "ns": "test",
    "sha": "f37ced02beaef2afef7120fbf8bf55d6"
@@ -17976,7 +18107,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "inline std::atomic< long >& outstandingRefsAtExit() NOEXCEPT",
-   "line": 81,
+   "line": 84,
    "module": "<shared>",
    "ns": "test",
    "sha": "a9be42941ed7704a778972fffc947604"
@@ -17986,7 +18117,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "/**",
-   "line": 88,
+   "line": 91,
    "module": "<shared>",
    "ns": "test",
    "sha": "bbabd9f2254b3cde8fe59230a70c9761"
@@ -17996,7 +18127,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "inline std::vector< std::string > skippedCasesSnapshot();",
-   "line": 95,
+   "line": 98,
    "module": "<shared>",
    "ns": "test",
    "sha": "8d5d34223c4f8c88027343d9ea643c47"
@@ -18006,7 +18137,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 243,
+   "line": 246,
    "module": "<shared>",
    "ns": "test",
    "sha": "f536939436c096fbb0f15ec890d736d5"
@@ -18016,7 +18147,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 251,
+   "line": 254,
    "module": "<shared>",
    "ns": "test",
    "sha": "840d8f3f5f6ff5124ee7b74eeceb6ed6"
@@ -18026,7 +18157,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 265,
+   "line": 268,
    "module": "<shared>",
    "ns": "test",
    "sha": "541e99d66e83b30e8c4a55aa22808ef4"
@@ -18036,7 +18167,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 287,
+   "line": 290,
    "module": "<shared>",
    "ns": "test",
    "sha": "1aae7b988ecec1300103cdb44afa4fc3"
@@ -18046,7 +18177,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 311,
+   "line": 314,
    "module": "<shared>",
    "ns": "test",
    "sha": "b9395a1beb7b9224e53f73ea131c9fb9"
@@ -18056,7 +18187,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 319,
+   "line": 322,
    "module": "<shared>",
    "ns": "test",
    "sha": "3d9ae5bbc437965cb0af3bb299c784bd"
@@ -18066,7 +18197,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 360,
+   "line": 363,
    "module": "<shared>",
    "ns": "test",
    "sha": "89ec2957d16d965172cc79766742bd55"
@@ -18076,7 +18207,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 375,
+   "line": 378,
    "module": "<shared>",
    "ns": "test",
    "sha": "6ef3ff2393b761330f7bae6aa7aa0dcf"
@@ -18086,7 +18217,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "typedef UtfGlobalsT<> UtfGlobals;",
-   "line": 427,
+   "line": 430,
    "module": "<shared>",
    "ns": "test",
    "sha": "e8d5e88b17bcdb7f488265a3cc2cdf60"
@@ -18096,7 +18227,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 429,
+   "line": 432,
    "module": "<shared>",
    "ns": "test",
    "sha": "3fb7fd1af29560f3e9fe3885c507afc4"
@@ -18106,7 +18237,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 436,
+   "line": 439,
    "module": "<shared>",
    "ns": "test",
    "sha": "9a0721ebf26828065af3be4b4713a889"
@@ -18116,7 +18247,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "inline std::vector< std::string > skippedCasesSnapshot()",
-   "line": 443,
+   "line": 446,
    "module": "<shared>",
    "ns": "test",
    "sha": "6050a9bb608adcbd4206f7661d31f210"
@@ -18126,7 +18257,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "/**",
-   "line": 448,
+   "line": 451,
    "module": "<shared>",
    "ns": "test",
    "sha": "1ef0f8196695766b5817b31a1a2daa41"
@@ -18136,7 +18267,7 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "template",
-   "line": 455,
+   "line": 458,
    "module": "<shared>",
    "ns": "test",
    "sha": "54bebabac036b0563c5624e64adc2ce9"
@@ -18146,10 +18277,130 @@
    "file": "include/utests/baselib/Utf.h",
    "guards": [],
    "label": "typedef UtfExceptionToolsT<> UtfExceptionTools;",
-   "line": 593,
+   "line": 596,
    "module": "<shared>",
    "ns": "test",
    "sha": "0a10df5add8f6c190fb193637c9ac69d"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "template",
+   "line": 912,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "c8d4ff5f1b555b7dce05e187af70cfb8"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "typedef UtfOtherThreadsT<> UtfOtherThreads;",
+   "line": 1067,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "414ebd52225155f8707095c901f15f11"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "template",
+   "line": 1069,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "948a3418606f181bd129bff5d1e0252a"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "template",
+   "line": 1076,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "81995a1804f1f260c1cc2fa5c31f4986"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "template",
+   "line": 1083,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "8a96d30772537d4d762183c570406f3b"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "template",
+   "line": 1090,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "f2234be3fc0076bf7c72db633c594a1a"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "template",
+   "line": 1097,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "19a105c192408d274a5d3a4b550236f2"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "template",
+   "line": 1104,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "6120f7a4c5927152351ce3a76a4bfef1"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "/**",
+   "line": 1111,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "60988ece608dc3bdb40aa326b9328a1a"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/Utf.h",
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "label": "inline void utfLineFromAnotherThread(",
+   "line": 1117,
+   "module": "<shared>",
+   "ns": "test",
+   "sha": "a47c559b3e494b6f54f4ea49e81b9278"
   },
   {
    "conditional_only": false,
@@ -24933,6 +25184,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "guards": [],
+   "label": "namespace loggingthreads",
+   "line": 45,
+   "module": "utf_baselib_utils",
+   "ns": "utest",
+   "sha": "686579d1c5f12911619405400be9a89a"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_utils/TestProcessDisposables.h",
    "guards": [],
    "label": "namespace processdisposables",
@@ -30698,6 +30959,24 @@
     },
     {
      "includes": [
+      "<baselib/core/Logging.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<atomic>",
+      "<cstddef>",
+      "<istream>",
+      "<ostream>",
+      "<string>",
+      "<thread>",
+      "<vector>",
+      "<utests/baselib/LoggerUtils.h>",
+      "<utests/baselib/UtfArgsParser.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_utils/TestLoggingOtherThreads.h"
+    },
+    {
+     "includes": [
       "<baselib/core/AppInitDone.h>",
       "<baselib/core/ProcessDisposables.h>",
       "<baselib/core/ThreadPool.h>",
@@ -30747,12 +31026,15 @@
       "\"TestBaselibUtils.h\"",
       "\"TestStringUtilsAscii.h\"",
       "\"TestProcessDisposables.h\"",
-      "\"TestSimpleHttpResponseRules.h\""
+      "\"TestSimpleHttpResponseRules.h\"",
+      "\"TestLoggingOtherThreads.h\""
      ],
      "path": "utf_baselib_utils/UtfBaselibUtilsMain.cpp"
     }
    ],
    "notes_cases": [
+    "BaseLib_LoggingAnEmptyLineLoggerDropsTheLineTests",
+    "BaseLib_LoggingLineLoggerSwapWhileLoggingTests",
     "ProcessDisposables_ProcessRegistryTests",
     "ProcessDisposables_RulesTests",
     "SimpleHttpResponseRules_CharsetAndDecodeTests",
@@ -30762,7 +31044,10 @@
     "SimpleHttpResponseRules_RedirectUrlTests",
     "StringTemplateTests",
     "StringUtilsAscii_FoldAndTrimTests",
-    "StringUtilsAscii_LocaleIndependenceTests"
+    "StringUtilsAscii_LocaleIndependenceTests",
+    "UtfDebugLineLoggerFromOtherThreadsTests",
+    "UtfOtherThreadsLinesStayOutOfBoostTestTests",
+    "UtfOtherThreadsWarningFailsTheCaseTests"
    ],
    "notes_index": false
   }
@@ -30864,7 +31149,7 @@
    "line": 24,
    "module": "<shared>",
    "name": "utest",
-   "sha": "636aefdb4281883c9151b41bc642d28a"
+   "sha": "6df5d0ae273ec237914857120ba01371"
   },
   {
    "file": "include/utests/baselib/MachineGlobalTestLock.h",
@@ -30987,17 +31272,24 @@
   },
   {
    "file": "include/utests/baselib/Utf.h",
-   "line": 68,
+   "line": 71,
    "module": "<shared>",
    "name": "test",
    "sha": "d0a3c4c28549af84a397f82a6da30f8b"
   },
   {
    "file": "include/utests/baselib/Utf.h",
-   "line": 241,
+   "line": 244,
    "module": "<shared>",
    "name": "test",
    "sha": "024b00a3369a20dd65f13714bbb978cf"
+  },
+  {
+   "file": "include/utests/baselib/Utf.h",
+   "line": 910,
+   "module": "<shared>",
+   "name": "test",
+   "sha": "1e224edb1b2f55710aa6aa199abcc6a5"
   },
   {
    "file": "include/utests/baselib/UtfArgsParser.h",
@@ -32568,6 +32860,13 @@
    "sha": "342ae93f6be0be45e932f0cdc44c1ca6"
   },
   {
+   "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
+   "line": 43,
+   "module": "utf_baselib_utils",
+   "name": "utest",
+   "sha": "5d9c7460edb20fa6508e467dc73ad4c2"
+  },
+  {
    "file": "utf_baselib_utils/TestProcessDisposables.h",
    "line": 41,
    "module": "utf_baselib_utils",
@@ -33196,7 +33495,10 @@
      "<iostream>",
      "<vector>",
      "<cstring>",
-     "<cstddef>"
+     "<cstddef>",
+     "<cstdio>",
+     "<string>",
+     "<thread>"
     ],
     "path": "include/utests/baselib/Utf.h"
    },
@@ -33278,6 +33580,9 @@
      "<utests/baselib/Utf.h>",
      "<baselib/core/detail/BoostIncludeGuardPush.h>",
      "<boost/test/unit_test_monitor.hpp>",
+     "<boost/test/tree/traverse.hpp>",
+     "<boost/test/tree/visitor.hpp>",
+     "<boost/make_shared.hpp>",
      "<baselib/core/detail/BoostIncludeGuardPop.h>"
     ],
     "path": "include/utests/baselib/UtfMain.h"

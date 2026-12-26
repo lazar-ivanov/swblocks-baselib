@@ -1329,3 +1329,36 @@ Linux established the change at gcc release and clang debug, with its controls, 
   `std::cout`'s buffer, above the C runtime. Fetch one body which holds a LF in two ways: with `--out body.bin`, and
   with `> out.bin`. Standard output also carries bl-tool's banner and status line before the body, since its log goes
   there. Record whether the bytes of `out.bin` after the `HTTP status` line equal `body.bin`'s.
+
+## CS-20, 2026-12-25 — what the two logging fixes owe Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-20's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/cs20-logging-thread-safety-design.md`):
+- `core/Logging.h`: `isEnabled( )` decides by level alone, and `out( )` and `outMultiLine( )` test the line logger
+  under the logging lock.
+- The test harness, `Utf.h`, `UtfMain.h` and `LoggerUtils.h`, in every module on Boost 1.59 and later:
+  - a line logged on a thread other than the test's goes neither to Boost.Test nor through `std::cout`; it is
+    written to `stdout` with `std::fwrite`;
+  - such a line which is a warning or an error is queued as well, and reported in the teardown of a fixture every
+    test unit is given, so that it still fails the case.
+- `utf_baselib_utils` gains six cases (`TestLoggingOtherThreads.h`). One of them runs the module as a child of
+  itself.
+
+**What Linux established**, at a64 on the unit's tree before its commit (`http2-l0-state/logs/l8/cs20/`):
+- Each of the three ThreadSanitizer reds reported in 50 of 50 runs at the parent and in none of 50 with the change
+  (`tsan-redgreen/`). S8.3's 41-module pass, re-run on the change, was clean but for its control (`tsan-pass/`).
+- The whole-suite gate at gcc debug and clang release, against `99fa126` built fresh: nothing moved but the six new
+  cases, and every module passed (`gate/`).
+
+**What Linux cannot settle:**
+- **W1. The whole suite on every cell.** The harness change reaches every module, on every cell, a64, x64 and x86,
+  msvc and clang, debug and release: record that every module exits as before. Windows has no ThreadSanitizer, so
+  the reds are Linux's alone.
+- **W2. The child case.** `UtfOtherThreadsWarningFailsTheCaseTests` runs its own module through
+  `os::createProcess( )` and `os::getCurrentExecutablePath( )`. Record that it passes, and that the child's lines in
+  its log name the warning as an error of `UtfOtherThreadsWarningChildTests`.
+- **W3. Leaks.** The cases make `os::thread`s of their own, and the harness gives every unit a fixture. Record the
+  module's outstanding references at exit, which the harness reports.
+- **W4. Other threads' lines.** They now reach `stdout` through `std::fwrite`, in the C runtime's text mode. Record
+  that they appear in a module's log as they did.

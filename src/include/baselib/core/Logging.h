@@ -495,7 +495,14 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
-                return ( lineLoggerRef() && m_level <= getLevel() );
+                /*
+                 * The level alone decides, since it is atomic and any thread may read it. The
+                 * line logger is read only under g_lock, by out( ) and outMultiLine( ), which
+                 * drop the line when no logger is set: a logger is assigned and swapped under
+                 * g_lock, so reading it here would race with that
+                 */
+
+                return m_level <= getLevel();
 
                 BL_NOEXCEPT_END()
 
@@ -519,12 +526,17 @@ namespace bl
                 {
                     BL_MUTEX_GUARD( g_lock );
 
-                    lineLoggerRef()(
-                        m_prefix,
-                        resolveMessage( std::forward< T >( msg ) ),
-                        isVerboseModeEnabled() /* enableTimestamp */,
-                        m_level
-                        );
+                    const auto& lineLogger = lineLoggerRef();
+
+                    if( lineLogger )
+                    {
+                        lineLogger(
+                            m_prefix,
+                            resolveMessage( std::forward< T >( msg ) ),
+                            isVerboseModeEnabled() /* enableTimestamp */,
+                            m_level
+                            );
+                    }
                 }
 
                 BL_NOEXCEPT_END()
@@ -547,19 +559,24 @@ namespace bl
                 {
                     BL_MUTEX_GUARD( g_lock );
 
-                    cpp::SafeInputStringStream is( bl::resolveMessage( std::forward< T >( msg ) ) );
+                    const auto& lineLogger = lineLoggerRef();
 
-                    std::string line;
-                    while( ! is.eof() )
+                    if( lineLogger )
                     {
-                        std::getline( is, line );
+                        cpp::SafeInputStringStream is( bl::resolveMessage( std::forward< T >( msg ) ) );
 
-                        lineLoggerRef()(
-                            m_prefix,
-                            line,
-                            isVerboseModeEnabled() /* enableTimestamp */,
-                            m_level
-                            );
+                        std::string line;
+                        while( ! is.eof() )
+                        {
+                            std::getline( is, line );
+
+                            lineLogger(
+                                m_prefix,
+                                line,
+                                isVerboseModeEnabled() /* enableTimestamp */,
+                                m_level
+                                );
+                        }
                     }
                 }
 

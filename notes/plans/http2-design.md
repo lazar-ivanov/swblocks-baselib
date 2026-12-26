@@ -1853,7 +1853,8 @@ checks.
 
 *As built, recorded by S8.3 on 2026-12-25:* P6 and P7 had no pass until S8.3 ran one, over every client module
 and CS-18's two, by the maintainer's decision of 2026-12-25. Every case passed; it found two logging races of 2017,
-outside the plan's code, which are CS-20's (`issues/l8-s8-3-traceability-record.md` §7).
+outside the plan's code, which CS-20 fixed the same day (`issues/l8-s8-3-traceability-record.md` §7,
+`issues/cs20-logging-thread-safety-design.md`).
 
 ### 8.4 Outside the unit tests
 

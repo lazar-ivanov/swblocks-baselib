@@ -21,3 +21,4 @@
 #include "TestStringUtilsAscii.h"
 #include "TestProcessDisposables.h"
 #include "TestSimpleHttpResponseRules.h"
+#include "TestLoggingOtherThreads.h"

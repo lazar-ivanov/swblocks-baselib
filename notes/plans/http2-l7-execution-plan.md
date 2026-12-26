@@ -604,6 +604,9 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
   - **Landed 2026-12-25:** S8.3, the final verification, in its one commit, which carries its agreed note and its
     record (`issues/l8-s8-3-final-verification-design.md`, `issues/l8-s8-3-traceability-record.md`). So L8 is done,
     and the plan with it. CS-20, the two logging races its ThreadSanitizer pass found, is next.
+  - **Landed 2026-12-25:** CS-20, in its one commit, which carries its agreed note
+    (`issues/cs20-logging-thread-safety-design.md`): Logging's `isEnabled( )` decides by level alone, and the test
+    harness keeps other threads' lines out of Boost.Test, their warnings and errors still failing the case.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 

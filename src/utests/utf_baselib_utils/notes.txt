@@ -8,3 +8,8 @@
 --log_level=message --run_test=SimpleHttpResponseRules_CharsetAndDecodeTests
 --log_level=message --run_test=SimpleHttpResponseRules_RedirectUrlTests
 --log_level=message --run_test=SimpleHttpResponseRules_LocaleIndependenceTests
+--log_level=test_suite --run_test=BaseLib_LoggingLineLoggerSwapWhileLoggingTests
+--log_level=test_suite --run_test=BaseLib_LoggingAnEmptyLineLoggerDropsTheLineTests
+--log_level=test_suite --run_test=UtfOtherThreadsLinesStayOutOfBoostTestTests
+--log_level=test_suite --run_test=UtfDebugLineLoggerFromOtherThreadsTests
+--log_level=test_suite --run_test=UtfOtherThreadsWarningFailsTheCaseTests
