@@ -1404,3 +1404,33 @@ Linux established the change at gcc release and clang debug, with its controls, 
 - **X4. The sizes.** At a64 clang debug CS-21's revision 1 adds 126,448 bytes to `utf_baselib_apps4`, its cases and
   the command's new code, and about 20 KB each to `utf_baselib_h2profiles2` and `utf_baselib_h2client14`. Record the
   three objects on `win-x86-*-debug`.
+
+## CS-22, 2026-12-27 — what fixing the blob transfer cancel cases' counts owes Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-22's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/cs22-blobtransfer-cancel-counts-design.md`): in
+`utests/baselib/TestBlobTransferUtils.h`, a cancelling pass of the transfer pipeline is cut short where its cancel
+lands, and makes every later check by its first operand. So `BlobTransfer_FilesPackagerInMemoryCancelUploadTests`,
+`...CancelDownloadTests` and `...CancelRemoveTests` make seven checks in every pass, wherever their cancels land.
+Every other case of `utf_baselib_blobtransfer` and `utf_baselib_blobtransfer2` makes the checks it made.
+
+**What Linux established**, at a64 on the unit's tree before its commit (`http2-l0-state/logs/l8/cs22/`):
+- Seven checks in every pass, traced at clang debug, against two to six at the parent (`code/after2-*-trace.txt`).
+- Both modules at gcc debug compared with CS-21's whole-suite gate capture: only the three cancel cases moved, 35,
+  44 and 51 to 59, 60 and 59 (`gcc-debug/compare.txt`).
+- Fifty runs of each cancel case at clang debug, each case giving one count in every run (`runs50/`).
+- On the agreed tree: both modules at gcc release, then clang debug, with no warning, every case passing
+  (`code/final-gccrel/`, `code/final-clangdbg/`).
+
+**What Linux cannot settle:**
+- **Y1. The three counts on every flavor:** 59, 60 and 59 on each run. No check of them depends on where a cancel
+  lands, so a different count would mean a check skipped on that flavor, which is a finding.
+- **Y2. The committed win-x86 nondeterministic list names two of them, and must until the baseline is
+  re-captured:** the upload case under `unstable`, the download case under `observed`. The committed passes hold
+  their old counts. At the refresh which re-captures both passes over a tip containing CS-22, drop both names,
+  citing CS-22, and update `src/utests/AGENTS.md`'s account of the list (`:247-253`), which counts its names and
+  takes the upload case as its example. While they stay, tier 3 compares the two cases on outcome alone.
+- **Y3. Tier 3 reports the removal case.** `BlobTransfer_FilesPackagerInMemoryCancelRemoveTests` is on no list, and
+  the committed passes hold 51 for it. So against them a tip containing CS-22 reports 51 to 59, which is CS-22's and
+  expected until Y2's refresh re-captures it. Record the line, and that no other case of the module moved.

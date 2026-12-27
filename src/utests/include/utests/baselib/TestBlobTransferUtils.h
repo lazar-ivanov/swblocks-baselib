@@ -66,7 +66,10 @@
 #include <cstdlib>
 #include <cstdint>
 #include <deque>
+#include <exception>
+#include <limits>
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -799,6 +802,47 @@ namespace utest
 
             UTF_REQUIRE( CancelType::NoCancel == cancelType || cancelCallback );
 
+            /*
+             * CS-22 - A CANCELLING PASS MAKES THE SAME CHECKS WHEREVER ITS CANCEL LANDS. The cancel stops
+             * the pass in whichever phase it reaches, and each phase's checks used to be skipped with the
+             * phases after it, so a pass made two, four or six checks as its cancel landed in the upload,
+             * the download or later, and the case's count followed the race
+             *
+             * Now a failure of a phase in a cancelling pass cuts the pass short: the phases after it are
+             * not run, every check after it is made by its first operand, isCutShort, as CS-17 made its
+             * empty buffers' checks, and the failure is thrown again at the end, for the caller to judge
+             * as before. A pass which no cancel cuts short, and every pass of a case which does not
+             * cancel, makes each check as before
+             */
+
+            std::exception_ptr cutShortBy;
+            bool isCutShort = false;
+
+            const auto runPhase = [ & ]( SAA_in const cpp::void_callback_t& phase ) -> void
+            {
+                if( CancelType::NoCancel == cancelType )
+                {
+                    phase();
+
+                    return;
+                }
+
+                if( isCutShort )
+                {
+                    return;
+                }
+
+                try
+                {
+                    phase();
+                }
+                catch( std::exception& )
+                {
+                    cutShortBy = std::current_exception();
+                    isCutShort = true;
+                }
+            };
+
             cpp::SafeUniquePtr< TmpDir > tmpDir;
             fs::path root = test::UtfArgsParser::path();
 
@@ -864,6 +908,13 @@ namespace utest
                 ( test::UtfArgsParser::isEnableSessions() || faultOptions.forcePeerSessionsTracking ) &&
                 ! faultOptions.disablePeerSessionsTracking;
 
+            /*
+             * The chunk counts of the uploaded entries, which the upload's checks read once it has run
+             */
+
+            std::size_t maxChunksPerEntry = 0U;
+            std::size_t minChunksPerEntry = std::numeric_limits< std::size_t >::max();
+
             {
                 BL_LOG_MULTILINE(
                     Logging::info(),
@@ -873,7 +924,7 @@ namespace utest
 
                 const auto t1 = time::microsec_clock::universal_time();
 
-                scheduleAndExecuteInParallel(
+                const auto uploadOnce =
                     [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
                     {
                         /*
@@ -1010,12 +1061,12 @@ namespace utest
                              * data block as well as a zero size file, so a future change of the
                              * default data block capacity cannot silently turn the whole suite
                              * back into a single chunk transfer
+                             *
+                             * The counts are taken here and checked once the phase has run, where
+                             * a pass its cancel cut short makes the checks too (CS-22)
                              */
 
                             const auto fsmdRO = om::qi< FilesystemMetadataRO >( fsmd );
-
-                            std::size_t maxChunksPerEntry = 0U;
-                            std::size_t minChunksPerEntry = std::numeric_limits< std::size_t >::max();
 
                             const auto entries = fsmdRO -> queryAllEntries();
 
@@ -1026,22 +1077,27 @@ namespace utest
                                 maxChunksPerEntry = std::max( maxChunksPerEntry, chunksCount );
                                 minChunksPerEntry = std::min( minChunksPerEntry, chunksCount );
                             }
-
-                            if( test::UtfArgsParser::path().empty() && ! faultOptions.singleFileInput )
-                            {
-                                UTF_REQUIRE( maxChunksPerEntry > 1U );
-                                UTF_REQUIRE( minChunksPerEntry == 0U );
-                            }
                         }
 
                         artifactId = metadataStore -> saveArtifact( fsmd );
-                    },
-                    executionQueue
+                    };
+
+                runPhase(
+                    [ & ]() -> void
+                    {
+                        scheduleAndExecuteInParallel( uploadOnce, executionQueue );
+                    }
                     );
 
                 if( PipelineFaultOptions::UploadOutcome::Success != faultOptions.expectedUploadOutcome )
                 {
                     return;
+                }
+
+                if( test::UtfArgsParser::path().empty() && ! faultOptions.singleFileInput )
+                {
+                    UTF_REQUIRE( isCutShort || maxChunksPerEntry > 1U );
+                    UTF_REQUIRE( isCutShort || minChunksPerEntry == 0U );
                 }
 
                 const auto duration = time::microsec_clock::universal_time() - t1;
@@ -1074,7 +1130,19 @@ namespace utest
                 outputPath = tmpDirOut -> path().string();
             }
 
-            const auto cbDownloadTest = [ & ]( SAA_in const std::size_t downloadId ) -> void
+            /*
+             * The withheld chunk fault applies to the regular downloads only, not to the
+             * download which is expected to fail after the chunks have been deleted
+             */
+
+            const auto isChunkWithheld = [ & ]( SAA_in const std::size_t downloadId ) -> bool
+            {
+                return
+                    PipelineFaultOptions::NoWithheldChunk != faultOptions.withheldChunkIndex &&
+                    downloadId < noOfDownloads;
+            };
+
+            const auto cbDownload = [ & ]( SAA_in const std::size_t downloadId ) -> void
             {
                 BL_LOG_MULTILINE(
                     Logging::info(),
@@ -1084,14 +1152,7 @@ namespace utest
                         << downloadId
                     );
 
-                /*
-                 * The withheld chunk fault applies to the regular downloads only, not to the
-                 * download which is expected to fail after the chunks have been deleted
-                 */
-
-                const bool withholdChunk =
-                    PipelineFaultOptions::NoWithheldChunk != faultOptions.withheldChunkIndex &&
-                    downloadId < noOfDownloads;
+                const bool withholdChunk = isChunkWithheld( downloadId );
 
                 fs::safeRemoveAllIfExists( outputPath );
 
@@ -1308,21 +1369,42 @@ namespace utest
                         << durationInSeconds
                         << " seconds"
                     );
+            };
 
-                const auto isSameDir = TestFsUtils::compareFolders( root, outputPath );
+            /*
+             * A download's checks, which a pass its cancel cut short makes by their first operand
+             */
 
-                BL_LOG_MULTILINE(
-                    Logging::debug(),
-                    BL_MSG()
-                        << "\n\nComparing files from root: "
-                        << fs::path( root )
-                        << " to path: "
-                        << fs::path( outputPath )
-                        << "; result: "
-                        << isSameDir
-                    );
+            const auto cbDownloadChecks = [ & ]( SAA_in const std::size_t downloadId ) -> void
+            {
+                if( isChunkWithheld( downloadId ) )
+                {
+                    /*
+                     * The download was expected to fail; there is nothing to compare
+                     */
 
-                UTF_REQUIRE( isSameDir );
+                    return;
+                }
+
+                bool isSameDir = false;
+
+                if( ! isCutShort )
+                {
+                    isSameDir = TestFsUtils::compareFolders( root, outputPath );
+
+                    BL_LOG_MULTILINE(
+                        Logging::debug(),
+                        BL_MSG()
+                            << "\n\nComparing files from root: "
+                            << fs::path( root )
+                            << " to path: "
+                            << fs::path( outputPath )
+                            << "; result: "
+                            << isSameDir
+                        );
+                }
+
+                UTF_REQUIRE( isCutShort || isSameDir );
 
                 if( test::UtfArgsParser::path().empty() && ! faultOptions.singleFileInput )
                 {
@@ -1333,6 +1415,7 @@ namespace utest
                      */
 
                     UTF_REQUIRE(
+                        isCutShort ||
                         TestFsUtils::compareFileContents(
                             root / "foo" / "bar" / "multiChunkFile.bin",
                             fs::path( outputPath ) / "foo" / "bar" / "multiChunkFile.bin",
@@ -1343,9 +1426,22 @@ namespace utest
                 }
             };
 
+            const auto cbDownloadTest = [ & ]( SAA_in const std::size_t downloadId ) -> void
+            {
+                cbDownload( downloadId );
+                cbDownloadChecks( downloadId );
+            };
+
             for( std::size_t downloadId = 0U; downloadId < noOfDownloads; ++downloadId )
             {
-                cbDownloadTest( downloadId );
+                runPhase(
+                    [ & ]() -> void
+                    {
+                        cbDownload( downloadId );
+                    }
+                    );
+
+                cbDownloadChecks( downloadId );
             }
 
             {
@@ -1357,7 +1453,7 @@ namespace utest
 
                 const auto t1 = time::microsec_clock::universal_time();
 
-                scheduleAndExecuteInParallel(
+                const auto deleteOnce =
                     [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
                     {
                         BL_ASSERT( ! artifactId.empty() );
@@ -1424,8 +1520,13 @@ namespace utest
                         }
 
                         executeQueueAndCancelOnFailure( eq );
-                    },
-                    executionQueue
+                    };
+
+                runPhase(
+                    [ & ]() -> void
+                    {
+                        scheduleAndExecuteInParallel( deleteOnce, executionQueue );
+                    }
                     );
 
                 const auto duration = time::microsec_clock::universal_time() - t1;
@@ -1446,10 +1547,16 @@ namespace utest
              * with an error code attached to it matching the eh::errc::no_such_file_or_directory
              * condition, and with the same value carried as the errno
              *
-             * Note that the download must be driven exactly once, so the two halves are asserted
-             * by a single predicate built from the same tools UTF_REQUIRE_THROW_ERROR_CODE and
-             * UTF_REQUIRE_THROW_ERRNO use; unlike the try / catch this replaces, it also fails
-             * when no exception is thrown at all
+             * Note that the download must be driven exactly once, so the two halves are judged by
+             * a single predicate built from the same tools UTF_REQUIRE_THROW_ERROR_CODE and
+             * UTF_REQUIRE_THROW_ERRNO use, and the check after it fails when no exception is
+             * thrown at all, as the UTF_REQUIRE_EXCEPTION it replaces did (CS-22)
+             *
+             * CS-22: the download after the deletion is a phase a cancel can land in too, so it runs
+             * as one, and its check is made by its first operand when the pass is cut short - by
+             * that cancel or by an earlier one, the deletion then having removed nothing, or not
+             * all. The exception it expects is caught here and judged by the same predicate; any
+             * other propagates as before, out of a case which does not cancel
              *
              * The exception is a topology with a caching blob server proxy in the path: the
              * proxy's RemoveChunk deliberately does not invalidate its local chunk cache (see
@@ -1461,19 +1568,38 @@ namespace utest
             {
                 const auto expectedEC = eh::errc::make_error_code( eh::errc::no_such_file_or_directory );
 
-                UTF_REQUIRE_EXCEPTION(
-                    cbDownloadTest( noOfDownloads ),
-                    ServerErrorException,
-                    [ &expectedEC ]( const ServerErrorException& ex ) -> bool
+                bool isNotFound = false;
+
+                runPhase(
+                    [ & ]() -> void
                     {
-                        return test::UtfExceptionTools::matchErrorCode( ex, expectedEC ) &&
-                            test::UtfExceptionTools::matchErrNo( ex, expectedEC.value() );
+                        try
+                        {
+                            cbDownloadTest( noOfDownloads );
+                        }
+                        catch( ServerErrorException& ex )
+                        {
+                            isNotFound =
+                                test::UtfExceptionTools::matchErrorCode( ex, expectedEC ) &&
+                                test::UtfExceptionTools::matchErrNo( ex, expectedEC.value() );
+                        }
                     }
                     );
+
+                UTF_REQUIRE( isCutShort || isNotFound );
             }
             else
             {
                 UTF_REQUIRE_NO_THROW( cbDownloadTest( noOfDownloads ) );
+            }
+
+            if( isCutShort )
+            {
+                /*
+                 * The failure which cut the pass short, for the caller to judge as before
+                 */
+
+                cpp::safeRethrowException( cutShortBy );
             }
         }
 
@@ -1504,10 +1630,10 @@ namespace utest
              * whose durations differ by an order of magnitude: the deleter phase completes in
              * about 200 ms while the upload and the download phases take about a second each
              *
-             * A cancel which lands after its phase has already completed is a no-op, so the
-             * first iterations are what keeps the assertion below from becoming vacuous on the
-             * short phase, and the later ones sample progressively later points of the long
-             * ones
+             * The timer cancels the whole pipeline, then again every 100 or 500 ms until the pass
+             * ends, so a cancel lands in whichever phase is running when it fires, the one which
+             * armed it or a later one (CS-22): the first iterations keep the assertion below from
+             * becoming vacuous on the short phase, and the later ones sample later points
              */
 
             const auto executeOnce = [ & ]( SAA_in const std::size_t iterationNo ) -> void
@@ -1567,6 +1693,15 @@ namespace utest
 
             for( std::size_t i = 0U; i < retryCount; ++i )
             {
+                /*
+                 * CS-22 - ONE CHECK OF THE OUTCOME PER PASS, whichever it is: the pass completed, or its
+                 * cancel landed as operation_aborted, or as the unpackager's incomplete content report.
+                 * Each used to be checked in its own branch, with none, one and two checks. What is
+                 * accepted is unchanged: anything else is named in unexpectedOutcome, and fails the pass
+                 */
+
+                std::string unexpectedOutcome;
+
                 try
                 {
                     executeOnce( i /* iterationNo */ );
@@ -1580,9 +1715,14 @@ namespace utest
                             << bl::eh::diagnostic_information( e )
                         );
 
-                    UTF_REQUIRE_EQUAL( e.code(), bl::asio::error::operation_aborted );
-
-                    ++observedCancellations;
+                    if( e.code() == bl::asio::error::operation_aborted )
+                    {
+                        ++observedCancellations;
+                    }
+                    else
+                    {
+                        unexpectedOutcome = "a system error other than operation_aborted: " + e.code().message();
+                    }
                 }
                 catch( bl::UnexpectedException& e )
                 {
@@ -1618,16 +1758,22 @@ namespace utest
 
                     const std::string* message = e.message();
 
-                    UTF_REQUIRE( message );
-                    UTF_REQUIRE( std::string::npos != message -> find( "The unpackaged content is incomplete" ) );
+                    if( message && std::string::npos != message -> find( "The unpackaged content is incomplete" ) )
+                    {
+                        /*
+                         * The incomplete content report is the other legitimate way an interrupted
+                         * transfer surfaces (see the comment above), so it counts as an observed
+                         * cancellation just like the operation_aborted one
+                         */
 
-                    /*
-                     * The incomplete content report is the other legitimate way an interrupted
-                     * transfer surfaces (see the comment above), so it counts as an observed
-                     * cancellation just like the operation_aborted one
-                     */
-
-                    ++observedCancellations;
+                        ++observedCancellations;
+                    }
+                    else
+                    {
+                        unexpectedOutcome =
+                            "an UnexpectedException which is not the incomplete content report: " +
+                            ( message ? *message : std::string( "(no message)" ) );
+                    }
                 }
 
                 /*
@@ -1635,6 +1781,19 @@ namespace utest
                  * or any other failure type is not an expected outcome of a cancellation and
                  * must fail the test rather than be absorbed silently
                  */
+
+                if( ! unexpectedOutcome.empty() )
+                {
+                    UTF_MESSAGE(
+                        BL_MSG()
+                            << "Iteration "
+                            << i
+                            << " ended in "
+                            << unexpectedOutcome
+                        );
+                }
+
+                UTF_REQUIRE( unexpectedOutcome.empty() );
             }
 
             UTF_MESSAGE(

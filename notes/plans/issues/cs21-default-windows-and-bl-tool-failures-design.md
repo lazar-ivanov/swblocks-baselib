@@ -255,6 +255,8 @@ As the L7 plan's §3 sets it ("Taken on 2026-12-20"), with the evidence under `h
     Twenty quiet runs of the gate's binary gave 44 each (`gate/blobtransfer-reruns.txt`). The repository's
     nondeterministic list records the same case as observed to vary with load, on Windows
     (`notes/reviews/major/update_2026/baseline/nondeterministic.json`, "observed").
+    - *Decided 2026-12-27 by the maintainer, on the records review's RR1-1:* CS-22 makes the three cancel cases'
+      counts fixed (`issues/cs22-blobtransfer-cancel-counts-design.md`).
 - **Before the commit:** the modules whose tests change, `utf_baselib_apps3` and bl-tool at gcc release, then at
   clang debug, on revision 3: no warning, and every case passes, 11, 6, 26, 12 and 6 (`code/final-gccrel/`,
   `code/final-clangdbg/`). Tier 1 is refreshed: one extended case, four new ones, two include lists and one helper

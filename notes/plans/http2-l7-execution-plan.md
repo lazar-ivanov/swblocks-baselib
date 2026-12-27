@@ -611,6 +611,9 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
     (`issues/cs21-default-windows-and-bl-tool-failures-design.md`), by the maintainer's answers of that day: a
     connection under no browser profile advertises Chrome's receive windows, 6 MiB for each stream and 15 MiB for the
     connection, the facade's included; and bl-tool's `httpclient request` says why a request failed, in one line.
+  - **Landed 2026-12-27:** CS-22, in its one commit, which carries its agreed note
+    (`issues/cs22-blobtransfer-cancel-counts-design.md`), by the maintainer's decision of that day on CS-21's
+    RR1-1: the three blob transfer cancel cases make the same checks on every run, wherever their cancels land.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 

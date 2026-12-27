@@ -16334,7 +16334,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "BL_IID_DECLARE( FilesystemMetadataStore, \"0d6210c2-f359-4550",
-   "line": 79,
+   "line": 82,
    "module": "<shared>",
    "sha": "390c58dc6f4aec433ac715a7ff609554"
   },
@@ -17455,7 +17455,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 83,
+   "line": 86,
    "module": "<shared>",
    "ns": "utest",
    "sha": "3a1220bda6537778a9cdab2f39d3479e"
@@ -17465,7 +17465,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "class FilesystemMetadataStore :",
-   "line": 87,
+   "line": 90,
    "module": "<shared>",
    "ns": "utest",
    "sha": "fac9a7aecfc707be9b1e1bffa05bc21a"
@@ -17475,7 +17475,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 105,
+   "line": 108,
    "module": "<shared>",
    "ns": "utest",
    "sha": "034beee84ef2aa20510bbb1e2fb37be2"
@@ -17485,7 +17485,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "template",
-   "line": 110,
+   "line": 113,
    "module": "<shared>",
    "ns": "utest",
    "sha": "2f6b6d99585a7330ae6958b249ed1402"
@@ -17495,7 +17495,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "BL_DEFINE_STATIC_CONST_STRING( FilesystemMetadataStoreInMemo",
-   "line": 171,
+   "line": 174,
    "module": "<shared>",
    "ns": "utest",
    "sha": "7573f64c62286446ca2478e3c20f8510"
@@ -17505,7 +17505,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "typedef FilesystemMetadataStoreInMemoryT<> FilesystemMetadat",
-   "line": 173,
+   "line": 176,
    "module": "<shared>",
    "ns": "utest",
    "sha": "12928b73744cc955f29e7becaab865a6"
@@ -17515,7 +17515,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 176,
+   "line": 179,
    "module": "<shared>",
    "ns": "utest",
    "sha": "596d0d90e60b144c22bd85f8af63a4b0"
@@ -17525,7 +17525,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "template",
-   "line": 181,
+   "line": 184,
    "module": "<shared>",
    "ns": "utest",
    "sha": "6270f394ae414fb2922ab8d81deee4d7"
@@ -17535,7 +17535,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "typedef ChunksFilterT<> ChunksFilter;",
-   "line": 268,
+   "line": 271,
    "module": "<shared>",
    "ns": "utest",
    "sha": "39b0f5fd8ba98ed89718aebd53ce5a7d"
@@ -17545,7 +17545,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 270,
+   "line": 273,
    "module": "<shared>",
    "ns": "utest",
    "sha": "0eb06a2187d83cb14f8cba9b3a656b63"
@@ -17555,7 +17555,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "struct PipelineFaultCounters",
-   "line": 275,
+   "line": 278,
    "module": "<shared>",
    "ns": "utest",
    "sha": "acae58d478cc98671f4e92fa9fa7c582"
@@ -17565,7 +17565,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 296,
+   "line": 299,
    "module": "<shared>",
    "ns": "utest",
    "sha": "09f621854b0cad546f61a8489c59948e"
@@ -17575,7 +17575,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "struct PipelineFaultOptions",
-   "line": 300,
+   "line": 303,
    "module": "<shared>",
    "ns": "utest",
    "sha": "d5b6db0980a4518d3706c8f7e83f849b"
@@ -17585,7 +17585,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 393,
+   "line": 396,
    "module": "<shared>",
    "ns": "utest",
    "sha": "dcaf04f4913511ecfbca72047e19f830"
@@ -17595,7 +17595,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "template",
-   "line": 398,
+   "line": 401,
    "module": "<shared>",
    "ns": "utest",
    "sha": "bfeca11008634ca1f03a0252867fe721"
@@ -17605,7 +17605,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< FaultInjectingDataChunkStorageT<",
-   "line": 539,
+   "line": 542,
    "module": "<shared>",
    "ns": "utest",
    "sha": "1d7ced9435ef696e52d9730761ff0acd"
@@ -17615,7 +17615,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 541,
+   "line": 544,
    "module": "<shared>",
    "ns": "utest",
    "sha": "5389f88f12b5237f46fe9181f0ea72a9"
@@ -17625,7 +17625,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "template",
-   "line": 551,
+   "line": 554,
    "module": "<shared>",
    "ns": "utest",
    "sha": "dba6a0314250eb530d98de26cd6141bc"
@@ -17635,7 +17635,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< FailingCacheStorageT<> > Failing",
-   "line": 620,
+   "line": 623,
    "module": "<shared>",
    "ns": "utest",
    "sha": "4988232c25cb2ff713da44467e83c69f"
@@ -17645,7 +17645,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 622,
+   "line": 625,
    "module": "<shared>",
    "ns": "utest",
    "sha": "71295fc9b4ecf77f3c02302d9ee5b8c3"
@@ -17655,7 +17655,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "template",
-   "line": 627,
+   "line": 630,
    "module": "<shared>",
    "ns": "utest",
    "sha": "d3bffdff843e8c754b98fe4d4595c8f1"
@@ -17665,7 +17665,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< FaultInjectingBlobServerT<> > Fa",
-   "line": 701,
+   "line": 704,
    "module": "<shared>",
    "ns": "utest",
    "sha": "78bd03154f935601595eed7b3bd32b7a"
@@ -17675,7 +17675,7 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 703,
+   "line": 706,
    "module": "<shared>",
    "ns": "utest",
    "sha": "0d7dab8c5b6c1e4bd8c07e5f9fcda89d"
@@ -17685,17 +17685,17 @@
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "template",
-   "line": 707,
+   "line": 710,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "b1d6d7b0fbf2321d03fb14ae683ffe19"
+   "sha": "3d133bb7c4eec182cc1cfccdf80db8a8"
   },
   {
    "conditional_only": false,
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
    "guards": [],
    "label": "typedef TestBlobTransferUtilsT<> TestBlobTransferUtils;",
-   "line": 2652,
+   "line": 2811,
    "module": "<shared>",
    "ns": "utest",
    "sha": "282ac10baeaad3b76ded968f89f8c091"
@@ -31252,10 +31252,10 @@
   },
   {
    "file": "include/utests/baselib/TestBlobTransferUtils.h",
-   "line": 81,
+   "line": 84,
    "module": "<shared>",
    "name": "utest",
-   "sha": "cc5ad456094916ae19b224bdcb112a23"
+   "sha": "88781efede38ee93fdc8f496e109e118"
   },
   {
    "file": "include/utests/baselib/TestFsUtils.h",
@@ -33353,7 +33353,10 @@
      "<cstdlib>",
      "<cstdint>",
      "<deque>",
+     "<exception>",
+     "<limits>",
      "<memory>",
+     "<string>",
      "<unordered_map>",
      "<vector>",
      "<utests/baselib/MachineGlobalTestLock.h>",
