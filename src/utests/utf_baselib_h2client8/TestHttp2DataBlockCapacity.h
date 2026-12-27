@@ -141,10 +141,14 @@ namespace utest
          *
          * THE PEER READS EVERY FRAME THE CLIENT SENDS, AND CLOSES ONLY ON THE CLIENT'S EOF. The
          * client sends exactly four: its SETTINGS and the HEADERS - the request is submitted before
-         * the task runs, and the default profile opens no connection window - then the
+         * the task runs, and the emptied profile opens no connection window - then the
          * acknowledgement of the peer's SETTINGS, then the GOAWAY of its idle close, after which it
          * closes. A peer which closed with any of them unread would put a reset on the wire and
          * race the client's own reads
+         *
+         * The profile is emptied because the default one opens a connection window (CS-21,
+         * Http2ConnectionConfig::defaultProfile( )), whose WINDOW_UPDATE would be a fifth frame;
+         * the windows are nothing to these cases
          *
          * The response's header block is one octet: HPACK's indexed representation of static table
          * entry 8, which is ':status: 200' (RFC 7541 appendix A)
@@ -213,6 +217,7 @@ namespace utest
 
             Http2ConnectionConfig h2config;
 
+            h2config.profile = http2::Http2Profile();
             h2config.idleTimeout = time::milliseconds( 100 );
             h2config.dataBlocksPool = pool;
 

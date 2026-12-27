@@ -206,6 +206,11 @@ them.
   `ERROR_CODE_DEFAULT`. The old command took only 200, since its task throws on any other status (§2.1). The
   session returns every status as a response, and a POST's 201 is a success.
 - **A transport failure** fails as the old command's does: the exception, logged and turned into the exit code.
+  - *Changed by CS-21, 2026-12-26, by the maintainer's decision:* a failed request is said in one line,
+    `The HTTP request to <host>:<port> failed: <cause>`, its cause the innermost exception of the chain, and the chain
+    is logged under `--debug` as before. A `--verify-root-ca` file which cannot be read, is a directory or holds no
+    PEM certificate is refused as the user's mistake, before it is registered. The exit status is unchanged
+    (`issues/cs21-default-windows-and-bl-tool-failures-design.md` §2.2).
 
 ### 3.6 Security
 

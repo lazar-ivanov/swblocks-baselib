@@ -12,3 +12,6 @@
 --log_level=message --run_test=SimpleHttp2_SslSecureModeTests
 --log_level=message --run_test=SimpleHttp2_SslCookiesNotKeptTests
 --log_level=message --run_test=SimpleHttp2_SslUrlTests
+
+# CS-21 - the TLS default session carries the default receive windows, as every unprofiled session does
+--log_level=message --run_test=SimpleHttp2_SslSessionHasTheDefaultWindowsTests

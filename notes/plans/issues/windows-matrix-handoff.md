@@ -1362,3 +1362,45 @@ Linux established the change at gcc release and clang debug, with its controls, 
   module's outstanding references at exit, which the harness reports.
 - **W4. Other threads' lines.** They now reach `stdout` through `std::fwrite`, in the C runtime's text mode. Record
   that they appear in a module's log as they did.
+
+## CS-21, 2026-12-26 — what the default receive windows and bl-tool's failure line owe Windows
+
+**Run only from a tip the maintainer has pushed** that contains CS-21's commit, and record the tip in the result.
+
+**What the unit changed** (`issues/cs21-default-windows-and-bl-tool-failures-design.md`):
+- `http2/Http2ConnectionTask.h`: a connection under no browser profile advertises Chrome's receive windows, 6 MiB for
+  each stream and 15 MiB for the connection. That is every session's connection but a profiled one's, the facade's
+  and bl-tool's included.
+- bl-tool's `httpclient request` says a failed request in one line, `The HTTP request to <host>:<port> failed:
+  <cause>`, and exits as before. A `--verify-root-ca` file which cannot be read, is a directory or holds no PEM
+  certificate is refused before it is registered.
+- Cases: `utf_baselib_h2profiles2`, one extended; `utf_baselib_h2client14`, one new; `utf_baselib_apps4`, three new;
+  `utf_baselib_h2client8`, two adjusted to empty their profile.
+
+**What Linux established**, at a64 on the unit's tree before its commit (`http2-l0-state/logs/l8/cs21/`):
+- Every module whose object includes `Http2ConnectionTask.h`, 25 of them, at clang debug (`code/discovery/`).
+- The four modules whose cases changed, and bl-tool, at gcc release, with no warning, on revision 1's code
+  (`code/gccrel-r1/`).
+- Each case whose property is the change red at the parent, and `utf_baselib_h2client8`'s two green there
+  (`red/`).
+- Round 1's folds: bl-tool, `utf_baselib_apps4` and `utf_baselib_apps3` at clang debug, with no warning
+  (`code/fold1/`), and the trial's command lines with that bl-tool (`code/bl-tool-trial.log`, its third part).
+- On the agreed tree: the four modules, `utf_baselib_apps3` and bl-tool at gcc release, then clang debug, with no
+  warning (`code/final-gccrel/`, `code/final-clangdbg/`); and the whole-suite gate at gcc debug and clang release
+  against CS-20's change captures, 69 of 69 modules passing in each cell, nothing moved but what the note's §4
+  explains (`gate/`).
+
+**What Linux cannot settle:**
+- **X1. The whole suite on every cell.** The default reaches every HTTP/2 connection a session makes under no profile.
+  Record that every module exits as before, on a64, x64 and x86, msvc and clang, debug and release.
+- **X2. The failure line on Windows.** `HttpClient_FailureCauseTests` expects `connection_refused`'s own message for a
+  connection to `127.0.0.1:1`, and its value as the failure's system error code, which is the command's exit status. A
+  refused loopback connection can take a second or two there. Record that the case passes, or, if Windows reports the
+  refusal under another code, the line the command printed and its exit status. Do not compare the code by hand
+  (`AGENTS.md`, "Networking Error Codes Are Not Portable").
+- **X3. The root CA file's refusals.** `HttpClient_RootCaFileRefusalsTests` expects the path quoted as
+  `boost::filesystem` writes it. Record that it passes with a Windows path, and what `bl-tool httpclient request
+  --verify-root-ca <a directory>` prints.
+- **X4. The sizes.** At a64 clang debug CS-21's revision 1 adds 126,448 bytes to `utf_baselib_apps4`, its cases and
+  the command's new code, and about 20 KB each to `utf_baselib_h2profiles2` and `utf_baselib_h2client14`. Record the
+  three objects on `win-x86-*-debug`.

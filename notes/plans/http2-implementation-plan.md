@@ -23,10 +23,12 @@ way.")*
   then S8.2, the bl-tool command, landed 2026-12-25; then S8.3, the final verification, landed the same day, so L8 is
   done, and the plan with it (`issues/l8-s8-3-traceability-record.md`). Then CS-20, the two logging races of 2017
   which S8.3's ThreadSanitizer pass found, landed the same day, by the maintainer's decision of 2026-12-25
-  (`issues/cs20-logging-thread-safety-design.md`). Still owed: the runs on other hosts, as for L0 to L7 - CS-18's,
-  the facade's, S8.2's and CS-20's Windows sections - and `utf_baselib_h2client14`, bl-tool and `utf_baselib_apps3`
-  on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`); and the fingerprint's run of design §8.4, the
-  maintainer's own (`issues/http2-manual-interop-procedure.md`).
+  (`issues/cs20-logging-thread-safety-design.md`). Then CS-21, Chrome's receive windows for a connection under no
+  browser profile and bl-tool's failures said in one line, landed 2026-12-26, by the maintainer's decisions of that
+  day (`issues/cs21-default-windows-and-bl-tool-failures-design.md`). Still owed: the runs on other hosts, as for L0
+  to L7 - CS-18's, the facade's, S8.2's, CS-20's and CS-21's Windows sections - and `utf_baselib_h2client14`,
+  bl-tool and `utf_baselib_apps3` on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`); and the
+  fingerprint's run of design §8.4, the maintainer's own (`issues/http2-manual-interop-procedure.md`).
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*

@@ -21,10 +21,12 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <exception>
 #include <iostream>
 #include <iterator>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -39,7 +41,8 @@
  * S8.2's 'httpclient request' over cleartext (notes/plans/issues/l8-s8-2-bl-tool-command-design.md 6), each run parsed
  * under a bare root of its own over the cleartext transport alone, so that this module makes the cleartext session
  * alone: against the HTTP/1.1 scripted peer and the h2 peer by prior knowledge; and the cases which need no peer -
- * the refusals, the status rule's failure, the URL, the ALPN list and the tree
+ * the refusals, the status rule's failure, the URL, the ALPN list and the tree, and CS-21's root CA file refusals and
+ * a failed request's one-line cause
  */
 
 namespace utest
@@ -583,4 +586,164 @@ UTF_AUTO_TEST_CASE( HttpClient_BodyIsWrittenByteForByteTests )
 
         UTF_REQUIRE( std::string::npos != failure.find( "The body could not be written to standard output" ) );
     }
+}
+
+/**
+ * @brief CS-21: a root CA file which cannot be read, is a directory or holds no PEM certificate is the user's mistake,
+ * said before anything is made and before it is registered - the port named is one nothing is connected to, so a run
+ * which went past the check would fail on the connection instead
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_RootCaFileRefusalsTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    TestDirectory dir;
+
+    const auto missing = dir.testFile( "missing.pem" );
+    const auto text = dir.testFile( "text.pem" );
+
+    encoding::writeTextFile( text, "This is not a certificate\n" );
+
+    const auto runWith = [ & ]( SAA_in const fs::path& root ) -> void
+    {
+        run(
+            args(
+                {
+                    "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/",
+                    "--verify-root-ca", root.string()
+                }
+                )
+            );
+    };
+
+    UTF_CHECK_THROW_MESSAGE(
+        runWith( missing ),
+        UserMessageException,
+        "The root CA file \"" + missing.string() + "\" cannot be read: "
+        );
+
+    UTF_CHECK_THROW_MESSAGE(
+        runWith( dir.path() ),
+        UserMessageException,
+        "The root CA file \"" + dir.path().string() + "\" is a directory"
+        );
+
+    UTF_CHECK_THROW_MESSAGE(
+        runWith( text ),
+        UserMessageException,
+        "The root CA file \"" + text.string() + "\" holds no PEM certificate"
+        );
+}
+
+/**
+ * @brief CS-21: a request which fails says where it went and why, in one line - on a port nothing is connected to,
+ * the connection's refusal - and exits as before: the line is a user friendly UnexpectedException's message, which
+ * carries the failure's system error code for CmdLineAppBase to exit with, and chains the failure
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_FailureCauseTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclient;
+    using namespace utest::blhttpclienttcp;
+
+    const auto refused = asio::error::make_error_code( asio::error::connection_refused );
+
+    bool isThrown = false;
+
+    try
+    {
+        run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/" } ) );
+    }
+    catch( UnexpectedException& e )
+    {
+        isThrown = true;
+
+        UTF_REQUIRE( eh::isUserFriendly( e ) );
+
+        UTF_REQUIRE_EQUAL( std::string( e.what() ), "The HTTP request to 127.0.0.1:1 failed: " + refused.message() );
+
+        const auto* const systemCode = eh::get_error_info< eh::errinfo_system_code >( e );
+
+        UTF_REQUIRE( systemCode );
+        UTF_REQUIRE_EQUAL( *systemCode, refused.value() );
+
+        const auto* const nested = eh::get_error_info< eh::errinfo_nested_exception_ptr >( e );
+
+        UTF_REQUIRE( nested && *nested );
+    }
+
+    UTF_REQUIRE( isThrown );
+}
+
+/**
+ * @brief CS-21: the rule which picks a failure's cause, over chains made here - the innermost exception of the chain,
+ * by its error code's message where it carries one; an HttpException which chains nothing, by the code the connection
+ * closed the request with, said as such; a system_error, by its code; and anything else, by its what( )
+ */
+
+UTF_AUTO_TEST_CASE( HttpClient_FailureCauseRuleTests )
+{
+    using namespace bl;
+    using namespace utest;
+    using namespace utest::blhttpclienttcp;
+
+    const auto refused = asio::error::make_error_code( asio::error::connection_refused );
+
+    /*
+     * A system error carries its code's message, which is what the line gives rather than its what( ), which says
+     * where it was thrown
+     */
+
+    const auto systemError = SystemException::create( refused, BL_SYSTEM_ERROR_DEFAULT_MSG );
+
+    UTF_REQUIRE_EQUAL( command_t::causeOf( systemError ), refused.message() );
+
+    /*
+     * The request task's HttpException chains the connection's failure under an error code of its own, and the
+     * chain's innermost is the cause, at any depth
+     */
+
+    HttpException inner;
+
+    inner << eh::errinfo_nested_exception_ptr( std::make_exception_ptr( systemError ) );
+
+    HttpException outer;
+
+    outer << eh::errinfo_error_code( eh::errc::make_error_code( eh::errc::connection_aborted ) );
+    outer << eh::errinfo_nested_exception_ptr( std::make_exception_ptr( inner ) );
+
+    UTF_REQUIRE_EQUAL( command_t::causeOf( outer ), refused.message() );
+
+    /*
+     * An HttpException which chains nothing is said by the code the connection closed the request with, since its
+     * what( ) says only that the request failed - and said as the request's end, since the connection task maps a
+     * stream's end onto these codes, REFUSED_STREAM onto connection_refused among them
+     */
+
+    const auto protocolError = eh::errc::make_error_code( eh::errc::protocol_error );
+
+    HttpException closed;
+
+    closed << eh::errinfo_error_code( protocolError );
+
+    UTF_REQUIRE_EQUAL(
+        command_t::causeOf( closed ),
+        "the connection closed the request (" + protocolError.message() + ")"
+        );
+
+    /*
+     * A file system error carries no message of the library's, and is said by its code; anything else by what( )
+     */
+
+    const auto noFile = eh::errc::make_error_code( eh::errc::no_such_file_or_directory );
+
+    UTF_REQUIRE_EQUAL( command_t::causeOf( eh::system_error( noFile, "file_size" ) ), noFile.message() );
+
+    UTF_REQUIRE_EQUAL( command_t::causeOf( std::runtime_error( "plain" ) ), std::string( "plain" ) );
 }

@@ -607,6 +607,10 @@ agents were stopped; each lane's worktree is removed once its unit's commit land
   - **Landed 2026-12-25:** CS-20, in its one commit, which carries its agreed note
     (`issues/cs20-logging-thread-safety-design.md`): Logging's `isEnabled( )` decides by level alone, and the test
     harness keeps other threads' lines out of Boost.Test, their warnings and errors still failing the case.
+  - **Landed 2026-12-26:** CS-21, in its one commit, which carries its agreed note
+    (`issues/cs21-default-windows-and-bl-tool-failures-design.md`), by the maintainer's answers of that day: a
+    connection under no browser profile advertises Chrome's receive windows, 6 MiB for each stream and 15 MiB for the
+    connection, the facade's included; and bl-tool's `httpclient request` says why a request failed, in one line.
 
 ### Taken on 2026-12-21: browser impersonation leaves core crypto
 

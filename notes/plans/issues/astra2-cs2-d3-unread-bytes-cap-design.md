@@ -270,6 +270,14 @@ it is this task's own accounting and is never credited to anyone.
 only in `utf_baselib_h2core`'s own cases — so today every HTTP/2 stream's backlog is under 64 KiB, and
 the 64 MiB default cannot fire over HTTP/2. VERIFIED.
 
+*Since CS-21, 2026-12-26, that holds only for a connection whose layer leaves the protocol's
+window:* one under no browser profile advertises a 6 MiB stream window by default
+(`tasks::Http2ConnectionConfig::defaultProfile( )`). On such a connection the cap, which charges each
+held block its allowance (§6), can now fire over HTTP/2 too, and it then does what it does over
+HTTP/1.1 (`issues/cs21-default-windows-and-bl-tool-failures-design.md` §2.3). The paragraph below
+counts payload alone: with the allowance, a window below the cap does not by itself keep a stream's
+charge under it, as 65,535 octets do and 6 MiB does not.
+
 **It fires over HTTP/2 only when a profile advertises a window above the configured cap**, or a
 caller configures a cap below their window, and then it behaves exactly as over HTTP/1.1:
 `RST_STREAM( CANCEL )`, the request failed with `BufferTooSmallException`, the connection kept. The

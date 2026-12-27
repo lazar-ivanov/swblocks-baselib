@@ -26,6 +26,7 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -1031,6 +1032,38 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslUrlTests )
         UrlProbeImpl::createInstance( std::string( "localhost" ), 8443U, std::string() ) -> url(),
         ArgumentException
         );
+}
+
+/**
+ * @brief CS-21: the TLS default session, the one every TLS facade task runs on, carries the default receive windows,
+ * Chrome's, as every session with no browser profile does - its HTTP/2 layer is
+ * Http2ConnectionConfig::defaultProfile( ), which utf_baselib_h2profiles2's
+ * ClientSessionTls_BrowserProfileReachesTheConnectionTests shows a session's connection sends as it is
+ */
+
+UTF_AUTO_TEST_CASE( SimpleHttp2_SslSessionHasTheDefaultWindowsTests )
+{
+    using namespace bl;
+    using namespace bl::tasks;
+
+    typedef bl::tasks::detail::SimpleHttp2DefaultSessions                      sessions_t;
+
+    const auto session = sessions_t::current() -> session(
+        true /* isTls */,
+        &sessions_t::makeSession< TcpSslSocketAsyncStrandedBase >
+        );
+
+    const auto& profile = session -> config().http2Config.profile;
+
+    UTF_REQUIRE_EQUAL( profile.settings.size(), 1U );
+
+    UTF_REQUIRE_EQUAL(
+        profile.settings[ 0 ].id.value(),
+        static_cast< std::uint16_t >( http2::Globals::SETTINGS_INITIAL_WINDOW_SIZE )
+        );
+
+    UTF_REQUIRE_EQUAL( profile.settings[ 0 ].value.value(), 6291456U );
+    UTF_REQUIRE_EQUAL( profile.connectionWindowUpdateIncrement.value(), 15663105U );
 }
 
 #endif /* __UTEST_TESTSIMPLEHTTP2SSLTASK_H_ */

@@ -127,6 +127,10 @@ On this repository's a64 Linux host, with bl-tool built at gcc release. The cont
   request failed", `generic:71`. bl-tool prints its generic error and exits 1, with the detail under `--debug`, as
   S8.2's note decided for a transport failure (`alpn-refusal-final--verbose.log` and
   `alpn-refusal-final--debug.log`, each with its command line).
+  - *Since CS-21, 2026-12-26:* bl-tool says such a failure in one line instead, with its cause, and the chain stays
+    under `--debug` (`issues/cs21-default-windows-and-bl-tool-failures-design.md` §2.2). Run 13 was not run again with
+    it. The same change-set makes every connection under no browser profile advertise Chrome's receive windows, so
+    the one-entry SETTINGS of the unprofiled runs in `nghttpd-tls-all.log` are what the client sent before it.
 - **The servers' logs, copied after the last run,** cover every run (`nginx-access-all.log`, `nghttpd-tls-all.log`,
   `nghttpd-h2c-all.log`). nginx's names `HTTP/2.0` and `HTTP/1.1` where the table expects them, and 4,194,304 bytes
   for each download.

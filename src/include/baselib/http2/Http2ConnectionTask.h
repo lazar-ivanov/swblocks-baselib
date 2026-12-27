@@ -72,11 +72,32 @@ namespace bl
          * drainTimeout is the exception and is ON by default: it is this task's own backstop
          * rather than a policy anyone above it sets, and a connection with it off can wait on a
          * write the peer controls for as long as TCP will let it - see armDrainDeadline( )
+         *
+         * THE PROFILE IS NOT EMPTY BY DEFAULT - CS-21: it carries defaultProfile( )'s receive
+         * windows, and nothing else
          */
 
         class Http2ConnectionConfig FINAL
         {
         public:
+
+            enum : std::uint32_t
+            {
+                /**
+                 * CS-21 - the receive windows of a connection which no browser profile shapes,
+                 * Chrome's: 6 MiB for each stream and 15 MiB for the connection. The protocol's
+                 * own, 65,535 octets for each (RFC 9113 6.9.2), let a peer have no more than that
+                 * in flight on the whole connection per round trip - about 3 MB/s at a 20 ms round
+                 * trip and 650 KB/s at 100 ms, whatever the link can carry
+                 *
+                 * The windows are flow control, not the memory bound: every request stays under
+                 * HttpClientRequestConfig's two caps whatever the windows are, as it does over
+                 * HTTP/1.1, which has no windows at all
+                 */
+
+                DEFAULT_STREAM_RECEIVE_WINDOW_SIZE          = 6U * 1024U * 1024U,
+                DEFAULT_CONNECTION_RECEIVE_WINDOW_SIZE      = 15U * 1024U * 1024U,
+            };
 
             enum : long
             {
@@ -126,8 +147,43 @@ namespace bl
 
             om::ObjPtrCopyable< data::datablocks_pool_type >                    dataBlocksPool;
 
+            /**
+             * @brief The HTTP/2 layer of a connection which no browser profile shapes - CS-21
+             *
+             * Its SETTINGS carry SETTINGS_INITIAL_WINDOW_SIZE alone, which the engine follows with
+             * its SETTINGS_ENABLE_PUSH of zero (D11), and its connection WINDOW_UPDATE opens the
+             * connection window from the protocol's 65,535 octets to
+             * DEFAULT_CONNECTION_RECEIVE_WINDOW_SIZE. Nothing else is shaped: what a browser
+             * profile carries beyond its windows is its fingerprint, which a connection under no
+             * profile has no reason to copy
+             *
+             * A caller who wants the protocol's own windows assigns a default constructed
+             * http2::Http2Profile to the profile member. A browser profile replaces the member
+             * whole (ClientSessionT's makeConnectionFactory( )), so it never sees these values
+             */
+
+            static auto defaultProfile() -> http2::Http2Profile
+            {
+                http2::Http2Profile profile;
+
+                http2::Http2Setting initialWindowSize;
+
+                initialWindowSize.id =
+                    static_cast< std::uint16_t >( http2::Globals::SETTINGS_INITIAL_WINDOW_SIZE );
+                initialWindowSize.value = DEFAULT_STREAM_RECEIVE_WINDOW_SIZE;
+
+                profile.settings.push_back( initialWindowSize );
+
+                profile.connectionWindowUpdateIncrement =
+                    DEFAULT_CONNECTION_RECEIVE_WINDOW_SIZE -
+                    static_cast< std::uint32_t >( http2::Globals::INITIAL_WINDOW_SIZE_DEFAULT );
+
+                return profile;
+            }
+
             Http2ConnectionConfig()
                 :
+                profile( defaultProfile() ),
                 keepAliveInterval( time::neg_infin ),
                 keepAlivePingReplyTimeout(
                     time::seconds( DEFAULT_PING_REPLY_TIMEOUT_IN_SECONDS )

@@ -35,6 +35,8 @@
 #include <baselib/tasks/ExecutionQueue.h>
 #include <baselib/tasks/Task.h>
 
+#include <baselib/crypto/OpenSSLTypes.h>
+#include <baselib/crypto/ErrorHandling.h>
 #include <baselib/crypto/TrustedRoots.h>
 
 #include <baselib/data/DataBlock.h>
@@ -46,9 +48,13 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <openssl/pem.h>
+
 #include <algorithm>
 #include <cstring>
+#include <exception>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -190,6 +196,10 @@ namespace bltool
          *
          * A 2xx status succeeds. Any other fails the command once the body is written, so that a script keeps the
          * old command's rule that only a success succeeds, widened from its 200 alone (the note's 3.5)
+         *
+         * A request which fails says where it went and why, in one line, and --debug logs the whole chain; a root CA
+         * file which cannot be read or holds no certificate is the user's mistake, said before anything is made
+         * (CS-21, runRequest( ) and readRootCertificate( ))
          *
          * TRANSPORTS is a policy above: both for bl-tool, and one for a test module
          */
@@ -461,6 +471,212 @@ namespace bltool
             }
 
             /**
+             * @brief Where a request went, as its failure names it: the host as given, an IPv6 literal in brackets,
+             * and the port
+             */
+
+            static auto endpointText(
+                SAA_in          const std::string&                              host,
+                SAA_in          const bl::os::port_t                            port
+                )
+                -> std::string
+            {
+                bl::cpp::SafeOutputStringStream os;
+
+                if( std::string::npos != host.find( ':' ) )
+                {
+                    os
+                        << "["
+                        << host
+                        << "]";
+                }
+                else
+                {
+                    os
+                        << host;
+                }
+
+                os
+                    << ":"
+                    << port;
+
+                return os.str();
+            }
+
+            /**
+             * @brief A failure's cause in one line - CS-21: the innermost exception of its chain, by the message of
+             * its error code where it carries one, so that a system error reads "Connection refused" rather than
+             * where it was thrown
+             *
+             * An HttpException is the request task's own report that a request failed, so its cause is the
+             * exception it chains or, failing that, the code the connection closed the request with. A system_error
+             * which carries no message of the library's, a file system error for one, is read by its code. Nothing
+             * here can echo a header or a cookie, since the client puts neither in an exception (the note's 3.2)
+             */
+
+            static auto causeOf( SAA_in const std::exception& exception ) -> std::string
+            {
+                using namespace bl;
+
+                const auto* const nested = eh::get_error_info< eh::errinfo_nested_exception_ptr >( exception );
+
+                if( nested && *nested )
+                {
+                    try
+                    {
+                        cpp::safeRethrowException( *nested );
+                    }
+                    catch( std::exception& cause )
+                    {
+                        return causeOf( cause );
+                    }
+                    catch( ... )
+                    {
+                        /*
+                         * A cause which is no std::exception has no message to give, so the exception's own is
+                         * the best there is
+                         */
+                    }
+                }
+
+                const auto* const codeMessage = eh::get_error_info< eh::errinfo_error_code_message >( exception );
+
+                if( codeMessage && ! codeMessage -> empty() )
+                {
+                    return *codeMessage;
+                }
+
+                if( nullptr != dynamic_cast< const HttpException* >( &exception ) )
+                {
+                    const auto* const code = eh::get_error_info< eh::errinfo_error_code >( exception );
+
+                    if( code && *code )
+                    {
+                        /*
+                         * Said as the request's end and not as a system call's: the connection task maps an HTTP/2
+                         * stream's end onto these codes, REFUSED_STREAM onto connection_refused among them
+                         * (Http2ConnectionTask.h, errorCodeOf( )), so the code's words alone would read as the
+                         * connection's own failure
+                         */
+
+                        return "the connection closed the request (" + code -> message() + ")";
+                    }
+                }
+
+                if( const auto* const systemError = dynamic_cast< const eh::system_error* >( &exception ) )
+                {
+                    return systemError -> code().message();
+                }
+
+                return exception.what();
+            }
+
+            /**
+             * @brief Whether a text parses as a certificate the way a TLS context reads a root: its first PEM
+             * certificate, through PEM_read_bio_X509_AUX( ), as crypto::detail::CryptoInitT's
+             * loadTrustedRootFromPem( ) does
+             */
+
+            static bool isPemCertificate( SAA_in const std::string& text )
+            {
+                using namespace bl;
+
+                if( text.size() > static_cast< std::size_t >( ( std::numeric_limits< int >::max )() ) )
+                {
+                    return false;
+                }
+
+                const auto buffer = crypto::bio_ptr_t::attach(
+                    ::BIO_new_mem_buf( const_cast< char* >( text.c_str() ), static_cast< int >( text.size() ) )
+                    );
+
+                BL_CHK_CRYPTO_API_NM( buffer );
+
+                const auto certificate = crypto::x509cert_ptr_t::attach(
+                    ::PEM_read_bio_X509_AUX(
+                        buffer.get(),
+                        nullptr                 /* X509 certificate out pointer (**) */,
+                        nullptr                 /* Password callback */,
+                        nullptr                 /* Password bytes */
+                        )
+                    );
+
+                if( ! certificate )
+                {
+                    /*
+                     * The failed parse leaves its errors on this thread's queue, where a later failure of the
+                     * library's would find them and report them as its own
+                     */
+
+                    BL_CHK_CRYPTO_API_RESET_ERROR();
+
+                    return false;
+                }
+
+                return true;
+            }
+
+            /**
+             * @brief --verify-root-ca's text, refused as the user's mistake when its file cannot be read or holds no
+             * PEM certificate - CS-21
+             *
+             * BEFORE IT IS REGISTERED, since a root is the process's from then on: a text which does not parse
+             * fails every TLS context made after it, this run's first, where it would read as the request's failure
+             */
+
+            static auto readRootCertificate( SAA_in const bl::fs::path& path ) -> std::string
+            {
+                using namespace bl;
+
+                std::string text;
+
+                try
+                {
+                    const auto normalized = fs::normalize( path );
+
+                    /*
+                     * Said before the read, whose error for a directory is "Function not implemented"
+                     */
+
+                    BL_CHK_USER(
+                        true,
+                        fs::is_directory( normalized ),
+                        BL_MSG()
+                            << "The root CA file "
+                            << path
+                            << " is a directory"
+                        );
+
+                    text = encoding::readTextFile( normalized );
+                }
+                catch( UserMessageException& )
+                {
+                    throw;
+                }
+                catch( std::exception& e )
+                {
+                    BL_THROW_USER(
+                        BL_MSG()
+                            << "The root CA file "
+                            << path
+                            << " cannot be read: "
+                            << causeOf( e )
+                        );
+                }
+
+                BL_CHK_USER(
+                    false,
+                    isPemCertificate( text ),
+                    BL_MSG()
+                        << "The root CA file "
+                        << path
+                        << " holds no PEM certificate"
+                    );
+
+                return text;
+            }
+
+            /**
              * @brief The refusals of a contradictory command line, before anything is made (the note's 3.4)
              */
 
@@ -626,6 +842,70 @@ namespace bltool
                 return requestTask -> response();
             }
 
+            /**
+             * @brief The request over the TRANSPORTS policy, a failure of which is said to the user in one line, with
+             * its cause - CS-21
+             *
+             * A UserMessageException is the user's already and passes as it is. Anything else is the request's
+             * failure, and is thrown again as a user friendly UnexpectedException whose message is the line: where
+             * the request went and why it failed. CmdLineAppBase prints that message alone, and logs the whole chain
+             * under --debug, since the failure is chained to it
+             *
+             * NOT A UserMessageException, on which CmdLineAppBase exits 1 and which it never leaves unhandled. The
+             * failure's system error code, its errno and whether it was expected are copied to the exception, so the
+             * command exits with the code as before - a cleartext connection's own failure carries one - and
+             * BL_EH_UNHANDLED still leaves an unexpected failure unhandled for a crash dump
+             */
+
+            auto runRequest(
+                SAA_in          const bool                                      isTls,
+                SAA_in          const bl::os::port_t                            port,
+                SAA_in          const bl::httpclient::ClientRequest&            request
+                )
+                -> bl::httpclient::ClientResponse
+            {
+                using namespace bl;
+
+                try
+                {
+                    return TRANSPORTS::run( *this, isTls, request );
+                }
+                catch( UserMessageException& )
+                {
+                    throw;
+                }
+                catch( std::exception& e )
+                {
+                    UnexpectedException failure;
+
+                    if( const auto* const systemCode = eh::get_error_info< eh::errinfo_system_code >( e ) )
+                    {
+                        failure << eh::errinfo_system_code( *systemCode );
+                    }
+
+                    if( const auto* const errorNumber = eh::get_error_info< eh::errinfo_errno >( e ) )
+                    {
+                        failure << eh::errinfo_errno( *errorNumber );
+                    }
+
+                    if( const auto* const isExpected = eh::get_error_info< eh::errinfo_is_expected >( e ) )
+                    {
+                        failure << eh::errinfo_is_expected( *isExpected );
+                    }
+
+                    failure << eh::errinfo_nested_exception_ptr( std::current_exception() );
+
+                    BL_THROW_USER_FRIENDLY(
+                        failure,
+                        BL_MSG()
+                            << "The HTTP request to "
+                            << endpointText( m_host.getValue(), port )
+                            << " failed: "
+                            << causeOf( e )
+                        );
+                }
+            }
+
             virtual bl::cmdline::Result execute() OVERRIDE
             {
                 using namespace bl;
@@ -651,9 +931,7 @@ namespace bltool
                             << verifyRootCAPath
                         );
 
-                    crypto::registerTrustedRoot(
-                        encoding::readTextFile( fs::normalize( verifyRootCAPath ) ) /* certificatePemText */
-                        );
+                    crypto::registerTrustedRoot( readRootCertificate( verifyRootCAPath ) /* certificatePemText */ );
                 }
 
                 /*
@@ -678,7 +956,7 @@ namespace bltool
                         );
                 }
 
-                const auto response = TRANSPORTS::run( *this, isSsl, request );
+                const auto response = runRequest( isSsl, port, request );
 
                 const auto status = response.status();
 

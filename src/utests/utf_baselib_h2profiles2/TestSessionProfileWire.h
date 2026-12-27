@@ -103,7 +103,9 @@ namespace utest
 
 /**
  * @brief A profile's context, ALPN offer and HTTP/2 preface reach the connection - and an
- * unprofiled session's connection carries none of them (the note, 3.1, 3.2 and 3.4)
+ * unprofiled session's connection carries none of them (the note, 3.1, 3.2 and 3.4), but the
+ * receive windows CS-21 makes every unprofiled connection's default, or the protocol's own when
+ * its session's configuration empties the HTTP/2 layer
  */
 
 UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileReachesTheConnectionTests )
@@ -117,14 +119,21 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileReachesTheConnectionTests )
 
     WirePeer peer( listOf( "h2", "http/1.1" ) );
     WirePeer plainPeer( listOf( "h2", "http/1.1" ) );
+    WirePeer emptyPeer( listOf( "h2", "http/1.1" ) );
+
+    httpclient::ClientSessionConfig emptyConfig;
+
+    emptyConfig.http2Config.profile = http2::Http2Profile();
 
     const auto session = sessiontls::makeSession();
     const auto plain = sessiontls::makeSession();
+    const auto empty = sessiontls::makeSession( std::move( emptyConfig ) );
 
     BL_SCOPE_EXIT_WARN_ON_FAILURE(
         {
             session -> dispose();
             plain -> dispose();
+            empty -> dispose();
         },
         "utest::sessionprofilewire::ClientSessionTls_BrowserProfileReachesTheConnectionTests"
         );
@@ -140,14 +149,21 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileReachesTheConnectionTests )
 
     UTF_REQUIRE_EQUAL( plainTask -> response().status(), 200U );
 
+    const auto emptyTask = sessiontls::runRequest( empty, sessiontls::makeRequest( emptyPeer.port(), "/empty" ) );
+
+    UTF_REQUIRE_EQUAL( emptyTask -> response().status(), 200U );
+
     waitForAnsweredOf( peer, 1U );
     waitForAnsweredOf( plainPeer, 1U );
+    waitForAnsweredOf( emptyPeer, 1U );
 
     const auto connections = peer.connections();
     const auto plainConnections = plainPeer.connections();
+    const auto emptyConnections = emptyPeer.connections();
 
     UTF_REQUIRE_EQUAL( connections.size(), 1U );
     UTF_REQUIRE_EQUAL( plainConnections.size(), 1U );
+    UTF_REQUIRE_EQUAL( emptyConnections.size(), 1U );
 
     /*
      * THE TLS LAYER: the profile's TLS 1.3 suites in the profile's order, which the global
@@ -179,8 +195,28 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileReachesTheConnectionTests )
     UTF_REQUIRE_EQUAL( update -> streamId.value(), 0U );
     UTF_REQUIRE_EQUAL( uint32At( update -> payload, 0U ) & 0x7FFFFFFFU, 15663105U );
 
+    /*
+     * CS-21 - THE UNPROFILED SESSION'S OWN LAYER IS Http2ConnectionConfig::defaultProfile( ):
+     * Chrome's stream window alone in its SETTINGS, the engine's ENABLE_PUSH of zero after it, and
+     * the connection WINDOW_UPDATE which opens the connection window to 15 MiB. A session whose
+     * configuration empties the layer advertises the protocol's windows: ENABLE_PUSH alone, and no
+     * WINDOW_UPDATE at all, since the response carries no body to replenish
+     */
+
+    UTF_REQUIRE_EQUAL( settingsSent( plainConnections[ 0 ] ), std::string( "4=6291456,2=0" ) );
+
+    const auto* const plainUpdate = firstFrameOf( plainConnections[ 0 ], WirePeer::FRAME_WINDOW_UPDATE );
+
+    UTF_REQUIRE( plainUpdate );
+    UTF_REQUIRE_EQUAL( plainUpdate -> streamId.value(), 0U );
+    UTF_REQUIRE_EQUAL( uint32At( plainUpdate -> payload, 0U ) & 0x7FFFFFFFU, 15663105U );
+
+    UTF_REQUIRE_EQUAL( settingsSent( emptyConnections[ 0 ] ), std::string( "2=0" ) );
+    UTF_REQUIRE( nullptr == firstFrameOf( emptyConnections[ 0 ], WirePeer::FRAME_WINDOW_UPDATE ) );
+
     UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
     UTF_REQUIRE_EQUAL( plainPeer.failure(), std::string() );
+    UTF_REQUIRE_EQUAL( emptyPeer.failure(), std::string() );
 }
 
 /**

@@ -761,6 +761,11 @@ a stream `PROTOCOL_ERROR`; overflow past `2^31 - 1` is `FLOW_CONTROL_ERROR`.
 Receive side: `WINDOW_UPDATE` is sent only as the **consumer** acknowledges data, at a threshold of
 half the window. This is the backpressure mechanism of the whole client (5.3).
 
+*As built, CS-21, 2026-12-26:* a connection which no browser profile shapes advertises Chrome's windows, 6 MiB for
+each stream and 15 MiB for the connection, where until then it advertised the protocol's 65,535 octets for each
+(`tasks::Http2ConnectionConfig::defaultProfile( )`, `issues/cs21-default-windows-and-bl-tool-failures-design.md`). A
+profile's own layer, a browser's or a caller's, is sent as it is.
+
 ### 4.5 The session engine - `http2/Session.h`
 
 `SessionT` is the counterpart of nghttp2's session. Single-threaded by contract; the strand provides

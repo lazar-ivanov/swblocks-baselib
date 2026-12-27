@@ -290,6 +290,9 @@ compile-time fact (S1-5, P3, R2-6).
   `errinfo_error_code( operation_aborted )`, not the aborted operation's own system error (R2-8). One cancelled
   before its scheduling fails as before (§3.7).
 - **The old task's transport base** is not carried (§3.2).
+- **The receive windows,** *added by CS-21, 2026-12-26:* over HTTP/2 a facade task's connection advertises Chrome's
+  windows, 6 MiB for each stream and 15 MiB for the connection, as every connection under no browser profile does
+  (`issues/cs21-default-windows-and-bl-tool-failures-design.md`). The old task speaks HTTP/1.1, which has none.
 
 ### 3.7 How a facade task runs
 
