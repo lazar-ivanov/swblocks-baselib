@@ -1872,6 +1872,9 @@ optional target, since clang is in the devenv.
 interop against nginx and nghttpd was run on 2026-12-25. The fingerprint's run is owed to the maintainer's own, by the
 maintainer's decision of that day. The optional harnesses were not built.
 
+*Run by the maintainer on 2026-12-27:* the fingerprint, against `tls.peet.ws`. For each profile the endpoint saw
+exactly what its report says was sent (`issues/http2-manual-interop-procedure.md` §5.1).
+
 ### 8.5 Matrix
 
 Per `AGENTS.md`: gcc and clang on Linux, msvc and clang on Windows, debug and release, focused

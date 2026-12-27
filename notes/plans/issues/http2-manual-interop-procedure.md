@@ -1,9 +1,9 @@
 # HTTP/2 client: the manual interop and fingerprint procedures (design §8.4)
 
 **Date:** 2026-12-25. **Status:** written by S8.3. The interop half was run three times on 2026-12-25 (§4). The fingerprint
-half is written and has not been run: it is owed to the maintainer's own run, by the maintainer's decision of
-2026-12-25 (§5). Design §8.4's optional libFuzzer harnesses were not built. Every run's output is under
-`http2-l0-state/logs/l8/s8-3/interop/`.
+half was run by the maintainer on 2026-12-27, whose own run the maintainer's decision of 2026-12-25 kept it for, and
+found nothing: for each profile the endpoint saw exactly what its report says was sent (§5.1). Design §8.4's
+optional libFuzzer harnesses were not built. Every run's output is under `http2-l0-state/logs/l8/s8-3/interop/`.
 
 ## 1. Why
 
@@ -137,10 +137,10 @@ On this repository's a64 Linux host, with bl-tool built at gcc release. The cont
 - **Each profile's report** printed: its grade, the negotiated TLS and its JA3, the HTTP/2 fingerprint, every knob's
   state and the profile's deviations.
 
-## 5. The fingerprint against an echo endpoint (not yet run)
+## 5. The fingerprint against an echo endpoint (run on 2026-12-27, §5.1)
 
-Owed to the maintainer's own run, by the maintainer's decision of 2026-12-25: the request goes to a third party, which
-sees the host's address. The endpoint is the maintainer's to choose.
+Kept for the maintainer's own run, by the maintainer's decision of 2026-12-25: the request goes to a third party,
+which sees the host's address. The endpoint is the maintainer's to choose.
 - **The endpoint** answers with what it saw: the ClientHello's JA3, or JA4, and the HTTP/2 fingerprint.
 - **For each family,** chrome, edge, firefox and safari: `bl-tool httpclient request --ssl --host <endpoint> --path
   <its path> --verify-root-ca <the endpoint's root, PEM> --profile <family> --report`.
@@ -150,6 +150,41 @@ sees the host's address. The endpoint is the maintainer's to choose.
   `http2:` line. A difference which the profile's deviation list does not name is a finding.
 - **What it cannot show:** JA3 and JA4 drop GREASE, so the comparison says nothing about GREASE, which the library
   never sends (the traceability record's D23).
+
+### 5.1 The run of 2026-12-27
+
+By the maintainer, on this repository's a64 Linux host, with the clang release bl-tool of CS-21's tree (`39b01ba`),
+against `tls.peet.ws`'s `/api/all`. That endpoint answers with the JA3 and JA4 of the ClientHello it received and the
+HTTP/2 fingerprint of the frames, and the root `--verify-root-ca` took came from the host's certificate store. The
+evidence, with the client's address removed, is `fingerprint-2026-12-27/`: each family's output, and
+`compare.txt`, which sets the endpoint's values beside the report's (made by `compare.py`, beside it). The endpoint's
+body has no final newline, so each report's first line follows the body's closing brace, as standard output carries
+the body exactly.
+- **No finding.** For each family the endpoint saw exactly what the report says was sent: the JA3, its hash, the JA4
+  and the HTTP/2 fingerprint, sixteen values of sixteen. Every request went over HTTP/2 and TLS 1.3, and carried the
+  profile's user agent.
+
+| Family | The JA4 the endpoint saw | The HTTP/2 fingerprint it saw |
+|---|---|---|
+| chrome | `t13d1513h2_8daaf6152771_814117079121` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` |
+| edge | as chrome's | as chrome's |
+| firefox | `t13d1713h2_5b57614c22b0_6427e7c4fb54` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` |
+| safari | `t13d1712h2_5b57614c22b0_363650bf9bb3` | `2:0;3:100;4:2097152;9:1\|10420225\|0\|m,s,a,p` |
+
+- **The fields are a fetch's.** The endpoint also showed each request's HEADERS frame, its fields in the profile's
+  order. bl-tool sends every request as the fetch kind, `ClientRequest`'s default (`ClientTypes.h:399`), since the
+  command has no option for another, so they are a same-origin fetch's: `sec-fetch-mode: cors`,
+  `sec-fetch-dest: empty` and `accept: */*`.
+- **What the run does not compare.** No browser visited the endpoint, so each report's deviations stand as it states
+  them, unmeasured against the browser. Among them are the extensions the report names as not sent, which JA4 counts
+  (13 for chrome, where its recording has 16), and the absent GREASE. The endpoint's TCP fingerprint was Linux's under
+  every profile, since it is the host's; design §6.1 puts the TCP/IP layer out of scope.
+- **Before it,** two requests to `www.cloudflare.com`'s `/cdn-cgi/trace`, which reports what the server received:
+  HTTP/2, TLS 1.3 and the key exchange X25519MLKEM768. With no profile, no user agent was sent: the session adds none
+  of its own, and bl-tool sets one only under `--agent` (`commands/HttpClient.h:740-749`). Under `--profile chrome`,
+  Chrome's was (`2026-12-27-maintainer-cloudflare-trace.txt`, `...-chrome.txt`).
+- **After it,** a download from a public site: `https://storage.swblocks.net/index.html` with bl-tool's `--out` and
+  with curl's `-o`, 200 over HTTP/2, and the two files identical (`2026-12-27-maintainer-storage-download.txt`).
 
 ## 6. Fuzzing
 

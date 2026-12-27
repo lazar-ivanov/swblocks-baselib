@@ -14,6 +14,7 @@ and the whole suite on Linux a64 in four cells. Every command's output is logged
 - **Revision 3** folds the second review, RC2-1 to RC2-12, P1, and the maintainer's fifth decision: standard output
   is left carrying bl-tool's own lines before the body (§10).
 - *Amended 2026-12-25 by CS-20's commit:* §7's last bullet, §9's CS-20 line, and the opening's sentence on T1 and T2.
+- *Amended 2026-12-27 by the fingerprint run's records:* §3's 8 row and §9's fingerprint item.
 
 **What it finds, in short.** Every row of §13 is evidenced, or its departure from the design's words recorded with
 the record of the departure. Five depart: D2, D3, D7, D14 and D21. The invariants hold where the plan's rules put
@@ -99,7 +100,7 @@ record. "Owed" is the plans' own owed state, by host.
 | 5.8 the session and the facade | S6.1, S8.1 | `1265104`, `63c2347` (with CS-18 `9e10b72`) | `httpclient4`; `h2client14`, `h2client15` |
 | 6.1-6.8 impersonation | S7.1-S7.5 | L7-A `0219b6b`, L7-B `1ae4109`, L7-C `05b6ab6`, L7-D `5fcb700`, L7-E `2c73b28`, L7-F `cebdd6f`, L7-G `129576a` (with CS-16 `bcb244c`), L7-H `6a80ba3` | `h2profiles` to `h2profiles5`, `h2core2` |
 | 7 security | S8.3 | this record | §4 |
-| 8 testing | S1.8, each slice | `f93be4c` | the 35 modules; S8.2's `apps3` and `apps4`; S8.3's ThreadSanitizer pass (§7). Design §8.4's manual procedures are `issues/http2-manual-interop-procedure.md`: the interop against nginx and nghttpd, run by S8.3 on 2026-12-25, and the fingerprint against an echo endpoint, written. **Owed:** the fingerprint's run, the maintainer's own, by the maintainer's decision of 2026-12-25 (§9). The optional libFuzzer harnesses were not built |
+| 8 testing | S1.8, each slice | `f93be4c` | the 35 modules; S8.2's `apps3` and `apps4`; S8.3's ThreadSanitizer pass (§7). Design §8.4's manual procedures are `issues/http2-manual-interop-procedure.md`: the interop against nginx and nghttpd, run by S8.3 on 2026-12-25, and the fingerprint against an echo endpoint, written. ~~**Owed:** the fingerprint's run, the maintainer's own, by the maintainer's decision of 2026-12-25 (§9).~~ *Run by the maintainer on 2026-12-27: no finding (the procedure's §5.1).* The optional libFuzzer harnesses were not built |
 | 9 build | S1.7 | `f93be4c` | D1's row |
 | 10 changes to existing files | S0.*, the additive slices | L0's merges | the G1 gate |
 | 12 curl parity | S8.3 | this record | §5 |
@@ -231,9 +232,9 @@ built instrumented.
 
 By the maintainer's decisions of 2026-12-25:
 - ~~**CS-20,** the next change-set: T1 and T2 (§7).~~ *Landed 2026-12-25 (§7).*
-- **The fingerprint against an echo endpoint,** the second half of design §8.4's procedures: written in
+- ~~**The fingerprint against an echo endpoint,** the second half of design §8.4's procedures: written in
   `issues/http2-manual-interop-procedure.md`, and owed to the maintainer's own run, since it sends a request to a third
-  party.
+  party.~~ *Run by the maintainer on 2026-12-27: no finding (the procedure's §5.1).*
 
 By host, the plans' own owed state, unchanged by this record:
 - **Windows:** every section of `issues/windows-matrix-handoff.md` not yet run, S8.2's U1 to U4 among them.
