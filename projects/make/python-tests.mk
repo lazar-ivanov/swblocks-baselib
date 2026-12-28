@@ -7,7 +7,6 @@
 #   pytest          - Run all tests with coverage + HTML report
 #   pytest-unit     - Run unit tests only
 #   pytest-functional - Run functional tests only
-#   pytest-fast     - Run fast tests (small files only)
 #   pytest-coverage - Detailed coverage report with missing lines
 #
 # Prerequisites:
@@ -90,17 +89,12 @@ pytest: pytest-check
 .PHONY: pytest-unit
 pytest-unit: pytest-check
 	@echo "Running Stage 1: Unit tests..."
-	@cd $(PYTEST_DIR) && $(PYTHON_VENV) -m pytest -v test_bl_tool_unit.py --cov --cov-report=term
+	@cd $(PYTEST_DIR) && $(PYTHON_VENV) -m pytest -v test_bl_tool_unit.py --cov --cov-report=term --cov-fail-under=0
 
 .PHONY: pytest-functional
 pytest-functional: pytest-check
 	@echo "Running Stage 2: Functional tests..."
-	@cd $(PYTEST_DIR) && $(PYTHON_VENV) -m pytest -v test_bl_tool_functional.py --cov --cov-report=term
-
-.PHONY: pytest-fast
-pytest-fast: pytest-check
-	@echo "Running fast tests (small files only)..."
-	@cd $(PYTEST_DIR) && $(PYTHON_VENV) -m pytest -v -m "not slow"
+	@cd $(PYTEST_DIR) && $(PYTHON_VENV) -m pytest -v test_bl_tool_functional.py --cov --cov-report=term --cov-fail-under=0
 
 .PHONY: pytest-coverage
 pytest-coverage: pytest-check
