@@ -82,6 +82,15 @@ namespace utest
                         )
                     )
             {
+#if OPENSSL_VERSION_NUMBER >= 0x10101000L
+                /*
+                 * No session tickets, for the reason TlsEndingPeer.h gives: a ticket completes a
+                 * step of the client's parked read, a forced cancel which lands before the next
+                 * step reaps nothing, and the case then waits forever for a peer which is silent
+                 */
+
+                ( void ) ::SSL_CTX_set_num_tickets( m_serverContext -> native_handle(), 0U );
+#endif
             }
 
             /**
