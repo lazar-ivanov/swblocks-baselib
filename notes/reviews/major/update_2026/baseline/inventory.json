@@ -14455,7 +14455,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 168,
+   "line": 177,
    "module": "utf_baselib_h2client",
    "name": "TcpSslStrandedStreams_TlsCancelPostsShutdownToStrandTests",
    "namespaces": []
@@ -14467,7 +14467,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 144,
+   "line": 153,
    "module": "utf_baselib_h2client",
    "name": "TcpSslStrandedStreams_TlsFullDuplexTests",
    "namespaces": []
@@ -21260,7 +21260,7 @@
    "line": 51,
    "module": "utf_baselib_h2client",
    "ns": "utest",
-   "sha": "d6a2c08979f678321ef3a09889309c7b"
+   "sha": "baf2360be66528b21fdb5b30a89c11cf"
   },
   {
    "conditional_only": false,
@@ -31808,7 +31808,7 @@
    "line": 49,
    "module": "utf_baselib_h2client",
    "name": "utest",
-   "sha": "13e154804d9c0945d68b3a136e05d510"
+   "sha": "90f7a8df99155c3bd4d1e612d0c00e2f"
   },
   {
    "file": "utf_baselib_h2client/TestTcpStrandedStreams.h",
