@@ -7,14 +7,14 @@ rules, each item has a section with its details.
 
 | Item | Type | Title | Planned for |
 |---|---|---|---|
-| [ISSUE-1](#issue-1) | Bug | A TLS cancel test of `utf_baselib_h2client` sometimes hangs forever | Now |
+
+None.
 
 ## Closed issues
 
 | Item | Type | Title | Resolution | Commit |
 |---|---|---|---|---|
-
-None yet.
+| [ISSUE-1](#issue-1) | Bug | A TLS cancel test of `utf_baselib_h2client` sometimes hangs forever | Fixed | `d034915` |
 
 ## Rules
 
@@ -45,12 +45,12 @@ owed](astra-remediation-owed-work.md). The other files in this folder are plans,
 
 ## ISSUE-1
 
-**What is wrong.** `TcpSslStrandedStreams_TlsCancelPostsShutdownToStrandTests` in
-[TestTcpSslStrandedStreams.h](../../../src/utests/utf_baselib_h2client/TestTcpSslStrandedStreams.h) sometimes never ends. The
-process then sleeps with no CPU use, and nothing in the test or in `make` stops it. Normally the case takes about 0.3 s.
+**What was wrong.** `TcpSslStrandedStreams_TlsCancelPostsShutdownToStrandTests` in
+[TestTcpSslStrandedStreams.h](../../../src/utests/utf_baselib_h2client/TestTcpSslStrandedStreams.h) sometimes never ended. The
+process then slept with no CPU use, and nothing in the test or in `make` stopped it. Normally the case takes about 0.3 s.
 
-**Why it matters.** One hang stops a whole `make test` from ever finishing, and the module's remaining cases do not run. It
-says nothing new about the library, so a hang here costs time and hides other results.
+**Why it mattered.** One hang stopped a whole `make test` from ever finishing, and the module's remaining cases did not run. It
+said nothing new about the library, so a hang here cost time and hid other results.
 
 **How often.** Measured on 2026-12-28 with clang debug on `ub24-arm64-base-m6`, on the case alone:
 
@@ -83,6 +83,8 @@ passed with gcc release and with clang debug. Three other modules also cancel ta
 as they are.
 
 **Done when** the test's server sends no tickets, 300 runs of the case end without a hang, and the change is committed.
+
+**Closed as fixed** by the maintainer on 2026-12-28, in `d034915`.
 
 **Where it comes from.** Found on 2026-12-28, when a timed run of the whole test suite with clang debug hung. The stacks of the
 hung process, the results of the runs and the probe (`after-fix/forced-ticket-probe.diff`) are in
