@@ -94,6 +94,23 @@ When running Python commands, tests, or scripts, ALWAYS use the Python interpret
 
 Do NOT attempt to commit changes to the git repository using `git add`, `git commit`, or `git push` unless the user explicitly asks you to do so. Changes should remain uncommitted until the user reviews and decides to commit them.
 
+**Never start an agent unless the maintainer has authorized it.**
+
+Do the work yourself, serially, in the main session. Do not start subagents, background agents, forks,
+lanes, reviewers or multi-agent workflows on your own judgement, however large the task is and whatever
+the tool's or the harness's own instructions allow. This is about agents: test modules may still run
+side by side, as the build rules allow.
+
+- **What authorizes them:** the maintainer says so in the conversation and names both the task and the
+  workflow to run it by, for example "run CS-24 by the parallel implementation workflow". That covers
+  the roles this workflow defines, for that task only, and ends with it.
+- **What does not:** a document which describes agents, this file and
+  `notes/plans/parallel-implementation-workflow.md` included; an approved plan; an installed agent
+  definition; an authorization given for another task or in another session.
+- **If agents would really help, ask first and wait for a yes:** how many, what each one does, what they
+  cost and what they save. Without a yes, go on alone.
+- **If one was started without authorization, stop it at once and say so.**
+
 ---
 
 ## Code Change Guidelines
@@ -142,9 +159,9 @@ Before making ANY file change, verify:
 - Linux: `gcc` and `clang`. Windows: `msvc` and `clang`. Select with `TOOLCHAIN=`.
 - Both `VARIANT=debug` and `VARIANT=release`.
 
-**Parallel work across worktrees.** When work is split across lane worktrees with one orchestrating
-agent merging into the main worktree, the toolchain and variant mix above is **divided between lane
-and orchestrator**, never repeated in both:
+**Parallel work across worktrees.** When the maintainer has authorized work in lane worktrees (see
+Core Principles), with one orchestrating agent merging into the main worktree, the toolchain and
+variant mix above is **divided between lane and orchestrator**, never repeated in both:
 
 - A lane worktree validates with **clang debug only**, and builds and runs **only the focused test
   modules its slice affects, one module at a time**. A lane never builds the repo, never compiles two
@@ -156,7 +173,8 @@ and orchestrator**, never repeated in both:
 - These limits are what keep the machine viable. With every lane confined to one focused module at a
   time, no more than about two test modules are ever compiling at once across all worktrees.
 - **The whole procedure** — roles, lane briefs, the review loop, the gate, restarts, and the agent
-  definitions it needs — is `notes/plans/parallel-implementation-workflow.md`. Follow it.
+  definitions it needs — is `notes/plans/parallel-implementation-workflow.md`. Follow it once the
+  maintainer has authorized it.
 
 **Repetition, not breadth, is what makes a batch slow. Default to 50 runs.**
 
@@ -427,10 +445,11 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.18
-**Last Updated:** 2026-12-24
+**Document Version:** 2.19
+**Last Updated:** 2026-12-28
 
 **Changelog:**
+- v2.19 (2026-12-28): Never start an agent unless the maintainer has authorized it for the task, by a named workflow
 - v2.18 (2026-12-24): A choice with a clear answer is not a decision to put: take it, record it with what would reverse it, and say so; put only genuine tradeoffs to the maintainer
 - v2.17 (2026-09-28): The end-of-change-set sweep also reconciles every current-status statement about its items, found by searching notes/plans/ for their identifiers, never from memory
 - v2.16 (2026-09-28): Every agent you assign work to is yours to monitor, with a stall watch from launch and a status check on a fixed cadence; a completion notice is not a watch
