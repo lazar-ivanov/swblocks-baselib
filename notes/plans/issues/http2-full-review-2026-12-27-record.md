@@ -3,8 +3,9 @@
 **Date:** 2026-12-27, written up 2026-12-28. Revisions 2 to 4, all of 2026-12-28, take in Astra's review and Astra's
 two replies to this record. Revision 5, of the same day, adds findings 43 and 44 and decision D. Revisions 6 to 8 take
 in Carbon's review and Carbon's two replies. **Status:** RECORD of a read-only review of `3be8e36`, the tip of `lazari2`
-and of `origin/lazari2`. Nothing in it has been fixed or scheduled. The maintainer took all four of its decisions on
-2026-12-28 (§6). No other document has been changed to point here.
+and of `origin/lazari2`. The maintainer took all four of its decisions on 2026-12-28 (§6). The fixes are made by
+`../http2-full-review-implementation-plan.md` since 2026-12-29. An item which has landed has a dated line of its own,
+which names the change-set.
 
 **What was asked.** One complete pass over the committed HTTP design and implementation which reports everything it
 finds at once, so that later reviews find only residuals and regressions.
@@ -695,7 +696,10 @@ takes a program which uses the driver without the pool, and in this repository o
 the two cases it is in the handler (`:2670`), since that runs on the strand, as the start does. Each part is needed:
 - Without the count the connection stays open.
 - Without the shutdown the driver's own close races the pool's cancel. Over TLS the server then gets a `close_notify` in
-  some runs, 2 of 8, which it never gets today (`c_tls_runs`). §7 says why that matters.
+  some runs, 2 of 8, which it never gets today (`c_tls_runs`). §7 says why that matters. *2026-12-29, CS-23:* it does get
+  one today, more rarely: in 8 of 400 cancels, when the cancel came before the driver had learned that its write was
+  complete, and in none of 400 when the cancel came 50 ms later (`http2-l0-state/logs/cs23/h1-cancel-ending-probe.txt`).
+  The fix above ends that too, since it shuts the socket down before the task's own close can begin.
 - Without the condition a cancel before the start crashes, because it ends a task which was never scheduled (`fix45`).
 
 This was tried in a copy of the header (`fix45`, with the change in `fix45-final.diff`). The hang was gone, the server
@@ -826,7 +830,8 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   nothing has taken it up (NEW-11). *Read.* *Fix:* cancel such a driver as well.
 - **N34.** The refresh of the browser profiles asks for gcc release, and gives the rules of `AGENTS.md` as the reason
   (`scripts/impersonation/refreshing-the-builtin-profiles.md:263`). Those rules name clang release and gcc debug
-  (NEW-18).
+  (NEW-18). *Fixed 2026-12-29, CS-23.* The step also said that only the profile modules compile the generated header;
+  `bl-tool`, `utf_baselib_apps3` and `utf_baselib_apps4` do as well, and are in its gate now.
 
 ## 4. What held up
 
@@ -1040,7 +1045,7 @@ here for Safari.
 - **43 and 44** are there to change what such a session sends. Their test compares it with the browser's own values, and
   not only with what was sent before.
 - **45** must end a cancelled connection at once. A cancel on a running connection sends no TLS `close_notify` today,
-  and Chromium never sends one, so the fix must not let one out.
+  but for the rare case which finding 45 describes, and Chromium never sends one, so the fix must not let one out.
 - **N28** refuses a URL which a browser would rewrite. Nothing is sent then, where today we send what no browser does.
 
 When a finding is fixed, these also change:

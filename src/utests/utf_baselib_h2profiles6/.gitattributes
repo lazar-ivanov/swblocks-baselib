@@ -1,0 +1,2 @@
+# The files are compared as the pin mode writes them: no checkout may convert their line ends
+data/** -text

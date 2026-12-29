@@ -1434,3 +1434,27 @@ Every other case of `utf_baselib_blobtransfer` and `utf_baselib_blobtransfer2` m
 - **Y3. Tier 3 reports the removal case.** `BlobTransfer_FilesPackagerInMemoryCancelRemoveTests` is on no list, and
   the committed passes hold 51 for it. So against them a tip containing CS-22 reports 51 to 59, which is CS-22's and
   expected until Y2's refresh re-captures it. Record the line, and that no other case of the module moved.
+
+## The full review of 2026-12-27 — what its change-sets owe Windows
+
+**Run only from a tip the maintainer has pushed** that contains the change-set in question, and record the tip in the
+result. The change-sets are those of `../http2-full-review-implementation-plan.md`, which lists in its §7 what is still to
+come. Each one adds its part here when it lands.
+
+### CS-23, 2026-12-29 — what each built-in profile sends for ordinary requests
+
+**What it changed:** tests and one document. The new module `utf_baselib_h2profiles6` holds what a loopback TLS peer
+receives from a session under each built-in profile to four files; the peer, `utests/baselib/TlsWirePeer.h`, learned to
+read a request's body, to answer by a request's path, and to say how a connection ended.
+
+**What Linux cannot settle:**
+- **Z1. The four files are the same on every flavor.** Run `utf_baselib_h2profiles6` and `utf_baselib_h2profiles5`. A
+  section which moved on one flavor alone is a finding; do not re-pin it there.
+- **Z2. How a cancelled HTTP/1.1 connection ends.** 50 runs of `ProfileShapes_*` with `--log_level=message`. Each run logs a
+  line for each family, "The cancelled request's HTTP/1.1 connection ended with …, by …": record how often each ending and
+  each code came. Linux has `none` by the truncation, and now and then `close_notify`. The case fails when the code is
+  none which `sessionprofile::endingOf( )` knows, and prints it. Such a code belongs into that function through a
+  predicate of `core/NetUtils.h`, never as a comparison (`AGENTS.md`, "Networking Error Codes Are Not Portable"). A
+  `none` which stands for a reset proves nothing there, since a reset discards what the reader has not read yet, and
+  that can be a `close_notify`. CS-32 will hold the ending to `none`, so say whether resets came at all.
+- **Z3. The size** of the module's object on `win-x86-vc143-debug` and `win-x86-ccl16-debug` (`make utests-sizes`).

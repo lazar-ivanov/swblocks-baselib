@@ -257,6 +257,13 @@ until this is reopened:
       the client in that flavor too (inferred, since nothing here builds it).
     - **Still owed:** build bl-tool and run `utf_baselib_apps3` under `BL_USE_OPENSSL_1X=1`, and read its TLS
       `--profile` case as the refusal, by the OpenSSL 3.5 floor, and the rest as passes.
+  - **CS-23 of the full review has landed (2026-12-29)** (`../http2-full-review-implementation-plan.md`). It changes no
+    library code and adds no OpenSSL call.
+    - What it adds to this run is `utf_baselib_h2profiles6`. Its four cases, `ProfileShapes_ChromeTests` and its Edge,
+      Firefox and Safari siblings, each apply a built-in profile to a session, so they are expected to fail on 1.1.1w,
+      by design, by the same choice of this record over a skip.
+    - **Still owed:** build and run `utf_baselib_h2profiles6` under `BL_USE_OPENSSL_1X=1`, and read its four cases as
+      the refusal.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

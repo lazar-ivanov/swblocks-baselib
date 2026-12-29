@@ -2,7 +2,8 @@
 
 **Status:** PLAN, 2026-12-28, revised after each of Astra's four reviews of it, once on the same day and three times on
 2026-12-29, and on that day after a review of Carbon's as well. The last two times brought short corrections only
-(Appendix C.5 and C.6). Nothing in it has been started, and nothing may be started without the maintainer's word.
+(Appendix C.5 and C.6). The maintainer gave the word to start on 2026-12-29, for all of it (§5). §3's status column says
+what has landed.
 **Input:** `issues/http2-full-review-2026-12-27-record.md`, "the record" below: 46 findings, 34 nits and four decisions;
 and Astra's reviews of this plan, `http2-full-review-implementation-plan-review-by-astra-2026-12-28.md`,
 `http2-full-review-implementation-plan-second-review-by-astra-2026-12-28.md`, which has a follow-up as well, and
@@ -51,8 +52,19 @@ lane, no reviewer, no background agent. It shows a test red before it is green. 
 commits after each step, with one kind of change in each commit.
 
 *Reviews of the code, by the maintainer, 2026-12-29:* the changes are reviewed by another agent, in a review loop, and
-not by Astra. `parallel-implementation-workflow.md` is not used for this plan. Which workflow it is, and which agent,
-belongs in the word to start.
+not by Astra. `parallel-implementation-workflow.md` is not used for this plan.
+
+*The word to start, by the maintainer, 2026-12-29.* Where it differs from the rest of this plan, it holds:
+- The work covers every change-set, one after another, on the branch `http2`, which starts at `4c7aea0`. Nothing is
+  pushed.
+- **A change-set is one commit,** and the unit of review. CS-42a is a unit of its own. So a work order's "Commits" are
+  its steps, the tier 1 refresh goes into the same commit, and the records name the change-set where §1 asks for the
+  commit: `git log --grep` finds it.
+- One reviewer agent reviews each change-set before its gate, until nothing more is found, and is kept for the next one.
+- **The gate has two cells, clang debug and gcc release:** every affected module, or the whole library when a header
+  outside `http2/` and `httpclient/` changes. That takes the place of the cells in "The gate" below, of each part's own
+  gate, and of P16's three runs.
+- Builds run at `-j5` for clang debug and at `-j3` for gcc release, and tests at `-j8`.
 
 ### The loop for one change-set
 
@@ -162,7 +174,7 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
 
   | Module | For | Change-sets |
   |---|---|---|
-  | `utf_baselib_h2profiles6` | what each profile sends, over TLS | CS-23, CS-29, CS-34, CS-35 |
+  | `utf_baselib_h2profiles6` | what each profile sends, over TLS | CS-23, CS-29, CS-32, CS-34, CS-35 |
   | `utf_baselib_h2client16` | the HTTP/2 driver, with the request task and the pool over it | CS-24, CS-25, CS-30 |
   | `utf_baselib_h2client17` | the HTTP/2 driver: how a connection ends, the upload's queue, timers | CS-24, CS-27 |
   | `utf_baselib_httpclient15` | the request task | CS-25, CS-28, CS-31, CS-33 |
@@ -236,7 +248,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 
 | | Change-set | Items | Size | Core | Needs | Status |
 |---|---|---|---|---|---|---|
-| CS-23 | What each profile sends is pinned | N34 | M | | – | |
+| CS-23 | What each profile sends is pinned | N34 | M | | – | done 2026-12-29 |
 | CS-42a | The resolver's port | 7 (resolver) | S | yes | – | |
 | CS-24 | The HTTP/2 driver | **22**, 3, 4, 12, 25, 21 (strand), N5, N21 | L | | CS-23 | |
 | CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | |
@@ -305,8 +317,8 @@ proposes. The others settle what it leaves open.
 
 ## 5. Questions for the maintainer
 
-The answer to the first belongs in the word to start, together with the change-sets which that word covers: "start
-CS-23", or "work through CS-23 to CS-25". The second can wait.
+Both were answered on 2026-12-29 with the word to start (§1, "Who does the work"): the work is committed, one commit for
+each change-set, on the branch `http2`; and the builds run in parallel. What follows is how they were put.
 
 1. **May the work be committed, step by step?**
    - *What it is.* `AGENTS.md` allows no commit without the maintainer's word. The work orders are written in small
@@ -396,7 +408,7 @@ it takes a request's body for the beginning of the next head. And it does not sa
    wire peer of its own: for each protocol one for each of the three request kinds, and one for step 5.
 
    A session of a kind sends these requests, each after the answer to the one before. At the end the case asserts that
-   the peer saw one connection and nine requests:
+   the peer saw nine requests, and over HTTP/2 that they came on one connection:
 
    | | Section | Request | Path |
    |---|---|---|---|
@@ -419,9 +431,8 @@ it takes a request's body for the beginning of the next head. And it does not sa
    `findSection( )` returns the first one of a name.
 5. *The last section, `cancelled`,* one session for each protocol. A `Fetch` to `/cancelled` is not answered; the case
    cancels it on `waitForRead( 1 )`. Over HTTP/2 it then sends `/after` on the same connection, and once that is
-   answered writes every frame which came for the cancelled stream, and any `PING` or `GOAWAY`. Over HTTP/1.1 it writes
-   the connection's `ending`. That is `none` today: through the pool a cancel shuts the socket down before TLS can say
-   goodbye. CS-32 has to keep it.
+   answered writes every frame which came for the cancelled stream, and any `PING` or `GOAWAY`. Over HTTP/1.1 it only
+   holds that the connection ends, with a `close_notify` or without one. CS-32 makes that certain, and adds the section.
 6. `--output-path` writes the files and fails, as in `ProfileVectors_*`.
 7. `refreshing-the-builtin-profiles.md` gains the second set of files. N34 goes with it: the gate it names in its step
    on gcc becomes what `AGENTS.md` names, clang release and gcc debug.
@@ -447,6 +458,19 @@ the module's size and the reason for it (a profiled TLS session is about 48 MB b
 `utf_baselib_h2profiles4`) are in its `…Main.cpp`; tier 1 is refreshed.
 
 **Commits:** 1; 2; 3; 4 to 6 with the data; 7; the tier 1 refresh.
+
+**What the implementation found, 2026-12-29.** The first two were otherwise in this work order, which is corrected
+above:
+- *How a cancelled HTTP/1.1 connection ends is not certain today.* It had said `none`. A `close_notify` went out in 8 of
+  400 cancels, when the cancel came before the driver had learned that its write was complete, and in none of 400 when it
+  came 50 ms later (`http2-l0-state/logs/cs23/h1-cancel-ending-probe.txt`). A file cannot hold that, so the section
+  waits for CS-32, whose fix makes the ending certain. Reverse: CS-32 is dropped, or its fix leaves the ending open.
+- *The nine requests over HTTP/1.1 can take more than one connection.* The driver gives a connection up when a response
+  is complete while its own write still counts as running (`finishStream( )`). `h01-reuse-verdict-design.md` made that
+  rare, and measured and accepted what is left. A peer on loopback is quick enough for it now and then. Nothing of a
+  request depends on it, so the case reads the requests in the order of the connections, of which the pool may hold one
+  at a time.
+- `kinds( )` moved into the shared header with the readers, since both modules need it.
 
 ### CS-24 — the HTTP/2 driver: a request is encoded only when a write takes it
 
@@ -1473,7 +1497,8 @@ shared locale helper).
 
 **Owns:** `httpclient/Http1ConnectionTask.h`, `httpclient/Http1Codec.h`. Tests: the new module
 `utf_baselib_httpclient16` for the codec and for the driver, over cleartext and over TLS (`utf_baselib_httpclient12`,
-which has the driver's other cases over TLS, is full); `utf_baselib_httpclient14` (one case which moves).
+which has the driver's other cases over TLS, is full); `utf_baselib_httpclient14` (one case which moves);
+`utf_baselib_h2profiles6/TestProfileShapes.h` and its four data files (the section on a cancel).
 
 **Read first:** `Http1Codec.h:480-625`, `:782-860`, `:1015-1045`; `Http1ConnectionTask.h:328-360`, `:634-790`,
 `:1802-1925`, `:2026-2040`, `:2164-2230`, `:2355-2400`, `:2549-2590`, `:2670-2700`;
@@ -1534,8 +1559,11 @@ which has the driver's other cases over TLS, is full); `utf_baselib_httpclient14
 - Leave `cancelTask( )`, `initiateClose( )` and the deferred verdict alone: a cancel in that window still wins, as
   `Http1Driver_StrandSeamCancelInTheWindowWinsTests` has it.
 
-**Browser profiles:** a cancelled connection must end without a TLS `close_notify`, as it does today through the pool.
-Chromium never sends one. The TLS case below checks it.
+**Browser profiles:** a cancelled connection must end without a TLS `close_notify`. Through the pool it does so today but
+for a rare case, which this change-set ends as well (CS-23, "What the implementation found"). Chromium never sends one.
+The TLS case below checks it, and the four files of `ProfileShapes_*` gain a section `http11.fetch.cancelled` with
+`ending: none`, in place of `requireEndingKnown( )` in `utf_baselib_h2profiles6/TestProfileShapes.h`: 50 runs of that
+module.
 
 **Tests**
 
@@ -1549,8 +1577,9 @@ Chromium never sends one. The TLS case below checks it.
 | `Http1Codec_WhatStaysAnErrorWithoutTheSpaceTests` (httpclient16) | pure, the same shape: versions `1.2`, `1.9` and `2.0`; statuses `099`, `20` and `2000`; a bare `LF`. And a head over the limit, and a folded line behind it, whole and cut right behind the status line | *a control:* each is refused before and after, the first group as malformed on both sides. For the others the reason can move, since the parser gets past the line now. The long head is malformed today, and `HeadersTooLarge` after. The fold is `ObsoleteLineFolding` on both sides when the head is whole, because the scanner for it runs ahead of the parser; cut, it is malformed today, and a fold after |
 | `Http1Codec_AStatusBelow100IsRefusedTests` (httpclient16) | pure: 000, 099, 100, 599, 600, 999, with the last space and without it | with the space the first two are accepted, and the others are controls. Without it all six are refused today, for the missing space. After, only the first two are |
 | `SessionHeaders_TheCaseMapIgnoresTheLocaleTests` (httpclient14) | the case-map half of `Http1Codec_LocaleIndependenceTests`, through `buildRequestHeaders( )` | *a control,* moved from there |
+| `ProfileShapes_*` (h2profiles6) | CS-23's own cases, with the new section `http11.fetch.cancelled`, which holds `ending: none` | the committed files have no such section, and today the ending is `close_notify` in about one cancel of 50, with four cancels in a run of the module. 50 runs |
 
-**Existing tests which change,** both in `utf_baselib_httpclient/TestHttp1Codec.h`:
+**Existing tests which change:** `ProfileShapes_*`, as above, and two in `utf_baselib_httpclient/TestHttp1Codec.h`:
 - `Http1Codec_RequestSerializerTests` loses its four blocks on `orderHeaders( )` (`:1282-1340`);
 - `Http1Codec_LocaleIndependenceTests` calls it too (`:1493`, `:1523`) and would no longer compile. Its case-map half
   moves into the new case above; its half on `Transfer-Encoding` stays.
@@ -1558,7 +1587,7 @@ Chromium never sends one. The TLS case below checks it.
 No existing row holds today's refusal of the missing space.
 
 **Documents:** design §5.5 (what Beast is too strict for, beside what it is too lenient for). The comment at `cancel( )`
-becomes true.
+becomes true. `refreshing-the-builtin-profiles.md`, step 10: the ending joins the lines which must not move.
 
 **Commits:** 1; 2; 3; 4; 5; 6.
 
@@ -2655,10 +2684,11 @@ lands.
 
 | From | Why | What to run, `win-x64` and `win-x86`, msvc and clang |
 |---|---|---|
+| CS-23 | the files hold on every flavor, and the code with which a cancelled connection ends there | `h2profiles5`, `h2profiles6`, 50 runs of `ProfileShapes_*` |
 | CS-24 | a peer's close now decides between success and failure (4), and what is retryable (12) | `h2client2`, `h2client6`, `h2client16`, `h2client17`, 50 runs of `H2Driver_ACompleteResponseSurvivesThePeersCloseTests` |
 | CS-25 | on `win-x86` a `std::size_t` has 32 bits, and a server may state a limit of 2^32 - 1 (step 2) | `h2client4`, `h2client16`; `win-x86` is the one which can show it |
 | CS-29 | the resolver's own reading of `127.1` | `HostSpelling_…`, and one `getaddrinfo` of each spelling |
-| CS-32 | a cancel shuts the socket down (45) | `httpclient16`, `httpclient12`, 50 runs of the TLS case |
+| CS-32 | a cancel shuts the socket down (45) | `httpclient16`, `httpclient12`, `h2profiles6`, 50 runs of the TLS case and of `ProfileShapes_*` |
 | CS-38 | where a response without a body ends (40) | `http`, `http3`, `http5` |
 | CS-39 | the answer after a backend's failure (36), the shorter answers (35) | `http`, `http3`, `http4`, `security3` |
 | CS-41 | many small reads (N16) | `httpclient2` |

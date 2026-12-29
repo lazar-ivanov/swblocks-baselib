@@ -5879,7 +5879,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2050,
+   "line": 1887,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_AMissingFingerprintSaysWhyTests",
    "namespaces": []
@@ -5891,7 +5891,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1278,
+   "line": 1115,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_ARefusedOpeningReadsNotAvailableTests",
    "namespaces": []
@@ -5903,7 +5903,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1732,
+   "line": 1569,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_ASessionWithNoProfileSetsNoReportTests",
    "namespaces": []
@@ -5915,7 +5915,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 975,
+   "line": 813,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_ChromeReportsWhatWasSentTests",
    "namespaces": []
@@ -5927,7 +5927,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 980,
+   "line": 818,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_EdgeReportsWhatWasSentTests",
    "namespaces": []
@@ -5939,7 +5939,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 985,
+   "line": 823,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_FirefoxReportsWhatWasSentTests",
    "namespaces": []
@@ -5951,7 +5951,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1494,
+   "line": 1331,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_NeverShowsTheOpeningsBytesTests",
    "namespaces": []
@@ -5963,7 +5963,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 990,
+   "line": 828,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_SafariReportsWhatWasSentTests",
    "namespaces": []
@@ -5975,19 +5975,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 999,
+   "line": 837,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheAcceptEncodingIsTheOneSentTests",
    "namespaces": []
   },
   {
-   "body_sha": "24d70df676d95a19a47d8c9f16ffcd40",
+   "body_sha": "ce55d11046dcdd02ce08815a2074b33a",
    "doc_sha": "063bf28c03abb655222d340f2078fc53",
    "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1119,
+   "line": 957,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests",
    "namespaces": []
@@ -5999,7 +5999,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1637,
+   "line": 1474,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheLogIsOncePerProfileAndBackendTests",
    "namespaces": []
@@ -6011,7 +6011,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1384,
+   "line": 1221,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheProfileIsTheRequestsOwnTests",
    "namespaces": []
@@ -6023,7 +6023,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1916,
+   "line": 1753,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheRequestsRulesAreReportedTests",
    "namespaces": []
@@ -6035,7 +6035,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1763,
+   "line": 1600,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_WhatTheSessionChangesIsReportedTests",
    "namespaces": []
@@ -11449,13 +11449,61 @@
    "namespaces": []
   },
   {
+   "body_sha": "18eb6f0cd0d155c6e0ce1d56d698a989",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 681,
+   "module": "utf_baselib_h2profiles6",
+   "name": "ProfileShapes_ChromeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "92ac02bcfc50f601363ce1135b0e1297",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 686,
+   "module": "utf_baselib_h2profiles6",
+   "name": "ProfileShapes_EdgeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "4a6be75022b6239f66ac698813ca5e57",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 691,
+   "module": "utf_baselib_h2profiles6",
+   "name": "ProfileShapes_FirefoxTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "80f7c39b674f348e1f24a66f13c3c825",
+   "doc_sha": null,
+   "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 696,
+   "module": "utf_baselib_h2profiles6",
+   "name": "ProfileShapes_SafariTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "57d3d49e5dcd585ed780e71d6d24bc16",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1462,
+   "line": 978,
    "module": "utf_baselib_h2profiles5",
    "name": "ProfileVectors_ChromeTests",
    "namespaces": []
@@ -11467,7 +11515,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1467,
+   "line": 983,
    "module": "utf_baselib_h2profiles5",
    "name": "ProfileVectors_EdgeTests",
    "namespaces": []
@@ -11479,7 +11527,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1472,
+   "line": 988,
    "module": "utf_baselib_h2profiles5",
    "name": "ProfileVectors_FirefoxTests",
    "namespaces": []
@@ -11491,7 +11539,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1477,
+   "line": 993,
    "module": "utf_baselib_h2profiles5",
    "name": "ProfileVectors_SafariTests",
    "namespaces": []
@@ -17322,6 +17370,26 @@
   },
   {
    "conditional_only": false,
+   "file": "include/utests/baselib/ProfileVectorTestUtils.h",
+   "guards": [],
+   "label": "namespace fidelityreport",
+   "line": 56,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "7ef8d73397b0a51a60b7eece6de7df9b"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/ProfileVectorTestUtils.h",
+   "guards": [],
+   "label": "namespace profilevectors",
+   "line": 221,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "62f84106fbd7c4ec754ce75eaab40ec1"
+  },
+  {
+   "conditional_only": false,
    "file": "include/utests/baselib/RawFrameScriptPeer.h",
    "guards": [],
    "label": "namespace h2peer",
@@ -18135,10 +18203,10 @@
    "file": "include/utests/baselib/TlsWirePeer.h",
    "guards": [],
    "label": "namespace sessionprofile",
-   "line": 67,
+   "line": 79,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "a35bea9ea46616a23e35e080005c96f2"
+   "sha": "f38f0c8787a806855886b5dda82de3a5"
   },
   {
    "conditional_only": false,
@@ -21949,20 +22017,30 @@
    "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
    "guards": [],
    "label": "namespace fidelityreport",
-   "line": 78,
+   "line": 77,
    "module": "utf_baselib_h2profiles5",
    "ns": "utest",
-   "sha": "04634a59f54e24efb31674f2d04a2530"
+   "sha": "91d9ddb26e585d448084be56ef2df270"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
    "guards": [],
    "label": "namespace profilevectors",
-   "line": 99,
+   "line": 88,
    "module": "utf_baselib_h2profiles5",
    "ns": "utest",
-   "sha": "786f72330057711395a42a4fa79e7a4d"
+   "sha": "062702c9ad2e1f2a039ffa7b8de1a3a7"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
+   "guards": [],
+   "label": "namespace profileshapes",
+   "line": 79,
+   "module": "utf_baselib_h2profiles6",
+   "ns": "utest",
+   "sha": "73ea29799a955737682e5ee5e9f3f397"
   },
   {
    "conditional_only": false,
@@ -28112,7 +28190,6 @@
       "<baselib/httpclient/HeaderProfile.h>",
       "<baselib/httpclient/ClientTypes.h>",
       "<baselib/http2/Fingerprint.h>",
-      "<baselib/http2/HpackDecoder.h>",
       "<baselib/http2/Http2Profile.h>",
       "<baselib/http2/Globals.h>",
       "<baselib/data/DataBlock.h>",
@@ -28125,12 +28202,12 @@
       "<cstddef>",
       "<cstdint>",
       "<cstring>",
-      "<limits>",
       "<memory>",
       "<string>",
       "<utility>",
       "<vector>",
       "<utests/baselib/HttpClientSessionTlsTestUtils.h>",
+      "<utests/baselib/ProfileVectorTestUtils.h>",
       "<utests/baselib/TlsRegistryNames.h>",
       "<utests/baselib/TlsWirePeer.h>",
       "<utests/baselib/Utf.h>"
@@ -28145,14 +28222,11 @@
       "<baselib/httpclient/ContentDecoder.h>",
       "<baselib/httpclient/ClientTypes.h>",
       "<baselib/http2/Fingerprint.h>",
-      "<baselib/http2/HpackDecoder.h>",
       "<baselib/http2/Http2Profile.h>",
       "<baselib/http2/Globals.h>",
       "<baselib/data/DataBlock.h>",
-      "<baselib/core/FileEncoding.h>",
       "<baselib/core/Logging.h>",
       "<baselib/core/ObjModel.h>",
-      "<baselib/core/StringUtils.h>",
       "<baselib/core/BaseIncludes.h>",
       "<algorithm>",
       "<cstddef>",
@@ -28161,11 +28235,10 @@
       "<utility>",
       "<vector>",
       "<utests/baselib/HttpClientSessionTlsTestUtils.h>",
+      "<utests/baselib/ProfileVectorTestUtils.h>",
       "<utests/baselib/TestUtils.h>",
       "<utests/baselib/TlsWirePeer.h>",
-      "<utests/baselib/UtfArgsParser.h>",
-      "<utests/baselib/Utf.h>",
-      "\"TestFidelityReport.h\""
+      "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_h2profiles5/TestProfileVectors.h"
     },
@@ -28199,6 +28272,65 @@
     "ProfileVectors_EdgeTests",
     "ProfileVectors_FirefoxTests",
     "ProfileVectors_SafariTests"
+   ],
+   "notes_index": true
+  },
+  "utf_baselib_h2profiles6": {
+   "data_files": {
+    "shapes-chrome.txt": "e0933b6ba55134517aefd0d275bccc3b",
+    "shapes-edge.txt": "291cd6b96b56b4be474dc42d62d02a65",
+    "shapes-firefox.txt": "11bc8fe1a912e38f6b311e2e8ea10895",
+    "shapes-safari.txt": "5c02ba7d4a3e09a9381458fcf4324758"
+   },
+   "data_literals": [
+    "shapes-chrome.txt",
+    "shapes-edge.txt",
+    "shapes-firefox.txt",
+    "shapes-safari.txt"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/httpclient/impersonation/BrowserProfiles.h>",
+      "<baselib/httpclient/ClientSession.h>",
+      "<baselib/httpclient/ClientTypes.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/data/DataBlock.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<cstdint>",
+      "<map>",
+      "<string>",
+      "<utility>",
+      "<vector>",
+      "<utests/baselib/HttpClientSessionTlsTestUtils.h>",
+      "<utests/baselib/ProfileVectorTestUtils.h>",
+      "<utests/baselib/TlsWirePeer.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2profiles6/TestProfileShapes.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "<baselib/http2/PreCompiled.h>",
+      "<baselib/httpclient/PreCompiled.h>",
+      "\"TestProfileShapes.h\""
+     ],
+     "path": "utf_baselib_h2profiles6/UtfBaselibH2Profiles6Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "ProfileShapes_ChromeTests",
+    "ProfileShapes_EdgeTests",
+    "ProfileShapes_FirefoxTests",
+    "ProfileShapes_SafariTests"
    ],
    "notes_index": true
   },
@@ -31216,6 +31348,13 @@
    "sha": "4efb53b3291f95ba054f7f6f3363eea7"
   },
   {
+   "file": "include/utests/baselib/ProfileVectorTestUtils.h",
+   "line": 54,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "5c322c24d1df278b00d25f510ee9ec92"
+  },
+  {
    "file": "include/utests/baselib/RawFrameScriptPeer.h",
    "line": 58,
    "module": "<shared>",
@@ -31322,10 +31461,10 @@
   },
   {
    "file": "include/utests/baselib/TlsWirePeer.h",
-   "line": 65,
+   "line": 77,
    "module": "<shared>",
    "name": "utest",
-   "sha": "7a33cf8024d649914a2dd7b50fab8174"
+   "sha": "99512d62001cf11af5742dc2920d212d"
   },
   {
    "file": "include/utests/baselib/Utf.h",
@@ -32148,17 +32287,24 @@
   },
   {
    "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
-   "line": 76,
+   "line": 75,
    "module": "utf_baselib_h2profiles5",
    "name": "utest",
-   "sha": "2e6c779d1574ea48f381d0e5c8e1403f"
+   "sha": "c562ab4736ef67cc30909aa176fa8107"
   },
   {
    "file": "utf_baselib_h2profiles5/TestProfileVectors.h",
-   "line": 97,
+   "line": 86,
    "module": "utf_baselib_h2profiles5",
    "name": "utest",
-   "sha": "0b8b19454c4fdbd883a10a09765f10d6"
+   "sha": "ca441168e1e660eeffc30e2eaf98fd61"
+  },
+  {
+   "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
+   "line": 77,
+   "module": "utf_baselib_h2profiles6",
+   "name": "utest",
+   "sha": "d0c09e3162c085f9c0902704b9e69e33"
   },
   {
    "file": "utf_baselib_http/TestClientHttpTasks.h",
@@ -33251,6 +33397,27 @@
    },
    {
     "includes": [
+     "<baselib/httpclient/ClientTypes.h>",
+     "<baselib/http2/HpackDecoder.h>",
+     "<baselib/http2/Globals.h>",
+     "<baselib/core/FileEncoding.h>",
+     "<baselib/core/StringUtils.h>",
+     "<baselib/core/BaseIncludes.h>",
+     "<cstddef>",
+     "<cstdint>",
+     "<limits>",
+     "<string>",
+     "<utility>",
+     "<vector>",
+     "<utests/baselib/TestUtils.h>",
+     "<utests/baselib/TlsWirePeer.h>",
+     "<utests/baselib/UtfArgsParser.h>",
+     "<utests/baselib/Utf.h>"
+    ],
+    "path": "include/utests/baselib/ProfileVectorTestUtils.h"
+   },
+   {
+    "includes": [
      "<utests/baselib/Http2TestServer.h>",
      "<baselib/core/OS.h>",
      "<baselib/core/TimeUtils.h>",
@@ -33521,18 +33688,24 @@
    {
     "includes": [
      "<baselib/httpclient/impersonation/TlsClientHello.h>",
+     "<baselib/http2/HpackDecoder.h>",
      "<baselib/http2/Http2Profile.h>",
      "<baselib/http2/Globals.h>",
+     "<baselib/tasks/TcpSslBaseTasks.h>",
      "<baselib/crypto/CryptoBase.h>",
      "<baselib/core/AsioSSL.h>",
+     "<baselib/core/NetUtils.h>",
      "<baselib/core/OS.h>",
+     "<baselib/core/StringUtils.h>",
      "<baselib/core/Utils.h>",
      "<baselib/core/BaseIncludes.h>",
      "<cstddef>",
      "<cstdint>",
+     "<limits>",
      "<map>",
      "<memory>",
      "<string>",
+     "<utility>",
      "<vector>",
      "<utests/baselib/RawFrameScriptPeer.h>",
      "<utests/baselib/UtfCrypto.h>",

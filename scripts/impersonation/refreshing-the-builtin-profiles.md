@@ -5,7 +5,8 @@ maintainer (the L7 plan's §6). This page assumes you know the repository's buil
 the profiles.
 
 **The designs behind it:** `notes/plans/issues/l7-e-builtin-profiles-design.md` (the profiles and their sources) and
-`notes/plans/issues/l7-h-vectors-and-refresh-design.md` (the vectors and this procedure).
+`notes/plans/issues/l7-h-vectors-and-refresh-design.md` (the vectors and this procedure). The second set of pinned
+files, for ordinary requests, comes from CS-23 of `notes/plans/http2-full-review-implementation-plan.md`.
 
 ---
 
@@ -49,6 +50,7 @@ by hand**: re-run what writes it.
 | `src/include/baselib/httpclient/impersonation/BuiltinProfileDocuments.h` | The four profiles, as the library compiles them | `builtin_profiles.py generate` | `builtin_profiles.py check`; the pytest file |
 | `src/utests/utf_baselib_h2profiles5/data/browser-<family>.txt` | The browsers' own fingerprints, or what they are computed from | `generate` | `check`; the pytest file |
 | `src/utests/utf_baselib_h2profiles5/data/vectors-<family>.txt` | What the library sends for each profile, written out | the test module's **pin mode** (§5, step 9) | every run of `utf_baselib_h2profiles5` |
+| `src/utests/utf_baselib_h2profiles6/data/shapes-<family>.txt` | What the library sends for each profile's ordinary requests: with a body, a cookie or the caller's fields, behind a redirect, and after a cancel | the test module's **pin mode** (§5, step 9) | every run of `utf_baselib_h2profiles6` |
 | `src/utests/utf_baselib_h2profiles/TestBrowserProfiles.h` | The four ids, and the citation's prefix | **by hand** | its own case |
 | `src/utests/utf_baselib_h2profiles3/TestBuiltinProfileSources.h` | The cited recordings' names, every stored file's, and each family's target | **by hand** | its own cases |
 | `scripts/tests/test_impersonation_builtin_profiles_unit.py` | The release, its commit and the excerpt's parts, which its cases pin | **by hand** | itself |
@@ -180,7 +182,7 @@ project's, as `PROVENANCE` records them - **and no other 40-character hex string
 
 Every case must pass. A failure names the file or the pin which still says the old release.
 
-### Step 9. Build the profile modules, and re-pin the vectors
+### Step 9. Build the profile modules, and re-pin the vectors and the shapes
 
 Build each module at clang debug, one at a time, and run it. `<platform>` is this host's build directory's prefix,
 such as `ub24-a64`.
@@ -190,22 +192,29 @@ make -k -j1 utf_baselib_h2profiles3 TOOLCHAIN=clang2010 VARIANT=debug
 ( cd bld/<platform>-clang2010-debug/utests/utf_baselib_h2profiles3 && ./utf-baselib-h2profiles3 --log_level=test_suite )
 ```
 
-Do the same for `utf_baselib_h2profiles`, `utf_baselib_h2profiles4` and `utf_baselib_h2profiles5`. All but
-`utf_baselib_h2profiles5`'s vector cases must pass.
+Do the same for `utf_baselib_h2profiles`, `utf_baselib_h2profiles4`, `utf_baselib_h2profiles5` and
+`utf_baselib_h2profiles6`. All but `utf_baselib_h2profiles5`'s vector cases and the cases of `utf_baselib_h2profiles6`
+must pass.
 - `utf_baselib_h2profiles3` holds the profiles to the new sources;
 - `utf_baselib_h2profiles` holds the ids and the citation;
 - `utf_baselib_h2profiles4` puts each profile through a session;
 - `utf_baselib_h2profiles5` holds each profile's fidelity report to the wire, and its four `ProfileVectors_*` cases hold
-  what is sent to the committed vectors. Those four fail now, printing each section which moved, ours and the
-  committed one side by side.
+  what is sent to the committed vectors;
+- `utf_baselib_h2profiles6`'s four `ProfileShapes_*` cases do the same for ordinary requests.
 
-**Re-pin the vectors** with the module's pin mode, which writes the four vector files from what it sees on the wire:
+The `ProfileVectors_*` and the `ProfileShapes_*` cases fail now, printing each section which moved, ours and the
+committed one side by side.
+
+**Re-pin both sets** with the modules' pin mode, which writes each module's four files from what it sees on the wire:
 
 ```
 REPO=$(git rev-parse --show-toplevel)
 ( cd bld/<platform>-clang2010-debug/utests/utf_baselib_h2profiles5 && \
   ./utf-baselib-h2profiles5 --log_level=test_suite --run_test='ProfileVectors_*' \
       -- --output-path "$REPO/src/utests/utf_baselib_h2profiles5/data" )
+( cd bld/<platform>-clang2010-debug/utests/utf_baselib_h2profiles6 && \
+  ./utf-baselib-h2profiles6 --log_level=test_suite --run_test='ProfileShapes_*' \
+      -- --output-path "$REPO/src/utests/utf_baselib_h2profiles6/data" )
 ```
 
 The `--` matters: it hands what follows to the module's own arguments. Without it, Boost.Test reads `--output-path`
@@ -217,13 +226,14 @@ A pin run always fails, saying what it wrote: a run given `--output-path` must n
 
 ```
 git diff --stat
-git diff src/utests/utf_baselib_h2profiles5/data/
+git diff src/utests/utf_baselib_h2profiles5/data/ src/utests/utf_baselib_h2profiles6/data/
 ```
 
-**For a routine refresh, the vectors may change only in these lines:** the profile's id in each file's `profile`
-section, the `user-agent` lines of every header section, and the `sec-ch-ua` lines of Chrome's and Edge's. Everything
-else in them must be unchanged:
-- every `tls.*` and `http2.*` section;
+**For a routine refresh, the vectors and the shapes may change only in these lines:** the profile's id in each file's
+`profile` section, the `user-agent` lines of every section which holds a request's fields, and the `sec-ch-ua` lines of
+Chrome's and Edge's. Everything else in them must be unchanged:
+- in the vectors, every `tls.*` and `http2.*` section;
+- in the shapes, every line on a frame, on a field's representation and on a body;
 - every other header line, its order, its casing and its presence.
 
 **And the profiles may change only in what names the versions or the release** (`BuiltinProfileDocuments.h`): the
@@ -238,12 +248,13 @@ values. Read them for sense: a browser's JA4 moving between two versions is norm
 
 ### Step 11. Compare, and refresh tier 1
 
-Build `utf_baselib_h2profiles5` again, which copies `data/` into its build directory, and run it: **every case must
-pass now.**
+Build `utf_baselib_h2profiles5` and `utf_baselib_h2profiles6` again, which copies each one's `data/` into its build
+directory, and run them: **every case must pass now.**
 
 ```
-make -k -j1 utf_baselib_h2profiles5 TOOLCHAIN=clang2010 VARIANT=debug
+make -k -j1 utf_baselib_h2profiles5 utf_baselib_h2profiles6 TOOLCHAIN=clang2010 VARIANT=debug
 ( cd bld/<platform>-clang2010-debug/utests/utf_baselib_h2profiles5 && ./utf-baselib-h2profiles5 --log_level=test_suite )
+( cd bld/<platform>-clang2010-debug/utests/utf_baselib_h2profiles6 && ./utf-baselib-h2profiles6 --log_level=test_suite )
 ```
 
 Then tier 1, whose baseline holds every test data file's content:
@@ -260,23 +271,25 @@ the capture. The last must print `PASS`.
 
 ### Step 12. Validate as for any change
 
-By `AGENTS.md`'s rules: the four modules above at gcc release as well (`VARIANT=release TOOLCHAIN=gcc1520`), and
-`scripts/utests/check_split.sh`, which must print `GREEN`. A refresh changes only generated data in the library,
-`BuiltinProfileDocuments.h`, which only these four modules compile, so it needs no whole-suite gate. The Windows
-matrix runs the same modules on its next round.
+By `AGENTS.md`'s rules: the five modules above at clang release and at gcc debug as well
+(`TOOLCHAIN=clang2010 VARIANT=release`, then `TOOLCHAIN=gcc1520 VARIANT=debug`), and `scripts/utests/check_split.sh`,
+which must print `GREEN`. A refresh changes only generated data in the library, `BuiltinProfileDocuments.h`, so it needs
+no whole-suite gate. Besides the five modules only `bl-tool` compiles it, and `utf_baselib_apps3` and
+`utf_baselib_apps4` with its commands: build `bl-tool` and run the two modules in all three cells. The Windows matrix runs
+the same modules on its next round.
 
 ### Step 13. Commit
 
 One commit holds the whole refresh: the stored sources, the regenerated header and browser files, the re-pinned
-vectors, the hand-written pins, the README, the generator's edits if any, and tier 1's baseline. The baseline rides
-in the same commit, as every L7 unit's has, by the maintainer's rule of one commit per unit, rather than in the
+vectors and shapes, the hand-written pins, the README, the generator's edits if any, and tier 1's baseline. The baseline
+rides in the same commit, as every L7 unit's has, by the maintainer's rule of one commit per unit, rather than in the
 companion commit `src/utests/AGENTS.md` describes. For example:
 
 ```
 impersonation: refresh the built-in profiles to curl-impersonate <tag>
 
 Chrome <old> -> <new>, Edge <old> -> <new>, Firefox <old> -> <new>, Safari <old> -> <new>. A version-string
-refresh: only what names the versions or the release moved, and the vectors with it.
+refresh: only what names the versions or the release moved, and the vectors and the shapes with it.
 ```
 
 ---
@@ -285,12 +298,12 @@ refresh: only what names the versions or the release moved, and the vectors with
 
 ### 6.1 A profile change
 
-**Anything which moves beyond the version-carrying values** is a profile change: a TLS or HTTP/2 vector, another
+**Anything which moves beyond the version-carrying values** is a profile change: a TLS or HTTP/2 vector, a shape, another
 header value, a header's order or presence, or any other field of a profile. So is anything `generate` stopped on.
 The browser changed what it sends, or the recordings changed what they record.
 
-1. **Find what changed**, from the recordings' diff (`git diff src/utests/utf_baselib_h2profiles3/data/`) and the
-   vectors' diff.
+1. **Find what changed**, from the recordings' diff (`git diff src/utests/utf_baselib_h2profiles3/data/`) and the diff
+   of the vectors and the shapes.
 2. **Decide what it means for each profile.**
    - Can the library send it? If not, the profile gains a deviation saying so, through `EXTENSIONS` or the
      generator's other tables.
@@ -312,8 +325,9 @@ value is explained in that change. It is not a refresh.
 ### 6.3 A library change which alters what is sent
 
 A change to the library which alters what it sends on purpose - the header order, the HTTP/2 encoding, a profile
-knob's handling - re-pins the vectors in that same change, so that its diff shows exactly what moved, and its review
-judges it. A vector which fails in any other change is a change nobody meant: fix the code, not the vector.
+knob's handling - re-pins the vectors and the shapes in that same change, so that its diff shows exactly what moved, and
+its review judges it. The commit message names the source of each line which moved. A vector or a shape which fails in any
+other change is a change nobody meant: fix the code, not the file.
 
 ---
 
@@ -327,7 +341,7 @@ judges it. A vector which fails in any other change is a change nobody meant: fi
 | `check` fails | The header was edited by hand, or `generate` was not re-run after an edit | Run `generate` again; never edit the header |
 | `utf_baselib_h2profiles3` fails | The profiles and the stored sources disagree, or a hand-written pin is stale | Re-run `generate`; finish step 6 |
 | The pytest file fails on the README | It names another full commit, or not the new ones | Step 7 |
-| `ProfileVectors_*` still fail after a pin run | The build tree's copy of `data/` is the old one | Build the module again (step 11) |
+| `ProfileVectors_*` or `ProfileShapes_*` still fail after a pin run | The build tree's copy of `data/` is the old one | Build the module again (step 11) |
 | Tier 1 reports more than step 11 lists | Something else changed in the test tree | Explain it before capturing |
 
 ## 8. The commands at a glance
@@ -342,9 +356,10 @@ $EDITOR <the hand-written pins> src/utests/utf_baselib_h2profiles3/data/README.m
 .venv/bin/pytest scripts/tests/test_impersonation_builtin_profiles_unit.py                   # step 8
 make -k -j1 utf_baselib_h2profiles3 TOOLCHAIN=clang2010 VARIANT=debug                       # step 9, and the others
 ./utf-baselib-h2profiles5 --run_test='ProfileVectors_*' -- --output-path "$REPO/src/utests/utf_baselib_h2profiles5/data"
-                         # step 9's pin run, from its build directory, with REPO set as in step 9
+./utf-baselib-h2profiles6 --run_test='ProfileShapes_*' -- --output-path "$REPO/src/utests/utf_baselib_h2profiles6/data"
+                         # step 9's pin runs, each from its build directory, with REPO set as in step 9
 git diff                                                                                     # step 10
-make -k -j1 utf_baselib_h2profiles5 TOOLCHAIN=clang2010 VARIANT=debug                       # step 11, then run it again
+make -k -j1 utf_baselib_h2profiles5 utf_baselib_h2profiles6 TOOLCHAIN=clang2010 VARIANT=debug # step 11, then run both again
 .venv/bin/python scripts/utests/utf_inventory.py --compare notes/reviews/major/update_2026/baseline/inventory.json
                          # step 11, then --capture, then --compare again
 ```

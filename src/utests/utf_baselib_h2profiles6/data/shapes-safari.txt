@@ -1,0 +1,1240 @@
+# The ordinary requests of the built-in safari profile: what the library sends for each, read off the wire
+# by utf_baselib_h2profiles6's ProfileShapes_ cases, which hold every run to this file. Written by their pin mode,
+# never by hand (scripts/impersonation/refreshing-the-builtin-profiles.md); {port} is the wire peer's port
+
+[profile]
+safari-26.0.1-macos
+
+[http2.navigation.plain]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+literal with incremental indexing: name index 1, value huffman
+literal with incremental indexing: name index 4, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 58, value huffman
+literal with incremental indexing: name index 19, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 17, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 16, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/plain
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.navigation.post-body]
+flags: END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 71
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+indexed field, index 67
+indexed field, index 66
+indexed field, index 65
+indexed field, index 64
+indexed field, index 63
+literal with incremental indexing: name index 31, value huffman
+literal with incremental indexing: name index 28, value huffman
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/post-body
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-type: text/plain
+content-length: 5
+DATA: length 5, flags 0x01
+
+[http2.navigation.post-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 74
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+indexed field, index 67
+indexed field, index 66
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/post-empty
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.navigation.put-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+literal with incremental indexing: name index 2, value huffman
+indexed field, index 7
+indexed field, index 76
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+:method: PUT
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/put-empty
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.navigation.patch-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+literal with incremental indexing: name index 2, value huffman
+indexed field, index 7
+indexed field, index 78
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+:method: PATCH
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/patch-empty
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.navigation.cookies]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 79
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 78
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+literal with incremental indexing: name index 32, value huffman
+literal with incremental indexing: name index 32, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/cookies
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+cookie: id=1
+cookie: session=0123456789abcdef0123456789abcdef
+
+[http2.navigation.caller-fields]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 82
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 81
+indexed field, index 80
+indexed field, index 79
+indexed field, index 78
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 51, value huffman
+literal with incremental indexing: name index 23, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/caller-fields
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+origin: https://caller.example
+referer: https://caller.example/page
+authorization: Bearer 0123456789abcdef
+x-own: 1
+
+[http2.navigation.redirected-post]
+flags: END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 87
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 86
+indexed field, index 85
+indexed field, index 84
+indexed field, index 83
+indexed field, index 82
+indexed field, index 81
+indexed field, index 80
+indexed field, index 79
+literal with incremental indexing: name index 27, value huffman
+indexed field, index 77
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/redirected-post
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-language: en
+content-length: 5
+DATA: length 5, flags 0x01
+and the request which follows it:
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 89
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 88
+indexed field, index 87
+indexed field, index 86
+indexed field, index 85
+indexed field, index 84
+indexed field, index 83
+indexed field, index 82
+indexed field, index 81
+indexed field, index 63
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /navigation/after
+sec-fetch-dest: document
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+sec-fetch-site: none
+sec-fetch-mode: navigate
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-language: en
+
+[http2.fetch.plain]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+literal with incremental indexing: name index 1, value huffman
+literal with incremental indexing: name index 4, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 58, value huffman
+literal with incremental indexing: name index 19, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 17, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 16, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/plain
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.fetch.post-body]
+flags: END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 71
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+indexed field, index 67
+indexed field, index 66
+indexed field, index 65
+indexed field, index 64
+indexed field, index 63
+literal with incremental indexing: name index 31, value huffman
+literal with incremental indexing: name index 28, value huffman
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/post-body
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-type: text/plain
+content-length: 5
+DATA: length 5, flags 0x01
+
+[http2.fetch.post-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 74
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+indexed field, index 67
+indexed field, index 66
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/post-empty
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.fetch.put-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+literal with incremental indexing: name index 2, value huffman
+indexed field, index 7
+indexed field, index 76
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+:method: PUT
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/put-empty
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.fetch.patch-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+literal with incremental indexing: name index 2, value huffman
+indexed field, index 7
+indexed field, index 78
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+:method: PATCH
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/patch-empty
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.fetch.cookies]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 79
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 78
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+literal with incremental indexing: name index 32, value huffman
+literal with incremental indexing: name index 32, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/cookies
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+cookie: id=1
+cookie: session=0123456789abcdef0123456789abcdef
+
+[http2.fetch.caller-fields]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 82
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 81
+indexed field, index 80
+indexed field, index 79
+indexed field, index 78
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 51, value huffman
+literal with incremental indexing: name index 23, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/caller-fields
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+origin: https://caller.example
+referer: https://caller.example/page
+authorization: Bearer 0123456789abcdef
+x-own: 1
+
+[http2.fetch.redirected-post]
+flags: END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 87
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 86
+indexed field, index 85
+indexed field, index 84
+indexed field, index 83
+indexed field, index 82
+indexed field, index 81
+indexed field, index 80
+indexed field, index 79
+literal with incremental indexing: name index 27, value huffman
+indexed field, index 77
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/redirected-post
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-language: en
+content-length: 5
+DATA: length 5, flags 0x01
+and the request which follows it:
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 89
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 88
+indexed field, index 87
+indexed field, index 86
+indexed field, index 85
+indexed field, index 84
+indexed field, index 83
+indexed field, index 82
+indexed field, index 81
+indexed field, index 63
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /fetch/after
+sec-fetch-dest: empty
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: */*
+sec-fetch-site: same-origin
+sec-fetch-mode: cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-language: en
+
+[http2.subresource.plain]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+literal with incremental indexing: name index 1, value huffman
+literal with incremental indexing: name index 4, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 58, value huffman
+literal with incremental indexing: name index 19, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 17, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 16, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/plain
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.subresource.post-body]
+flags: END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 71
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+indexed field, index 67
+indexed field, index 66
+indexed field, index 65
+indexed field, index 64
+indexed field, index 63
+literal with incremental indexing: name index 31, value huffman
+literal with incremental indexing: name index 28, value huffman
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/post-body
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-type: text/plain
+content-length: 5
+DATA: length 5, flags 0x01
+
+[http2.subresource.post-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 74
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+indexed field, index 67
+indexed field, index 66
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/post-empty
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.subresource.put-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+literal with incremental indexing: name index 2, value huffman
+indexed field, index 7
+indexed field, index 76
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+indexed field, index 69
+indexed field, index 68
+:method: PUT
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/put-empty
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.subresource.patch-empty]
+flags: END_STREAM, END_HEADERS
+priority: none
+literal with incremental indexing: name index 2, value huffman
+indexed field, index 7
+indexed field, index 78
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+indexed field, index 70
+:method: PATCH
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/patch-empty
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+
+[http2.subresource.cookies]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 79
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 78
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+indexed field, index 73
+indexed field, index 72
+indexed field, index 71
+literal with incremental indexing: name index 32, value huffman
+literal with incremental indexing: name index 32, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/cookies
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+cookie: id=1
+cookie: session=0123456789abcdef0123456789abcdef
+
+[http2.subresource.caller-fields]
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 82
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 81
+indexed field, index 80
+indexed field, index 79
+indexed field, index 78
+indexed field, index 77
+indexed field, index 76
+indexed field, index 75
+indexed field, index 74
+literal with incremental indexing: name literal huffman, value huffman
+literal with incremental indexing: name index 51, value huffman
+literal with incremental indexing: name index 23, value huffman
+literal with incremental indexing: name literal huffman, value huffman
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/caller-fields
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+origin: https://caller.example
+referer: https://caller.example/page
+authorization: Bearer 0123456789abcdef
+x-own: 1
+
+[http2.subresource.redirected-post]
+flags: END_HEADERS
+priority: none
+indexed field, index 3
+indexed field, index 7
+indexed field, index 87
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 86
+indexed field, index 85
+indexed field, index 84
+indexed field, index 83
+indexed field, index 82
+indexed field, index 81
+indexed field, index 80
+indexed field, index 79
+literal with incremental indexing: name index 27, value huffman
+indexed field, index 77
+:method: POST
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/redirected-post
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-language: en
+content-length: 5
+DATA: length 5, flags 0x01
+and the request which follows it:
+flags: END_STREAM, END_HEADERS
+priority: none
+indexed field, index 2
+indexed field, index 7
+indexed field, index 89
+literal with incremental indexing: name index 4, value huffman
+indexed field, index 88
+indexed field, index 87
+indexed field, index 86
+indexed field, index 85
+indexed field, index 84
+indexed field, index 83
+indexed field, index 82
+indexed field, index 81
+indexed field, index 63
+:method: GET
+:scheme: https
+:authority: localhost:{port}
+:path: /subresource/after
+sec-fetch-dest: image
+user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+sec-fetch-site: same-origin
+sec-fetch-mode: no-cors
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+accept-encoding: gzip, deflate, br
+content-language: en
+
+[http2.fetch.cancelled]
+frame type 0x01, flags 0x05
+frame type 0x03, flags 0x00, payload 00000008
+
+[http11.navigation.plain]
+GET /navigation/plain HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.navigation.post-body]
+POST /navigation/post-body HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-type: text/plain
+Content-Length: 5
+body: 5 68656c6c6f
+
+[http11.navigation.post-empty]
+POST /navigation/post-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.navigation.put-empty]
+PUT /navigation/put-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.navigation.patch-empty]
+PATCH /navigation/patch-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.navigation.cookies]
+GET /navigation/cookies HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+Cookie: id=1; session=0123456789abcdef0123456789abcdef
+body: 0
+
+[http11.navigation.caller-fields]
+GET /navigation/caller-fields HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+origin: https://caller.example
+referer: https://caller.example/page
+authorization: Bearer 0123456789abcdef
+x-own: 1
+body: 0
+
+[http11.navigation.redirected-post]
+POST /navigation/redirected-post HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-language: en
+Content-Length: 5
+body: 5 68656c6c6f
+and the request which follows it:
+GET /navigation/after HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: document
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Sec-Fetch-Site: none
+Sec-Fetch-Mode: navigate
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-language: en
+body: 0
+
+[http11.fetch.plain]
+GET /fetch/plain HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.fetch.post-body]
+POST /fetch/post-body HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-type: text/plain
+Content-Length: 5
+body: 5 68656c6c6f
+
+[http11.fetch.post-empty]
+POST /fetch/post-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.fetch.put-empty]
+PUT /fetch/put-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.fetch.patch-empty]
+PATCH /fetch/patch-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.fetch.cookies]
+GET /fetch/cookies HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+Cookie: id=1; session=0123456789abcdef0123456789abcdef
+body: 0
+
+[http11.fetch.caller-fields]
+GET /fetch/caller-fields HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+origin: https://caller.example
+referer: https://caller.example/page
+authorization: Bearer 0123456789abcdef
+x-own: 1
+body: 0
+
+[http11.fetch.redirected-post]
+POST /fetch/redirected-post HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-language: en
+Content-Length: 5
+body: 5 68656c6c6f
+and the request which follows it:
+GET /fetch/after HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: empty
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: */*
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-language: en
+body: 0
+
+[http11.subresource.plain]
+GET /subresource/plain HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.subresource.post-body]
+POST /subresource/post-body HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-type: text/plain
+Content-Length: 5
+body: 5 68656c6c6f
+
+[http11.subresource.post-empty]
+POST /subresource/post-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.subresource.put-empty]
+PUT /subresource/put-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.subresource.patch-empty]
+PATCH /subresource/patch-empty HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+body: 0
+
+[http11.subresource.cookies]
+GET /subresource/cookies HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+Cookie: id=1; session=0123456789abcdef0123456789abcdef
+body: 0
+
+[http11.subresource.caller-fields]
+GET /subresource/caller-fields HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+origin: https://caller.example
+referer: https://caller.example/page
+authorization: Bearer 0123456789abcdef
+x-own: 1
+body: 0
+
+[http11.subresource.redirected-post]
+POST /subresource/redirected-post HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-language: en
+Content-Length: 5
+body: 5 68656c6c6f
+and the request which follows it:
+GET /subresource/after HTTP/1.1
+Host: localhost:{port}
+Connection: keep-alive
+Sec-Fetch-Dest: image
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0.1 Safari/605.1.15
+Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Sec-Fetch-Site: same-origin
+Sec-Fetch-Mode: no-cors
+Accept-Language: en-US,en;q=0.9
+Priority: u=0, i
+Accept-Encoding: gzip, deflate, br
+content-language: en
+body: 0

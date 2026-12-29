@@ -27,7 +27,6 @@
 #include <baselib/httpclient/ClientTypes.h>
 
 #include <baselib/http2/Fingerprint.h>
-#include <baselib/http2/HpackDecoder.h>
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/Globals.h>
 
@@ -44,13 +43,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <utests/baselib/HttpClientSessionTlsTestUtils.h>
+#include <utests/baselib/ProfileVectorTestUtils.h>
 #include <utests/baselib/TlsRegistryNames.h>
 #include <utests/baselib/TlsWirePeer.h>
 #include <utests/baselib/Utf.h>
@@ -82,8 +81,6 @@ namespace utest
         using bl::httpclient::impersonation::FidelityReportParts;
         using bl::httpclient::impersonation::KnobSource;
         using bl::httpclient::impersonation::KnobStatus;
-
-        typedef std::vector< std::pair< std::string, std::string > >        fields_t;
 
         /*
          * The deviations whose text the session or the connection adds, as the report words them
@@ -149,22 +146,6 @@ namespace utest
                 "tls: the ALPN offer left out " + dropped + ", which the profile lists: the session narrows a "
                 "profile's offer to its own (the L7-F note's Q3 (B)), and to h2 alone on the key a streaming body "
                 "takes (F11)";
-        }
-
-        inline auto joined(
-            SAA_in      const std::vector< std::string >&                       items,
-            SAA_in_opt  const std::string&                                      separator = ", "
-            )
-            -> std::string
-        {
-            std::string result;
-
-            for( std::size_t i = 0U; i < items.size(); ++i )
-            {
-                result += ( i == 0U ? std::string() : separator ) + items[ i ];
-            }
-
-            return result;
         }
 
         inline bool contains(
@@ -494,149 +475,6 @@ namespace utest
             text += "headers.layer: Honored, by rule\n";
 
             return text;
-        }
-
-        /**
-         * @brief The opening as the peer received it: the preface, then every frame up to the one
-         * which ends the first header block - the bytes L7-D's reader is given by the report
-         */
-
-        inline auto openingOf( SAA_in const sessionprofile::WireConnection& connection )
-            -> std::vector< std::uint8_t >
-        {
-            enum : std::uint8_t
-            {
-                FRAME_CONTINUATION              = 0x09U,
-            };
-
-            const auto& preface = bl::http2::Globals::g_connectionPreface;
-
-            std::vector< std::uint8_t > bytes( preface.begin(), preface.end() );
-
-            for( const auto& frame : connection.frames )
-            {
-                const auto length = static_cast< std::uint32_t >( frame.payload.size() );
-                const auto streamId = frame.streamId.value();
-
-                const std::uint8_t header[ 9 ] =
-                {
-                    static_cast< std::uint8_t >( ( length >> 16 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( ( length >> 8 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( length & 0xFFU ),
-                    frame.type.value(),
-                    frame.flags.value(),
-                    static_cast< std::uint8_t >( ( streamId >> 24 ) & 0x7FU ),
-                    static_cast< std::uint8_t >( ( streamId >> 16 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( ( streamId >> 8 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( streamId & 0xFFU ),
-                };
-
-                bytes.insert( bytes.end(), header, header + sizeof( header ) );
-                bytes.insert( bytes.end(), frame.payload.begin(), frame.payload.end() );
-
-                const bool isHeaderBlock =
-                    sessionprofile::WirePeer::FRAME_HEADERS == frame.type.value() ||
-                    FRAME_CONTINUATION == frame.type.value();
-
-                if( isHeaderBlock && 0U != ( frame.flags.value() & sessionprofile::WirePeer::FLAG_END_HEADERS ) )
-                {
-                    break;
-                }
-            }
-
-            return bytes;
-        }
-
-        /**
-         * @brief Each request's fields, decoded from the HEADERS frames the peer read, with the one
-         * decoder a connection's blocks share (RFC 7541 2.2) - a block a frame, as this client sends
-         */
-
-        inline auto fieldsOf( SAA_in const sessionprofile::WireConnection& connection ) -> std::vector< fields_t >
-        {
-            enum : std::uint8_t
-            {
-                FLAG_PADDED                     = 0x08U,
-                FLAG_PRIORITY                   = 0x20U,
-            };
-
-            bl::http2::HpackDecoder decoder;
-
-            std::vector< fields_t > result;
-
-            for( const auto& frame : connection.frames )
-            {
-                if( frame.type.value() != sessionprofile::WirePeer::FRAME_HEADERS )
-                {
-                    continue;
-                }
-
-                UTF_REQUIRE( 0U != ( frame.flags.value() & sessionprofile::WirePeer::FLAG_END_HEADERS ) );
-                UTF_REQUIRE( 0U == ( frame.flags.value() & FLAG_PADDED ) );
-
-                const std::size_t offset = 0U != ( frame.flags.value() & FLAG_PRIORITY ) ? 5U : 0U;
-
-                UTF_REQUIRE( frame.payload.size() >= offset );
-
-                bl::http2::HpackFieldList decoded;
-
-                UTF_REQUIRE(
-                    bl::http2::HpackDecoder::Outcome::Complete ==
-                    decoder.decode(
-                        frame.payload.data() + offset,
-                        frame.payload.size() - offset,
-                        std::numeric_limits< std::size_t >::max(),
-                        decoded
-                        )
-                    );
-
-                fields_t fields;
-
-                for( const auto& field : decoded )
-                {
-                    fields.push_back( std::make_pair( field.name(), field.value() ) );
-                }
-
-                result.push_back( std::move( fields ) );
-            }
-
-            return result;
-        }
-
-        inline bool hasField(
-            SAA_in      const fields_t&                                         fields,
-            SAA_in      const std::string&                                      name,
-            SAA_in_opt  const std::string&                                      value = std::string()
-            )
-        {
-            for( const auto& field : fields )
-            {
-                if( field.first == name && ( value.empty() || field.second == value ) )
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        inline auto valueOf(
-            SAA_in      const fields_t&                                         fields,
-            SAA_in      const std::string&                                      name
-            )
-            -> std::string
-        {
-            for( const auto& field : fields )
-            {
-                if( field.first == name )
-                {
-                    return field.second;
-                }
-            }
-
-            UTF_FAIL( "the request carried no field " + name );
-
-            return std::string();
         }
 
         /**
@@ -1238,8 +1076,7 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
     }
 
     /*
-     * A body, and so a Content-Length, at the driver's position - last, since it is the last
-     * request on its connection: the peer reads heads only, so a body is left in its stream
+     * A body, and so a Content-Length, at the driver's position
      */
 
     session -> profile( profile );
