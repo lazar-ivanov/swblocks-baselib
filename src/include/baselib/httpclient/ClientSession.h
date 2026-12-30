@@ -854,9 +854,9 @@ namespace bl
 
                 std::string callerCookieValue;
 
-                if( const auto* const value = callerHeaders.tryGet( g_headerCookie ) )
+                for( const auto& value : callerHeaders.getAll( g_headerCookie ) )
                 {
-                    callerCookieValue = *value;
+                    appendCookiePair( callerCookieValue, value );
                 }
 
                 /*
@@ -864,7 +864,9 @@ namespace bl
                  * the marked names computed rather than copied and a default the caller also names
                  * taking the caller's value IN THE PROFILE'S POSITION - placement is part of the
                  * fingerprint (design 6.5), so a caller header which the browser also sends belongs
-                 * where the browser sends it
+                 * where the browser sends it. A caller who gave several gets all of them there, in
+                 * their order, one field each - and once, in the first place, where a profile built
+                 * in code names the field twice
                  */
 
                 std::vector< std::string > placed;
@@ -907,15 +909,28 @@ namespace bl
                             continue;
                         }
 
-                        const auto* const callerValue = callerHeaders.tryGet( header.name );
+                        const auto callerValues = callerHeaders.getAll( header.name );
+
+                        if( ! callerValues.empty() )
+                        {
+                            if( contains( placed, header.name ) )
+                            {
+                                continue;
+                            }
+
+                            for( const auto& callerValue : callerValues )
+                            {
+                                result.append( renderedName( header.name, kindProfile ), cpp::copy( callerValue ) );
+                            }
+
+                            placed.push_back( str::ascii::to_lower_copy( header.name ) );
+
+                            continue;
+                        }
 
                         std::string value;
 
-                        if( callerValue )
-                        {
-                            value = *callerValue;
-                        }
-                        else if( header.isComputed )
+                        if( header.isComputed )
                         {
                             value = computedValueOf( header, computed );
 
@@ -1057,7 +1072,7 @@ namespace bl
                 }
 
                 facts.hasBody = nullptr != sent.body().get();
-                facts.isHostAppended = nullptr == sent.headers().tryGet( g_headerHost );
+                facts.isHostPutByTheDriver = nullptr == sent.headers().tryGet( g_headerHost );
 
                 return facts;
             }
@@ -1355,6 +1370,13 @@ namespace bl
 
             cpp::ScalarTypeIniter< std::size_t >                                m_hops;
 
+            /*
+             * Whether a redirect of this chain has dropped the body, and with it the fields which describe
+             * one. The hops behind it, and their retries, have none either, so nothing clears this
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isContentDropped;
+
             /**
              * @brief How many attempts THIS hop has already spent - the dispatched half of the
              * retry of design 5.4
@@ -1576,6 +1598,27 @@ namespace bl
                     jarCookieValue,
                     computed
                     );
+
+                if( m_isContentDropped )
+                {
+                    /*
+                     * Here and not where the body is dropped, since a profile's defaults can name one of
+                     * these fields too, and the merge would bring it back
+                     */
+
+                    RedirectPolicy::dropContentHeaders( headers );
+                }
+
+                if( ! kindProfile && ! next.hasBody() && http::RequestFields::isContentExpected( next.method() ) )
+                {
+                    /*
+                     * A server may answer 411 to such a request which does not say that it is empty. Under a
+                     * profile it is the profile's to say what its browser sends, and the drivers cannot tell
+                     * whether there is one
+                     */
+
+                    headers.set( "Content-Length", "0" );
+                }
 
                 request.headers( std::move( headers ) );
 
@@ -2050,6 +2093,8 @@ namespace bl
                 if( decision.dropBody )
                 {
                     m_next.body( om::ObjPtrCopyable< data::DataBlock >() );
+
+                    m_isContentDropped = true;
                 }
                 else if( nullptr != m_next.bodySource() )
                 {

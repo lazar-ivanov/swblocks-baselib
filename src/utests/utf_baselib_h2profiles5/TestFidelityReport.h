@@ -108,7 +108,7 @@ namespace utest
         inline auto hostDeviation() -> std::string
         {
             return
-                "headers: over HTTP/1.1, Host goes last, where the driver adds it, since the header layer has no "
+                "headers: over HTTP/1.1, Host goes first, where the driver puts it, since the header layer has no "
                 "host marker (the L7-F note, 3.5)";
         }
 

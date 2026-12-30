@@ -544,21 +544,19 @@ namespace bl
              * @brief The head this driver puts on the wire, with the framing fields as ITS OWN
              *
              * Host is the URL's authority, because the serializer refuses a request without one
-             * and because deriving it from the URL is the only correct answer: added when the
-             * caller did not supply one, and put in the caller's place, under the caller's name,
-             * when the caller did. submit( ) has refused a Host which does not agree with the URL,
-             * so one which reaches here names the same authority, possibly spelled otherwise - and
-             * RFC 9112 3.2 asks for one IDENTICAL to the authority, which is also what HTTP/2 sends
-             * as :authority (CS-13, its Q3)
+             * and because deriving it from the URL is the only correct answer: put FIRST when the
+             * caller did not supply one, as RFC 9110 7.2 recommends, and in the caller's place, under
+             * the caller's name, when the caller did. submit( ) has refused a Host which does not
+             * agree with the URL, so one which reaches here names the same authority, possibly spelled
+             * otherwise - and RFC 9112 3.2 asks for one IDENTICAL to the authority, which is also what
+             * HTTP/2 sends as :authority (CS-13, its Q3)
              *
-             * The framing is not negotiable: Content-Length is SET from the body which will
-             * actually be written, and removed when there is no body, because a declared length
-             * this driver does not write is what makes the server read the next request's bytes as
-             * this request's body. A caller supplied Transfer-Encoding is refused outright for the
-             * same reason - this driver has no request-side chunked framing to honour it with, and
-             * writing the head as if it did would be a smuggled request rather than a failure. That
-             * refusal is submit( )'s since CS-13, made before the request is accepted, and only
-             * asserted here
+             * The framing is not negotiable: Content-Length follows the body which will actually be
+             * written, by the rule both drivers share (http::RequestFields::setContentFields( )). A
+             * caller supplied Transfer-Encoding is refused outright: this driver has no request-side
+             * chunked framing to honour it with, and writing the head as if it did would be a smuggled
+             * request rather than a failure. That refusal is submit( )'s since CS-13, made before the
+             * request is accepted, and only asserted here
              *
              * A TE GOES OUT ONLY BESIDE A CONNECTION FIELD NAMING IT (CS-14). RFC 9110 10.1.4 has a
              * sender of TE also send TE as a connection option, so that an intermediary which does
@@ -580,33 +578,46 @@ namespace bl
 
                 const auto authority = httpclient::Http1RequestSerializer::hostHeaderValue( request.url() );
 
-                std::string hostName( "Host" );
+                bool hasHost = false;
 
-                for( std::size_t i = 0U; i < headers.size(); ++i )
+                for( std::size_t i = 0U; i < headers.size() && ! hasHost; ++i )
                 {
-                    if( http::HeaderList::equalsIgnoreCase( headers.at( i ).name(), "host" ) )
-                    {
-                        hostName = headers.at( i ).name();
+                    const auto& name = headers.at( i ).name();
 
-                        break;
+                    if( http::HeaderList::equalsIgnoreCase( name, "host" ) )
+                    {
+                        hasHost = true;
+
+                        headers.set( cpp::copy( name ), cpp::copy( authority ) );
                     }
                 }
 
-                headers.set( std::move( hostName ), cpp::copy( authority ) );
-
-                if( request.body() )
+                if( ! hasHost )
                 {
-                    const auto& body = request.body();
+                    http::HeaderList withHost;
 
-                    headers.set(
-                        "Content-Length",
-                        utils::lexical_cast< std::string >( body -> size() - body -> offset1() )
-                        );
+                    withHost.append( "Host", cpp::copy( authority ) );
+
+                    for( std::size_t i = 0U; i < headers.size(); ++i )
+                    {
+                        withHost.append( cpp::copy( headers.at( i ).name() ), cpp::copy( headers.at( i ).value() ) );
+                    }
+
+                    headers = std::move( withHost );
                 }
-                else
-                {
-                    ( void ) headers.removeAll( "content-length" );
-                }
+
+                /*
+                 * A streamed body is refused by submit( )
+                 */
+
+                const auto& body = request.body();
+
+                http::RequestFields::setContentFields(
+                    request.method(),
+                    body ? http::RequestContent::Buffered : http::RequestContent::None,
+                    body ? body -> size() - body -> offset1() : 0U,
+                    headers
+                    );
 
                 return httpclient::Http1RequestSerializer::serialize(
                     request.method(),

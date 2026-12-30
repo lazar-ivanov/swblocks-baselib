@@ -350,7 +350,6 @@ indexed field, index 84
 indexed field, index 83
 indexed field, index 82
 indexed field, index 81
-indexed field, index 63
 :method: GET
 :authority: localhost:{port}
 :scheme: https
@@ -368,7 +367,6 @@ sec-fetch-dest: document
 accept-encoding: gzip, deflate, br, zstd
 accept-language: en-US,en;q=0.9
 priority: u=0, i
-content-language: en
 
 [http2.fetch.plain]
 flags: END_STREAM, END_HEADERS, PRIORITY
@@ -681,7 +679,6 @@ indexed field, index 84
 indexed field, index 83
 indexed field, index 82
 indexed field, index 81
-indexed field, index 63
 :method: GET
 :authority: localhost:{port}
 :scheme: https
@@ -697,7 +694,6 @@ sec-fetch-dest: empty
 accept-encoding: gzip, deflate, br, zstd
 accept-language: en-US,en;q=0.9
 priority: u=0, i
-content-language: en
 
 [http2.subresource.plain]
 flags: END_STREAM, END_HEADERS, PRIORITY
@@ -1010,7 +1006,6 @@ indexed field, index 84
 indexed field, index 83
 indexed field, index 82
 indexed field, index 81
-indexed field, index 63
 :method: GET
 :authority: localhost:{port}
 :scheme: https
@@ -1026,7 +1021,6 @@ sec-fetch-dest: image
 accept-encoding: gzip, deflate, br, zstd
 accept-language: en-US,en;q=0.9
 priority: u=0, i
-content-language: en
 
 [http2.fetch.cancelled]
 frame type 0x01, flags 0x25
@@ -1209,7 +1203,6 @@ Sec-Fetch-Dest: document
 Accept-Encoding: gzip, deflate, br, zstd
 Accept-Language: en-US,en;q=0.9
 Priority: u=0, i
-content-language: en
 body: 0
 
 [http11.fetch.plain]
@@ -1371,7 +1364,6 @@ Sec-Fetch-Dest: empty
 Accept-Encoding: gzip, deflate, br, zstd
 Accept-Language: en-US,en;q=0.9
 Priority: u=0, i
-content-language: en
 body: 0
 
 [http11.subresource.plain]
@@ -1533,5 +1525,4 @@ Sec-Fetch-Dest: image
 Accept-Encoding: gzip, deflate, br, zstd
 Accept-Language: en-US,en;q=0.9
 Priority: u=0, i
-content-language: en
 body: 0

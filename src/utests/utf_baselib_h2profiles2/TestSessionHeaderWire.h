@@ -109,7 +109,7 @@ namespace utest
 /**
  * @brief Over HTTP/1.1 every name goes out in the kind's casing and in the profile's order, and a
  * host marker gets the hop's authority in its own position - without one, the driver's Host goes
- * last (the note, 3.5 and 3.7a)
+ * first (the note, 3.5 and 3.7a; CS-30 of notes/plans/http2-full-review-implementation-plan.md)
  */
 
 UTF_AUTO_TEST_CASE( ClientSessionTls_Http11CasingOrderAndHostMarkerOnTheWireTests )
@@ -203,9 +203,9 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_Http11CasingOrderAndHostMarkerOnTheWireTest
 
     UTF_REQUIRE_EQUAL(
         joined( fieldLinesOf( heads[ 1 ] ) ),
+        "Host: " + authority + "\n"
         "sec-CH-UA: \"x\"\n"
         "User-Agent: UA/2\n"
-        "Host: " + authority + "\n"
         );
 
     UTF_REQUIRE_EQUAL( peer.failure(), std::string() );

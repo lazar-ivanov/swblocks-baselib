@@ -776,6 +776,17 @@ UTF_AUTO_TEST_CASE( Http1Driver_SubmitRefusesARequestAtFaultTests )
     {
         Script script;
 
+        script.description = "the method CONNECT";
+        script.request = makeRequestTo( origin + "/connect", "CONNECT" );
+        script.isArgument = false;
+        script.reason = "To go through a proxy, configure it on the session";
+
+        scripts.push_back( std::move( script ) );
+    }
+
+    {
+        Script script;
+
         script.description = "a caller's Transfer-Encoding";
         script.request = makeRequestTo( origin + "/chunked", "POST" );
         script.request.headers().append( "Transfer-Encoding", "chunked" );
@@ -858,12 +869,12 @@ UTF_AUTO_TEST_CASE( Http1Driver_SubmitRefusesARequestAtFaultTests )
  * caller's name (CS-13, its Q3)
  *
  * RFC 9112 3.2 asks for a Host IDENTICAL to the target URI's authority, and agreeing is not being
- * identical: another case, or the default port spelled out or left off. HTTP/2 drops the field and
+ * identical: another case, or the default port spelled out, which the authority leaves off. HTTP/2 drops the field and
  * sends the URL's authority as :authority; this driver now sends the same authority as Host. The
  * caller's position and spelling of the name are kept, since a profile's fingerprint is made of
- * the order, and the last request - with no Host at all - is the control: the authority is appended
- * after the caller's fields, as it always was. Each request goes out on a connection of its own
- * (exchangeAlone( )).
+ * the order, and the last request - with no Host at all - is the control: the authority goes ahead of
+ * the caller's fields (CS-30 of notes/plans/http2-full-review-implementation-plan.md). Each request goes
+ * out on a connection of its own (exchangeAlone( )).
  *
  * RED AT cebdd6f, which sent each agreeing Host as the caller wrote it.
  */
@@ -886,10 +897,10 @@ UTF_AUTO_TEST_CASE( Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests )
     static const Script scripts[] =
     {
         { "http://example.com/case",        "HOST",     "Example.COM:80",   "Accept|HOST|X-After|",     "example.com"       },
-        { "http://example.com:80/spelled",  "host",     "example.com",      "Accept|host|X-After|",     "example.com:80"    },
+        { "http://example.com:80/spelled",  "host",     "example.com",      "Accept|host|X-After|",     "example.com"       },
         { "http://example.com/empty-port",  "Host",     "example.com:",     "Accept|Host|X-After|",     "example.com"       },
         { "http://[::1]/literal",           "Host",     "[::1]:80",         "Accept|Host|X-After|",     "[::1]"             },
-        { "http://example.com:8080/none",   nullptr,    nullptr,            "Accept|X-After|Host|",     "example.com:8080"  },
+        { "http://example.com:8080/none",   nullptr,    nullptr,            "Host|Accept|X-After|",     "example.com:8080"  },
     };
 
     for( std::size_t i = 0U; i < sizeof( scripts ) / sizeof( scripts[ 0 ] ); ++i )

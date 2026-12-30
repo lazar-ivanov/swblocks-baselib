@@ -372,8 +372,8 @@ pattern is left in these places (`stream_probe` shows the first and the fourth):
 
 **Fix.** Render them with `std::to_string`. The last three are shared core code, see §7.
 
-*The port given to the resolver is fixed: 2026-12-29, CS-42a.* The other places follow with CS-30, CS-37, CS-38, CS-39
-and CS-41.
+*The port given to the resolver is fixed: 2026-12-29, CS-42a, and both drivers' lengths: 2026-12-30, CS-30.* The other
+places follow with CS-37, CS-38, CS-39 and CS-41.
 
 ### 23. The HTTP server lets a backend's content type add headers (Medium, Astra's H07)
 
@@ -398,7 +398,7 @@ the others:
 *Confirmed* (`misc`): of `Cookie: a=1` and `Cookie: b=2` the server saw only the first, and nothing told the caller.
 
 **Fix.** Join the caller's cookies with `; `, keep every value of the other fields at the profile's place, and refuse a
-second `Host`.
+second `Host`. *Fixed 2026-12-30, CS-30.*
 
 ### 31. A profile built in code skips the checks the JSON loader makes (Medium, Astra's H05, M18 and L06)
 
@@ -510,12 +510,13 @@ removed (`httpclient/Http1ConnectionTask.h:608`, `http2/Http2ConnectionTask.h:35
 where the method gives a body a meaning, and some servers answer 411 without it. *Confirmed* on both protocols
 (`wire_h1`, `record_probe`). The facade is the same, since it passes an empty content on as no body. An empty block
 which is not null does send the zero. *Fix:* send it, but under a browser profile only where that browser does: for
-`POST` and `PUT`, not for `PATCH`, and in that browser's place among the fields (§7).
+`POST` and `PUT`, not for `PATCH`, and in that browser's place among the fields (§7). *Fixed for a session without a
+profile: 2026-12-30, CS-30.* The browsers' part follows with CS-35.
 
 **11. A redirect which becomes a `GET` keeps the content fields.** After a 303, or a 301 or 302 to a `POST`, the body is
 dropped (`httpclient/ClientSession.h:2050`) but `Content-Type`, `Content-Language` and the other content fields stay.
 *Confirmed* (`session_probe`). RFC 9110 §15.4 says to remove them. `Expect: 100-continue` stays as well, which §10.1.1
-forbids on a request without a body.
+forbids on a request without a body. *Fixed 2026-12-30, CS-30.*
 
 **12. Some requests which were never written are not retried.** Design §5.4 calls a request retryable when nothing of it
 was written. Finding 4 of the L4 review fixed that for a peer's close and for a stopped task. Two routes were left:
@@ -536,7 +537,7 @@ sessions without a profile. Under a browser profile do what that browser does: C
 
 **14. The method `CONNECT` is accepted** and sent as an ordinary request: `CONNECT / HTTP/1.1` over HTTP/1.1, and with
 `:scheme` and `:path` over HTTP/2, which RFC 9113 §8.5 forbids. *Confirmed* on both (`wire_h1`, `record_probe`). It
-should be refused, as the tunnel is what speaks `CONNECT` here.
+should be refused, as the tunnel is what speaks `CONNECT` here. *Fixed 2026-12-30, CS-30.*
 
 **15. Cookies have no size limit, and the name prefixes are not enforced.** The jar counts cookies
 (`httpclient/CookieJar.h:201`) but not their octets. *Confirmed* (`cookie_probe`):
@@ -573,6 +574,7 @@ CS-26.*
 **18. An explicit default port stays in `Host` and `:authority`,** as in `https://example.com:443/`. The comment on
 `hostHeaderValue( )` says that the default port is omitted (`httpclient/Http1Codec.h:1236`), and browsers omit it.
 *Confirmed* (`engine_probe`). The L2 review left it to S7 as a fidelity detail (its §5), and S7 did not take it up.
+*Fixed 2026-12-30, CS-30.*
 
 ### Older code
 
@@ -761,7 +763,8 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 
 ### Nits
 
-- **N1.** Over HTTP/1.1 `Host` goes after the caller's fields. RFC 9110 §7.2 asks for it first.
+- **N1.** Over HTTP/1.1 `Host` goes after the caller's fields. RFC 9110 §7.2 asks for it first. *Fixed 2026-12-30,
+  CS-30.*
 - **N2.** Two comments say that a root registered later is visible to a profile's context (`crypto/CryptoBase.h:664`,
   `src/utests/utf_baselib_h2profiles/TestTlsClientContext.h:527`). `CryptoUtils_TrustedRootRegistrationOrdering`, in
   `utf_baselib_security2`, pins the opposite.

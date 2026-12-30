@@ -1271,6 +1271,13 @@ UTF_AUTO_TEST_CASE( Http1Codec_RequestSerializerTests )
 
         UTF_CHECK_EQUAL(
             httpclient::Http1RequestSerializer::hostHeaderValue(
+                net::Uri::parse( "https://example.com:443/p" )
+                ),
+            std::string( "example.com" )
+            );
+
+        UTF_CHECK_EQUAL(
+            httpclient::Http1RequestSerializer::hostHeaderValue(
                 net::Uri::parse( "https://example.com:8443/p" )
                 ),
             std::string( "example.com:8443" )

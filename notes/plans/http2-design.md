@@ -461,7 +461,8 @@ answer is the host as it stands:
 - Reference resolution per RFC 3986 section 5, for redirects.
 - Normalization: scheme and host case, dot-segment removal, percent-encoding of unreserved characters.
 - `origin()` (scheme, host, effective port) for pool keys, cookie scoping and cross-origin checks;
-  `authority()` and `pathAndQuery()` for `:authority` and `:path`.
+  `authority()` and `pathAndQuery()` for `:authority` and `:path`. *Since CS-30 (2026-12-30)* `:authority` and `Host`
+  leave a default port out, which `authority()` keeps (5.5).
 - Complements, does not replace, `str::uriEncode` / `uriDecode` (`core/StringUtils.h:255`).
 
 **Strictness (D24).** RFC 3986, strict: control characters, whitespace and backslashes are errors. The
@@ -1212,6 +1213,18 @@ as the URL's authority, as RFC 9112 §3.2 asks, in the caller's position. *Since
 `TE`, as RFC 9110 §10.1.4 requires of a sender and as the HTTP/2 driver already normalises `TE`; that also keeps a
 browser profile's `te: trailers`, which a browser sends over HTTP/2, off HTTP/1.1.*
 
+*Since CS-30 (2026-12-30) one rule for both protocols also says what a request tells of its content and its authority*
+(`http/RequestFields.h`):
+
+- *The authority*, as `Host` and as `:authority`, leaves out a port which is its scheme's default, also where the URL
+  spells it out, as a browser does. Over HTTP/1.1 it goes first, unless the caller or a profile gave it a place.
+- *`Content-Length`* is the size of a buffered body, and the caller's own word on a streamed one, which may give only
+  one. Without a body there is none, but for a zero on a `POST`, `PUT` or `PATCH`. The session puts that zero there for
+  a kind of request which no header profile shapes, since a server may answer 411 without it. Under a profile it is the
+  profile's to say.
+- *`Expect`* goes from a request without content, as RFC 9110 section 10.1.1 asks.
+- *The method `CONNECT`* is refused. The tunnel stage (3.6) speaks it, and nothing else does.
+
 **Boost.Beast (D15).** The codec starts on Beast, to see where it goes - and, as of S2.5, stays there. Beast is header-only, so there
 is no dist rebuild; it is C++11, usable sans-I/O, and heavily fuzzed; and HTTP/1.1 response parsing is
 exactly where hand-written code goes subtly wrong. Against it: Beast is template-heavy, and test module
@@ -1291,6 +1304,8 @@ hop; an `https` to `http` downgrade is refused unless explicitly allowed. Target
 Fetch, and what browsers and curl do); a target whose scheme is not `http` or `https` is refused; a
 response carrying two `Location` fields is refused rather than resolved; and `Proxy-Authorization`
 is dropped with the other credentials, which is more than this section asks and is noted for S6.1.
+*Since CS-30 (2026-12-30)* a hop which drops the body also drops the fields which describe one (RFC 9110 section 15.4),
+for the rest of the chain, and a profile's default does not bring one back.
 
 **Cookie jar.** RFC 6265: domain and path matching, `Secure`, `HttpOnly`, expiry and `Max-Age`,
 host-only cookies, per-domain and total caps. There is no public suffix list, so a cookie whose
@@ -1736,7 +1751,9 @@ values (`sec-fetch-site` depends on the origin relationship); the placement rule
 headers; the HTTP/1.1 case map. `accept-language` is caller-configurable and rendered in the profile's
 q-value style. Under HTTP/2, `:authority` replaces `host`. *Since CS-13 (2026-12-23) one rule holds on both
 protocols: a request carries at most one `Host`, naming the URL's authority, or it is refused at submit; HTTP/2 then
-drops it for `:authority`, and HTTP/1.1 sends the URL's authority in its place (`http/RequestFields.h`).*
+drops it for `:authority`, and HTTP/1.1 sends the URL's authority in its place (`http/RequestFields.h`).* *Since CS-30
+(2026-12-30) a field which the caller gives more than once, and which the profile places, goes to that place with every
+value, one field each and in the caller's order; only `Cookie` fields are joined into one.*
 
 **`accept-encoding` and the decoder seam.** A browser profile dictates
 `gzip, deflate, br, zstd`. The value actually sent is that list **intersected with the registered

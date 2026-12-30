@@ -264,11 +264,11 @@ namespace bl
                 /*
                  * What the HTTP/1.1 driver places itself (the L7-F note, 3.5, its Q8): a request
                  * with a body gets a Content-Length, and a request with no host field gets a Host,
-                 * appended last. Read only for a response over HTTP/1.1
+                 * put first. Read only for a response over HTTP/1.1
                  */
 
                 cpp::ScalarTypeIniter< bool >                                   hasBody;
-                cpp::ScalarTypeIniter< bool >                                   isHostAppended;
+                cpp::ScalarTypeIniter< bool >                                   isHostPutByTheDriver;
 
                 /*
                  * Whether the sec-fetch-site sent was the one the session computes from the
@@ -1546,10 +1546,10 @@ namespace bl
                                 );
                         }
 
-                        if( facts.isHostAppended.value() )
+                        if( facts.isHostPutByTheDriver.value() )
                         {
                             deviations.push_back(
-                                "headers: over HTTP/1.1, Host goes last, where the driver adds it, since the header "
+                                "headers: over HTTP/1.1, Host goes first, where the driver puts it, since the header "
                                     "layer has no host marker (the L7-F note, 3.5)"
                                 );
                         }

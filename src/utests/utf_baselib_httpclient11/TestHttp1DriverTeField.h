@@ -43,8 +43,8 @@
  * 'te: trailers', a header a browser sends over HTTP/2, off HTTP/1.1.
  *
  * Each request goes out on a connection of its own, and the peer records it whole, so every
- * assertion is about what reached the wire: the caller's fields in its order, and the Host the
- * render appends. It uses utest::requestfields' helpers, which
+ * assertion is about what reached the wire: the caller's fields in its order, behind the Host which
+ * the render puts first. It uses utest::requestfields' helpers, which
  * TestRequestFields.h defines and this module's main includes first.
  *
  * RED AT e320408, which sent the TE fields of the three rows in which no Connection field names TE.
@@ -73,16 +73,16 @@ UTF_AUTO_TEST_CASE( Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests
          */
 
         { "/alone",         nullptr,            nullptr,    "trailers",     nullptr,    "Host|"                             },
-        { "/other",         "keep-alive",       nullptr,    "trailers",     nullptr,    "Connection|Host|"                  },
+        { "/other",         "keep-alive",       nullptr,    "trailers",     nullptr,    "Host|Connection|"                  },
 
         /*
          * A Connection field naming TE - alone, within a list, in any case, or the second of two Connection
          * fields: the TE goes out, and so does every Connection field
          */
 
-        { "/named",         "TE",               nullptr,    "trailers",     nullptr,    "Connection|TE|Host|"               },
-        { "/listed",        "keep-alive, te",   nullptr,    "trailers",     nullptr,    "Connection|TE|Host|"               },
-        { "/second",        "keep-alive",       "TE",       "trailers",     nullptr,    "Connection|Connection|TE|Host|"    },
+        { "/named",         "TE",               nullptr,    "trailers",     nullptr,    "Host|Connection|TE|"               },
+        { "/listed",        "keep-alive, te",   nullptr,    "trailers",     nullptr,    "Host|Connection|TE|"               },
+        { "/second",        "keep-alive",       "TE",       "trailers",     nullptr,    "Host|Connection|Connection|TE|"    },
 
         /*
          * Every TE field is dropped, not only the first

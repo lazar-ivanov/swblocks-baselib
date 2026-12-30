@@ -555,8 +555,9 @@ UTF_AUTO_TEST_CASE( H2Driver_HostFieldIsParsedAsAnAuthorityTests )
 
     /*
      * Controls, green on both sides: each is the same authority as its URL, so its Host is
-     * dropped and :authority - the URL's own - is what goes on the wire. An empty port is no port
-     * (RFC 3986 6.2.3), and an IPv6 literal compares without its brackets on both sides
+     * dropped and :authority - the URL's own, without a port which is the scheme's default - is what
+     * goes on the wire. An empty port is no port (RFC 3986 6.2.3), and an IPv6 literal compares
+     * without its brackets on both sides
      */
 
     struct Accepted
@@ -570,7 +571,7 @@ UTF_AUTO_TEST_CASE( H2Driver_HostFieldIsParsedAsAnAuthorityTests )
     {
         { "https://example.com/p",          "EXAMPLE.com:443",          "example.com"                   },
         { "https://example.com/p",          "example.com:",             "example.com"                   },
-        { "https://example.com:443/p",      "example.com",              "example.com:443"               },
+        { "https://example.com:443/p",      "example.com",              "example.com"                   },
         { "http://example.com/p",           "example.com:80",           "example.com"                   },
         { "https://[::1]:8443/p",           "[::1]:8443",               "[::1]:8443"                    },
         { "https://[::1]/p",                "[::1]:443",                "[::1]"                         },

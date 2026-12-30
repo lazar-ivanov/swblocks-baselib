@@ -274,7 +274,8 @@ compile-time fact (S1-5, P3, R2-6).
   `Transfer-Encoding` is refused over HTTP/1.1 and removed over HTTP/2, with HTTP/2's other connection-specific
   fields; a `TE` no `Connection` field names is dropped; `Content-Length` is the body's; `Cookie` is one field, sent
   last; and `Proxy-Authorization` is dropped. A caller's own `User-Agent` or `Accept` replaces the default rather than
-  following it.
+  following it. *Since CS-30 (2026-12-30)* a `POST` or `PUT` without content says `Content-Length: 0`, where the old
+  task said nothing, and an `Expect` does not go out with it.
 - **The deadline** starts at the request, so it counts the pool's wait, and the connection has a deadline of its
   own, 60 seconds from the resolve to the preface, with one handshake retry. The old task's started at the
   established connection, and nothing bounded its connect.

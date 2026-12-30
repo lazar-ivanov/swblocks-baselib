@@ -1192,8 +1192,8 @@ namespace bl
             }
 
             /**
-             * @brief host[":" port] - the value of the HTTP/2 ":authority" pseudo-header and of
-             * the HTTP/1.1 Host header
+             * @brief host[":" port], the port as the reference has it. What a request says in
+             * ":authority" and in Host leaves a default port out: http::RequestFields makes that
              *
              * The userinfo is deliberately excluded; RFC 9113 section 8.3.1 forbids it in
              * ":authority", and hasUserInfo() is how a caller detects a URI which carries one

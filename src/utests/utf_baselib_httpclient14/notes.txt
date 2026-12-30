@@ -2,3 +2,9 @@
 
 # CS-28 of notes/plans/http2-full-review-implementation-plan.md - a connection which has gone silent
 --log_level=test_suite --run_test=ClientSession_ASilentConnectionIsReplacedTests
+
+# CS-30 of the same plan - what a session makes of a caller's fields
+--log_level=test_suite --run_test=ClientSession_RepeatedCallerFieldsAllGoOutTests
+--log_level=test_suite --run_test=ClientSession_ABodilessPostSaysItsLengthTests
+--log_level=test_suite --run_test=RedirectPolicy_ARewriteDropsTheContentFieldsTests
+--log_level=test_suite --run_test=ClientSession_ARewriteDropsAProfilesContentFieldsTooTests

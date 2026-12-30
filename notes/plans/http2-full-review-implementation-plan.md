@@ -265,7 +265,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | done 2026-12-30 |
 | CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | done 2026-12-30 |
 | CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | done 2026-12-30 |
-| CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | |
+| CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | done 2026-12-30 |
 | CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | |
 | CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | |
 | CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | |
@@ -323,6 +323,7 @@ proposes. The others settle what it leaves open.
 | P16 | gcc release is built and run three times over the whole suite | the reason for leaving it out was the division between lanes, and here there are none. At every gate it would cost a whole tree each time: 11 GB, and 24 minutes to build | a failure which only that cell shows: then at every gate | §1 |
 | P17 | A session's request runs once, whatever became of the first run, a cancel before its start included | a second run would store the old response's cookies again, and today it never ends | a caller who needs to run one again: then a new task from the same request is the way | CS-31 |
 | P18 | The gateway's table holds its own requests only, each from before its send. A message for any other id is dropped at once; today it is kept for 30 seconds | such a message is late, or not for this gateway, and must not use up places. A limit which is only looked at, without a place being reserved, would lose an early reply at the limit | someone who registers for an id only after its message has come. Nobody does | CS-40 |
+| P19 | A REST server which fails for a reason nobody named answers 500. Today it is 400. *Decided by the maintainer, 2026-12-30* | a 400 blames the client for running out of memory, or for a bug of the server's, and hides both from whoever counts the 5xx | existing clients which rely on a 400 for other failures than the five types of step 8 | CS-40 |
 
 ## 5. Questions for the maintainer
 
@@ -1508,6 +1509,27 @@ a default port written out); item 5 of `H2Driver_RequestHeadersAreNormalizedTest
 
 **Windows:** not owed beyond the ordinary matrix.
 
+**What the implementation adds, 2026-12-30.**
+- The gate is the whole library, since `http/RequestFields.h` is outside `http2/` and `httpclient/`.
+- `setBodyFields( request, headers )` of step 2 is `setContentFields( method, content, bufferedSize, headers )`. The
+  header is in `http/`, which does not know `ClientRequest`, so the driver says which of the three kinds of body it has.
+- `dropContentHeaders( )` is called once, behind the merge with the profile, and not in `chkPrepareNextHop( )` as well
+  (step 7). The flag alone does it: with the first call or without it the same fields go out.
+- `H2Driver_LocaleDoesNotReachTheRequestTests` is in `utf_baselib_h2client8`, which reads the header block that a request
+  becomes. `utf_baselib_h2client16` is at 40.1 MB.
+- `ClientSession_ABodilessPostSaysItsLengthTests` has rows for a streamed body, without a length of the caller's and
+  with one, for the caller's zero under a profile, and for a profile which has nothing for the request's kind.
+- `RedirectPolicy_ARewriteDropsTheContentFieldsTests` has a 307 as its control: no other case follows one.
+- A profile built in code can name a field twice. The caller's values go to its first place only (step 6).
+- One more existing case changes: `Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests` (httpclient11) had
+  `Host` last in each row.
+- In the files of CS-23 the request behind each `redirected-post` loses its `content-language`, and nothing else moves
+  but the index of that field.
+- `utf_baselib_httpclient14` is 43.4 MB at clang debug (a64), `utf_baselib_httpclient11` 31.9 MB and
+  `utf_baselib_h2client8` 35.0 MB.
+- *Not of this change-set:* the maintainer's decision of this day on the status of an unknown failure in a REST server
+  is in CS-40, step 8, and in P19.
+
 ### CS-31 — how long a request lives, and what it may be asked for
 
 **Items:** 6, 28, 29 (the request task's timers), 32 and N28 (the session's part), N3, N6, N7, N13. **Size:** M.
@@ -2544,7 +2566,7 @@ includes only `Response.h`.
 **Items:** 23 (the 502), 37, 38, N23, N24. **Size:** M. **Shared core:** no; its own gated change-set.
 **Depends on:** CS-39.
 
-**Owns:** `rest/HttpServerBackendMessagingBridge.h`, `rest/BaseRestServerProcessingContext.h`, one helper in
+**Owns:** `rest/HttpServerBackendMessagingBridge.h`, `rest/BaseRestServerProcessingContext.h`, two helpers in
 `rest/RestUtils.h`, one predicate in `httpserver/Response.h`, `examples/echoserver/EchoServerProcessingContext.h`.
 Tests: `utf_baselib_rest2` (made in CS-39; `utf_baselib_rest` is at 39.0 MB). No case there needs a broker: the bridge
 and the server's contexts run against stubs.
@@ -2619,6 +2641,20 @@ and the server's contexts run against stubs.
    body which it cannot read is logged as it is: that is a `JsonException`, and with json-spirit a
    `UserMessageException` for a name which is there twice. For a request which came through the gateway the lookup finds
    the field for the first time, and none may fail because of what the log wants.
+8. **An unknown failure is a 500 (P19).** `processingImpl( )` begins with a 400 for every exception which
+   `updateHttpStatusFromException( )` does not know, one about a lack of memory included. The status is found in this
+   order now, by one function in `rest/RestUtils.h` which only `processingImpl( )` calls:
+   - the status which an `HttpServerException` carries as `errinfo_http_status_code`, from 400 to 599. So a processor can
+     name it, for a `NotFoundException` without an error code for example. It is the rule of CS-39, step 10, and any
+     other type with such a status does not count here either;
+   - what `updateHttpStatusFromException( )` makes of the seven error codes it knows, unchanged;
+   - a 400 for the types which the library throws when it reads or checks input, since in a processor that is mostly the
+     request: `JsonException`, `UserMessageException` with what derives from it, `InvalidDataFormatException`,
+     `ArgumentException` and `utils::bad_lexical_cast`. The type does not prove it: a processor which reads a broken file
+     of its own answers 400 as well, unless it says otherwise;
+   - a 500.
+
+   The document in the body stays as it is. `BufferTooSmallException` (step 5) is one of the last kind.
 
 **Traps**
 - The block's layout must not change: payload, `offset1( )`, protocol part. `deserializeBlockToObjects( )` depends on
@@ -2657,6 +2693,7 @@ the case makes by itself, without a bridge. So neither of the two timers runs un
 | `RestBridge_DisposalAndASecondCleanupTests` | `reserveRequest( )` on a state which was disposed: it throws, and the table stays empty. As controls `closeRequest( )` a second time for a request whose reply was fetched, and for an id which never was there: no block, no entry, no line in the log | the function does not exist |
 | `RestBridge_TheFirstReplyCountsTests` | two replies, a reply and a cancel, a cancel and a reply; and a reply before the registration, as a control | the last one counts |
 | `RestServer_AReplyWhichDoesNotFitTests` | a processor which writes a reply of the capacity less 16 octets, one which sets a header of that size, and one which writes more than the capacity; as JSON and as GraphQL | no reply to the first two, and a 400 to the third |
+| `RestServer_TheStatusSaysWhoseFaultItIsTests` | a processor which throws: each of the five types; a type derived from `UserMessageException`; `UnexpectedException`, `TimeoutException`, `std::bad_alloc`, a `SystemException` of another category; each of the seven error codes, one of them on a `JsonException`; an `HttpServerException` with 404, 503, 200 and none, and an `HttpException` with 404. As JSON and as GraphQL | 400 for all but the seven codes. After, 500 for the second group, for the `HttpException` and for an `HttpServerException` without a status from 400 to 599 |
 | `RestServer_TheRequiredContentTypeTests` | `application/json`, `Application/JSON; charset=utf-8`, `application/json-patch+json`; and a server which requires `text/xml` | by prefix and by case, and always JSON |
 | `EchoServer_ContentTypeWithoutContentTests` | quiet and not quiet, both spellings; and a body which is not JSON with a content type which says that it is | found in one spelling, and only when not quiet. The last fails in that spelling. In the lower-case one it is echoed today and has to stay so |
 
@@ -2671,15 +2708,19 @@ the case makes by itself, without a bridge. So neither of the two timers runs un
   goes;
 - `RestServiceSslBackendAssortedTests`, the block at `TestRestDefault.h:503-571`. It says that the 400 cannot be reached
   through the gateway: now it is. What it says at its end about the lower-cased name needs a request with a content of
-  its own.
+  its own;
+- `RestUtils_HttpStatusMappingTests` (`TestRestDefault.h:36`) says that it mirrors `processingImpl( )`, with its 400. It
+  mirrors `updateHttpStatusFromException( )` alone now: the comment goes, and its rows stay.
 
 `RestServiceSslBackendRequestValidationTests` stays: it looks for "Unsupported" and "Content-Type" in the message, and
 the server there requires JSON. No case holds that a message for an unknown id is kept (step 3).
 `RestServiceSslGatewayInboundFilterTests` waits for the timeout of requests which are registered, and that stays.
 
-**Documents:** none.
+**Documents:** an entry in `issues/devenv7-breaking-changes-release-notes.md`: a client of a REST server sees a 500 where a
+400 came for a fault which was the server's own (step 8), and a client of the gateway a 413 where a 500 came for a
+request which is too large (step 2).
 
-**Commits:** 1; 2; 3 with 4; 5; 6; 7.
+**Commits:** 1; 2; 3 with 4; 5; 6; 7; 8.
 
 **Windows:** not owed beyond the ordinary matrix.
 

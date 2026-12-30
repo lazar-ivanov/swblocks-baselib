@@ -316,7 +316,6 @@ indexed field, index 82
 indexed field, index 81
 indexed field, index 80
 indexed field, index 79
-indexed field, index 63
 :method: GET
 :path: /navigation/after
 :authority: localhost:{port}
@@ -332,7 +331,6 @@ sec-fetch-site: none
 sec-fetch-user: ?1
 priority: u=0, i
 te: trailers
-content-language: en
 
 [http2.fetch.plain]
 flags: END_STREAM, END_HEADERS, PRIORITY
@@ -611,7 +609,6 @@ indexed field, index 82
 indexed field, index 81
 indexed field, index 80
 indexed field, index 79
-indexed field, index 63
 :method: GET
 :path: /fetch/after
 :authority: localhost:{port}
@@ -625,7 +622,6 @@ sec-fetch-mode: cors
 sec-fetch-site: same-origin
 priority: u=0, i
 te: trailers
-content-language: en
 
 [http2.subresource.plain]
 flags: END_STREAM, END_HEADERS, PRIORITY
@@ -904,7 +900,6 @@ indexed field, index 82
 indexed field, index 81
 indexed field, index 80
 indexed field, index 79
-indexed field, index 63
 :method: GET
 :path: /subresource/after
 :authority: localhost:{port}
@@ -918,7 +913,6 @@ sec-fetch-mode: no-cors
 sec-fetch-site: same-origin
 priority: u=0, i
 te: trailers
-content-language: en
 
 [http2.fetch.cancelled]
 frame type 0x01, flags 0x25
@@ -1074,7 +1068,6 @@ Sec-Fetch-Mode: navigate
 Sec-Fetch-Site: none
 Sec-Fetch-User: ?1
 Priority: u=0, i
-content-language: en
 body: 0
 
 [http11.fetch.plain]
@@ -1209,7 +1202,6 @@ Sec-Fetch-Dest: empty
 Sec-Fetch-Mode: cors
 Sec-Fetch-Site: same-origin
 Priority: u=0, i
-content-language: en
 body: 0
 
 [http11.subresource.plain]
@@ -1344,5 +1336,4 @@ Sec-Fetch-Dest: image
 Sec-Fetch-Mode: no-cors
 Sec-Fetch-Site: same-origin
 Priority: u=0, i
-content-language: en
 body: 0

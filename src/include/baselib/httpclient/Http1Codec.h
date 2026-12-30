@@ -101,6 +101,7 @@
 #include <baselib/httpclient/detail/Http1CodecBeastImpl.h>
 #include <baselib/httpclient/HeaderProfile.h>
 
+#include <baselib/http/RequestFields.h>
 #include <baselib/http/TrailerFields.h>
 #include <baselib/http/HeaderList.h>
 
@@ -1183,14 +1184,13 @@ namespace bl
             /**
              * @brief The Host header value - host[":" port], the default port omitted
              *
-             * net::Uri::authority() renders host[":" port] with the port only when the reference
-             * carried one, which is exactly the rule here: a browser sends 'example.com' and not
-             * 'example.com:443'
+             * The rule is http::RequestFields', shared with :authority: a browser sends 'example.com' and not
+             * 'example.com:443', also for a URL which spells the default port out
              */
 
             static std::string hostHeaderValue( SAA_in const net::Uri& url )
             {
-                return url.authority();
+                return http::RequestFields::requestAuthority( url );
             }
 
             /**

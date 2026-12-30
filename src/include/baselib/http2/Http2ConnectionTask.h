@@ -4011,19 +4011,12 @@ namespace bl
             /**
              * @brief Makes a caller's protocol-neutral header list into a legal HTTP/2 one - H16
              *
-             * THE h1 DRIVER ALREADY DOES THIS AND THE h2 PATH DID NOT, which is the whole
-             * finding: it refuses Transfer-Encoding (in submit( ) since CS-13), and its
-             * serializeRequestHead( ) sets Host from the URL and SETS Content-Length from the body
-             * that will actually be written, while this side copied request.headers( ) through
-             * unchanged and submitRequest( ) appended every field.
-             *
-             * THE INTERNAL TRIGGER IS REAL AND IS THREE STATUS CODES, NOT ONE.
-             * RedirectPolicy::rewriteMethod( ) sets dropBody for a 303 on any method but GET and
-             * HEAD, AND for a 301 or 302 on POST; chkPrepareNextHop( ) then drops the body and
-             * leaves the headers alone. So a POST with an explicit Content-Length becomes a GET
-             * that still declares one, and this driver sent END_STREAM with no DATA behind it -
-             * malformed under RFC 9113 8.1.1. The same redirect over HTTP/1.1 is harmless,
-             * because the renderer there removes the field.
+             * What becomes of each field is said at its arm below. The HTTP/1.1 driver does the same
+             * for its own protocol: it refuses Transfer-Encoding in submit( ), and its
+             * serializeRequestHead( ) puts the URL's authority in for Host. The fields on the content
+             * follow one rule in both drivers ( http::RequestFields::setContentFields( ) ), and here a
+             * length which the DATA frames do not add up to makes the request malformed, also where
+             * there are none (RFC 9113 8.1.1).
              *
              * NORMALIZED RATHER THAN REJECTED, except where normalizing would misrepresent the
              * request. A 'Connection: keep-alive' from a caller is legal protocol-neutral input,
@@ -4124,24 +4117,20 @@ namespace bl
                 }
 
                 /*
-                 * (3) content-length, from the body which will actually be written. A BodySource
+                 * (3) content-length and expect, from the body which will actually be written. A BodySource
                  * is the one place this is weaker than the h1 renderer: its length is not known
                  * at this layer, so the caller's framing claim stays the caller's
                  */
 
-                if( ! request.hasBody() )
-                {
-                    ( void ) result.headers.removeAll( "content-length" );
-                }
-                else if( request.body() )
-                {
-                    const auto& body = request.body();
+                const auto& body = request.body();
 
-                    result.headers.set(
-                        "content-length",
-                        utils::lexical_cast< std::string >( body -> size() - body -> offset1() )
-                        );
-                }
+                http::RequestFields::setContentFields(
+                    request.method(),
+                    body ? http::RequestContent::Buffered :
+                        request.hasBody() ? http::RequestContent::Streamed : http::RequestContent::None,
+                    body ? body -> size() - body -> offset1() : 0U,
+                    result.headers
+                    );
 
                 /*
                  * (4) host, which RFC 9113 8.3.1 replaces with :authority for a client generating
@@ -4192,7 +4181,7 @@ namespace bl
 
                 result.method = request.method();
                 result.scheme = request.url().scheme();
-                result.authority = request.url().authority();
+                result.authority = http::RequestFields::requestAuthority( request.url() );
                 result.path = request.url().pathAndQuery();
                 result.headers = request.headers();
                 result.hasBody = request.hasBody();

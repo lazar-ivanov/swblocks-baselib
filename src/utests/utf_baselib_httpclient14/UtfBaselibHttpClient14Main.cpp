@@ -23,10 +23,11 @@
  * notes/plans/http2-full-review-implementation-plan.md. It is the module for further cases on a session,
  * since utf_baselib_httpclient4 is at 48.8 MB
  *
- * WHAT THIS MODULE PAYS FOR, and why it is over the 40 MB target with one case: 42.3 MB clang debug
- * (a64). A session names both drivers, the pool and the request task, and that is all of it. A split
- * would pay for the same in both halves, as utf_baselib_httpclient4 measured. The peer is the raw one,
- * and not the server of the test library or the library's own, which would come on top
+ * WHAT THIS MODULE PAYS FOR, and why it is over the 40 MB target from its first case: 42.3 MB clang
+ * debug (a64) with it, and 43.4 MB with five. A session names both drivers, the pool and the request
+ * task, and that is all of it. A split would pay for the same in both halves, as utf_baselib_httpclient4
+ * measured. The peers are raw ones, and not the server of the test library or the library's own, which
+ * would come on top
  *
  * Sockets: loopback, ephemeral ports, so these cases do not take the machine global test lock.
  *
@@ -48,3 +49,4 @@
  */
 
 #include "TestClientSessionSilentConnection.h"
+#include "TestClientSessionRequestFields.h"

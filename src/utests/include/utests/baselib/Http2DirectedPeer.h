@@ -99,6 +99,12 @@ namespace utest
 
             std::string                                                         method;
             std::string                                                         path;
+
+            /*
+             * All of its fields, the pseudo-headers too, in the order in which they came
+             */
+
+            bl::http2::HpackFieldList                                           fields;
         };
 
         /**
@@ -880,6 +886,8 @@ namespace utest
                         request.path = field.value();
                     }
                 }
+
+                request.fields = std::move( fields );
 
                 return request;
             }

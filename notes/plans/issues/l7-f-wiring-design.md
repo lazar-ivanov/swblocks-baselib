@@ -245,8 +245,9 @@ only**: the order is the session's, which `buildRequestHeaders( )` already made.
 - **Two HTTP/1.1 positions are the driver's and not the profile's** *(R1-18)*. `Content-Length`, which a profile may
   not carry (`BrowserProfiles.h:1258-1269`), goes where `HeaderList::set( )` puts it: in a caller's field, or last
   (`HeaderList.h:443-470`, `Http1ConnectionTask.h:542-554`). A profile without the `host` marker gets `Host` last
-  (`:534-540`). The report lists both as deviations (L7-G's). A position marker for `content-length` was the shape
-  that would close the first, and the deviation was accepted instead (§9 Q8, taken 2026-12-22).
+  (`:534-540`); *since CS-30 (2026-12-30), first.* The report lists both as deviations (L7-G's). A position marker for
+  `content-length` was the shape that would close the first, and the deviation was accepted instead (§9 Q8, taken
+  2026-12-22).
 
 ### 3.6 The API
 

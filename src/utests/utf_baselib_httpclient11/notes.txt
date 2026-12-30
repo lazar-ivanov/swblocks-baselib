@@ -32,3 +32,11 @@
 # Q1 and section 8). Red at e320408, which sent a TE no Connection field named:
 
 --log_level=message --run_test=Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests
+
+# CS-30 of notes/plans/http2-full-review-implementation-plan.md - what a request says of its authority and its
+# content, by one rule for both protocols
+
+--log_level=message --run_test=RequestFields_AuthorityLeavesOutADefaultPortTests
+--log_level=message --run_test=RequestFields_ContentLengthFollowsTheBodyTests
+--log_level=message --run_test=RequestFields_ConnectIsRefusedTests
+--log_level=message --run_test=Http1Driver_HostGoesFirstTests

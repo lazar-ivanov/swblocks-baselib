@@ -989,10 +989,12 @@ namespace bl
                  * refusal, and not with a throw, that another connection may do better.
                  *
                  * Two types say that THIS REQUEST is at fault and nothing is wrong with the connection:
-                 * either driver's ArgumentException over a method or a Host field no protocol may carry
-                 * (http::RequestFields, CS-13), and the HTTP/1.1 driver's NotSupportedException over a
-                 * caller's Transfer-Encoding, framing which is the driver's own. A retry would only
-                 * reproduce the same exception - on any connection for a method or a Host, and for a
+                 * either driver's ArgumentException over a method or a Host field no protocol may carry,
+                 * and its NotSupportedException over the method CONNECT (http::RequestFields); the
+                 * HTTP/2 driver's ArgumentException over two lengths of a streamed body, which the
+                 * HTTP/1.1 driver does not take at all; and the HTTP/1.1 driver's NotSupportedException
+                 * over a caller's Transfer-Encoding, framing which is the driver's own. A retry would
+                 * only reproduce the same exception - on any connection for a method or a Host, and for a
                  * Transfer-Encoding on every HTTP/1.1 one. A retry goes to the same key, and the pool does
                  * not choose a connection by protocol, so only an origin whose connections answer ALPN
                  * differently could give it HTTP/2. CS-13 refuses once rather than spend the retries on

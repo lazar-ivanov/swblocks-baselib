@@ -265,7 +265,6 @@ indexed field, index 84
 indexed field, index 83
 indexed field, index 82
 indexed field, index 81
-indexed field, index 63
 :method: GET
 :scheme: https
 :authority: localhost:{port}
@@ -278,7 +277,6 @@ sec-fetch-mode: navigate
 accept-language: en-US,en;q=0.9
 priority: u=0, i
 accept-encoding: gzip, deflate, br
-content-language: en
 
 [http2.fetch.plain]
 flags: END_STREAM, END_HEADERS
@@ -540,7 +538,6 @@ indexed field, index 84
 indexed field, index 83
 indexed field, index 82
 indexed field, index 81
-indexed field, index 63
 :method: GET
 :scheme: https
 :authority: localhost:{port}
@@ -553,7 +550,6 @@ sec-fetch-mode: cors
 accept-language: en-US,en;q=0.9
 priority: u=0, i
 accept-encoding: gzip, deflate, br
-content-language: en
 
 [http2.subresource.plain]
 flags: END_STREAM, END_HEADERS
@@ -815,7 +811,6 @@ indexed field, index 84
 indexed field, index 83
 indexed field, index 82
 indexed field, index 81
-indexed field, index 63
 :method: GET
 :scheme: https
 :authority: localhost:{port}
@@ -828,7 +823,6 @@ sec-fetch-mode: no-cors
 accept-language: en-US,en;q=0.9
 priority: u=0, i
 accept-encoding: gzip, deflate, br
-content-language: en
 
 [http2.fetch.cancelled]
 frame type 0x01, flags 0x05
@@ -966,7 +960,6 @@ Sec-Fetch-Mode: navigate
 Accept-Language: en-US,en;q=0.9
 Priority: u=0, i
 Accept-Encoding: gzip, deflate, br
-content-language: en
 body: 0
 
 [http11.fetch.plain]
@@ -1101,7 +1094,6 @@ Sec-Fetch-Mode: cors
 Accept-Language: en-US,en;q=0.9
 Priority: u=0, i
 Accept-Encoding: gzip, deflate, br
-content-language: en
 body: 0
 
 [http11.subresource.plain]
@@ -1236,5 +1228,4 @@ Sec-Fetch-Mode: no-cors
 Accept-Language: en-US,en;q=0.9
 Priority: u=0, i
 Accept-Encoding: gzip, deflate, br
-content-language: en
 body: 0
