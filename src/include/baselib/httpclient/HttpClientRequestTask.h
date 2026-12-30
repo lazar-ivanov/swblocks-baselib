@@ -23,6 +23,7 @@
 #include <baselib/tasks/SimpleTaskControlToken.h>
 #include <baselib/tasks/TaskControlToken.h>
 #include <baselib/tasks/TaskBase.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/data/DataBlock.h>
@@ -66,7 +67,8 @@ namespace bl
             time::time_duration                                                 totalTimeout;
 
             /**
-             * The deadline for the final response header block alone. Off by default
+             * The deadline for the final response header block alone. It runs from the submission to the
+             * connection, so it counts the upload as well. Off by default
              */
 
             time::time_duration                                                 responseHeadersTimeout;
@@ -186,8 +188,8 @@ namespace bl
          * the task lock is what serializes the phases, and the middle phase already reads m_handle
          * every time offerToSink( ) hands a response body on
          *
-         * THE HAZARD DEFERRING IT WOULD REALLY OPEN is one batch carrying [ Acquired, Expired ]:
-         * phase one applies the expiry while there is still no handle, so it defers no reset, and
+         * THE HAZARD DEFERRING IT WOULD REALLY OPEN is one batch carrying [ Acquired, Cancelled ]:
+         * phase one applies the cancel while there is still no handle, so it defers no reset, and
          * phase two then opens a stream for a request which has already failed - a stream reset
          * only when its response completes. One check of m_isCompletionPending inside a deferred
          * submit( ) would cover that, so the placement is "simpler here", not "impossible there".
@@ -298,6 +300,12 @@ namespace bl
                 cpp::ScalarTypeIniter< unsigned >                               status;
                 cpp::ScalarTypeIniter< bool >                                   isInterim;
                 cpp::ScalarTypeIniter< bool >                                   isRetryable;
+
+                /*
+                 * What a BodyWanted event asks for, and in an Expired one the number of the arming which
+                 * expired ( Timer )
+                 */
+
                 cpp::ScalarTypeIniter< std::size_t >                            bytes;
                 cpp::ScalarTypeIniter< TimeoutKind >                            timeoutKind;
 
@@ -352,6 +360,16 @@ namespace bl
                 http::HeaderList                                                headers;
             };
 
+            /**
+             * @brief A timer, with the number which tells an expiry that still counts from a late one
+             */
+
+            struct Timer
+            {
+                cpp::SafeUniquePtr< asio::deadline_timer >                      timer;
+                tasks::TimerArming                                              arming;
+            };
+
             const ClientRequest                                                 m_request;
             const ConnectionKey                                                 m_key;
             const HttpClientRequestConfig                                       m_config;
@@ -395,13 +413,23 @@ namespace bl
             /*
              * Everything below is the task's own state, and after construction only the drain
              * writes it - under the task lock, or in the deferred phase where a member's comment
-             * says so - except m_threadPool, which scheduleTask( ) sets under the mailbox lock. The
-             * getters under "What the caller reads afterwards" read it with no lock: every field
-             * they return is frozen at completion, and sinkDelivered( ) says where such a read is
-             * safe
+             * says so - except m_threadPool and the deadline, which are set under the mailbox lock
+             * before the first drain. The getters under "What the caller reads afterwards" read it
+             * with no lock: every field they return is frozen at completion, and sinkDelivered( )
+             * says where such a read is safe
              */
 
             om::ObjPtr< ThreadPool >                                            m_threadPool;
+
+            /*
+             * When the request has to be over, or a special value where nothing bounds it. A point in time
+             * and not a duration, which would start anew wherever it is handed on: when the mailbox is first
+             * emptied, in the pool, and at the next hop of a session's chain. Written like m_threadPool:
+             * before the first drain, under the mailbox lock
+             */
+
+            time::ptime                                                         m_deadline;
+            cpp::ScalarTypeIniter< bool >                                       m_isDeadlineGiven;
 
             om::ObjPtr< ClientConnection >                                      m_connection;
             cpp::ScalarTypeIniter< stream_handle_t >                            m_handle;
@@ -456,9 +484,9 @@ namespace bl
 
             cpp::ScalarTypeIniter< bool >                                       m_isOwnFailure;
 
-            cpp::SafeUniquePtr< asio::deadline_timer >                          m_totalTimer;
-            cpp::SafeUniquePtr< asio::deadline_timer >                          m_headersTimer;
-            cpp::SafeUniquePtr< asio::deadline_timer >                          m_idleTimer;
+            Timer                                                               m_totalTimer;
+            Timer                                                               m_headersTimer;
+            Timer                                                               m_idleTimer;
 
             HttpClientRequestTaskT(
                 SAA_in              ClientRequest                               request,
@@ -850,9 +878,25 @@ namespace bl
 
             void applyStart( SAA_inout std::vector< cpp::void_callback_t >& deferred )
             {
-                const auto totalTimeout = effectiveTimeout( m_request.totalTimeout(), m_config.totalTimeout );
+                if( m_isCompleted || m_isCompletionPending )
+                {
+                    /*
+                     * A cancel which was in the mailbox ahead of the start. Nobody waits for a connection
+                     */
 
-                armTimer( m_totalTimer, totalTimeout, TimeoutKind::Total );
+                    return;
+                }
+
+                const auto left = timeLeft( m_deadline, now() );
+
+                if( isNothingLeft( left ) )
+                {
+                    failWithTimeout( TimeoutKind::Total );
+
+                    return;
+                }
+
+                armTimer( m_totalTimer, left, TimeoutKind::Total );
 
                 const auto self = self_ref_t::acquireRef( this );
                 const om::ObjPtrCopyable< ConnectionPool > pool( m_pool );
@@ -860,15 +904,11 @@ namespace bl
                 const auto key = m_key;
                 auto request = m_request;
 
-                if( ! HttpClientRequestConfig::isArmed( totalTimeout ) )
-                {
-                    /*
-                     * No timeout, which is said and not left out: the pool has a default for a request
-                     * which says nothing
-                     */
+                /*
+                 * No timeout is said and not left out: the pool has a default for a request which says nothing
+                 */
 
-                    request.totalTimeout( time::milliseconds( 0 ) );
-                }
+                request.totalTimeout( left.is_special() ? time::milliseconds( 0 ) : left );
 
                 const auto token =
                     om::ObjPtrCopyable< tasks::TaskControlToken >::acquireRef( m_poolWaitToken.get() );
@@ -962,6 +1002,20 @@ namespace bl
                                 ),
                         false /* isExpected */
                         );
+
+                    return;
+                }
+
+                if( isNothingLeft( timeLeft( m_deadline, now() ) ) )
+                {
+                    /*
+                     * The answer came first and the expiry stands behind it in the mailbox. The connection
+                     * is healthy, and gets its slot back without a stream, as above
+                     */
+
+                    failWithTimeout( TimeoutKind::Total );
+
+                    releaseConnectionSlot( event.connection, m_outcome.value(), deferred );
 
                     return;
                 }
@@ -1885,6 +1939,22 @@ namespace bl
                     return;
                 }
 
+                if(
+                    EventKind::Expired == event.kind &&
+                    ! timerOf( event.timeoutKind ).arming.isCurrent(
+                        static_cast< tasks::TimerArming::number_t >( event.bytes.value() )
+                        )
+                    )
+                {
+                    /*
+                     * What the timer waited for stands ahead of its expiry in the mailbox: the headers which
+                     * have come, or the data which has armed the idle timer again. It is asked here and not
+                     * in the timer's handler, which only queues the expiry behind the other events
+                     */
+
+                    return;
+                }
+
                 cancelAllTimers();
 
                 cancelStream(
@@ -1913,11 +1983,16 @@ namespace bl
                     return;
                 }
 
+                failWithTimeout( event.timeoutKind );
+            }
+
+            void failWithTimeout( SAA_in const TimeoutKind kind )
+            {
                 failWith(
                     std::make_exception_ptr(
                         BL_EXCEPTION(
                             createException< TimeoutException >( true /* isExpected */ ),
-                            createTimeoutMessage( event.timeoutKind )
+                            createTimeoutMessage( kind )
                             )
                         ),
                     true /* isExpected */,
@@ -2030,18 +2105,26 @@ namespace bl
                                 )
                             )
                         );
+
+                    /*
+                     * The caller may keep the task for as long as the response, and the body is not to be
+                     * held twice for that time
+                     */
+
+                    std::string().swap( m_responseBody );
                 }
             }
 
             /**
              * @brief Records a failure, when it is the first - isOwnFailure says this task decided it
              *
-             * isOwnFailure is TRUE WHERE THE TASK DECIDES THE FAILURE ITSELF - a timeout or a cancel
-             * ( applyStopped( ) ), a body cap ( applyData( ), applyOverflow( ) ), a deferred action
-             * which threw ( applyEvents( ) ) - the caller's sink or source, or anything else the
-             * deferred phase calls - and a submit( ) which threw ( applyAcquired( ) ). It is false
-             * elsewhere: the connection's failures and the pool's answer. It is recorded with the
-             * exception, so it describes the failure which won; see isOwnFailure( )
+             * isOwnFailure is TRUE WHERE THE TASK DECIDES THE FAILURE ITSELF - a timeout
+             * ( failWithTimeout( ) ), a cancel ( applyStopped( ) ), a body cap ( applyData( ),
+             * applyOverflow( ) ), a deferred action which threw ( applyEvents( ) ) - the caller's sink
+             * or source, or anything else the deferred phase calls - and a submit( ) which threw
+             * ( applyAcquired( ) ). It is false elsewhere: the connection's failures and the pool's
+             * answer. It is recorded with the exception, so it describes the failure which won; see
+             * isOwnFailure( )
              */
 
             void failWith(
@@ -2314,8 +2397,29 @@ namespace bl
              * never touched by two threads at once
              */
 
+            /**
+             * @brief The clock of m_deadline, which is that of the timers as well
+             */
+
+            static auto now() -> time::ptime
+            {
+                return time::microsec_clock::universal_time();
+            }
+
+            static bool isNothingLeft( SAA_in const time::time_duration& left ) NOEXCEPT
+            {
+                return ! left.is_special() && ! HttpClientRequestConfig::isArmed( left );
+            }
+
+            Timer& timerOf( SAA_in const TimeoutKind kind ) NOEXCEPT
+            {
+                return
+                    TimeoutKind::ResponseHeaders == kind ? m_headersTimer :
+                    TimeoutKind::StreamIdle == kind ? m_idleTimer : m_totalTimer;
+            }
+
             void armTimer(
-                SAA_inout       cpp::SafeUniquePtr< asio::deadline_timer >&     timer,
+                SAA_inout       Timer&                                          timer,
                 SAA_in          const time::time_duration&                      duration,
                 SAA_in          const TimeoutKind                               kind
                 )
@@ -2325,9 +2429,9 @@ namespace bl
                     return;
                 }
 
-                if( ! timer )
+                if( ! timer.timer )
                 {
-                    timer.reset(
+                    timer.timer.reset(
                         new asio::deadline_timer(
                             m_threadPool -> aioService(),
                             time::milliseconds( 0 )
@@ -2335,13 +2439,14 @@ namespace bl
                         );
                 }
 
-                timer -> expires_from_now( duration );
+                timer.timer -> expires_from_now( duration );
 
-                timer -> async_wait(
+                timer.timer -> async_wait(
                     cpp::bind(
                         &this_type::onTimerExpired,
                         self_ref_t::acquireRef( this ),
                         kind,
+                        timer.arming.arm(),
                         asio::placeholders::error
                         )
                     );
@@ -2352,13 +2457,15 @@ namespace bl
                 armTimer( m_idleTimer, m_config.streamIdleTimeout, TimeoutKind::StreamIdle );
             }
 
-            static void cancelTimer( SAA_inout cpp::SafeUniquePtr< asio::deadline_timer >& timer ) NOEXCEPT
+            static void cancelTimer( SAA_inout Timer& timer ) NOEXCEPT
             {
-                if( timer )
+                timer.arming.retire();
+
+                if( timer.timer )
                 {
                     eh::error_code ec;
 
-                    timer -> cancel( ec );
+                    timer.timer -> cancel( ec );
                 }
             }
 
@@ -2371,20 +2478,28 @@ namespace bl
 
             void onTimerExpired(
                 SAA_in          const TimeoutKind                               kind,
+                SAA_in          const tasks::TimerArming::number_t              number,
                 SAA_in          const eh::error_code&                           ec
                 ) NOEXCEPT
             {
+                BL_NOEXCEPT_BEGIN()
+
                 if( asio::error::operation_aborted == ec )
                 {
                     return;
                 }
 
+                BL_CHK_EC( ec, BL_MSG() << "A timer of an HTTP client request failed" );
+
                 Event event;
 
                 event.kind = EventKind::Expired;
                 event.timeoutKind = kind;
+                event.bytes = number;
 
                 post( std::move( event ) );
+
+                BL_NOEXCEPT_END()
             }
 
             /*************************************************************************************
@@ -2409,7 +2524,25 @@ namespace bl
 
                     BL_MUTEX_GUARD( m_mailboxLock );
 
+                    BL_CHK_T(
+                        true,
+                        nullptr != m_threadPool,
+                        UnexpectedException(),
+                        BL_MSG()
+                            << "An HTTP client request can be executed only once"
+                        );
+
                     m_threadPool = base_type::getThreadPool( eq );
+
+                    if( ! m_isDeadlineGiven )
+                    {
+                        const auto total = effectiveTimeout( m_request.totalTimeout(), m_config.totalTimeout );
+
+                        if( HttpClientRequestConfig::isArmed( total ) )
+                        {
+                            m_deadline = now() + total;
+                        }
+                    }
                 }
 
                 postKind( EventKind::Start );
@@ -2423,6 +2556,49 @@ namespace bl
             }
 
         public:
+
+            /**
+             * @brief When the request has to be over, in place of what its total timeout says, or a special value
+             * where nothing bounds it. To be called before the task is scheduled
+             *
+             * A session has one such point in time for a whole chain of hops. What a hop's request says stays
+             * what the session had stamped it with
+             */
+
+            void deadline( SAA_in const time::ptime& deadline )
+            {
+                BL_MUTEX_GUARD( m_mailboxLock );
+
+                m_deadline = deadline;
+                m_isDeadlineGiven = true;
+            }
+
+            /**
+             * @brief How long it is until a deadline: neg_infin where there is none, zero where nothing is left, and
+             * at least a millisecond where anything is
+             *
+             * A timer is not armed for less than a millisecond, so a smaller rest would leave the request without
+             * any limit; and cut down to zero, it would end the request ahead of its deadline
+             */
+
+            static auto timeLeft(
+                SAA_in          const time::ptime&                              deadline,
+                SAA_in          const time::ptime&                              now
+                )
+                -> time::time_duration
+            {
+                if( deadline.is_special() )
+                {
+                    return time::neg_infin;
+                }
+
+                if( now >= deadline )
+                {
+                    return time::milliseconds( 0 );
+                }
+
+                return std::max< time::time_duration >( deadline - now, time::milliseconds( 1 ) );
+            }
 
             /*************************************************************************************
              * ClientStreamEventSink - every one of these is a post and nothing else, because they

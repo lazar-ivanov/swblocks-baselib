@@ -171,8 +171,8 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
   A session tries a request up to four times when its failure proves that nobody processed it. When a connection was
   lost under a request it does not try again.
 - *Two thread pools.* Tasks with a socket run on `ThreadPoolId::NonBlocking`, with their timers. The request task, its
-  timers and the connection pool's maintenance run on `GeneralPurpose`. `HeldIoThreads.h` holds threads of the first
-  one only. A case which has to hold the second one posts as many waiting handlers as that pool has threads.
+  timers and the connection pool's maintenance run on `GeneralPurpose`. `HeldIoThreads.h` holds the threads of either,
+  all of them or all but some (`HeldThreads`, since CS-31).
 
 ### Test modules
 
@@ -266,7 +266,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | done 2026-12-30 |
 | CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | done 2026-12-30 |
 | CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | done 2026-12-30 |
-| CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | |
+| CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | done 2026-12-30 |
 | CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | |
 | CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | |
 | CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | |
@@ -1644,6 +1644,30 @@ dated note that the deadline is set at the first scheduling, not in the construc
 **Commits:** 1; 2; 3; 4; 5; 6; 7; 8.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- A request without a budget is not stamped with zero (step 1). The hop has the deadline, which says "none", and tells
+  the pool so. A stamp would change nothing but what `request( )` shows.
+- One existing case changes: the last row of `HttpClientRequestTask_ARequestWithoutATimeoutSaysSoToThePoolTests`
+  (httpclient15). A request by itself now tells the pool what is left of its time, as a session does. Before, it left
+  the wait to the pool's default.
+- `HeldIoThreads.h` can hold any of the thread pools now, and all of its threads (`HeldThreads`). Its first class and
+  the cases on it in `utf_baselib_tasks3` and `utf_baselib_tasks4` stay as they are. `ProbePool` has `answerHere( )`.
+- `HttpClientRequestTask_AnExpiryBehindTheAnswerIsIgnoredTests` holds step 5 as well: behind the answer the task has
+  no second copy of its content.
+- `ClientSession_TheBudgetStartsWithTheRunTests` has a budget of 2 s and waits 2.2 s, so that a loaded machine does not
+  turn it red.
+- What a hop's request is stamped with ends no hop any more, so `ClientSession_RequestBudgetIsChainedAcrossHopsTests`
+  (httpclient4) looks at it now.
+- `ClientSession_ARedirectKeepsTheFragmentTests` has a chain of two redirects, and a target with an empty fragment,
+  which is one of its own.
+- The four cases on a second run are `ClientSession_ASecondRunIsRefusedAfter…`: `AnAnswer`, `AFailure`, `ABadDecoder`
+  and `ACancel`.
+- *Found by the review, and fixed here:* a facade task which was cancelled before its first run succeeded in a second
+  one, with the status 0 and without a request. It refuses it now, by P17, as every other second run
+  (`httpclient/SimpleHttp2Task.h`; rows in `SimpleHttp2_SslCancelTests`).
+- By the rules on error handling, `onTimerExpired( )` no longer takes a timer's failure for its expiry.
+- `utf_baselib_httpclient14` is 44.0 MB at clang debug (a64), and `utf_baselib_httpclient15` 29.1 MB.
 
 ### CS-32 — HTTP/1.1: a cancel ends the connection, and a status line may lack its last space
 

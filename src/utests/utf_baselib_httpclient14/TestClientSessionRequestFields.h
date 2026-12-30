@@ -74,26 +74,37 @@ namespace utest
             std::string                                                         status;
             std::string                                                         location;
             bool                                                                isRefused;
+
+            /*
+             * Over HTTP/1.1 alone: the other fields, the empty line and the content
+             */
+
+            std::string                                                         remainder;
         };
 
-        inline auto ok() -> Answer
+        inline auto noContent() -> std::string
         {
-            return Answer{ "200 OK", std::string(), false };
+            return "Content-Length: 0\r\n\r\n";
+        }
+
+        inline auto ok( SAA_in_opt const std::string& remainder = noContent() ) -> Answer
+        {
+            return Answer{ "200 OK", std::string(), false, remainder };
         }
 
         inline auto seeOther( SAA_in const std::string& location ) -> Answer
         {
-            return Answer{ "303 See Other", location, false };
+            return Answer{ "303 See Other", location, false, noContent() };
         }
 
         inline auto temporaryRedirect( SAA_in const std::string& location ) -> Answer
         {
-            return Answer{ "307 Temporary Redirect", location, false };
+            return Answer{ "307 Temporary Redirect", location, false, noContent() };
         }
 
         inline auto refused() -> Answer
         {
-            return Answer{ std::string(), std::string(), true };
+            return Answer{ std::string(), std::string(), true, std::string() };
         }
 
         /**
@@ -228,7 +239,7 @@ namespace utest
                         socket,
                         "HTTP/1.1 " + answer.status + "\r\n" +
                         ( answer.location.empty() ? "" : "Location: " + answer.location + "\r\n" ) +
-                        "Content-Length: 0\r\nConnection: close\r\n\r\n"
+                        "Connection: close\r\n" + answer.remainder
                         );
 
                     script_peer_t::closeSocket( socket );

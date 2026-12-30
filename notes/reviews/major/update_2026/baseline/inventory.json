@@ -4235,7 +4235,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 642,
+   "line": 653,
    "module": "utf_baselib_httpclient14",
    "name": "ClientSession_ABodilessPostSaysItsLengthTests",
    "namespaces": []
@@ -4289,6 +4289,30 @@
    "namespaces": []
   },
   {
+   "body_sha": "dcd0a9a458c331f3a69804e293fedc60",
+   "doc_sha": "7a20f4dd890aefcaec1c5719c8971e9d",
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 253,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_AQueuedHopKeepsTheDeadlineTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "0dcb5d2f95c407a6f9aaf87d95b46370",
+   "doc_sha": "002f42a55e689c1d528c2cbfa628d360",
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 406,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_ARedirectKeepsTheFragmentTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "8b4d82b1b6eabf5d769f1ab2b802c29a",
    "doc_sha": "49c419a9f7b1d20612828a37dbb52e33",
    "file": "utf_baselib_httpclient9/TestClientSessionDecoding.h",
@@ -4307,9 +4331,57 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 777,
+   "line": 788,
    "module": "utf_baselib_httpclient14",
    "name": "ClientSession_ARewriteDropsAProfilesContentFieldsTooTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "36d0cd36a573f5af86ce348cdd44dfb8",
+   "doc_sha": "27f2a6da5c9cc5191c9808498a9b4ced",
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 324,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_ASecondRunIsRefusedAfterABadDecoderTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "f7b5de1bbaa3f6022e0cbc9253b16979",
+   "doc_sha": "43cb14a7eee010416c1358e22883d769",
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 339,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_ASecondRunIsRefusedAfterACancelTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "330cb3f865994ffe26048e98d2251c34",
+   "doc_sha": "7ec0433cd730a02399dec6aca5bd8a54",
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 309,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_ASecondRunIsRefusedAfterAFailureTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5298e12991adb02526758b4c764d8ffc",
+   "doc_sha": null,
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 298,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_ASecondRunIsRefusedAfterAnAnswerTests",
    "namespaces": []
   },
   {
@@ -4391,7 +4463,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1593,
+   "line": 1599,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_AcceptEncodingAndStrictDecodeTests",
    "namespaces": []
@@ -4403,7 +4475,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1904,
+   "line": 1910,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_AgainstTheLibraryHttpServerTests",
    "namespaces": []
@@ -4499,7 +4571,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1537,
+   "line": 1543,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_CookieMergeComparesNamesExactlyTests",
    "namespaces": []
@@ -4511,7 +4583,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1423,
+   "line": 1429,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_CookiesAreStoredMergedAndSentOnceTests",
    "namespaces": []
@@ -4523,7 +4595,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1301,
+   "line": 1307,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_CrossOriginRedirectDropsCredentialsTests",
    "namespaces": []
@@ -4559,7 +4631,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2055,
+   "line": 2061,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_FallbackRiderNeedsTheDispatchedRetryTests",
    "namespaces": []
@@ -4586,6 +4658,18 @@
    "line": 627,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_GoAwayRetiresTheConnectionTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "3e96949622a35d8ee7b0d885b4ac6617",
+   "doc_sha": "f398a8f36e369ed10c9ba3381dee4477",
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 357,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_HostsNothingCanConnectToTests",
    "namespaces": []
   },
   {
@@ -4643,7 +4727,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1786,
+   "line": 1792,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_ProfileHeaderSetIsByRequestKindTests",
    "namespaces": []
@@ -4667,19 +4751,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 584,
+   "line": 595,
    "module": "utf_baselib_httpclient14",
    "name": "ClientSession_RepeatedCallerFieldsAllGoOutTests",
    "namespaces": []
   },
   {
-   "body_sha": "6bab77c644bf41ff195e052246b48951",
-   "doc_sha": "312a4e53aae54528081b4605d4f51890",
+   "body_sha": "a1aa397ec4f7a2679810fe6daf1d9280",
+   "doc_sha": "22b1f2f5848e3ef621b6600ca3c37c68",
    "file": "utf_baselib_httpclient4/TestClientSession.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1216,
+   "line": 1215,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_RequestBudgetIsChainedAcrossHopsTests",
    "namespaces": []
@@ -4691,7 +4775,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2233,
+   "line": 2239,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_RetryIsRefusedOnceTheSinkHasSeenBytesTests",
    "namespaces": []
@@ -4727,9 +4811,21 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2145,
+   "line": 2151,
    "module": "utf_baselib_httpclient4",
    "name": "ClientSession_StreamedHopTellsTheSinkCompleteOnceTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "494a49117e198ea4d7edb1ec9fc51886",
+   "doc_sha": "8e07f84f656ccfd5406ab9231a369186",
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 222,
+   "module": "utf_baselib_httpclient14",
+   "name": "ClientSession_TheBudgetStartsWithTheRunTests",
    "namespaces": []
   },
   {
@@ -9335,6 +9431,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "5955eecbbc2eb36693cf3698315801c4",
+   "doc_sha": "9dd5dea3325243f66a58fb6ca3e010da",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 629,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_ACancelAheadOfTheStartTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "f21b558f0593a0540eb19cecd4889dce",
    "doc_sha": "74cf986be3be39941a65e9fab2f244ae",
    "file": "utf_baselib_httpclient/TestHttpClientRequestTaskAfterTheFailure.h",
@@ -9359,7 +9467,19 @@
    "namespaces": []
   },
   {
-   "body_sha": "bfbf6ec803ef4272472a99caa427f85d",
+   "body_sha": "510063b268d8f292742007d3b7c550cb",
+   "doc_sha": "5543eb78465cae5fda1441d5cc28c31d",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 510,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_ALateAcquisitionIsNotSubmittedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "73b0b735ccf3dede0532c828c9d6eccd",
    "doc_sha": "79c621fc9093a9543d17f69762779041",
    "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskWaiting.h",
    "fixture": null,
@@ -9368,6 +9488,18 @@
    "line": 153,
    "module": "utf_baselib_httpclient15",
    "name": "HttpClientRequestTask_ARequestWithoutATimeoutSaysSoToThePoolTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "527ab5bebfefa42a34f93a73abbc6d8c",
+   "doc_sha": "1a04ab523b1d523ad48a96f958c2c7a8",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 555,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_ASecondRunIsRefusedTests",
    "namespaces": []
   },
   {
@@ -9404,6 +9536,18 @@
    "line": 140,
    "module": "utf_baselib_httpclient15",
    "name": "HttpClientRequestTask_AWaitingRequestIsWithdrawnTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "1eeb9de938f42e328658b31c2864edbb",
+   "doc_sha": "a69aba72f601d09d390e7894e25e4e40",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 602,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_AnExpiryBehindTheAnswerIsIgnoredTests",
    "namespaces": []
   },
   {
@@ -9659,6 +9803,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "979c7e629eb64adcb0922b8e84f93ef9",
+   "doc_sha": "5c593c6241aa65df985cd1b1f4dce824",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 466,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_TheTotalTimeoutCountsFromTheStartTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "7d5d89f35680f1e322e6b4ae2b416d31",
    "doc_sha": "f7f258ffd9d3e9df726bff7a458239dd",
    "file": "utf_baselib_httpclient/TestHttpClientRequestTask.h",
@@ -9704,6 +9860,18 @@
    "line": 1168,
    "module": "utf_baselib_httpclient",
    "name": "HttpClientRequestTask_UploadIsAnsweredOncePerPullTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "42b39d9c7f837659a8bba50b9bbb4740",
+   "doc_sha": "a036d24f5122e0462f65d8da4fcfdc90",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 436,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_WhatIsLeftTests",
    "namespaces": []
   },
   {
@@ -12343,7 +12511,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 713,
+   "line": 724,
    "module": "utf_baselib_httpclient14",
    "name": "RedirectPolicy_ARewriteDropsTheContentFieldsTests",
    "namespaces": []
@@ -13297,13 +13465,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "b58fc3c5189e47a5e6ee7e2588485626",
-   "doc_sha": "6082ff9f339576edc0dc395312e6cffa",
+   "body_sha": "70de3ad4b0db939a343f4af94bcedccf",
+   "doc_sha": "ec221e9222d645daa97989cf22599f3f",
    "file": "utf_baselib_h2client14/TestSimpleHttp2SslTask.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 678,
+   "line": 679,
    "module": "utf_baselib_h2client14",
    "name": "SimpleHttp2_SslCancelTests",
    "namespaces": []
@@ -13315,7 +13483,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 948,
+   "line": 965,
    "module": "utf_baselib_h2client14",
    "name": "SimpleHttp2_SslCookiesNotKeptTests",
    "namespaces": []
@@ -13363,7 +13531,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 777,
+   "line": 794,
    "module": "utf_baselib_h2client14",
    "name": "SimpleHttp2_SslRequestFieldsTests",
    "namespaces": []
@@ -13375,7 +13543,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 885,
+   "line": 902,
    "module": "utf_baselib_h2client14",
    "name": "SimpleHttp2_SslSecureModeTests",
    "namespaces": []
@@ -13387,7 +13555,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1044,
+   "line": 1061,
    "module": "utf_baselib_h2client14",
    "name": "SimpleHttp2_SslSessionHasTheDefaultWindowsTests",
    "namespaces": []
@@ -13435,7 +13603,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1004,
+   "line": 1021,
    "module": "utf_baselib_h2client14",
    "name": "SimpleHttp2_SslUrlTests",
    "namespaces": []
@@ -18121,10 +18289,10 @@
    "file": "include/utests/baselib/HeldIoThreads.h",
    "guards": [],
    "label": "namespace heldiothreads",
-   "line": 35,
+   "line": 36,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "683538c0f726c1f274698e06c49a217c"
+   "sha": "7e104e32eeeb3c4cd361a2467065b361"
   },
   {
    "conditional_only": false,
@@ -18224,7 +18392,7 @@
    "line": 50,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "49bc6af249bcdc2d3b0174c83553ffbe"
+   "sha": "39eb797c01ec8601d65b3d677e00aca8"
   },
   {
    "conditional_only": false,
@@ -23592,7 +23760,17 @@
    "line": 60,
    "module": "utf_baselib_httpclient14",
    "ns": "utest",
-   "sha": "3f77596e8409b17b24a05eb03eb3c2a8"
+   "sha": "07dd2889a2a23dff2e5ff1bda1695dde"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "guards": [],
+   "label": "namespace sessionlife",
+   "line": 53,
+   "module": "utf_baselib_httpclient14",
+   "ns": "utest",
+   "sha": "ca64e5f8d4219254010be5b81f2c00eb"
   },
   {
    "conditional_only": false,
@@ -23603,6 +23781,16 @@
    "module": "utf_baselib_httpclient14",
    "ns": "utest",
    "sha": "c56142ac6b4b338a08652c6895cb7671"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "guards": [],
+   "label": "namespace requesttasklife",
+   "line": 55,
+   "module": "utf_baselib_httpclient15",
+   "ns": "utest",
+   "sha": "ebf60f1cde44677704050fa16c72e52a"
   },
   {
    "conditional_only": false,
@@ -30821,7 +31009,12 @@
   "utf_baselib_httpclient14": {
    "data_files": {},
    "data_literals": [
-    "127.0.0.1"
+    "010.0.0.1",
+    "10.0.0.1",
+    "127.0.0.1",
+    "127.1",
+    "1e100.net",
+    "node.1"
    ],
    "data_refs": [],
    "files": [
@@ -30854,6 +31047,27 @@
     {
      "includes": [
       "<baselib/httpclient/ClientSession.h>",
+      "<baselib/httpclient/ContentDecoder.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/Uri.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<string>",
+      "<utility>",
+      "<utests/baselib/Http2DriverTestUtils.h>",
+      "<utests/baselib/Utf.h>",
+      "\"TestClientSessionRequestFields.h\""
+     ],
+     "path": "utf_baselib_httpclient14/TestClientSessionRequestLife.h"
+    },
+    {
+     "includes": [
+      "<baselib/httpclient/ClientSession.h>",
       "<baselib/http2/Http2Profile.h>",
       "<baselib/tasks/Algorithms.h>",
       "<baselib/tasks/ExecutionQueue.h>",
@@ -30878,16 +31092,25 @@
       "<baselib/http2/PreCompiled.h>",
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestClientSessionSilentConnection.h\"",
-      "\"TestClientSessionRequestFields.h\""
+      "\"TestClientSessionRequestFields.h\"",
+      "\"TestClientSessionRequestLife.h\""
      ],
      "path": "utf_baselib_httpclient14/UtfBaselibHttpClient14Main.cpp"
     }
    ],
    "notes_cases": [
     "ClientSession_ABodilessPostSaysItsLengthTests",
+    "ClientSession_AQueuedHopKeepsTheDeadlineTests",
+    "ClientSession_ARedirectKeepsTheFragmentTests",
     "ClientSession_ARewriteDropsAProfilesContentFieldsTooTests",
+    "ClientSession_ASecondRunIsRefusedAfterABadDecoderTests",
+    "ClientSession_ASecondRunIsRefusedAfterACancelTests",
+    "ClientSession_ASecondRunIsRefusedAfterAFailureTests",
+    "ClientSession_ASecondRunIsRefusedAfterAnAnswerTests",
     "ClientSession_ASilentConnectionIsReplacedTests",
+    "ClientSession_HostsNothingCanConnectToTests",
     "ClientSession_RepeatedCallerFieldsAllGoOutTests",
+    "ClientSession_TheBudgetStartsWithTheRunTests",
     "RedirectPolicy_ARewriteDropsTheContentFieldsTests"
    ],
    "notes_index": true
@@ -30897,6 +31120,28 @@
    "data_literals": [],
    "data_refs": [],
    "files": [
+    {
+     "includes": [
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/httpclient/HttpClientRequestTask.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TimerArming.h>",
+      "<baselib/http/HeaderList.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<string>",
+      "<utests/baselib/HeldIoThreads.h>",
+      "<utests/baselib/HttpClientRequestTaskTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h"
+    },
     {
      "includes": [
       "<baselib/httpclient/ClientConnection.h>",
@@ -30949,16 +31194,23 @@
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestHttpClientRequestTaskWaiting.h\"",
       "\"TestHttpClientRequestTaskSubmit.h\"",
-      "\"TestHttpClientRequestTaskTimeout.h\""
+      "\"TestHttpClientRequestTaskTimeout.h\"",
+      "\"TestHttpClientRequestTaskLife.h\""
      ],
      "path": "utf_baselib_httpclient15/UtfBaselibHttpClient15Main.cpp"
     }
    ],
    "notes_cases": [
+    "HttpClientRequestTask_ACancelAheadOfTheStartTests",
+    "HttpClientRequestTask_ALateAcquisitionIsNotSubmittedTests",
     "HttpClientRequestTask_ARequestWithoutATimeoutSaysSoToThePoolTests",
+    "HttpClientRequestTask_ASecondRunIsRefusedTests",
     "HttpClientRequestTask_ATimeoutNamesItselfTests",
     "HttpClientRequestTask_AWaitingRequestIsWithdrawnTests",
-    "HttpClientRequestTask_OnlyARequestAtFaultSparesTheConnectionTests"
+    "HttpClientRequestTask_AnExpiryBehindTheAnswerIsIgnoredTests",
+    "HttpClientRequestTask_OnlyARequestAtFaultSparesTheConnectionTests",
+    "HttpClientRequestTask_TheTotalTimeoutCountsFromTheStartTests",
+    "HttpClientRequestTask_WhatIsLeftTests"
    ],
    "notes_index": true
   },
@@ -33084,10 +33336,10 @@
   },
   {
    "file": "include/utests/baselib/HeldIoThreads.h",
-   "line": 33,
+   "line": 34,
    "module": "<shared>",
    "name": "utest",
-   "sha": "b683e7eb94bc04ae8581d64fab62e8cd"
+   "sha": "20bbd36651511772a6c9146c486cf520"
   },
   {
    "file": "include/utests/baselib/Http1DriverStartupHook.h",
@@ -33157,7 +33409,7 @@
    "line": 48,
    "module": "<shared>",
    "name": "utest",
-   "sha": "5b0ec27f646eb6a8196dceabaaedd6b4"
+   "sha": "144920dc4d1b1de3f827118a4d18d946"
   },
   {
    "file": "include/utests/baselib/HttpClientSessionTestUtils.h",
@@ -34431,7 +34683,14 @@
    "line": 58,
    "module": "utf_baselib_httpclient14",
    "name": "utest",
-   "sha": "550c8fddef0bc0cdbfcbee18dcfd9730"
+   "sha": "4c1f5392100c603cfa268a3706d17efa"
+  },
+  {
+   "file": "utf_baselib_httpclient14/TestClientSessionRequestLife.h",
+   "line": 51,
+   "module": "utf_baselib_httpclient14",
+   "name": "utest",
+   "sha": "e857e68e9803aa2a81172903f9ca8c89"
   },
   {
    "file": "utf_baselib_httpclient14/TestClientSessionSilentConnection.h",
@@ -34439,6 +34698,13 @@
    "module": "utf_baselib_httpclient14",
    "name": "utest",
    "sha": "d55767b0a2dec83369c64159705d20aa"
+  },
+  {
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskLife.h",
+   "line": 53,
+   "module": "utf_baselib_httpclient15",
+   "name": "utest",
+   "sha": "12a4bed4613f273e60bc6b26c3951bb7"
   },
   {
    "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskSubmit.h",

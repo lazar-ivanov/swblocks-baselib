@@ -254,9 +254,9 @@ CS-18** ("Ride in (A)'s change-set (Recommended)"), which so folds the record's 
 
 ### 3.6 What a caller sees change
 
-Each of these is deliberate, and each has a case in §7, but for three: the connection's own deadline and the drivers'
-rules on a caller's fields, which are the session's and pinned in its own tests, and the transport base, which is a
-compile-time fact (S1-5, P3, R2-6).
+Each of these is deliberate, and each has a case in §7, but for four: the connection's own deadline, the drivers'
+rules on a caller's fields and the host which is refused, which are the session's and pinned in its own tests, and the
+transport base, which is a compile-time fact (S1-5, P3, R2-6).
 - **The connection** is pooled and kept alive, HTTP/2 where TLS offers it, and `Connection: close` is not sent
   (§3.3.2).
 - **`Host` and `:authority`** are the URL's authority: the host alone where the port is the scheme's default, as the
@@ -269,6 +269,9 @@ compile-time fact (S1-5, P3, R2-6).
   which is empty or does not begin with `/` is refused with `ArgumentException`. One which does not begin with `/`
   cannot follow an authority (RFC 3986 §3.3), and the old task wrote an empty one as no request target at all, so no
   call which worked is refused. The old task put either after the method as it was.
+- **The host,** *since CS-31 (2026-12-30):* one made of numbers alone which is not an IPv4 address in its usual
+  spelling, such as `127.1` or `010.0.0.1`, is refused with `NotSupportedException` before anything is sent. The old
+  task leaves it to the resolver, which takes the second one for 8.0.0.1.
 - **The caller's headers** go through `http::HeaderList`: an invalid name or value is refused with
   `InvalidDataFormatException`, and they go out ordered by name. The drivers' own rules then hold: a caller's
   `Transfer-Encoding` is refused over HTTP/1.1 and removed over HTTP/2, with HTTP/2's other connection-specific
@@ -290,6 +293,9 @@ compile-time fact (S1-5, P3, R2-6).
 - **A task cancelled once it is scheduled** fails with the session's `UnexpectedException`, carrying
   `errinfo_error_code( operation_aborted )`, not the aborted operation's own system error (R2-8). One cancelled
   before its scheduling fails as before (§3.7).
+- **A second run** fails with an `UnexpectedException`, as the old task's does, but with the session's message. *Since
+  CS-31 (2026-12-30)* that holds for a task which was cancelled before its first run too, where the old task makes the
+  request then.
 - **The old task's transport base** is not carried (§3.2).
 - **The receive windows,** *added by CS-21, 2026-12-26:* over HTTP/2 a facade task's connection advertises Chrome's
   windows, 6 MiB for each stream and 15 MiB for the connection, as every connection under no browser profile does
@@ -482,7 +488,7 @@ facade:
   - a 3xx is not followed, and carries its redirect URL, from `location`;
   - a timeout fails with `TimeoutException`, and `isTimedOut( )` is true;
   - a cancel fails with the session's `UnexpectedException`, carrying `operation_aborted`, and a cancel before the
-    task is scheduled fails its scheduling at once (R2-2, R2-8);
+    task is scheduled fails its scheduling at once (R2-2, R2-8); a second run is refused after either (CS-31);
   - a body past `setMaxResponseSize( )` fails the task while the body is still arriving (S1-4);
   - the charset cases are decoded as the old task decodes them;
   - secure mode redacts the exception's text, the timeout's message included (S1-1);

@@ -804,6 +804,9 @@ namespace bl
                     }
                     catch( std::exception& )
                     {
+                        /*
+                         * Any other failure is rethrown below
+                         */
                     }
 
                     rethrowEnhanced( eptr );
@@ -842,10 +845,21 @@ namespace bl
                 {
                     /*
                      * Cancelled before it was scheduled: a task which is cancelled before its scheduling fails it at
-                     * once with operation_aborted, as TaskBase::scheduleNothrow( ) does for any task
+                     * once with operation_aborted, as TaskBase::scheduleNothrow( ) does for any task. The callback
+                     * is for a second run, which begins without the cancel and is refused as the session's task
+                     * refuses one: without it that run would succeed, with no request made
                      */
 
-                    auto failing = SimpleTaskImpl::createInstance< Task >();
+                    auto failing = SimpleTaskImpl::createInstance< Task >(
+                        []() -> void
+                        {
+                            BL_THROW(
+                                UnexpectedException(),
+                                BL_MSG()
+                                    << "An HTTP client request can be executed only once"
+                                );
+                        }
+                        );
 
                     failing -> requestCancel();
 

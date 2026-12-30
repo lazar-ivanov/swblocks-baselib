@@ -258,9 +258,9 @@ namespace bl
              * defect; it is a promise about counts which the knob's name does not keep.
              *
              * WHY IT IS A NOTE AND NOT A FIX. The chain deadline (L6 finding 3) bounds the whole
-             * of it in TIME: the session computes one deadline for the request and stamps the
-             * remainder on every hop, and the pool's waiter deadline reads the same value, so the
-             * 16 establishments cannot outlive the caller's own budget whatever they cost in round
+             * of it in TIME: the session computes one deadline for the request and gives it to
+             * every hop, and each hop tells the pool how much of it is left, so the 16
+             * establishments cannot outlive the caller's own budget whatever they cost in round
              * trips. The fix, when it is wanted, is to share one logical attempt budget or to give
              * establishment and replay separately named limits - not to tighten this one, which
              * would tighten both halves at once
@@ -312,6 +312,13 @@ namespace bl
              */
 
             time::time_duration                                                 idleTimeout;
+
+            /**
+             * @brief How long a request may wait which comes with a totalTimeout( ) that is special
+             *
+             * That is one whose caller asks the pool by itself: the request task always says what is left of its own
+             * time, or that nothing bounds it
+             */
 
             time::time_duration                                                 requestTimeout;
 

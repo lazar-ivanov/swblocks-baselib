@@ -349,7 +349,8 @@ Finding 3 of `http2-l6-review-record.md` asked for the deadline to be computed o
 that decision rather than contradicting its purpose. The facade is not affected: it creates its session task when it is
 scheduled.
 
-**Fix.** Compute the deadline once, when the task is first scheduled.
+**Fix.** Compute the deadline once, when the task is first scheduled. *Fixed 2026-12-30, CS-31.* Every hop gets that
+deadline itself, and not what is left of it, so the time which a hop waits before it runs counts as well.
 
 ### 7. `Content-Length` is written through the global C++ locale
 
@@ -491,7 +492,8 @@ an image take the first value in the table. Safari stays as it is, because its n
 neither that frame nor a field made from the request's priority. *Confirmed* (`session_probe2`). A browser profile does
 send a `priority` field, but it is always the profile's own `u=0, i`, whatever the request says
 (`httpclient/impersonation/BuiltinProfileDocuments.h:186`). The Priority row of `l8-s8-3-traceability-record.md` rests
-on the upload scheduling. Decided: nothing is sent, and the texts are corrected (A, §6).
+on the upload scheduling. Decided: nothing is sent, and the texts are corrected (A, §6). *The type's comment is
+corrected: 2026-12-30, CS-31.* The two documents follow with CS-43.
 
 **9. A failed request does not say why.** *Confirmed* (`session_probe2`): a GOAWAY which said
 `too_many_requests_from_your_address` reached the caller as "Software caused connection abort".
@@ -627,7 +629,9 @@ The built-in profiles use the default size, so they send nothing new. *Fixed 202
 **28. Running a finished request task again never ends** (L17). The task keeps the first run's result and drops every
 event of the second one, its own timeout included (`httpclient/HttpClientRequestTask.h:1817`, `:2308`). *Confirmed*
 (`misc`): with a 1-second timeout it had not ended after 3 seconds. The legacy task refuses a second run
-(`tasks/TcpBaseTasks.h:855`). *Fix:* refuse it here too.
+(`tasks/TcpBaseTasks.h:855`). *Fix:* refuse it here too. *Fixed 2026-12-30, CS-31,* for a session's task and the
+facade's as well, also when the first run was cancelled before it began. There the facade's second run had succeeded
+without a request (found by the review of CS-31).
 
 **29. A timer can fail a request whose answer has just arrived** (H04). Cancelling a timer does not recall a handler
 which is already queued, and the request task applies an expiry without asking whether it still matters
@@ -641,7 +645,7 @@ seconds. The PING is off, and so are the two timeouts of the request task which 
 is applied, which in the request task is `applyStopped( )`. Its timer handler is too early for the check, because it
 only queues the expiry behind other events. *The connect, TLS and server timers are fixed: 2026-12-30, CS-27.* So is the
 server's send timer, a fifth one, which over TLS could end the shutdown behind a response that the client has. The PING's
-deadline, and the keepalive's own timer: 2026-12-30, CS-28. The request task follows with CS-31.
+deadline, and the keepalive's own timer: 2026-12-30, CS-28. The three timers of the request task: 2026-12-30, CS-31.
 
 **30. A waiting request stays in the pool past its deadline** (M02). The pool checks the deadline of the first waiter
 only (`httpclient/ConnectionPool.h:1915`). A request behind it which has timed out stays, with its body, until its turn
@@ -654,7 +658,8 @@ gives the pool a token, and one which is cancelled leaves the queue on the pool'
 authorities, and `net::Uri` tells them apart (`core/Uri.h:642`). The connection key
 (`httpclient/ClientConnection.h:674`) and the cookie jar (`httpclient/CookieJar.h:739`, `:914`) look at the bare name,
 so the two share connections and cookies. *Confirmed* (`engine`). The form in brackets, RFC 3986's IPvFuture, is not in
-use anywhere. *Fix:* refuse it where a session takes a request, since nothing here can connect to it.
+use anywhere. *Fix:* refuse it where a session takes a request, since nothing here can connect to it. *Fixed
+2026-12-30, CS-31,* and a redirect to one is not followed.
 
 **33. Four small defects in the cookie jar** (M24, M25, M26).
 - The limits are read and written without the lock, although the class is described as thread safe, and a lower limit
@@ -769,16 +774,17 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   `src/utests/utf_baselib_h2profiles/TestTlsClientContext.h:527`). `CryptoUtils_TrustedRootRegistrationOrdering`, in
   `utf_baselib_security2`, pins the opposite.
 - **N3.** A buffered response body is copied into its block while the string it came from is kept, so it is held twice
-  (`httpclient/HttpClientRequestTask.h:1954`).
+  (`httpclient/HttpClientRequestTask.h:1954`). *Fixed 2026-12-30, CS-31.*
 - **N4.** Now finding 24. Revision 1 saw only the part which needs a header profile.
 - **N5.** A request the engine refuses as malformed is marked retryable, so it is tried again for nothing
   (`http2/Http2ConnectionTask.h:768`). The HTTP/1.1 driver marks one which it cannot write out the same way
   (`httpclient/Http1ConnectionTask.h:760`; NEW-15). Nothing is known to get that far: a bad method is refused earlier
   (`c_more`). *Its HTTP/2 half is fixed: 2026-12-29, CS-24. The other half follows with CS-32.*
 - **N6.** A cancel which lands just before the start leaves the total timer armed on a finished task, 30 minutes by
-  default, because `applyStart( )` lacks the check its siblings have (`httpclient/HttpClientRequestTask.h:826`).
+  default, because `applyStart( )` lacks the check its siblings have (`httpclient/HttpClientRequestTask.h:826`). *Fixed
+  2026-12-30, CS-31.*
 - **N7.** `responseHeadersTimeout` is armed when the request is submitted, so it counts the upload as well. Its comment
-  does not say so.
+  does not say so. *Corrected 2026-12-30, CS-31.*
 - **N8.** Both protocols take a status below 100 or above 599 for a final response (`http2/Session.h:3249`,
   `httpclient/Http1Codec.h:1025`). *Confirmed.* *Its HTTP/2 half is fixed: 2026-12-30, CS-26.* One below 100 is
   malformed, and one above 599 goes on reaching the caller. The other half follows with CS-32.
@@ -792,7 +798,8 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   *Fixed 2026-12-30, CS-26.*
 - **N12.** A proxy's refusal text goes into the exception unfiltered, control characters included
   (`tasks/TcpTunnelStage.h:851`).
-- **N13.** The URL a task reports after a redirect loses the original fragment, which RFC 9110 §10.2.2 keeps.
+- **N13.** The URL a task reports after a redirect loses the original fragment, which RFC 9110 §10.2.2 keeps. *Fixed
+  2026-12-30, CS-31.*
 - **N14.** `Http1RequestSerializer::orderHeaders( )` is used only by its own tests (`httpclient/Http1Codec.h:1254`).
 - **N15.** `httpserver/Response.h` uses `utils::lexical_cast` and does not include `core/Utils.h`, so it compiles only
   after a header which does.
@@ -859,8 +866,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   resolver would read as an address, so that a name like `node.1` goes on working. Refuse such an address and a zero
   octet in the certificate check as well, since the legacy client uses it too. *The check and the server name are fixed:
   2026-12-30, CS-29,* and with them two more ways in which OpenSSL reads a name: up to 1.1.1l it takes
-  `10.0.0.1.example.com` for 10.0.0.1, and it takes `.com` for a pattern. The refusal of the URL follows with
-  CS-31.
+  `10.0.0.1.example.com` for 10.0.0.1, and it takes `.com` for a pattern. *Such a URL is refused: 2026-12-30, CS-31.*
 - **N29.** When the system's clock is set back, the one-second count of PING and SETTINGS frames runs on until the clock
   has caught up (`http2/Session.h:2697`), and a healthy connection is closed for sending too many (NEW-05). *Confirmed*
   (`c_engine`), with 10 PINGs a second for 10 seconds. *Fix:* start a new count when the time is before the old one's
@@ -1028,7 +1034,9 @@ and A under the standing condition at the top. No fix waits for any of them.
 In four places Astra's review proposed a larger change than the one suggested here, and Astra's reply accepts the
 smaller one. What would bring the larger one back:
 - **21,** a count of reservations shared by the pool and the driver: a driver which cannot know its peer's limit.
-- **29,** a number for each arming of a timer: a failing case which checking the deadline does not cover.
+- **29,** a number for each arming of a timer: a failing case which checking the deadline does not cover. *Taken all the
+  same, by P2 of the plan, and done on 2026-12-30 in CS-27, CS-28 and CS-31:* it is no larger, and right also when the
+  clock is set back.
 - **30,** a pool request which can be taken back: cancelled requests which are seen to pile up. Until then one can wait
   for up to 30 minutes with its body. *Reversed by the maintainer on 2026-12-28 (P13 of the plan), and done on
   2026-12-29 in CS-25:* a token which the pool looks at is far less than what was put off here.

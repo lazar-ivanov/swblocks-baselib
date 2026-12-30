@@ -96,7 +96,7 @@ namespace bl
          *
          * AND THE CPU THERE IS NEITHER CANCELLABLE NOR DEADLINED, which is the half no rule on a
          * decoder can fix. The completed hop has already cancelled its timers; the chain's
-         * remaining budget is evaluated synchronously inside startHop( ), which runs AFTER the
+         * deadline is looked at only when another hop is due, which is AFTER the
          * decode; and the wrapper's own cancel flag is tested after it too. Two separate facts, not
          * one restated. So a decode of up to DEFAULT_MAX_OUTPUT_BYTES holds a queue-wide mutex for
          * as long as it takes and nothing interrupts it - which is why moving this work into the

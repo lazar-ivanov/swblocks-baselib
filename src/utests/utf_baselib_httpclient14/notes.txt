@@ -8,3 +8,13 @@
 --log_level=test_suite --run_test=ClientSession_ABodilessPostSaysItsLengthTests
 --log_level=test_suite --run_test=RedirectPolicy_ARewriteDropsTheContentFieldsTests
 --log_level=test_suite --run_test=ClientSession_ARewriteDropsAProfilesContentFieldsTooTests
+
+# CS-31 of the same plan - how long a session's request may live, and where it may go
+--log_level=test_suite --run_test=ClientSession_TheBudgetStartsWithTheRunTests
+--log_level=test_suite --run_test=ClientSession_AQueuedHopKeepsTheDeadlineTests
+--log_level=test_suite --run_test=ClientSession_ASecondRunIsRefusedAfterAnAnswerTests
+--log_level=test_suite --run_test=ClientSession_ASecondRunIsRefusedAfterAFailureTests
+--log_level=test_suite --run_test=ClientSession_ASecondRunIsRefusedAfterABadDecoderTests
+--log_level=test_suite --run_test=ClientSession_ASecondRunIsRefusedAfterACancelTests
+--log_level=test_suite --run_test=ClientSession_HostsNothingCanConnectToTests
+--log_level=test_suite --run_test=ClientSession_ARedirectKeepsTheFragmentTests

@@ -39,6 +39,7 @@
 #include <baselib/tasks/TaskBase.h>
 
 #include <baselib/core/Uri.h>
+#include <baselib/core/HostSpelling.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
 #include <baselib/core/BaseIncludes.h>
@@ -188,9 +189,12 @@ namespace bl
             /**
              * @brief Makes the task for one request; it is not scheduled
              *
+             * The task runs once: a second run fails with an UnexpectedException, whatever became of the first
+             *
              * @throw ArgumentException when the URL is not an absolute http or https URL
              * @throw NotSupportedException when the URL's scheme is not the one this session's
-             * transport speaks, or when the request cannot be carried at all - see the
+             * transport speaks, when no connection would go where the URL says (SessionHeaders::
+             * isHostSupported( )), or when the request cannot be carried at all - see the
              * BodySource rule at ClientSessionT
              * @throw ArgumentException, or InvalidDataFormatException for one which does not parse,
              * when the request's initiatorOrigin( ) is not an absolute URI with a host - for any
@@ -1004,6 +1008,30 @@ namespace bl
             }
 
             /**
+             * @brief Whether a connection to the URL's host would go where the URL says
+             *
+             * Two kinds of host are refused. One in brackets which is no IPv6 address ( RFC 3986's IPvFuture )
+             * would be looked up as the name without them, and share that name's connections and cookies. One
+             * made of numbers alone which is not an IPv4 address in its usual spelling ( net::IPv4Spelling ) is
+             * read by the resolver in a way of its own: 010.0.0.1 is 8.0.0.1. A browser rewrites such a host to
+             * the plain address before it sends anything
+             */
+
+            static bool isHostSupported( SAA_in const net::Uri& url )
+            {
+                if( ! url.isIpLiteral() )
+                {
+                    return ! net::isUnusualIPv4Spelling( url.host() );
+                }
+
+                eh::error_code ec;
+
+                const auto address = asio::ip::make_address( url.host(), ec );
+
+                return ! ec && address.is_v6();
+            }
+
+            /**
              * @brief What a request which went out was, for the fidelity report's per-request
              * deviations (the L7-G note, 3.5) - facts read by the rules buildRequestHeaders( )
              * applied, and never the request's own fields
@@ -1393,9 +1421,22 @@ namespace bl
              * through them the bound is the per-hop timeout times the retry budget times the hop
              * limit - thirty minutes becomes forty hours, and a peer which answers slowly and then
              * redirects can hold a caller for as long as it likes
+             *
+             * It is set when the task is first scheduled, from the budget which the constructor worked out: a
+             * caller may make a request long before it is run. Every hop gets it as it is, and not what is left
+             * of it, which would start anew wherever the hop has to wait
              */
 
-            const time::ptime                                                   m_deadline;
+            const time::time_duration                                           m_budget;
+            time::ptime                                                         m_deadline;
+
+            /*
+             * Under the wrapper's lock, with the hop: whether the task has been scheduled, and whether its chain
+             * is over, whatever became of it. It runs only once - see scheduleNothrow( )
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_wasScheduled;
+            cpp::ScalarTypeIniter< bool >                                       m_isChainOver;
 
             om::ObjPtr< HttpClientRequestTaskImpl >                             m_hop;
 
@@ -1431,7 +1472,7 @@ namespace bl
                 m_plan( BL_PARAM_FWD( plan ) ),
                 m_bodySink( BL_PARAM_FWD( bodySink ) ),
                 m_next( BL_PARAM_FWD( request ) ),
-                m_deadline( deadlineFor( m_next, m_plan.requestConfig ) ),
+                m_budget( budgetFor( m_next, m_plan.requestConfig ) ),
                 m_cancelRequested( false )
             {
                 if( ! m_next.initiatorOrigin().empty() )
@@ -1452,7 +1493,7 @@ namespace bl
                     }
                 }
 
-                startHop();
+                startHop( m_budget );
             }
 
             /**
@@ -1466,7 +1507,7 @@ namespace bl
             }
 
             /**
-             * @brief When the chain's budget runs out, from the caller's request and the config
+             * @brief How long the chain may take, from the caller's request and the config, or neg_infin
              *
              * The effective duration is the request's own when it set one and the session's
              * otherwise, which is HttpClientRequestTaskT::effectiveTimeout( )'s rule - it is not
@@ -1478,23 +1519,18 @@ namespace bl
              * behaviour this client never had
              */
 
-            static auto deadlineFor(
+            static auto budgetFor(
                 SAA_in          const ClientRequest&                            request,
                 SAA_in          const HttpClientRequestConfig&                  config
                 )
-                -> time::ptime
+                -> time::time_duration
             {
                 const auto total =
                     request.totalTimeout().is_special()
                         ? config.totalTimeout
                         : request.totalTimeout();
 
-                if( ! HttpClientRequestConfig::isArmed( total ) )
-                {
-                    return time::ptime();
-                }
-
-                return time::microsec_clock::universal_time() + total;
+                return HttpClientRequestConfig::isArmed( total ) ? total : time::time_duration( time::neg_infin );
             }
 
             /**
@@ -1512,16 +1548,12 @@ namespace bl
 
             auto chkRemainingBudget() const -> time::time_duration
             {
-                if( m_deadline.is_special() )
-                {
-                    return time::neg_infin;
-                }
-
-                const auto remaining = m_deadline - time::microsec_clock::universal_time();
+                const auto remaining =
+                    HttpClientRequestTaskImpl::timeLeft( m_deadline, time::microsec_clock::universal_time() );
 
                 BL_CHK_T(
                     false,
-                    HttpClientRequestConfig::isArmed( remaining ),
+                    remaining.is_special() || HttpClientRequestConfig::isArmed( remaining ),
                     TimeoutException() << eh::errinfo_is_expected( true ),
                     BL_MSG()
                         << "HTTP "
@@ -1625,17 +1657,17 @@ namespace bl
                 return request;
             }
 
-            void startHop()
+            /**
+             * @brief Makes the task of the next hop
+             *
+             * @param remaining what is left of the chain's budget, or neg_infin where there is none. The caller
+             * asks chkRemainingBudget( ) for it FIRST, because that can throw and nothing of this task's state may
+             * have moved when it does - the queue turns a throw out of continuationTask( ) into this task's
+             * failure, and a half started hop would be observed by whatever looks at it afterwards
+             */
+
+            void startHop( SAA_in const time::time_duration& remaining )
             {
-                /*
-                 * ASKED FOR FIRST, because it can throw and nothing of this task's state may have
-                 * moved when it does - the queue turns a throw out of continuationTask( ) into
-                 * this task's failure, and a half started hop would be observed by whatever looks
-                 * at it afterwards
-                 */
-
-                const auto remaining = chkRemainingBudget();
-
                 advanceFetchSite( m_next.url() );
 
                 m_request = prepareRequest( m_next );
@@ -1644,9 +1676,9 @@ namespace bl
                 {
                     /*
                      * Stamped on the request which actually GOES OUT and not on m_next, which is
-                     * the caller's own and is carried forward from hop to hop: what each hop gets
-                     * is what was left when it started, and the caller's own value is what the
-                     * whole chain was budgeted from
+                     * the caller's own and is carried forward from hop to hop. It says what was left
+                     * when the hop was made, for request( ) and for the message of a timeout. What
+                     * ends the hop is the deadline, which it gets below
                      */
 
                     m_request.totalTimeout( remaining );
@@ -1659,6 +1691,8 @@ namespace bl
                     m_plan.requestConfig,
                     m_bodySink
                     );
+
+                m_hop -> deadline( m_deadline );
 
                 /*
                  * THE WRAPPED TASK IS ASSIGNED DIRECTLY AND NOT THROUGH setWrappedTask( ), and
@@ -2079,6 +2113,15 @@ namespace bl
                     return false;
                 }
 
+                if( ! SessionHeaders::isHostSupported( decision.target ) )
+                {
+                    /*
+                     * As for another scheme, and for the same reason: the Location is the server's
+                     */
+
+                    return false;
+                }
+
                 auto headers = m_next.headers();
 
                 if( decision.dropCredentials )
@@ -2087,7 +2130,7 @@ namespace bl
                 }
 
                 m_next.headers( std::move( headers ) );
-                m_next.url( cpp::copy( decision.target ) );
+                m_next.url( withFragmentOf( decision.target, m_request.url() ) );
                 m_next.method( cpp::copy( decision.method ) );
 
                 if( decision.dropBody )
@@ -2107,6 +2150,21 @@ namespace bl
                 }
 
                 return true;
+            }
+
+            /**
+             * @brief A redirect's target, with the fragment of the URL it came from where it has none itself - RFC
+             * 9110 10.2.2. No request carries it, but the caller reads the last URL from request( )
+             */
+
+            static auto withFragmentOf(
+                SAA_in              const net::Uri&                             target,
+                SAA_in              const net::Uri&                             from
+                )
+                -> net::Uri
+            {
+                return target.hasFragment() || ! from.hasFragment() ?
+                    target : net::Uri::parse( target.toString() + "#" + from.fragment() );
             }
 
             /**
@@ -2158,6 +2216,60 @@ namespace bl
 
         public:
 
+            /**
+             * @brief The first call starts the clock of the budget, and one behind the chain's end is refused
+             *
+             * It is called once for each hop, because this task goes back to its queue with each. A second RUN is
+             * something else: the hop which it would run again has completed, and the response's cookies would be
+             * stored a second time. So a task which fails in place of the hop says so, whatever became of the first
+             * run, one which was cancelled before it began included. The hop and the response stay what they were
+             */
+
+            virtual void scheduleNothrow(
+                SAA_in                  const std::shared_ptr< tasks::ExecutionQueue >& eq,
+                SAA_in                  cpp::void_callback_noexcept_t&&             callbackReady
+                ) NOEXCEPT OVERRIDE
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                {
+                    /*
+                     * Given back before the base is called, which takes it itself
+                     */
+
+                    BL_MUTEX_GUARD( base_type::m_lock );
+
+                    if( m_isChainOver )
+                    {
+                        base_type::m_wrappedTask = tasks::SimpleTaskImpl::createInstance< tasks::Task >(
+                            []() -> void
+                            {
+                                BL_THROW(
+                                    UnexpectedException(),
+                                    BL_MSG()
+                                        << "An HTTP client request can be executed only once"
+                                    );
+                            }
+                            );
+                    }
+                    else if( ! m_wasScheduled )
+                    {
+                        m_wasScheduled = true;
+
+                        if( ! m_budget.is_special() )
+                        {
+                            m_deadline = time::microsec_clock::universal_time() + m_budget;
+                        }
+
+                        m_hop -> deadline( m_deadline );
+                    }
+                }
+
+                base_type::scheduleNothrow( eq, BL_PARAM_FWD( callbackReady ) );
+
+                BL_NOEXCEPT_END()
+            }
+
             virtual void requestCancel() NOEXCEPT OVERRIDE
             {
                 m_cancelRequested = true;
@@ -2181,6 +2293,26 @@ namespace bl
 
                 BL_MUTEX_GUARD( base_type::m_lock );
 
+                if( m_isChainOver )
+                {
+                    /*
+                     * The end of a second run - see scheduleNothrow( )
+                     */
+
+                    return nullptr;
+                }
+
+                /*
+                 * The chain ends on every way out from here on but the two which start a hop - also where an
+                 * exception is the way out, since a decoder can throw
+                 */
+
+                auto chainIsOver = BL_SCOPE_GUARD(
+                    {
+                        m_isChainOver = true;
+                    }
+                    );
+
                 absorbResponse();
 
                 if( m_hop -> exception() )
@@ -2202,7 +2334,9 @@ namespace bl
                         return nullptr;
                     }
 
-                    startHop();
+                    startHop( chkRemainingBudget() );
+
+                    chainIsOver.dismiss();
 
                     return om::copyAs< tasks::Task >( this );
                 }
@@ -2267,7 +2401,9 @@ namespace bl
 
                 m_attempts = 0U;
 
-                startHop();
+                startHop( chkRemainingBudget() );
+
+                chainIsOver.dismiss();
 
                 return om::copyAs< tasks::Task >( this );
             }
@@ -3166,6 +3302,15 @@ namespace bl
                         << "' and was given a '"
                         << request.url().scheme()
                         << "' URL - a session speaks one scheme (ClientSessionT)"
+                    );
+
+                BL_CHK_T(
+                    false,
+                    SessionHeaders::isHostSupported( request.url() ),
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "A session cannot connect to the host of the URL: one in brackets has to be an IPv6 "
+                        << "address, and one made of numbers alone an IPv4 address in its usual spelling"
                     );
 
                 BL_CHK_T(

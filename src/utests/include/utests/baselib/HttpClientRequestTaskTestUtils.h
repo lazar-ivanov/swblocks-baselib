@@ -572,8 +572,23 @@ namespace utest
                 m_cvAcquired.notify_all();
             }
 
+            auto takeHeld() -> std::shared_ptr< on_ready_callback_t >
+            {
+                std::shared_ptr< on_ready_callback_t > callback;
+
+                {
+                    BL_MUTEX_GUARD( m_lock );
+
+                    callback.swap( m_held );
+                }
+
+                UTF_REQUIRE( nullptr != callback );
+
+                return callback;
+            }
+
             /**
-             * @brief The one place an answer is delivered, so held and prompt ones are one path
+             * @brief Posts an answer - a prompt one, and one which was held
              */
 
             void postAnswer( SAA_in const std::shared_ptr< on_ready_callback_t >& callback ) const
@@ -679,17 +694,16 @@ namespace utest
 
             void answerNow()
             {
-                std::shared_ptr< on_ready_callback_t > callback;
+                postAnswer( takeHeld() );
+            }
 
-                {
-                    BL_MUTEX_GUARD( m_lock );
+            /**
+             * @brief Delivers the answer that was held, on the thread of the case, which holds the pool's own
+             */
 
-                    callback.swap( m_held );
-                }
-
-                UTF_REQUIRE( nullptr != callback );
-
-                postAnswer( callback );
+            void answerHere()
+            {
+                ( *takeHeld() )( bl::om::ObjPtrCopyable< ClientConnection >( m_connection ), std::exception_ptr() );
             }
 
             /**

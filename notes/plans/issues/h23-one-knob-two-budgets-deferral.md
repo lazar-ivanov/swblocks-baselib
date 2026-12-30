@@ -29,7 +29,8 @@ for one logical request.
 session computes one deadline for the request and stamps the remainder on every hop, and the pool's
 waiter deadline reads the same value. So the 16 establishments cannot outlive the caller's own
 budget, whatever they cost in round trips. What H23 describes is a **cost** that is bounded, not a
-**runaway** that is not.
+**runaway** that is not. *Since CS-31 (2026-12-30)* every hop gets the deadline itself, and tells the pool
+how much of it is left when it asks, so the time a hop waits in its queue counts as well.
 
 **And the obvious fix is the wrong one.** Tightening this knob tightens *both* halves at once, which
 is precisely the coupling the finding is about — it would make the symptom smaller while making the

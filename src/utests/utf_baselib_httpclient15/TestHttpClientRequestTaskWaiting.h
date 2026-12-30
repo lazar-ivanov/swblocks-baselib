@@ -221,14 +221,16 @@ UTF_AUTO_TEST_CASE( HttpClientRequestTask_ARequestWithoutATimeoutSaysSoToThePool
     UTF_CHECK_EQUAL( runOne( true /* isInSession */, time::neg_infin ), none );
 
     /*
-     * With one, a session states what is left of it, and a request by itself leaves the wait to the
-     * pool's default
+     * With one, it states what is left of it
      */
 
-    const auto remaining = runOne( true /* isInSession */, time::seconds( 60 ) );
+    for( const auto isInSession : { false, true } )
+    {
+        const auto remaining = runOne( isInSession, time::seconds( 60 ) );
 
-    UTF_CHECK( ! remaining.is_special() && remaining > time::seconds( 30 ) );
-    UTF_CHECK( runOne( false /* isInSession */, time::seconds( 60 ) ).is_special() );
+        UTF_CHECK( ! remaining.is_special() && remaining > time::seconds( 30 ) );
+        UTF_CHECK( remaining <= time::seconds( 60 ) );
+    }
 }
 
 #endif /* __UTEST_TESTHTTPCLIENTREQUESTTASKWAITING_H_ */

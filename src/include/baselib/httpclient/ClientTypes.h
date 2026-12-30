@@ -211,10 +211,9 @@ namespace bl
         /**
          * @brief The RFC 9218 priority signal of one request
          *
-         * Carried as the two parameters of the scheme rather than as a rendered header value,
-         * because HTTP/2 sends them in a PRIORITY_UPDATE frame and HTTP/1.1 sends them not at all;
-         * the browser profile's own per-kind 'priority' header value is a separate thing and lives
-         * in HeaderProfileForKind
+         * It orders this client's own uploads over HTTP/2 and is never sent. A caller who wants the server
+         * to know writes a 'priority' field, which goes out as it is; under a browser profile that field
+         * takes the place of the browser's own value, which lives in HeaderProfileForKind
          */
 
         struct RequestPriority
@@ -498,7 +497,8 @@ namespace bl
             /**
              * @brief The deadline for the whole request, pool wait included
              *
-             * A special value - the default is time::neg_infin - means "unset, apply the session
+             * It runs from when the request's task is first scheduled, also where a session follows redirects or
+             * tries again. A special value - the default is time::neg_infin - means "unset, apply the session
              * default", which is the sentinel this library already uses for an optional duration
              * ( HttpServerBackendMessagingBridge.h:1125, HttpServer.h:94 ). The session default is
              * 30 minutes ( design 5.7 ). A duration of zero or less means no deadline, neither while
@@ -518,7 +518,8 @@ namespace bl
             /**
              * @brief The deadline for the response headers alone
              *
-             * A special value means unset, and this one is off by default ( design 5.7 )
+             * It runs from the submission to the connection, so it counts the upload as well. A special value
+             * means unset, and this one is off by default ( design 5.7 )
              */
 
             const time::time_duration& responseHeadersTimeout() const NOEXCEPT
@@ -629,6 +630,11 @@ namespace bl
             om::ObjPtrCopyable< om::Object >                                    m_impersonationReport;
 
         public:
+
+            /**
+             * @brief The status of the final response. One from 600 to 999 is handed over as it came, although
+             * RFC 9110 15 gives it no meaning: a caller treats it as it treats a 5xx
+             */
 
             unsigned status() const NOEXCEPT
             {

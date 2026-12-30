@@ -1306,6 +1306,10 @@ response carrying two `Location` fields is refused rather than resolved; and `Pr
 is dropped with the other credentials, which is more than this section asks and is noted for S6.1.
 *Since CS-30 (2026-12-30)* a hop which drops the body also drops the fields which describe one (RFC 9110 section 15.4),
 for the rest of the chain, and a profile's default does not bring one back.
+*Since CS-31 (2026-12-30)* a target without a fragment gets that of the URL it came from (RFC 9110 section 10.2.2). It
+is never sent, and `request()` shows it. A target whose host no connection would reach under its own name is not
+followed, and `createRequestTask` refuses such a URL: a host in brackets which is no IPv6 address, and one made of
+numbers alone which is not an IPv4 address in its usual spelling, such as `127.1`.
 
 **Cookie jar.** RFC 6265: domain and path matching, `Secure`, `HttpOnly`, expiry and `Max-Age`,
 host-only cookies, per-domain and total caps. There is no public suffix list, so a cookie whose
@@ -1398,9 +1402,17 @@ Every hop and every retry is a fresh `HttpClientRequestTaskT` arming its own ful
 left alone the bound would be 30 minutes times the retry budget times the hop limit - four attempts
 of twenty hops, forty hours, and a peer which answers slowly and then redirects could hold a caller
 for as long as it liked. So the session computes the deadline once, from the caller's
-`totalTimeout()` or the session default, and gives each hop what is left of it; when nothing is
+`totalTimeout()` or the session default, and gives it to each hop; when nothing is
 left the chain ends with the same `TimeoutException`, marked expected. A total timeout which would
 not arm a timer at the hop - unset, `neg_infin` or non-positive - means no chain deadline either.
+
+*Since CS-31 (2026-12-30)* the clock starts when the task is first scheduled, and not when it is made. What a hop gets
+is the deadline itself, a point in time, and not what is left of it: a duration would start anew wherever the hop has
+to wait, in its queue, on a busy thread pool or in the connection pool. A request task without a session has such a
+deadline too, from its own start. When nothing is left the pool is not asked, and a connection which comes too late is
+not used. A task runs once: a second run fails with an `UnexpectedException`, whatever became of the first. The
+response-headers row runs from the submission to the connection, so it counts the upload. The expiry of any of the
+three timers which stands in the task's mailbox behind the event it waited for does nothing.
 
 **The connect row said "resolve through preface" until the L4 review and bounded neither end of
 it.** Both ends were corrected there, one in the code and one here.
