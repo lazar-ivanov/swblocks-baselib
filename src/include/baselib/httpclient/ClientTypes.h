@@ -441,6 +441,10 @@ namespace bl
 
             /**
              * @brief Sets the buffered body, clearing any body source
+             *
+             * The block is shared and not copied, also by a driver which is sending it. So its content
+             * must not change any more once the request has been submitted, not even after its end: a
+             * timeout or a cancel ends the request before the connection has let go of the block
              */
 
             void body( SAA_in_opt om::ObjPtrCopyable< data::DataBlock > body ) NOEXCEPT

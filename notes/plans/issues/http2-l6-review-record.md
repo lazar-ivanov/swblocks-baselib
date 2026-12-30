@@ -912,6 +912,11 @@ the new dead-port case, where today it would read `Connecting`, and in a write-f
 the ordering the gate rests on. The request-task case's probe should say that its
 publish-before-answer is the driver's *contract*, and that case is what enforces it.
 
+*Corrected 2026-12-29, by the review of CS-24 of `../http2-full-review-implementation-plan.md`:* the protocol error is a
+third such route, not a safe one. The engine's events answer the streams first and report the connection error behind
+them, so `onConnectionErrorEvent` publishes after the answers. `onStreamClosedEvent` publishes `Draining` ahead of them
+since CS-24, and cases of `utf_baselib_h2client16` and `utf_baselib_h2client17` record the state on every ending.
+
 ### What is unresolved from the first pass
 
 - **6** (inter-hop work under the queue lock and the wrapper lock, including caller code): not

@@ -1458,3 +1458,23 @@ read a request's body, to answer by a request's path, and to say how a connectio
   `none` which stands for a reset proves nothing there, since a reset discards what the reader has not read yet, and
   that can be a `close_notify`. CS-32 will hold the ending to `none`, so say whether resets came at all.
 - **Z3. The size** of the module's object on `win-x86-vc143-debug` and `win-x86-ccl16-debug` (`make utests-sizes`).
+
+### CS-24, 2026-12-29 — the HTTP/2 driver opens a stream only when a write takes it
+
+**What it changed:** `http2/Http2ConnectionTask.h`. A request waits in the driver until a write is about to take it. And
+the end of a connection answers each request by what became of it: one whose response is complete succeeds, whatever ended
+the connection, and one which was never sent is retryable. Two older defects went with it: a cancel of the connection's
+task could get lost behind a completed read, and on a connection error the requests were answered before the state was
+published.
+
+**What Linux cannot settle:**
+- **AA1. A peer's close behind a complete response.** 50 runs of `H2Driver_ACompleteResponseSurvivesThePeersCloseTests`
+  and of its control, `H2Driver_ACutResponseStaysAFailureTests` (`utf_baselib_h2client17`). The peer closes in order,
+  resets, or stops answering `PING`s, or the connection's own task is cancelled. Which code a reset arrives with differs
+  there, and a reset may discard what the driver has not read, which the case rules out by a round trip ahead of it. A
+  red row names the ending: record the code the driver's read got.
+- **AA2. The driver's modules:** `utf_baselib_h2client2`, `utf_baselib_h2client6`, `utf_baselib_h2client16` and
+  `utf_baselib_h2client17`, whole. `H2Driver_ACancelBehindAStalledWriteSendsNothingTests` and
+  `HttpClientRequestTask_ATimeoutBehindAStalledWriteSendsNothingTests` rest on a write which stalls in small socket
+  buffers. If the case fails because no write stalled ("waitForBigWrite"), the buffers there are larger than asked for.
+- **AA3. The sizes** of `utf_baselib_h2client16` and `utf_baselib_h2client17` on both x86 debug flavors.

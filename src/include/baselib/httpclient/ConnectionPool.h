@@ -142,13 +142,14 @@ namespace bl
                  * the driver publishes Draining as soon as the registry begins draining, and
                  * offers no slots from then on, so a connection at its margin is one the pool
                  * retires rather than one it dispatches to ( Http2ConnectionTaskT::
-                 * chkPublishDraining( ), called at both answers of applySubmit( ) - it did not
-                 * exist until the L5 review, and without it this reserve announced nothing ).
+                 * chkPublishDraining( ), called once the driver has opened what it could and where it
+                 * refuses a request - it did not exist until the L5 review, and without it this
+                 * reserve announced nothing ).
                  * What the SIZE of the margin buys is identifiers for what the pool has already
                  * committed: a request is committed at acquire( ) and does not take an identifier
-                 * until the driver's strand reaches it, so a margin too small to cover that
-                 * window sends every request in it back through applySubmit( )'s canOpenStream( )
-                 * branch as a retryable bounce, spending a retry budget of three per request at
+                 * until the driver opens its stream, so a margin too small to cover that
+                 * window sends every request in it back through one of the driver's canOpenStream( )
+                 * branches as a retryable bounce, spending a retry budget of three per request at
                  * the one moment a connection has none to give
                  */
 
@@ -2290,7 +2291,7 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
-                if( ec )
+                if( asio::error::operation_aborted == ec )
                 {
                     /*
                      * Cancelled, which is what dispose( ) does to it. The flag stays true and
@@ -2299,6 +2300,8 @@ namespace bl
 
                     return;
                 }
+
+                BL_CHK_EC( ec, BL_MSG() << "The maintenance timer of a connection pool failed" );
 
                 Actions actions;
 

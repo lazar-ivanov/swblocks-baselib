@@ -336,6 +336,9 @@ namespace bl
              *
              * 'endStream' marks the last chunk; a nullptr block with endStream true ends a body
              * which has no further bytes
+             *
+             * The driver keeps the block and does not copy it, so its content must not change any more
+             * once it has been handed over
              */
 
             virtual void provideBody(

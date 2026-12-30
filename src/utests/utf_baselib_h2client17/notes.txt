@@ -1,0 +1,10 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-24 of notes/plans/http2-full-review-implementation-plan.md - what the end of a connection means for a
+# request whose response is complete, and the queue of an upload's blocks
+--log_level=test_suite --run_test=H2Driver_ACompleteResponseSurvivesThePeersCloseTests
+--log_level=test_suite --run_test=H2Driver_ACutResponseStaysAFailureTests
+--log_level=test_suite --run_test=H2Driver_ARequestBehindTheLastStreamGoesBackTests
+--log_level=test_suite --run_test=H2Driver_NothingIsOpenedBehindAWriteThePeerEndedTests
+--log_level=test_suite --run_test=H2Driver_ACancelWhichFoundNoReadEndsTheTaskTests
+--log_level=test_suite --run_test=H2Driver_UploadQueueNeverCopiesTests

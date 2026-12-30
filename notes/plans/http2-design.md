@@ -802,7 +802,11 @@ acknowledged; unknown ids are ignored; out-of-range values are connection errors
 `SETTINGS` of ours times out as `SETTINGS_TIMEOUT`.
 
 **Early responses.** A complete response followed by `RST_STREAM( NO_ERROR )` while we are still
-uploading is a success; we stop sending (RFC 9113 section 8.1).
+uploading is a success; we stop sending (RFC 9113 section 8.1). So is a complete response followed by the
+end of the connection: the peer closes or resets it or stops answering the keepalive `PING`, or the
+connection's own task fails or is cancelled. The driver decides it from what it has delivered to the
+request, and closes such a stream with no error (CS-24, 2026-12-29). A connection error is not one of
+these: the peer broke the protocol, and every stream on the connection fails.
 
 ### 4.6 Limits - client side
 
@@ -1053,12 +1057,12 @@ added for it - the pool configures the driver, the driver configures the session
 configures the registry.
 
 **What makes the margin visible is the driver, and the L5 review found it missing.** The registry
-begins draining silently, so `Http2ConnectionTaskT::applySubmit()` asks `isDraining()` at both of
-its answers and publishes `Draining` for it, and `publishFreeStreamSlots()` stores zero whenever
-`canOpenStream()` is false. Without those the connection went on reading `Ready` with slots free
-past the margin and the pool went on dispatching to it, which is the stream of bounces the reserve
-is chosen to prevent, arriving one reserve later rather than never; the retirement this section
-describes then follows from the existing "last stream closed while `Draining`" path.
+begins draining silently, so `Http2ConnectionTaskT` asks `isDraining()` once it has opened what it
+could, and where it refuses a request, and publishes `Draining` for it; and `publishFreeStreamSlots()`
+stores zero whenever `canOpenStream()` is false. Without those the connection went on reading `Ready`
+with slots free past the margin and the pool went on dispatching to it, which is the stream of bounces
+the reserve is chosen to prevent, arriving one reserve later rather than never; the retirement this
+section describes then follows from the existing "last stream closed while `Draining`" path.
 
 **There is no connection-to-pool notification, and rule L2 of 5.2 anticipates one.** A driver
 publishes its state into an atomic and offers nothing to subscribe to, so the pool cannot be told
@@ -1452,20 +1456,30 @@ emitted by the peer's protocol layer rather than by its application, so it is no
 scheduling delays which justify a generous application-level timeout; 10 s is already two orders of
 magnitude above a wide-area round trip.
 
-A request timeout, or `requestCancel()` on a request task, posts a `RST_STREAM( CANCEL )` to the
-connection and completes the request - with `TimeoutException` and the existing message shape in the
-first case. **Cancelling a request never closes the connection.** Cancelling a connection task fails
-every stream on it, each flagged retryable or not by the rule in 5.4.
+A request timeout, or `requestCancel()` on a request task, posts a cancel to the connection, which
+becomes a `RST_STREAM( CANCEL )` if the request was sent, and completes the request - with
+`TimeoutException` and the existing message shape in the first case. **Cancelling a request never closes
+the connection.** Cancelling a connection task fails every stream on it whose response is not complete,
+each flagged retryable or not by the rule in 5.4.
 
-**A `RST_STREAM( CANCEL )` must not overtake the request it cancels** (found in S4.2).
-`Session::produce()` writes the control queue before the header block queue, so a reset queued while
-the stream's own `HEADERS` are still waiting goes out in front of them, and the peer sees a
-`RST_STREAM` on a stream it has never heard of - a connection error of type `PROTOCOL_ERROR` by
-RFC 9113 section 5.1. "Submit, then cancel" is the ordinary shape of a request whose deadline expired
-while it was queued, so this is reachable rather than theoretical. `Http2ConnectionTaskT` holds such
-a cancel back until the block has actually been handed to a write. The ordering is the driver's and
-not the engine's, deliberately: the engine's queue order is what serializes a header block with its
-own `CONTINUATION` frames and is not the thing to change.
+**A request which is cancelled before it was written is never sent.** `Http2ConnectionTaskT` keeps an
+accepted request in its own table, without a stream, until a write is about to take it. A cancel which
+arrives by then removes it: the server hears nothing of it, its place comes back at once, and the layer
+above may send it elsewhere. A request waits while another write runs, and while the server's
+`SETTINGS_MAX_CONCURRENT_STREAMS` is reached.
+
+A cancel which comes later resets the stream, and its `RST_STREAM( CANCEL )` must not overtake the
+request (found in S4.2). `Session::produce()` writes the control queue before the header block queue, so
+a reset queued while the stream's own `HEADERS` are still waiting would go out in front of them, and the
+peer would see a `RST_STREAM` on a stream it has never heard of - a connection error of type
+`PROTOCOL_ERROR` by RFC 9113 section 5.1. It cannot happen, because the handler which opens a stream
+hands its headers to a write before it returns. The ordering is the driver's and not the engine's,
+deliberately: the engine's queue order is what serializes a header block with its own `CONTINUATION`
+frames and is not the thing to change.
+
+*Changed by CS-24, 2026-12-29.* Until then the driver encoded a request as soon as it was submitted, and
+held a cancel back until the headers had gone out. So a request which had timed out was still sent, body
+and all, and reset only then (finding 22 of `issues/http2-full-review-2026-12-27-record.md`).
 
 ### 5.8 API sketch
 

@@ -159,6 +159,9 @@ goes back as retryable, as it already does while the connection drains (`http2/H
 is only a safety net. A request which goes back is not sent again when retries are set to zero or used up, or when its
 body cannot be read again (`chkRequestMayBeReplayed( )`, `httpclient/ConnectionPool.h:504`).
 
+*The strand's half is fixed: 2026-12-29, CS-24.* The driver opens no stream over the limit. A request which finds the limit
+reached waits in the driver instead of going back (P1 of the plan). The pool's half follows with CS-25.
+
 Design §5.4 says that the pool under-dispatches and never over-dispatches, which is not so.
 
 **Tests today.** `H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests` expects a capacity of 251 when the driver reports 250
@@ -197,6 +200,8 @@ Four things go with it:
   follow.
 - The comment on the engine's own `resetStream( )` (`http2/Session.h:1218`) should say that the order of a reset and its
   headers is its caller's business (M20).
+
+*Fixed 2026-12-29, CS-24,* with all four.
 
 **Tests today.** `H2Driver_CancelResetsOneStreamOnlyTests` cancels a `GET` and checks that the connection survives, not
 what the server received.
@@ -270,6 +275,9 @@ waits as well. HTTP/1.1 writes the caller's block directly (`httpclient/Http1Con
 **Fix.** Keep the caller's block and an offset. The engine's own buffer has the same erase (`http2/Session.h:4197`), but
 it holds one frame at most, so it matters only with a peer which allows very large frames.
 
+*Fixed 2026-12-29, CS-24.* An upload of 100 MB over loopback takes 0.3 s in place of 13 s at gcc release, and 0.8 s in
+place of 13 s at clang debug (`http2-l0-state/logs/cs24/upload-100mb-after.txt`).
+
 ### 4. A complete HTTP/2 response is lost when the connection ends during the upload
 
 A server may answer before it has read the whole request, with a 401 or a 413 for example, and then close. If the close
@@ -286,6 +294,19 @@ connection abort". In the same situation the HTTP/1.1 driver returns the respons
 way to ask. Design §4.5's "Early responses" covers `RST_STREAM( NO_ERROR )` alone, and should gain the close.
 
 **Tests today.** `Session_EarlyResponseTests` covers the `RST_STREAM( NO_ERROR )` form, in the engine.
+
+*Fixed 2026-12-29, CS-24.* The driver remembers what it has delivered instead of asking the engine, whose answer is ahead
+of the request's when an exception cuts the delivery short.
+
+*Found by the review of CS-24, older than it, and fixed with it, 2026-12-29:*
+- A cancel of the connection's own task could get lost. When a read had completed and its handler was still queued, the
+  cancel found no read to end, and the handler armed the next one. Against a server which keeps sending, 10 of 300
+  cancels did not end the task within a second (`http2-l0-state/logs/cs24/review1-evidence/a-lost-cancel.txt`). The pool
+  cancels its connections this way, and its `dispose( )` waits for them. The read handler checks for a cancel now, as
+  the write handler and the HTTP/1.1 driver do.
+- On a connection error the open requests were answered while the connection still read `Ready`. The request task tells a
+  lost connection from a failed request by that state, so `retryIdempotentOnConnectionLoss` depended on a race there. The
+  state is published first now, as on every other ending.
 
 ### 5. One waiting HTTP/1.1 request opens every connection its host may have
 
@@ -494,7 +515,7 @@ was written. Finding 4 of the L4 review fixed that for a peer's close and for a 
 - An unanswered keepalive PING, which closes every stream as not retryable (`:2396`). *Read.*
 
 *Fix:* use the driver's `isHeadersProduced` on both, as the other routes do. Once 22 is fixed, an unwritten request is
-one which still waits in the driver, and it goes back as retryable.
+one which still waits in the driver, and it goes back as retryable. *Fixed 2026-12-29, CS-24.*
 
 **13. `Authorization` and `Cookie` are stored in the HPACK tables.** Both go out with incremental indexing, so their
 values are kept in the tables at both ends. *Confirmed* (`session_probe2`, `record_probe`). nghttp2 and Firefox never index
@@ -564,7 +585,8 @@ pool never comes back, so the dead connection goes on counting towards the pool'
 which stops reading until 64 KB of control frames wait for it (`http2/Session.h:1800`), or an allocation failure; this
 part is *read*. *Fix:* put the commands which were not applied back before the exception leaves, but not the one which
 failed, since its request may have its stream already. Every request the driver accepted has to be answered exactly
-once, that one included.
+once, that one included. *Fixed 2026-12-29, CS-24:* they are answered on the spot as retryable, and nothing goes back into
+the mailbox.
 
 **26. A download can stall when the receive window is small** (H08). When the server acknowledges our SETTINGS, every
 open stream's window moves to the size we asked for (`http2/Session.h:2938`). Credit the caller gave back before that is
@@ -732,7 +754,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N5.** A request the engine refuses as malformed is marked retryable, so it is tried again for nothing
   (`http2/Http2ConnectionTask.h:768`). The HTTP/1.1 driver marks one which it cannot write out the same way
   (`httpclient/Http1ConnectionTask.h:760`; NEW-15). Nothing is known to get that far: a bad method is refused earlier
-  (`c_more`).
+  (`c_more`). *Its HTTP/2 half is fixed: 2026-12-29, CS-24. The other half follows with CS-32.*
 - **N6.** A cancel which lands just before the start leaves the total timer armed on a finished task, 30 minutes by
   default, because `applyStart( )` lacks the check its siblings have (`httpclient/HttpClientRequestTask.h:826`).
 - **N7.** `responseHeadersTimeout` is armed when the request is submitted, so it counts the upload as well. Its comment
@@ -767,7 +789,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   `src/local/apps/bl-tool/commands/HttpClient.h:304`). A host with a `/` or an `@` in it is read as another host or
   path, and an IPv6 address which has its brackets already is refused (M32).
 - **N21.** Two threads which submit at once can get their handles in another order than the queue's, which a comment
-  rules out (`http2/Http2ConnectionTask.h:3250`). Nothing depends on it (L16).
+  rules out (`http2/Http2ConnectionTask.h:3250`). Nothing depends on it (L16). *Fixed 2026-12-29, CS-24.*
 - **N22.** The fidelity report does not say when a caller's own header replaced a profile's default
   (`httpclient/impersonation/FidelityReport.h:1444`), nor explain it when a streamed body's `h2` replaced an offer which
   did not list it (`:1056`; L07, L08, D07).

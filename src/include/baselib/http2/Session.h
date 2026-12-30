@@ -833,7 +833,24 @@ namespace bl
                         }
                         catch( Http2StreamException& e )
                         {
-                            answerStreamException( e );
+                            const auto* const streamId =
+                                eh::get_error_info< eh::errinfo_http2_stream_id >( e );
+
+                            if( streamId == nullptr || *streamId == Globals::STREAM_ID_CONNECTION )
+                            {
+                                /*
+                                 * Every stream error names its stream, which is never stream 0 (see
+                                 * Globals::throwStreamError( ) and its callers). So this one is no
+                                 * fault of the peer's, and the caller of feed( ) gets it
+                                 */
+
+                                throw;
+                            }
+
+                            answerStreamError(
+                                *streamId,
+                                errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR )
+                                );
                         }
 
                         m_reader.consumeFrame();
@@ -993,6 +1010,19 @@ namespace bl
              */
 
             /**
+             * @brief Whether a request has what every request needs: a method, a scheme and a path
+             *
+             * It is the one thing submitRequest( ) asks which is about the request and not about the
+             * connection. A caller which cannot rule it out asks first, and then whatever submitRequest( )
+             * throws is no fault of the request
+             */
+
+            static bool isRequestWellFormed( SAA_in const SessionRequest& request ) NOEXCEPT
+            {
+                return ! request.method.empty() && ! request.scheme.empty() && ! request.path.empty();
+            }
+
+            /**
              * @brief Opens a stream and queues its header block - returns the stream identifier
              *
              * The pseudo-headers are emitted in the profile's order (design 6.4), defaulting to
@@ -1024,8 +1054,7 @@ namespace bl
 
                 BL_CHK(
                     false,
-                    ! request.method.empty() && ! request.scheme.empty() &&
-                        ! request.path.empty(),
+                    isRequestWellFormed( request ),
                     BL_MSG()
                         << "An HTTP/2 request needs a method, a scheme and a path"
                     );
@@ -1213,6 +1242,10 @@ namespace bl
 
             /**
              * @brief Resets a stream of ours and reports it closed
+             *
+             * THE ENGINE DOES NOT ORDER THE RESET BEHIND THE STREAM'S OWN HEADERS: produce( ) writes the
+             * control queue first, so a reset of a stream whose header block no produce( ) has taken yet
+             * would overtake it. A caller resets a stream only once its headers are in a write
              */
 
             void resetStream(
@@ -1691,27 +1724,6 @@ namespace bl
             /**
              * @brief Contract 4 - answer a stream error only where the RFC lets us
              */
-
-            void answerStreamException( SAA_in const Http2StreamException& e )
-            {
-                const auto* const streamId =
-                    eh::get_error_info< eh::errinfo_http2_stream_id >( e );
-
-                if( streamId == nullptr || *streamId == Globals::STREAM_ID_CONNECTION )
-                {
-                    /*
-                     * A stream error which cannot name its stream cannot be answered; the frame
-                     * has been consumed, so the connection is still in sync and carries on
-                     */
-
-                    return;
-                }
-
-                answerStreamError(
-                    *streamId,
-                    errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR )
-                    );
-            }
 
             void answerStreamError(
                 SAA_in          const std::uint32_t                  streamId,

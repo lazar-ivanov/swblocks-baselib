@@ -64,11 +64,10 @@ namespace utest
          * @brief class UnwrittenStreamProbeT - puts one stream on each side of "was it written"
          * and then takes the peer-closed path, with NOTHING TIMED
          *
-         * WHY A PROBE AND NOT A SCRIPT. A stream whose header block is still in the engine's
-         * header block queue exists only between applySubmit( ) and the next pumpWrites( ), and
-         * those two are adjacent in every strand handler except while a write is in flight -
-         * pumpWrites( ) is the only thing that produces a block, and m_isWriteInFlight is the only
-         * thing that stops it. So the state finding 4 is about is reachable from a case only by
+         * WHY A PROBE AND NOT A SCRIPT. A request which was accepted and not written waits in the
+         * driver's table only while a write is in flight or the server's limit is reached: in every
+         * other strand handler openWaitingStreams( ) and pumpWrites( ) follow the drain of the
+         * mailbox at once. So the state finding 4 is about is reachable from a case only by
          * submitting DURING a write, and on loopback a write completes in microseconds. Holding it
          * open long enough for a peer's FIN to arrive would need the client's socket to stall,
          * which needs an SO_SNDBUF clamp and a peer that stops reading - the same apparatus the L4
@@ -76,15 +75,15 @@ namespace utest
          * usually wins" would be a coin toss wearing an assertion.
          *
          * So the ORDER is taken rather than raced, and asio's strand is what makes it an order.
-         * onWriteScheduled( ) runs on the strand inside pumpWrites( ), AFTER onHeaderBlocksProduced(
-         * ) has marked the first stream produced and BEFORE async_write is even issued. Both of the
+         * onWriteScheduled( ) runs on the strand inside pumpWrites( ), AFTER the first stream has been
+         * marked produced and BEFORE async_write is even issued. Both of the
          * things below are therefore queued on the strand strictly before the write starts, so both
          * run before its completion handler can:
          *
          *   1. submit( ) posts the second request. When its onCommandsPosted( ) runs, the write IS
-         *      in flight, so applySubmit( ) opens the stream and pumpWrites( ) declines to produce
-         *      it - exactly the state a submit made behind a write leaves behind, reached through
-         *      the ordinary public entry point and the ordinary command mailbox.
+         *      in flight, so applySubmit( ) puts the request into the table and openWaitingStreams( )
+         *      opens no stream for it - exactly the state a submit made behind a write leaves behind,
+         *      reached through the ordinary public entry point and the ordinary command mailbox.
          *   2. a second post then takes the peer-closed path.
          *
          * WHAT IS SIMULATED AND WHAT IS NOT. Only the arrival of the close is: onPeerClosed( ) is
@@ -203,7 +202,7 @@ namespace utest
 
                 /*
                  * The precondition, measured on the strand at the instant the close is taken: how
-                 * many streams are LIVE. A submission the task had refused would never have
+                 * many requests are LIVE. A submission the task had refused would never have
                  * reached m_streams at all - failSubmission( ) answers its sink with exactly the
                  * same error code and the same retryable flag - so without this number the case
                  * could pass for the wrong reason and read the same either way
@@ -659,7 +658,7 @@ UTF_AUTO_TEST_CASE( H2Driver_FullDuplexUploadAndDownloadTests )
  *
  * The FIRST pull is also required to precede every response event. That is the contract's
  * statement that onBodyWanted( ) sits OUTSIDE the sink's response ordering, and it is
- * deterministic rather than raced: the first raise happens inside applySubmit( ), on the strand,
+ * deterministic rather than raced: the first raise happens as the stream is opened, on the strand,
  * before a response can have been read.
  */
 
@@ -1244,6 +1243,13 @@ UTF_AUTO_TEST_CASE( H2Driver_CancelResetsOneStreamOnlyTests )
                         om::qi< httpclient::ClientStreamEventSink >( slow )
                         );
 
+                    /*
+                     * The request is at the peer, so what is cancelled is an open stream. One which is
+                     * cancelled before it was written sends nothing at all (utf_baselib_h2client16)
+                     */
+
+                    requireRecorded( peer -> recorder(), "request GET /slow on stream 1" );
+
                     connection -> cancel( slowHandle, asio::error::operation_aborted );
 
                     slow -> waitForClosed();
@@ -1377,8 +1383,8 @@ UTF_AUTO_TEST_CASE( H2Driver_GoAwayDrainsAndClosesCleanlyTests )
  * and by strand ordering rather than by timing; its comment says how and says what it simulates.
  * What the case then MEASURES is all three facts the claim rests on:
  *
- *   - two streams were live when the close was taken, so the second request really did open a
- *     stream rather than being refused on the way in;
+ *   - two requests were live when the close was taken, so the second one really was accepted
+ *     rather than refused on the way in;
  *   - exactly ONE header block reached the wire, across every write the driver made;
  *   - and the sinks were answered accordingly - the written stream not retryable, the unwritten
  *     one retryable, both with the same error code.
@@ -1448,8 +1454,7 @@ UTF_AUTO_TEST_CASE( H2Driver_UnwrittenStreamIsRetryableOnPeerCloseTests )
             UTF_REQUIRE( ConnectionState::Closed == connection -> state() );
 
             /*
-             * The precondition: both requests were live streams on this connection when the close
-             * was taken
+             * The precondition: both requests were live on this connection when the close was taken
              */
 
             UTF_REQUIRE_EQUAL( driver -> liveStreamsAtClose(), 2U );
@@ -1522,8 +1527,8 @@ UTF_AUTO_TEST_CASE( H2Driver_UnwrittenStreamIsRetryableOnPeerCloseTests )
  * NOTHING HERE IS TIMED, and two things make that so. The peer answers with an EMPTY script - it
  * never responds, never resets and never closes - so the one stream stays open and the connection
  * cannot retire behind the case's back; and the rendezvous is the peer's own record of the request
- * arriving, which is made strictly after the applySubmit( ) which took the identifier that crossed
- * the margin. The idle timeout is left off, its default, so the graceful close at the end is the
+ * arriving, which is made strictly after the openWaitingStreams( ) which took the identifier that
+ * crossed the margin. The idle timeout is left off, its default, so the graceful close at the end is the
  * draining retirement and can be nothing else.
  */
 

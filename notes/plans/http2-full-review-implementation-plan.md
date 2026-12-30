@@ -148,6 +148,9 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
 ### Rules which bite in this code
 
 - `noexcept` handlers: an exception which leaves one ends the process. Use the handler macros which stand beside it.
+- *Exceptions and error codes* follow the section "Error Handling" of the root `AGENTS.md`, which the maintainer added
+  on 2026-12-29. It covers every file which a change-set changes, not only the lines it adds. The work orders below
+  were written before it: where one still asks for something which the section forbids, the section wins.
 - Every operation which is begun is completed or abandoned exactly once (`tasks/MultiOperationTask.h:255-460`).
 - The pool's lock is a leaf (rule L4): under it, call nothing which can call back.
 - C++11 only; `fn( argument )` with spaces; `BL_CHK`-style checks with the wrong value first. The style of the file at
@@ -256,7 +259,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 |---|---|---|---|---|---|---|
 | CS-23 | What each profile sends is pinned | N34 | M | | – | done 2026-12-29 |
 | CS-42a | The resolver's port | 7 (resolver) | S | yes | – | done 2026-12-29 |
-| CS-24 | The HTTP/2 driver | **22**, 3, 4, 12, 25, 21 (strand), N5, N21 | L | | CS-23 | |
+| CS-24 | The HTTP/2 driver | **22**, 3, 4, 12, 25, 21 (strand), N5, N21 | L | | CS-23 | done 2026-12-29 |
 | CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | |
 | CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | |
 | CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | |
@@ -483,9 +486,11 @@ above:
 **Items:** 22, and with it 25, 12, 4, 3, N5 (its HTTP/2 half), N21 and the strand's half of 21. **Size:** L.
 **Shared core:** no. **Depends on:** CS-23.
 
-**Owns:** `http2/Http2ConnectionTask.h`; in `http2/Session.h` the new `chkRequest( )` and one comment (`:1218`); one
-sentence each in `httpclient/ClientTypes.h` (`body( )`) and `httpclient/ClientConnection.h` (`provideBody( )`). Tests:
-the new modules `utf_baselib_h2client16` and `utf_baselib_h2client17`, and the shared fixture of step 0.
+**Owns:** `http2/Http2ConnectionTask.h`; in `http2/Session.h` the new `isRequestWellFormed( )`, one comment (`:1218`)
+and the error without a stream in `feed( )`; the error code in `onMaintenance( )` and one comment in
+`httpclient/ConnectionPool.h`; one sentence each in `httpclient/ClientTypes.h` (`body( )`) and
+`httpclient/ClientConnection.h` (`provideBody( )`). Tests: the new modules `utf_baselib_h2client16` and
+`utf_baselib_h2client17`, and the shared fixture of step 0.
 
 **Read first:** `Http2ConnectionTask.h:370-420` (`Command`, `StreamState`), `:560-1050` (the mailbox and the commands),
 `:1230-1330` (closing streams), `:1360-1600` (events), `:1933-2010` (`pumpWrites( )`), `:2370-2410` (the PING deadline),
@@ -550,7 +555,7 @@ mailbox can promise. Say so in the class note, and lock nothing for it.
 
        const auto handle = m_waiting.front();
        auto& state = m_streams.find( handle ) -> second;
-       /* Session::chkRequest( state.request ); a throw: closeStream( handle, invalid_argument, false ), */
+       /* if not Session::isRequestWellFormed( state.request ): closeStream( handle, invalid_argument, false ), */
        /*     isAnyClosed = true, and go on with the next one */
        /* streamId = m_session -> submitRequest( state.request ), which is not caught here */
        /* then: pop m_waiting, set streamId, m_handles[ streamId ] = handle, drop state.request, pumpBody( handle ) */
@@ -566,10 +571,10 @@ mailbox can promise. Say so in the class note, and lock nothing for it.
 
    *Which failure is the request's.* `submitRequest( )` begins with four checks. Three are about the connection, and
    `canOpenStream( )` has asked them already. The fourth, that there is a method, a scheme and a path, is about the
-   request: take it out into a public static `Session::chkRequest( )`, which `submitRequest( )` goes on calling. What
-   `submitRequest( )` throws after its checks is a lack of memory or a broken invariant, with a stream half opened or a
-   header block which the encoder has committed and nobody has sent. The connection is no longer usable, so do not catch
-   it: the handler's macro fails the connection, and every request is answered as at any other end.
+   request: take it out into a public static predicate, `Session::isRequestWellFormed( )`, which `submitRequest( )` checks
+   as well. The driver asks it and catches nothing. What `submitRequest( )` throws after that is a lack of memory or a
+   broken invariant, with a stream half opened or a header block which the encoder has committed and nobody has sent. The
+   connection is no longer usable: the handler's macro fails it, and every request is answered as at any other end.
 
    *After a write which the peer's close ended, nothing is opened any more.* `onWrite( )` leaves that ending to the read
    (`:2084-2100`): it clears `m_isWriteInFlight` and pumps nothing. A command which comes before that read would open a
@@ -650,7 +655,7 @@ on Windows x86 from the start (§1, "Test modules"), so each `…Main.cpp` says 
 | `H2Driver_StreamLimitOfThePeerIsKeptTests` | raw peer; limits 1, 0, then raised to 2, then lowered to 1 while three requests are queued; then 20 requests at once against a limit of 2. Submit only after the peer has seen our acknowledgement of the limit which the row is about | more `HEADERS` are open at once than the limit allows |
 | `H2Driver_ACommandWhichThrowsLosesNoRequestTests` | a first request whose response is under way; from `onWriteScheduled( )`, on the strand: `consumed( )` on its handle for octets which never came, then two submits. An unknown handle would be passed over in silence | neither of the two sinks is ever closed (bounded wait) |
 | `H2Driver_HandlesFollowTheQueueTests` | two threads submit 1,000 requests each before the task is scheduled; the peer records the order | *regression only:* the old order can differ, but not on every run |
-| `H2Driver_AMalformedRequestIsNotRetryableTests` | a request with an empty scheme, put into the mailbox by a probe, on a connection with an idle timeout of 200 ms | the sink reads retryable. The connection has to end by its idle timer, before and after |
+| `H2Driver_AMalformedRequestIsNotRetryableTests` | a request with an empty scheme, put into the mailbox by a probe once the connection is up, with an idle timeout of 1 second | the sink reads retryable. The connection has to end by its idle timer, before and after |
 | `H2Driver_AnUploadOfSeveralBlocksArrivesWholeTests` | three blocks pushed unasked, each with an `offset1( )` which is not 0, an empty one between them, windows which end inside the second; the end once with the last block and once alone | *a control,* green before and after: the peer records every octet in order, and one `END_STREAM`, on the last frame |
 | `HttpClientRequestTask_ATimeoutBehindAStalledWriteSendsNothingTests` | request tasks over the real pool, whose factory makes a `BlockedWriteProbe` against `StalledPeer`. A session cannot do this: it has no way to make the send buffer small. An upload stalls the write, a `POST` with a body and a timeout of 500 ms fails; then `release( )` and a `GET`. Make the `POST` only when the driver offers a second slot, and see that the pool's `dispatched` reads 2 before its time is over: a request which times out in the pool's own queue never gets as far as the write | the peer records the `POST` which had timed out, body and all |
 | `H2Driver_ACompleteResponseSurvivesThePeersCloseTests` | a streamed upload which never ends, and a complete 200. Only when the sink has all of it, the peer closes in order, or resets, or stops answering the keepalive's `PING`s, each of which it has answered until then. The response ends in turn with data, with an empty `DATA` frame, with trailers and with its `HEADERS` | closed with `connection_aborted`, and behind the `PING` with `timed_out` |
@@ -674,6 +679,24 @@ For 3 also record, in the journal and not as an assertion, the time of one 100 M
 prove.
 
 **Windows:** owed. 4 and 12 change what a peer's close means for a request.
+
+**What the implementation adds, 2026-12-29.**
+- `StalledPeer` is a small class over a new one, `DirectedPeer` (`utests/baselib/Http2DirectedPeer.h`): a raw peer which
+  does what its case says, when it says so, and counts open streams as a server does. Its case can change the limit, say
+  `GOAWAY`, stop answering `PING`s, close or reset. Later change-sets can use it, with the helpers behind it.
+- `openWaitingStreams( )` first caught every exception of a throwing check and answered the request with
+  `invalid_argument`, as this work order had it. The maintainer refused that: the check is a predicate now. The rules
+  for it are in `AGENTS.md` since (§1), and they changed the rest of the unit's files too. What undoes something when an
+  exception passes is a scope guard. A timer of the driver's or the pool's takes only its cancel for one. The cancel
+  which has to wake the last read no longer ignores its error code. A stream error which names no stream, which only a
+  mistake of our own can cause, is no longer dropped.
+- Two older defects of the same file, which the review found, are fixed with it: a cancel of the connection's task could
+  get lost behind a completed read, and on a connection error the requests were answered before the state was published.
+  The record says more, under finding 4.
+- Five more cases than the table has, and new rows in three others: each holds a step whose loss no other case would
+  show.
+- An upload of 100 MB over loopback took 13 s before and takes 0.3 s at gcc release, 0.8 s at clang debug
+  (`http2-l0-state/logs/cs24/`).
 
 ### CS-25 — the pool dispatches by the server's own limit, and looks after its waiters
 
@@ -1529,8 +1552,12 @@ which has the driver's other cases over TLS, is full); `utf_baselib_httpclient14
      ```
      This is what the pool's cancel does to the socket (`shutdownOnStreamExecutor( )`), and it comes before the task's
      own close can start a TLS shutdown.
-2. **A request which cannot be written is not retried (N5):** in `onStartRequest( )` the arm for a request which could
-   not be rendered passes `false` for `isRetryable`. The connection stays usable.
+2. **A request which cannot be written is not retried (N5), and only its own fault is laid to it.** Today
+   `onStartRequest( )` catches every exception while it writes out the head, and answers with `invalid_argument` and a
+   retry. The `try` goes around `serializeRequestHead( )` alone and catches `InvalidDataFormatException`, which is what
+   the serializer throws for a method, a target or a field that may not be sent. That arm passes `false` for
+   `isRetryable`, logs the exception whole, and the connection stays usable. Any other exception is no fault of the
+   request's and fails the connection, through the accounting as when a write cannot be started.
 3. **The read buffer follows the limit (N19):** its size is the larger of `DEFAULT_READ_BUFFER_SIZE` and
    `m_limits.maxHeadersSize`. `m_limits` is declared before `m_readBuffer`, so the initialiser may read it. The comment
    at the constant says so.
@@ -1641,6 +1668,10 @@ nothing outside a test sets `errinfo_http2_goaway_last_stream_id`, `errinfo_http
    - `closeEveryStream( )` takes the connection error's reason, and gives "the connection failed: <reason>" to each
      stream which has none of its own. These events come before the one for the connection error, so each has to carry
      its reason itself.
+
+   The event of a connection error also carries the engine's exception, when there was one:
+   `raiseConnectionErrorFromException( )` keeps it with `std::current_exception( )`. The exceptions which the driver
+   makes from that event chain it, the one in `chkFinishClose( )` as well. Today only its text and its code go on.
 4. The HTTP/2 driver builds the cause. One helper, `makeStreamCause( errorCode, streamId, reason )`, returns an
    `Http2StreamException` with `errinfo_http2_error_code` and `errinfo_http2_stream_id`, and the text
    `The HTTP/2 stream was closed with REFUSED_STREAM: <reason>`, from `Globals::errorCodeToString( )`.
@@ -2131,9 +2162,9 @@ cases are full.
    - the path has to begin with `/`, and the host must not be empty: `net::Uri` can hold an empty one;
    - a host in brackets is taken as it is, and one with a colon gets them;
    - the port, by `std::to_string( )`, only when it is not the scheme's default;
-   - first the text up to there, with `/` for the path, goes through `net::Uri::parse( )`. The result has to have this
-     host, compared without case and without brackets, this port by `effectivePort( )`, and no user information.
-     Otherwise, and when `parse( )` itself refuses, an `ArgumentException` says that the host is not a host name,
+   - first the text up to there, with `/` for the path, goes through `net::Uri::tryParse( )`. The result has to have
+     this host, compared without case and without brackets, this port by `effectivePort( )`, and no user information.
+     Otherwise, and when the text does not parse, an `ArgumentException` says that the host is not a host name,
      without echoing it;
    - then the whole text is parsed. What is wrong with a path is said by `parse( )` itself, as today, and does not blame
      the host.
@@ -2342,10 +2373,11 @@ holds today's cases and takes no new one.
    remembers where its content begins (`headSize( )`), and the send task gets a flag and writes only that much. Both
    places which make a send task set it, `scheduleStdErrorResponse( )` too.
 9. **An answer in any case (36).** In `continuationTask( )`, what `getProcessingTask( )` and `getResponse( )` throw is
-   caught, and answered through `scheduleStdErrorResponse( )` with the status of `getProcessingErrorStatusCode( )`. Get
-   the response into a local variable before `detachStream( )` is called, so that the stream is still there: today both
-   are arguments of one call, in an order which the language leaves open. A failure of the error response itself ends
-   the connection, as today.
+   kept with `std::current_exception( )` and handed to `scheduleStdErrorResponse( )`, with the status of
+   `getProcessingErrorStatusCode( )`. Both run the backend's code, which may throw anything, so this is one of the
+   places where a broad catch is right. Get the response into a local variable before `detachStream( )` is called, so
+   that the stream is still there: today both are arguments of one call, in an order which the language leaves open. A
+   failure of the error response itself ends the connection, as today.
 10. `getProcessingErrorStatusCode( )` honours a status from 400 to 599 which an `HttpServerException` carries as
     `errinfo_http_status_code`. Step 5 needs it, and CS-40 for its 413 and 503. Any other exception with such a status
     stays a 500: it came from a request of the backend's own (P11).
@@ -2405,8 +2437,9 @@ includes only `Response.h`.
 **Depends on:** CS-39.
 
 **Owns:** `rest/HttpServerBackendMessagingBridge.h`, `rest/BaseRestServerProcessingContext.h`, one helper in
-`rest/RestUtils.h`, `examples/echoserver/EchoServerProcessingContext.h`. Tests: `utf_baselib_rest2` (made in CS-39;
-`utf_baselib_rest` is at 39.0 MB). No case there needs a broker: the bridge and the server's contexts run against stubs.
+`rest/RestUtils.h`, one predicate in `httpserver/Response.h`, `examples/echoserver/EchoServerProcessingContext.h`.
+Tests: `utf_baselib_rest2` (made in CS-39; `utf_baselib_rest` is at 39.0 MB). No case there needs a broker: the bridge
+and the server's contexts run against stubs.
 
 **Read first:** `HttpServerBackendMessagingBridge.h:100-265`, `:345-460`, `:545-680`, `:770-1075`;
 `BaseRestServerProcessingContext.h:175-280`, `:318-392`; `EchoServerProcessingContext.h:95-260`;
@@ -2415,12 +2448,21 @@ includes only `Response.h`.
 
 **The change**
 
-1. **A bad reply becomes a 502 (23, N23).** In `getHttpResponse( )` everything from reading the metadata to making the
-   `Response` goes into one `try`. If it throws, log the reason at debug level and return the stock response with
-   `HTTP_SERVER_ERROR_BAD_GATEWAY`, without anything of the backend's. That covers a content type or a header which may
-   not be sent, and two content types which contradict each other. A status below 200 counts as invalid, as one above
-   599 does today: a 1xx is not a final answer. An invalid status goes the same way: today it becomes a 502 which
-   carries the backend's body, content type and headers. A status of 0 goes on meaning that none was set.
+1. **A bad reply becomes a 502 (23, N23).** `getHttpResponse( )` answers one with the stock response for
+   `HTTP_SERVER_ERROR_BAD_GATEWAY`, without anything of the backend's, and logs the reason at debug level. A reply is bad:
+   - when its document does not read. A `try` goes around `deserializeBlockToObjects( )` and `castTo( )` alone, and
+     catches what they throw for that: `JsonException` for a text which is no JSON and for a value of the wrong kind;
+     `UserMessageException` for a property which has to be there and is not, such as `httpStatusCode` or `contentType`;
+     `InvalidDataFormatException` and `BufferTooSmallException`. It logs the exception whole;
+   - when what it says may not be sent. These are questions, asked before the `Response` is made: a content type or a
+     header which the `Response` would refuse, a header which only the server may set, and two content types which
+     contradict each other. The first two get a predicate in `Response`, which its own checks then use as well;
+   - when its status is invalid. One below 200 is, as one above 599 is today: a 1xx is not a final answer. Today an
+     invalid status becomes a 502 which carries the backend's body, content type and headers. A status of 0 goes on
+     meaning that none was set.
+
+   Any other exception is not the backend's fault, such as a lack of memory. It propagates and becomes a 500 (CS-39,
+   step 9).
 2. **A request which does not fit gets a 413 (37).** In `prepareMessageDataBlock( )` build the protocol part first. If
    it and the body together are larger than the block's capacity, throw an `HttpServerException` which is user friendly
    and carries `errinfo_http_status_code( 413 )`. Otherwise write the body, set the offset, and write the protocol part,
@@ -2459,14 +2501,16 @@ includes only `Response.h`.
    the processor's headers, which may be what did not fit. Then build the protocol part again. Today the write throws
    and nothing is sent, so that the gateway's client waits for the timeout. A body which is by itself larger than the
    block throws a `BufferTooSmallException` in `processingSync( )` already, and is answered with a 400, as if the
-   request were at fault. Give it the same 500.
+   request were at fault. That type gets a 500 there. Its document stays the one which is made from the exception: a
+   processor can overflow a block of its own too, so the type does not say that the response was too large.
 6. **The content type which is required (38).** Compare the media type of the request with that of
    `m_requiredContentType`, both without their parameters, trimmed, and without regard to case. The message keeps its
    words and names the configured one. One small static helper in `rest/RestUtils.h` does the comparison.
 7. **The echo example (N24).** Look the content type up without regard to case, and refuse a content type without a
    content whether the example is quiet or not. The pretty print of a JSON body stays in the part for the log, and a
-   body which it cannot read is logged as it is. For a request which came through the gateway the lookup finds the field
-   for the first time, and none may fail because of what the log wants.
+   body which it cannot read is logged as it is: that is a `JsonException`, and with json-spirit a
+   `UserMessageException` for a name which is there twice. For a request which came through the gateway the lookup finds
+   the field for the first time, and none may fail because of what the log wants.
 
 **Traps**
 - The block's layout must not change: payload, `offset1( )`, protocol part. `deserializeBlockToObjects( )` depends on
@@ -2476,8 +2520,8 @@ includes only `Response.h`.
 - The dispatching task goes only when its connection is over, after the answer has gone out. So a request which failed
   keeps its place until then. Leave it so: it is still an open connection of the server's.
 - `Info::swap( )` names each member. A new one which it does not name is lost when an entry moves.
-- `getHttpResponse( )` calls `closeRequest( )` first, and throws if there is no block at all. Leave both outside the
-  `try`: a missing block is the gateway's own fault, and a 500.
+- `getHttpResponse( )` calls `closeRequest( )` first, and throws if there is no block at all. Leave both as they are: a
+  missing block is the gateway's own fault, and a 500.
 - `getProcessingTask( )` makes the send task at once and only the task before it decides whether it runs. A stub has to
   count the send tasks which ran, not those which were made.
 - The health check goes round all of it. Leave it so.
@@ -2496,7 +2540,7 @@ the case makes by itself, without a bridge. So neither of the two timers runs un
 
 | Case | Set-up | Red today because |
 |---|---|---|
-| `RestBridge_ABadReplyIsABadGatewayTests` | the stub's reply has a line break in the content type, one in a header, two content types, or 100, 199 or 600 as its status, each with a body; 0, 200 and 599 as controls | `getResponse( )` throws for the first three, for the first of them since CS-39. 100 and 199 go out as final answers, and the 502 for a 600 has the backend's body |
+| `RestBridge_ABadReplyIsABadGatewayTests` | the stub's reply has a line break in the content type, one in a header, two content types, no status, no content type, a string as its status, or 100, 199 or 600, each with a body; 0, 200 and 599 as controls | `getResponse( )` throws for the first six, for the first of them since CS-39. 100 and 199 go out as final answers, and the 502 for a 600 has the backend's body |
 | `RestBridge_ARequestWhichDoesNotFitTests` | a body of the capacity less 16 octets; one of the capacity less 8 KB beside 48 KB of header fields; and one of 512 KB, as a control | the first two fail with `BufferTooSmallException`: a 500 |
 | `RestBridge_TheTableHasOneLimitTests` | the probe fills all places but one. Two requests are prepared at the same time. The stub counts the sends which ran, answers each within its send, before it is registered, and lets no send end before each of the two was answered or refused. When both are over and their tasks gone, one request more | two sends, and the second one's answer is thrown away at the limit: it registers itself, and ends by its timeout. After: one send, whose request is served; the other request gets a 503; and the last one is served |
 | `RestBridge_NothingIsKeptForAnUnknownIdTests` | a message for an id which nobody reserved; a reply to a request which has ended by its timeout; a cancel which was noted while its request waited, and is looked at when that has its answer. The last two come only when the request's task is gone: its destructor takes the entry with it | each leaves an entry in the table |
@@ -2907,7 +2951,7 @@ says what holds now, after all three revisions.
 |---|---|---|
 | B01 | taken | CS-23, steps 1 to 5: the test server learns to answer, to read bodies and to say how a connection ended. The helpers which are about a recording stay where they are |
 | B02 | in part | CS-24, "Where a request is opened" and "Where the line is". Only the four handlers which have just emptied the mailbox open requests, so a cancel which is there by then always wins. One which comes later resets an open request. There is no lock: it would move that moment and not remove it |
-| B03 | in part | CS-24, step 4: `Session::chkRequest( )` takes the request's own faults out, and every other exception ends the connection. No fault injection: such an exception is a lack of memory, which the record's M10 leaves out |
+| B03 | in part | CS-24, step 4: `Session::isRequestWellFormed( )` takes the request's own faults out, and every exception ends the connection. No fault injection: such an exception is a lack of memory, which the record's M10 leaves out |
 | B04 | taken | CS-25, step 6, and P13, by the maintainer. The pool looks on its next pass, which is no promise of a time |
 | B05 | taken | CS-28, step 3 |
 | B06 | taken | CS-31, steps 1 and 2: the lock, a task whose first run was cancelled, a chain which ends by an exception, and one deadline for the whole chain, from the moment the request starts |
