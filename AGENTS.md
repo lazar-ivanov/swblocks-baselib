@@ -497,4 +497,26 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 - v2.20 (2026-12-29): Added Error Handling - handle only the narrow conditions the code expects, propagate anything else, chain, and ask instead of catching
 - v2.19 (2026-12-28): Never start an agent unless the maintainer has authorized it for the task, by a named workflow
 - v2.18 (2026-12-24): A choice with a clear answer is not a decision to put: take it, record it with what would reverse it, and say so; put only genuine tradeoffs to the maintainer
-- v1.0 to v2.17 (until 2026-09-28): in the git history of this file
+- v2.17 (2026-09-28): The end-of-change-set sweep also reconciles every current-status statement about its items, found by searching notes/plans/ for their identifiers, never from memory
+- v2.16 (2026-09-28): Every agent you assign work to is yours to monitor, with a stall watch from launch and a status check on a fixed cadence; a completion notice is not a watch
+- v2.15 (2026-09-27): Fold what the implementation finds into the implementation. Ask each decision as soon as it is clear, so no later work waits on it, and ask again if the implementation undermines it. Replaces "batch what the work finds", which had let findings pile up as owed work
+- v2.14 (2026-09-27): Parallel work across worktrees points to the full procedure in notes/plans/parallel-implementation-workflow.md
+- v2.13 (2026-09-24): 50 runs is the default and 600 only where the rate itself is the acceptance criterion; and batch what the work finds into one decision round instead of a lane per finding
+- v2.12 (2026-09-24): Sweep the owed list every change-set — an item observed twice is a decision waiting, not a note to write again; and evidence goes to the log directory before it is cited
+- v2.11 (2026-09-24): Added when to fold work in without asking, when a decision must be presented instead, and the shape to present it in
+- v2.10 (2026-09-24): Orchestrator validation is clang release and gcc **debug**, not gcc release — gcc debug is where assertions and the debug standard library actually fire, and the lanes' clang debug already covers that variant on one toolchain only
+- v2.9 (2026-09-22): Added Networking Error Codes Are Not Portable — ask net::, never compare transport codes by hand
+- v2.8 (2026-09-19): Added Monitoring A Long Build Or Test Run — check progress, not liveness
+- v2.7 (2026-09-17): Added the parallel-work-across-worktrees split of the toolchain and variant mix
+- v2.6 (2026-09-14): Noted that the test module size ceiling is now enforced by the build
+- v2.5 (2026-09-13): Added the Test Module Size rule and referenced src/utests/AGENTS.md
+- v2.4 (2026-09-11): Referenced the ARM64 SVE capability reporting guidance under Technical Reference
+- v2.3 (2026-09-11): Referenced the Rosetta container testing guidance under Technical Reference
+- v2.2 (2026-09-03): Noted the Windows Python provisioning procedure under the venv principle
+- v2.1 (2026-09-03): Added build and test rules to Code Change Guidelines
+- v2.0 (2026-02-11): Major restructuring — condensed from ~1,700 lines to under 500 lines. Added meta-rules. Moved technical reference to `scripts/devenv7/AGENTS.md`.
+- v1.9 (2026-02-07): Added configuration file changes section
+- v1.8 (2026-02-06): Added core principles for venv and git
+- v1.7 (2026-02-06): Added code review hygiene guidelines
+- v1.6 (2026-01-23): Changed host architecture detection
+- v1.0-1.5: Initial documentation and incremental additions
