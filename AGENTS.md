@@ -3,7 +3,7 @@
 ## Rules for Modifying This File
 
 - **State each rule exactly once.** Never duplicate rules across sections.
-- **Keep this file under 500 lines.** If it grows beyond, condense or move content.
+- **Keep this file under 1000 lines.** If it grows beyond, condense or move content.
 - **Rules and instructions only.** No reference documentation, implementation walkthroughs, or code snippets longer than 10 lines.
 - **Technical reference belongs near the code.** Build system details, platform-specific documentation, and implementation internals go in the AGENTS.md closest to the code they describe (e.g., `scripts/devenv7/AGENTS.md`).
 - **Use the Edit tool** (never Write) when modifying this file.
@@ -488,10 +488,11 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.21
+**Document Version:** 2.22
 **Last Updated:** 2026-12-29
 
 **Changelog:**
+- v2.22 (2026-12-29): This file may have up to 1000 lines, not 500
 - v2.21 (2026-12-29): `throw;` is written in the handler itself, never in a function it calls
 - v2.20 (2026-12-29): Added Error Handling - handle only the narrow conditions the code expects, propagate anything else, chain, and ask instead of catching
 - v2.19 (2026-12-28): Never start an agent unless the maintainer has authorized it for the task, by a named workflow
