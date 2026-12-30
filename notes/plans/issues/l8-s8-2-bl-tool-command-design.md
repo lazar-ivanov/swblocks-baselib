@@ -135,6 +135,15 @@ after). `HttpClient_CmdLineTreeTests` pins both forms on the new command. The ol
 `utf_baselib_apps`, which holds bl-tool's tree, is at its 40 MB target (`src/utests/AGENTS.md`). A case in
 `utf_baselib_apps3` or `4` would compile the old task into a module which carries none of it. The probe shows it.
 
+*Since CS-37 (2026-12-30):*
+- **In both commands** `--cookies` and `--agent` take the place of a field of `--headers`, however that is spelled, and
+  the `Content-Type` of UTF-8 text is set only where `--headers` has none (`HttpCommandHelpers.h`).
+- **On the new command** the URL comes from `http::RequestFields::makeRequestUrl( )`, as the facade's does: a host which
+  is none, such as `h/x`, is refused, and an IPv6 address may come with its brackets.
+- **A refusal** which is said to the user has the exception which it comes from behind it, and a failure which is not
+  the user's, such as a lack of memory over a large `--in`, is no longer one. Of `profile( )`'s refusals (§3.3) those
+  are the user's which a built-in profile can meet. Any other would be said as the run's failure.
+
 **A wrong comment is put right.** `isIgnoredCallerHeader( )` names `cookie` so that both copies skip it - the
 profile's defaults (`ClientSession.h:876-880`) and the caller's own (`:955-964`) - and its comment says the opposite,
 "cookie is not here" (`:1143-1144`), as it has since `19d93c2`. Its two lines read:

@@ -44,3 +44,4 @@
  */
 
 #include "TestSimpleHttp2ServerText.h"
+#include "TestSimpleHttp2Requests.h"

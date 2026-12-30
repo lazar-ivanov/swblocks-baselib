@@ -17,6 +17,7 @@
 #ifndef __BL_APPS_BL_TOOL_COMMANDS_HTTPCLIENT_H_
 #define __BL_APPS_BL_TOOL_COMMANDS_HTTPCLIENT_H_
 
+#include <apps/bl-tool/commands/HttpCommandHelpers.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/httpclient/impersonation/BrowserProfiles.h>
@@ -26,6 +27,7 @@
 
 #include <baselib/cmdline/CommandBase.h>
 
+#include <baselib/http/RequestFields.h>
 #include <baselib/http/HeaderList.h>
 #include <baselib/http/Globals.h>
 
@@ -279,9 +281,25 @@ namespace bltool
             }
 
             /**
-             * @brief The request's URL, as the facade builds its own (SimpleHttp2Task.h, createRequestUrl( )): the
-             * host - an IPv6 literal in brackets - and the port only where it is not the scheme's default, so that
-             * Host and :authority carry no port a browser would not send (the note's 3.2)
+             * @brief Says to the user why the command line cannot be carried out. To be called in a handler, whose
+             * exception is kept behind the message
+             */
+
+            SAA_noreturn
+            static void throwToUser( SAA_in const std::string& message )
+            {
+                using namespace bl;
+
+                BL_THROW(
+                    UserMessageException()
+                        << eh::errinfo_nested_exception_ptr( std::current_exception() ),
+                    message
+                    );
+            }
+
+            /**
+             * @brief The request's URL, as the facade has it as well (http::RequestFields::makeRequestUrl( )), with
+             * its refusals as messages for the user
              */
 
             static auto requestUrl(
@@ -294,43 +312,14 @@ namespace bltool
             {
                 using namespace bl;
 
-                BL_CHK_USER(
-                    false,
-                    ! path.empty() && '/' == path[ 0 ],
-                    BL_MSG()
-                        << "The path of an HTTP request must begin with '/'"
-                    );
-
-                cpp::SafeOutputStringStream url;
-
-                url
-                    << ( isTls ? "https" : "http" )
-                    << "://";
-
-                if( std::string::npos != host.find( ':' ) )
+                try
                 {
-                    url
-                        << "["
-                        << host
-                        << "]";
+                    return http::RequestFields::makeRequestUrl( isTls ? "https" : "http", host, port, path );
                 }
-                else
+                catch( ArgumentException& e )
                 {
-                    url
-                        << host;
+                    throwToUser( e.what() );
                 }
-
-                if( port != ( isTls ? 443U : 80U ) )
-                {
-                    url
-                        << ":"
-                        << port;
-                }
-
-                url
-                    << path;
-
-                return net::Uri::parse( url.str() );
             }
 
             /**
@@ -471,36 +460,15 @@ namespace bltool
             }
 
             /**
-             * @brief Where a request went, as its failure names it: the host as given, an IPv6 literal in brackets,
-             * and the port
+             * @brief Where a request went, as its failure names it: the host, an IPv6 literal in brackets, and the
+             * port, also where it is the default one
              */
 
-            static auto endpointText(
-                SAA_in          const std::string&                              host,
-                SAA_in          const bl::os::port_t                            port
-                )
-                -> std::string
+            static auto endpointText( SAA_in const bl::net::Uri& url ) -> std::string
             {
-                bl::cpp::SafeOutputStringStream os;
-
-                if( std::string::npos != host.find( ':' ) )
-                {
-                    os
-                        << "["
-                        << host
-                        << "]";
-                }
-                else
-                {
-                    os
-                        << host;
-                }
-
-                os
-                    << ":"
-                    << port;
-
-                return os.str();
+                return
+                    ( url.isIpLiteral() ? "[" + url.host() + "]" : url.host() ) + ":" +
+                    std::to_string( static_cast< unsigned >( url.effectivePort() ) );
             }
 
             /**
@@ -628,6 +596,13 @@ namespace bltool
             {
                 using namespace bl;
 
+                const auto cannotBeRead = resolveMessage(
+                    BL_MSG()
+                        << "The root CA file "
+                        << path
+                        << " cannot be read: "
+                    );
+
                 std::string text;
 
                 try
@@ -649,19 +624,17 @@ namespace bltool
 
                     text = encoding::readTextFile( normalized );
                 }
-                catch( UserMessageException& )
+                catch( eh::system_error& e )
                 {
-                    throw;
+                    throwToUser( cannotBeRead + causeOf( e ) );
                 }
-                catch( std::exception& e )
+                catch( NotSupportedException& e )
                 {
-                    BL_THROW_USER(
-                        BL_MSG()
-                            << "The root CA file "
-                            << path
-                            << " cannot be read: "
-                            << causeOf( e )
-                        );
+                    /*
+                     * UTF-16, which is read on Windows only
+                     */
+
+                    throwToUser( cannotBeRead + causeOf( e ) );
                 }
 
                 BL_CHK_USER(
@@ -722,31 +695,18 @@ namespace bltool
                     headers = str::parsePropertiesList( cpp::copy( m_headers.getValue() ) );
                 }
 
-                if( m_cookies.hasValue() )
-                {
-                    headers[ Parameters::HttpHeader::g_cookie ] = m_cookies.getValue();
-                }
+                /*
+                 * The agent is a field of the request, rather than the process's default the old command replaces for
+                 * its run: the session takes the caller's fields as they are, and a profile's place for the field
+                 * goes to it as it goes to any caller's value (the note's 3.2)
+                 */
 
-                if( ! content.empty() )
-                {
-                    /*
-                     * We assume the content is UTF8 encoded text, as the old command does
-                     */
-
-                    headers[ Parameters::HttpHeader::g_contentType ] =
-                        Parameters::HttpHeader::g_contentTypePlainTextUtf8;
-                }
-
-                if( m_agent.hasValue() )
-                {
-                    /*
-                     * A field of the request, rather than the process's default the old command replaces for its
-                     * run: the session takes the caller's fields as they are, and a profile's place for the field
-                     * goes to it as it goes to any caller's value (the note's 3.2)
-                     */
-
-                    headers[ Parameters::HttpHeader::g_userAgent ] = m_agent.getValue();
-                }
+                headers = HttpCommandHelpers::requestHeaders(
+                    std::move( headers ),
+                    m_cookies.hasValue() ? &m_cookies.getValue() : nullptr,
+                    m_agent.hasValue() ? &m_agent.getValue() : nullptr,
+                    ! content.empty() /* hasContent */
+                    );
 
                 httpclient::ClientRequest request;
 
@@ -779,9 +739,9 @@ namespace bltool
              * @brief The request, on a session of its own of the STREAM's transport, disposed on the way out; a
              * TRANSPORTS policy calls it, and names the STREAM
              *
-             * Every refusal profile( ) documents (ClientSession.h) is rethrown as a UserMessageException carrying
-             * its message, since CmdLineAppBase prints only a message meant for a user, and none of these is marked
-             * so (the note's 3.3)
+             * What can be wrong with a built-in profile is said to the user as such (the note's 3.3): a name which
+             * none of them has, what this OpenSSL or the --alpn offer cannot do, and a TLS name which this OpenSSL
+             * refuses. Any other failure is the run's (runRequest( )), since no built-in profile breaks a rule
              */
 
             template
@@ -816,16 +776,17 @@ namespace bltool
                     {
                         session -> profile( httpclient::impersonation::BrowserProfiles::get( m_profile.getValue() ) );
                     }
-                    catch( UserMessageException& )
+                    catch( NotFoundException& e )
                     {
-                        throw;
+                        throwToUser( e.what() );
                     }
-                    catch( std::exception& e )
+                    catch( NotSupportedException& e )
                     {
-                        BL_THROW_USER(
-                            BL_MSG()
-                                << e.what()
-                            );
+                        throwToUser( e.what() );
+                    }
+                    catch( SecurityException& e )
+                    {
+                        throwToUser( e.what() );
                     }
                 }
 
@@ -859,7 +820,6 @@ namespace bltool
 
             auto runRequest(
                 SAA_in          const bool                                      isTls,
-                SAA_in          const bl::os::port_t                            port,
                 SAA_in          const bl::httpclient::ClientRequest&            request
                 )
                 -> bl::httpclient::ClientResponse
@@ -899,7 +859,7 @@ namespace bltool
                         failure,
                         BL_MSG()
                             << "The HTTP request to "
-                            << endpointText( m_host.getValue(), port )
+                            << endpointText( request.url() )
                             << " failed: "
                             << causeOf( e )
                         );
@@ -935,7 +895,8 @@ namespace bltool
                 }
 
                 /*
-                 * A malformed host, path or header is the user's, and is said to the user as such
+                 * A malformed host, path or header is the user's, and is said to the user as such, and so is a file
+                 * for --in which cannot be read, or is in an encoding which this platform does not read
                  */
 
                 httpclient::ClientRequest request;
@@ -944,19 +905,20 @@ namespace bltool
                 {
                     request = createRequest( isSsl, port );
                 }
-                catch( UserMessageException& )
+                catch( InvalidDataFormatException& e )
                 {
-                    throw;
+                    throwToUser( e.what() );
                 }
-                catch( std::exception& e )
+                catch( eh::system_error& e )
                 {
-                    BL_THROW_USER(
-                        BL_MSG()
-                            << e.what()
-                        );
+                    throwToUser( e.what() );
+                }
+                catch( NotSupportedException& e )
+                {
+                    throwToUser( e.what() );
                 }
 
-                const auto response = runRequest( isSsl, port, request );
+                const auto response = runRequest( isSsl, request );
 
                 const auto status = response.status();
 

@@ -255,9 +255,10 @@ CS-18** ("Ride in (A)'s change-set (Recommended)"), which so folds the record's 
 
 ### 3.6 What a caller sees change
 
-Each of these is deliberate, and each has a case in §7, but for four: the connection's own deadline, the drivers'
-rules on a caller's fields and the host which is refused, which are the session's and pinned in its own tests, and the
-transport base, which is a compile-time fact (S1-5, P3, R2-6).
+Each of these is deliberate, and each has a case, in §7 or in the change-set which it names, but for five: the
+connection's own deadline, the drivers' rules on a caller's fields, the numbers which are no address and the limits on
+connections, which are the session's and pinned in its own tests, and the transport base, which is a compile-time fact
+(S1-5, P3, R2-6).
 - **The connection** is pooled and kept alive, HTTP/2 where TLS offers it, and `Connection: close` is not sent
   (§3.3.2).
 - **`Host` and `:authority`** are the URL's authority: the host alone where the port is the scheme's default, as the
@@ -270,9 +271,13 @@ transport base, which is a compile-time fact (S1-5, P3, R2-6).
   which is empty or does not begin with `/` is refused with `ArgumentException`. One which does not begin with `/`
   cannot follow an authority (RFC 3986 §3.3), and the old task wrote an empty one as no request target at all, so no
   call which worked is refused. The old task put either after the method as it was.
-- **The host,** *since CS-31 (2026-12-30):* one made of numbers alone which is not an IPv4 address in its usual
-  spelling, such as `127.1` or `010.0.0.1`, is refused with `NotSupportedException` before anything is sent. The old
-  task leaves it to the resolver, which takes the second one for 8.0.0.1.
+- **The host** has to be a host name or an address.
+  - *Since CS-31 (2026-12-30)* one made of numbers alone which is not an IPv4 address in its usual spelling, such as
+    `127.1` or `010.0.0.1`, is refused with `NotSupportedException` before anything is sent. The old task leaves it to
+    the resolver, which takes the second one for 8.0.0.1.
+  - *Since CS-37 (2026-12-30)* one with something else in it, such as `h/x` or `u@h`, is refused with an
+    `ArgumentException`; it was read as another host or another path. And an IPv6 address may come with its brackets
+    as well as without. `bl-tool` builds its URL by the same function.
 - **The caller's headers** go through `http::HeaderList`: an invalid name or value is refused with
   `InvalidDataFormatException`, and they go out ordered by name. The drivers' own rules then hold: a caller's
   `Transfer-Encoding` is refused over HTTP/1.1 and removed over HTTP/2, with HTTP/2's other connection-specific
@@ -280,6 +285,13 @@ transport base, which is a compile-time fact (S1-5, P3, R2-6).
   last; and `Proxy-Authorization` is dropped. A caller's own `User-Agent` or `Accept` replaces the default rather than
   following it. *Since CS-30 (2026-12-30)* a `POST` or `PUT` without content says `Content-Length: 0`, where the old
   task said nothing, and an `Expect` does not go out with it.
+- **The default sessions share their connections.** Each of the two transports has 64 at most, and an HTTP/1.1 server
+  gets 6 of them. When all are taken and a request goes to a new server, one which is idle is closed to make room
+  (CS-25). The old task opened a connection for each request, and knew no limit.
+- **A timeout below a millisecond**, zero and a negative one included, fails the task at once and sends nothing, as the
+  old task's timer did. `pos_infin` means no limit. *Both since CS-37;* until then such a request ran without one, or
+  with the session's 30 minutes.
+- **In secure mode** the failure shows neither the target of a redirect (CS-37) nor the text of a `GOAWAY` (CS-33).
 - **The deadline** starts at the request, so it counts the pool's wait, and the connection has a deadline of its
   own, 60 seconds from the resolve to the preface, with one handshake retry. The old task's started at the
   established connection, and nothing bounded its connect.

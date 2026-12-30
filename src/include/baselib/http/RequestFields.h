@@ -19,6 +19,7 @@
 
 #include <baselib/http/HeaderList.h>
 
+#include <baselib/core/OS.h>
 #include <baselib/core/Uri.h>
 #include <baselib/core/BaseIncludes.h>
 
@@ -64,9 +65,9 @@ namespace bl
          * request's fault, so it is neither retried nor charged to the connection
          *
          * Generic HTTP, so it lives here and not in http2/ (http2-design.md's D7), and it needs only
-         * what both httpclient/ and http2/ already include: http/HeaderList.h and core/Uri.h. No
-         * message names a protocol, and none echoes the field: a Host can carry a userinfo and its
-         * credentials
+         * what both httpclient/ and http2/ already include: http/HeaderList.h, core/Uri.h and core/OS.h.
+         * No message says which version of HTTP it is about, and none echoes the field: a Host can carry a
+         * userinfo and its credentials
          */
 
         template
@@ -258,6 +259,63 @@ namespace bl
                 }
 
                 return result;
+            }
+
+            /**
+             * @brief The URL of a request to a host and a port which came apart, as the facade and bl-tool have them:
+             * the port only where it is not the scheme's default, and an IPv6 address in brackets, with which it may
+             * also come
+             *
+             * The host has to come out of the parser as it went in. 'h/x' or 'u@h' would name another host or
+             * another path, and a list of the characters which do that would miss one
+             *
+             * @throw ArgumentException when the host is not a host name, which it does not show, or when the path does
+             * not begin with '/'
+             * @throw InvalidDataFormatException, the parser's own, when the path or the query is not well formed
+             */
+
+            static auto makeRequestUrl(
+                SAA_in          const std::string&                                  scheme,
+                SAA_in          const std::string&                                  host,
+                SAA_in          const os::port_t                                    port,
+                SAA_in          const std::string&                                  path
+                )
+                -> net::Uri
+            {
+                BL_CHK_T(
+                    false,
+                    ! path.empty() && '/' == path[ 0 ],
+                    ArgumentException(),
+                    BL_MSG()
+                        << "The path of an HTTP request must begin with '/'"
+                    );
+
+                const bool isBracketed = host.size() > 2U && '[' == host[ 0 ] && ']' == host[ host.size() - 1U ];
+
+                const auto address = isBracketed ? host.substr( 1U, host.size() - 2U ) : host;
+
+                auto front =
+                    scheme + "://" +
+                    ( std::string::npos != address.find( ':' ) || isBracketed ? "[" + address + "]" : address );
+
+                net::Uri url;
+
+                BL_CHK_T(
+                    false,
+                    ! host.empty() &&
+                        net::Uri::tryParse( front + "/", url ) &&
+                        HeaderList::equalsIgnoreCase( url.host(), address ),
+                    ArgumentException(),
+                    BL_MSG()
+                        << "The host of an HTTP request is not a host name"
+                    );
+
+                if( port != url.effectivePort() )
+                {
+                    front += ":" + std::to_string( static_cast< unsigned >( port ) );
+                }
+
+                return net::Uri::parse( front + path );
             }
 
             /**

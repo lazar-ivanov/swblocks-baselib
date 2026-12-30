@@ -201,9 +201,10 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
   what it began with, start a sibling with the next free number.
 - A module which includes the new client, or `TlsEndingPeer.h`, needs the empty file `devenv7_only` in its directory, as
   its siblings have. Of the eleven only `utf_baselib_http4` and `utf_baselib_rest2` do without.
-- Room today, in MB at clang debug: `utils` 22.2, `h2core2` 25.3 and `h2profiles3` 25.2 (since CS-35), `httpclient2`
-  26.9 (since CS-36), `baselib2` 27.2, `h2client4` 29.8, `http2` 31.0 (since CS-29), `httpclient11` 32.0. Take no new
-  case into any other module there is. Rows in a case which a module has already are fine, as in `apps4` (49.1; CS-33).
+- Room today, in MB at clang debug: `utils` 22.3 and `httpclient11` 32.1 (since CS-37), `h2core2` 25.3 and
+  `h2profiles3` 25.2 (since CS-35), `httpclient2` 26.9 (since CS-36), `baselib2` 27.2, `h2client4` 29.8, `http2` 31.0
+  (since CS-29). Take no new case into any other module there is. Rows in a case which a module has already are fine, as
+  in `apps4` (CS-33, CS-37).
 
 ### The gate
 
@@ -272,7 +273,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | done 2026-12-30 |
 | CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | done 2026-12-30 |
 | CS-36 | The cookie jar | 15, 33, N32 | M | | – | done 2026-12-30 |
-| CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | |
+| CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | done 2026-12-30 |
 | CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | |
 | CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | |
 | CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | |
@@ -2507,6 +2508,23 @@ HTTP/1.1 host, and that an idle connection makes room (1); a host which is not a
 **Commits:** 3; 1; 2; 4.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- The gate is the whole library, since `http/RequestFields.h` is outside `http2/` and `httpclient/`.
+- Step 3: the check is on the host alone. With user information in it, a host does not come out of the parser as it went
+  in, and a port which is added as digits to a host that parsed cannot change what it is.
+- Step 3: the failure of a request in `bl-tool` names the endpoint from the URL too. A host which comes in brackets, as
+  it may now, got a second pair there.
+- Step 3: the port in the URL which the facade's failures name is plain digits as well, by `m_remoteEndpointId`.
+- Step 4: the old command takes the caller's `user-agent` out by `HttpCommandHelpers::removeHeader( )`, and goes on
+  setting the process's default.
+- `HttpClient.h` caught every exception in three places and made each a mistake of the user's, a lack of memory
+  included. It catches what the user can be at fault for, and keeps it behind the message ("Error Handling" in
+  `AGENTS.md`).
+- `SimpleHttp2_ATimeoutOfZeroTests` runs the old task against a server which never says anything. The one of the case
+  speaks HTTP/2 alone and closes on the old task, at times before its timer, so 2 of 50 runs were red.
+- At clang debug (a64) `utf_baselib_h2client18` is 54.4 MB, `utf_baselib_httpclient11` 32.1 MB and `utf_baselib_utils`
+  22.3 MB.
 
 ### CS-38 — the old client checks what it writes, and judges three responses rightly
 

@@ -230,9 +230,9 @@ so.
 **Fix.** When the total cap blocks a waiter, retire the least recently used connection which holds no request, then
 start the new one. curl and Go's `net/http` do the same. Add the two limits to the facade's §3.6.
 
-*Fixed 2026-12-29, CS-25,* but for the facade's §3.6, which is CS-37's. A connection whose own key has waiters is not
-given up, and neither is an HTTP/1.1 driver which an ALPN fallback has just built, while the request it was built for is
-on its way back.
+*Fixed 2026-12-29, CS-25,* and the facade's §3.6 has the limits since 2026-12-30, CS-37. A connection whose own key
+has waiters is not given up, and neither is an HTTP/1.1 driver which an ALPN fallback has just built, while the request
+it was built for is on its way back.
 
 **Tests today.** The cases which read `maxTotalConnections`, in
 `src/utests/utf_baselib_h2client4/TestConnectionPoolRetiredEntry.h`, are about retired entries, not idle ones.
@@ -373,8 +373,8 @@ pattern is left in these places (`stream_probe` shows the first and the fourth):
 
 **Fix.** Render them with `std::to_string`. The last three are shared core code, see §7.
 
-*The port given to the resolver is fixed: 2026-12-29, CS-42a, and both drivers' lengths: 2026-12-30, CS-30.* The other
-places follow with CS-37, CS-38, CS-39 and CS-41.
+*The port given to the resolver is fixed: 2026-12-29, CS-42a, both drivers' lengths: 2026-12-30, CS-30, and
+the URL of the facade and of `bl-tool`: 2026-12-30, CS-37.* The other places follow with CS-38, CS-39 and CS-41.
 
 ### 23. The HTTP server lets a backend's content type add headers (Medium, Astra's H07)
 
@@ -429,8 +429,8 @@ sensitive (`security/AuthorizationServiceRest.h:570`).
 **Fix.** Redact it as the request's own URL is redacted. A caller who needs the target can read `Location` from the
 task.
 
-*In part 2026-12-30, CS-33:* a failure of the facade's says since then what the server gave as the reason in a `GOAWAY`,
-and in secure mode it does not. The redirect's target follows, with CS-37 and CS-38.
+*Fixed for the facade: 2026-12-30, CS-37.* The legacy task follows with CS-38. A failure of the facade's also says,
+since CS-33, what the server gave as the reason in a `GOAWAY`, and in secure mode it does not.
 
 ### 43. Over HTTP/2 a browser profile sends `content-length` in the wrong place (Medium)
 
@@ -707,6 +707,7 @@ sends `text/plain; charset=UTF-8`, and `--headers user-agent=a --agent b` sends 
 (`src/local/apps/bl-tool/commands/HttpClient.h:718`). *Confirmed* (`legacy`). The old command is written the same way
 (`src/local/apps/bl-tool/commands/HttpRequest.h:124`). *Fix:* look names up without regard to case, and set the content
 type only when the caller gave none.
+*Fixed 2026-12-30, CS-37,* for both commands.
 
 **42. The pool calls an application's method under its own lock** (M07, revision 2's N17). To decide whether a request
 may use a connection which is still being set up, the pool calls `BodySource::canRewind( )` while it holds its lock
@@ -853,7 +854,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   line needs it.
 - **N20.** The facade and `bl-tool` build the URL by joining strings (`httpclient/SimpleHttp2Task.h:521`,
   `src/local/apps/bl-tool/commands/HttpClient.h:304`). A host with a `/` or an `@` in it is read as another host or
-  path, and an IPv6 address which has its brackets already is refused (M32).
+  path, and an IPv6 address which has its brackets already is refused (M32). *Fixed 2026-12-30, CS-37.*
 - **N21.** Two threads which submit at once can get their handles in another order than the queue's, which a comment
   rules out (`http2/Http2ConnectionTask.h:3250`). Nothing depends on it (L16). *Fixed 2026-12-29, CS-24.*
 - **N22.** The fidelity report does not say when a caller's own header replaced a profile's default
@@ -912,7 +913,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   client refuses such a redirect (`c_more`). *Fix:* write `/.` before such a path, as the URL standard does.
 - **N31.** `setTimeout( )` with zero means "at once" in the legacy task and "never" in the facade
   (`httpclient/SimpleHttp2Task.h:588`, `httpclient/HttpClientRequestTask.h:138`; NEW-08). *Confirmed* (`c_client`).
-  *Fix:* let the facade do what the old task does.
+  *Fix:* let the facade do what the old task does. *Fixed 2026-12-30, CS-37.*
 - **N32.** An application can store a cookie with a line break or a zero octet in it (`httpclient/CookieJar.h:724`), and
   every later request to that host then fails (NEW-10). *Confirmed* (`c_engine`). A server cannot do it, since both
   protocols refuse such a header. *Fix:* refuse control characters there, except for a tab, which a server can send. The
