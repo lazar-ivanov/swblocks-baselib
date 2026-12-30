@@ -155,6 +155,12 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
 - Text of a protocol never goes through a locale: `std::to_string`, `str::ascii`, `SimpleHttpResponseRules`.
 - Comments say what the code does now. The history goes into the commit message and the records.
 - A test waits for the thing it asserts, with a bounded wait, and never sleeps before an assertion.
+- *A test does not count on an HTTP/1.1 connection taking a second request.* The driver gives a connection up when a
+  response is complete before it has learned that its own write of the request is, and a peer on loopback brings that
+  about in up to one exchange of a hundred. So give each request a connection of its own, as `exchangeAlone( )` in
+  `utf_baselib_httpclient11` does. Where using a connection again is the subject, ask several, as
+  `runReusableExchange( )` in `utf_baselib_httpclient3` does, or hold the order with the stream seam of
+  `utf_baselib_httpclient7/TestHttp1DriverStrandSeam.h`.
 - *Defaults which a test has to know.* These are off until a case switches them on: that a session follows redirects
   (`redirectPolicy( ).isEnabled( true )`), the timeout for a response's headers, the idle timeout of a stream, the
   keepalive, and the idle timeout of an HTTP/2 driver which no session has made. These are on: 30 minutes for a request,
@@ -193,8 +199,8 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
 - A module which includes the new client, or `TlsEndingPeer.h`, needs the empty file `devenv7_only` in its directory, as
   its siblings have. Of the eleven only `utf_baselib_http4` and `utf_baselib_rest2` do without.
 - Room today, in MB at clang debug: `utils` 22.2, `h2core2` 24.0, `h2profiles3` 24.0, `httpclient2` 26.3, `baselib2`
-  27.2, `h2client4` 28.4, `http2` 29.6, `httpclient11` 31.6. Take no new case into any other module there is. Rows in a
-  case which a module has already are fine, as in `apps4` (49.1; CS-33).
+  27.2, `h2client4` 28.4, `http2` 30.5 (since CS-42a), `httpclient11` 31.6. Take no new case into any other module there
+  is. Rows in a case which a module has already are fine, as in `apps4` (49.1; CS-33).
 
 ### The gate
 
@@ -249,7 +255,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | | Change-set | Items | Size | Core | Needs | Status |
 |---|---|---|---|---|---|---|
 | CS-23 | What each profile sends is pinned | N34 | M | | – | done 2026-12-29 |
-| CS-42a | The resolver's port | 7 (resolver) | S | yes | – | |
+| CS-42a | The resolver's port | 7 (resolver) | S | yes | – | done 2026-12-29 |
 | CS-24 | The HTTP/2 driver | **22**, 3, 4, 12, 25, 21 (strand), N5, N21 | L | | CS-23 | |
 | CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | |
 | CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | |
@@ -994,7 +1000,7 @@ for Firefox's list of deviations.
 
 **Owns:** the new `tasks/TimerArming.h`; the timer parts of `tasks/TcpSslBaseTasks.h`,
 `httpclient/ClientConnectionTaskBase.h` and `httpserver/HttpServer.h` (the receive task). Tests: `utf_baselib_http2`
-(29.6 MB), `utf_baselib_h2client17` and the new module `utf_baselib_http4`.
+(30.5 MB), `utf_baselib_h2client17` and the new module `utf_baselib_http4`.
 
 **Read first:** the record's 29 and its reversal condition in §6; `TcpSslBaseTasks.h:100-175`, `:385-415`, `:553-630`;
 `ClientConnectionTaskBase.h:525-600`, `:675-700`, `:868-895`; `Http2ConnectionTask.h:2105-2135`; `HttpServer.h:60-185`.
@@ -1198,7 +1204,7 @@ sent. Nothing changes otherwise, so the CS-23 files stay.
 2; *b,* the server name (`tasks/TcpSslBaseTasks.h`), step 3. **Depends on:** CS-23, for the peer of the case over TLS.
 
 **Owns:** the new `core/HostSpelling.h`; `certificateMatchesPeerName( )`; `configureClientStream( )` in
-`tasks/TcpSslBaseTasks.h` and its two callers. Tests: `utf_baselib_http2` (29.6 MB); the case over TLS in
+`tasks/TcpSslBaseTasks.h` and its two callers. Tests: `utf_baselib_http2` (30.5 MB); the case over TLS in
 `utf_baselib_h2profiles6`, which has the wire peer and a session over TLS already.
 
 **Read first:** `TlsPeerVerification.h:40-165`; `TcpSslBaseTasks.h:233-280`; `TcpSslStrandedStreams.h:100-195`;
@@ -2624,7 +2630,7 @@ place is at the end.
 
 | Case (module) | Set-up | Red today because |
 |---|---|---|
-| `TcpBaseTasks_TheResolverGetsAPlainPortTests` (http2) | a derived connector shows `m_query.service_name( )` for port 8443 under the grouping locale, and connects to a listener on such a port | `8,443`, and "Service not found" |
+| `TcpBaseTasks_TheResolverGetsAPlainPortTests` (http2) | a connector made under the grouping locale for port 8443 shows it in its `endpointId( )`, and another one connects to a listener on such a port | `8,443`, and "Service not found" |
 | `Uri_APathWhichLooksLikeAnAuthorityTests` (baselib2) | `http:/.//a.example/p`, parsed; and `/.//a.example/p`, resolved against `http:/x`. `toString( )` of both is `http:/.//a.example/p`, and that parsed again has no host | it is `http://a.example/p`, which names a host |
 | the same case, its controls | `/.//a.example/p` resolved against `http://h/x` is `http://h//a.example/p`; `/.//a.example/p` alone stays as it was written | green before and after: with an authority there is nothing to confuse, and `parse( )` removes dots only where there is a scheme or an authority |
 
@@ -2634,6 +2640,20 @@ one.
 **Documents:** a dated line in `simplehttptask-locale-dependent-framing-record.md`, with CS-42a.
 
 **Commits:** one for each part, and one for the move in front of CS-42a.
+
+**What the gate of CS-42a found, 2026-12-29.** `Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests` of
+`utf_baselib_httpclient11` was red in that gate, at gcc release. It is older than CS-42a: at clang debug it was red in 19
+of 800 runs with the old header and in 6 of 200 with the new one, and at gcc release in 41 of 800 with the new one
+(`http2-l0-state/logs/cs42a/httpclient11/`). It sent six requests on one connection, and the driver gives a connection up
+when a response is complete while its own write still counts as running (CS-23, "What the implementation found"). What
+counted on such a connection was found in two modules, and is changed in both:
+- in `utf_baselib_httpclient11` that case and `Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests`, which are not
+  about using a connection again. Each of their requests has a connection of its own now;
+- in `utf_baselib_httpclient3` four cases which are about it, red in 29 of 1,400 runs at clang debug and in 43 of 1,400 at
+  gcc release (`http2-l0-state/logs/cs42a/review3-evidence/httpclient3-as-it-is.txt`). They ask up to five connections
+  now, and stop at the first which can be used again. A driver which reads the response wrongly says no on each.
+
+The driver stays as it is: `h01-reuse-verdict-design.md` accepted what is left. The rule for new cases is in §1.
 
 **Windows:** not owed beyond the ordinary matrix. **Gate:** CS-42a, the whole suite. CS-42b, every module which includes
 `core/Uri.h`, in all three cells. CS-42c, only text: the modules of the two files, at clang debug.

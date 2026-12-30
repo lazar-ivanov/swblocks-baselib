@@ -7925,19 +7925,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 836,
+   "line": 955,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_AgainstTheLibraryHttpServerTests",
    "namespaces": []
   },
   {
-   "body_sha": "81ff887cdfce054fb6352304ee67fb65",
-   "doc_sha": "e9c17e99d0afd2879be8dab82ec4fe28",
+   "body_sha": "4121e99023853d836271ff69524f17a1",
+   "doc_sha": "4ec3269a911e77cf5a1dfb5a69810d50",
    "file": "utf_baselib_httpclient11/TestRequestFields.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 778,
+   "line": 871,
    "module": "utf_baselib_httpclient11",
    "name": "Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests",
    "namespaces": []
@@ -7955,25 +7955,25 @@
    "namespaces": []
   },
   {
-   "body_sha": "9286d025b7e707f4f97f7330a72119c2",
+   "body_sha": "d57679b786313195b48e805ffaef8ca1",
    "doc_sha": null,
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 490,
+   "line": 610,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_ChunkedTrailersAndBodilessTests",
    "namespaces": []
   },
   {
-   "body_sha": "b3f55a16c40c9423dfd73e35a969306c",
+   "body_sha": "c9fb66f7c327590b9fa2329cf440ea83",
    "doc_sha": null,
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 434,
+   "line": 554,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_InterimResponsesPrecedeTheFinalBlockTests",
    "namespaces": []
@@ -8081,19 +8081,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 746,
+   "line": 865,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_RequestOnTheWireIsNotRetryableTests",
    "namespaces": []
   },
   {
-   "body_sha": "7a51e001669764f8f5ce6859bef2df62",
+   "body_sha": "363fcb20624c907fea8bb00da3664ab6",
    "doc_sha": null,
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 99,
+   "line": 335,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_RequestResponseAndKeepAliveReuseTests",
    "namespaces": []
@@ -8105,19 +8105,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 601,
+   "line": 720,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_RequestsThisDriverRefusesTests",
    "namespaces": []
   },
   {
-   "body_sha": "b8d6ff5562a0cb195b9fd7a1ea3c76dd",
+   "body_sha": "f1e972f5fc2f97b076e115995e809372",
    "doc_sha": null,
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 286,
+   "line": 406,
    "module": "utf_baselib_httpclient3",
    "name": "Http1Driver_ReuseVerdictInputsTests",
    "namespaces": []
@@ -8189,19 +8189,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 577,
+   "line": 669,
    "module": "utf_baselib_httpclient11",
    "name": "Http1Driver_SubmitRefusesARequestAtFaultTests",
    "namespaces": []
   },
   {
-   "body_sha": "dd317b726db2d22b8fc502e6190cb55f",
-   "doc_sha": "ccbf7f570fb9e46e572313455d3e41bf",
+   "body_sha": "514bfc4e74f7e4938e1f5c1692c0c78b",
+   "doc_sha": "4bf544fff12ca0b65050fa53b7144aa3",
    "file": "utf_baselib_httpclient11/TestHttp1DriverTeField.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 54,
+   "line": 53,
    "module": "utf_baselib_httpclient11",
    "name": "Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests",
    "namespaces": []
@@ -11659,7 +11659,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 304,
+   "line": 396,
    "module": "utf_baselib_httpclient11",
    "name": "RequestFields_HostMustNameTheUrlsAuthorityTests",
    "namespaces": []
@@ -11671,7 +11671,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 491,
+   "line": 583,
    "module": "utf_baselib_httpclient11",
    "name": "RequestFields_MethodMustBeATokenTests",
    "namespaces": []
@@ -12607,7 +12607,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 480,
+   "line": 450,
    "module": "utf_baselib_utils",
    "name": "SimpleHttpResponseRules_CharsetAndDecodeTests",
    "namespaces": []
@@ -12619,7 +12619,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 402,
+   "line": 372,
    "module": "utf_baselib_utils",
    "name": "SimpleHttpResponseRules_ContentLengthTests",
    "namespaces": []
@@ -12631,7 +12631,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 258,
+   "line": 228,
    "module": "utf_baselib_utils",
    "name": "SimpleHttpResponseRules_FieldTests",
    "namespaces": []
@@ -12643,7 +12643,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 587,
+   "line": 557,
    "module": "utf_baselib_utils",
    "name": "SimpleHttpResponseRules_LocaleIndependenceTests",
    "namespaces": []
@@ -12655,7 +12655,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 551,
+   "line": 521,
    "module": "utf_baselib_utils",
    "name": "SimpleHttpResponseRules_RedirectUrlTests",
    "namespaces": []
@@ -12859,7 +12859,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 191,
+   "line": 87,
    "module": "utf_baselib_utils",
    "name": "StringUtilsAscii_FoldAndTrimTests",
    "namespaces": []
@@ -12871,7 +12871,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 260,
+   "line": 156,
    "module": "utf_baselib_utils",
    "name": "StringUtilsAscii_LocaleIndependenceTests",
    "namespaces": []
@@ -14278,6 +14278,18 @@
    "line": 347,
    "module": "utf_baselib_tasks",
    "name": "Tasks_WaitForSuccessFilteringTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7010699bb91ca03ce103b38885259741",
+   "doc_sha": "13644bd1e14d035c8fb78e6a485d6541",
+   "file": "utf_baselib_http2/TestTcpResolverPort.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 45,
+   "module": "utf_baselib_http2",
+   "name": "TcpBaseTasks_TheResolverGetsAPlainPortTests",
    "namespaces": []
   },
   {
@@ -17277,6 +17289,26 @@
    "module": "<shared>",
    "ns": "utest",
    "sha": "a69a93b02259e3d6c71465e8d573a6ce"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/LocaleTestUtils.h",
+   "guards": [],
+   "label": "namespace ascii",
+   "line": 35,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "f7930b36b40a1db4f62b91fff69ab8a2"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/LocaleTestUtils.h",
+   "guards": [],
+   "label": "namespace responserules",
+   "line": 143,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "7a377cb670b893aefe5674207cda4d78"
   },
   {
    "conditional_only": false,
@@ -22454,7 +22486,7 @@
    "line": 56,
    "module": "utf_baselib_httpclient11",
    "ns": "utest",
-   "sha": "724083a48185bfc58d02b7f2bb4bb39e"
+   "sha": "0af12cb9499c29900e5ac057103ef3a2"
   },
   {
    "conditional_only": false,
@@ -22475,6 +22507,16 @@
    "module": "utf_baselib_httpclient2",
    "ns": "utest",
    "sha": "c679e9c7a3a00ddd25ecc6d73a9e9c46"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
+   "guards": [],
+   "label": "namespace http1driver",
+   "line": 101,
+   "module": "utf_baselib_httpclient3",
+   "ns": "utest",
+   "sha": "2bcd6307182c3ca774417032b477598c"
   },
   {
    "conditional_only": false,
@@ -25333,10 +25375,10 @@
    "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
    "guards": [],
    "label": "namespace responserules",
-   "line": 53,
+   "line": 48,
    "module": "utf_baselib_utils",
    "ns": "utest",
-   "sha": "25117f5cb2cdca69cf5025dac2504021"
+   "sha": "42abfd02cb2e3f82f63b29912712b683"
   },
   {
    "conditional_only": false,
@@ -25346,7 +25388,7 @@
    "line": 39,
    "module": "utf_baselib_utils",
    "ns": "utest",
-   "sha": "5433f7bbd2bf2ecc05b18d61b058af2d"
+   "sha": "d84ef60a328eaf7442144809fe3a2302"
   }
  ],
  "modules": {
@@ -28466,6 +28508,22 @@
     },
     {
      "includes": [
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TcpBaseTasks.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/Utils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<utests/baselib/LocaleTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_http2/TestTcpResolverPort.h"
+    },
+    {
+     "includes": [
       "<baselib/tasks/TcpBaseTasks.h>",
       "<baselib/tasks/TcpSslBaseTasks.h>",
       "<baselib/core/AsioSSL.h>",
@@ -28524,7 +28582,8 @@
       "\"TestAsioSslStreamWrapper.h\"",
       "\"TestTcpPreHandshakeStageTls.h\"",
       "\"TestTlsHandshakeRetryClassifier.h\"",
-      "\"TestPeerCloseErrorCodes.h\""
+      "\"TestPeerCloseErrorCodes.h\"",
+      "\"TestTcpResolverPort.h\""
      ],
      "path": "utf_baselib_http2/UtfBaselibHttp2Main.cpp"
     }
@@ -28541,6 +28600,7 @@
     "PeerCloseErrorCodes_CleanEndOfStreamSetTests",
     "PeerCloseErrorCodes_PeerShutsDownWithUnreadDataTests",
     "PeerCloseErrorCodes_ReaderSendsAfterPeerShutdownTests",
+    "TcpBaseTasks_TheResolverGetsAPlainPortTests",
     "TcpPreHandshakeStageTls_RetryableHandshakeErrorTests",
     "TcpPreHandshakeStageTls_StageRunsBeforeHandshakeTests",
     "TcpPreHandshakeStageTls_StageRunsOncePerAttemptTests",
@@ -29016,7 +29076,6 @@
       "<baselib/core/BaseIncludes.h>",
       "<cstddef>",
       "<string>",
-      "<vector>",
       "<utests/baselib/Http1DriverStartupHook.h>",
       "<utests/baselib/Http1DriverTestUtils.h>",
       "<utests/baselib/Utf.h>"
@@ -31192,8 +31251,8 @@
       "<locale>",
       "<string>",
       "<vector>",
-      "<utests/baselib/Utf.h>",
-      "\"TestStringUtilsAscii.h\""
+      "<utests/baselib/LocaleTestUtils.h>",
+      "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_utils/TestSimpleHttpResponseRules.h"
     },
@@ -31202,9 +31261,9 @@
       "<baselib/core/StringUtils.h>",
       "<baselib/core/BaseIncludes.h>",
       "<cstddef>",
-      "<locale>",
       "<string>",
       "<vector>",
+      "<utests/baselib/LocaleTestUtils.h>",
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_utils/TestStringUtilsAscii.h"
@@ -31332,6 +31391,13 @@
    "module": "<shared>",
    "name": "utest",
    "sha": "253586c2af134d54559438b00155f620"
+  },
+  {
+   "file": "include/utests/baselib/LocaleTestUtils.h",
+   "line": 33,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "0b9ef5e601572eda87f3a7b90ad628a7"
   },
   {
    "file": "include/utests/baselib/LoggerUtils.h",
@@ -32479,7 +32545,7 @@
    "line": 54,
    "module": "utf_baselib_httpclient11",
    "name": "utest",
-   "sha": "0a697ffeed636a773c622753de8d42ba"
+   "sha": "81126eb0664909ef355938db30357eac"
   },
   {
    "file": "utf_baselib_httpclient13/TestTlsTruncationTeardown.h",
@@ -32494,6 +32560,13 @@
    "module": "utf_baselib_httpclient2",
    "name": "utest",
    "sha": "622950e6aea7fac30ed74100f8103903"
+  },
+  {
+   "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
+   "line": 99,
+   "module": "utf_baselib_httpclient3",
+   "name": "utest",
+   "sha": "3d9ec35cfb6fb4043e6c752041b7a55c"
   },
   {
    "file": "utf_baselib_httpclient4/TestClientSession.h",
@@ -33078,17 +33151,17 @@
   },
   {
    "file": "utf_baselib_utils/TestSimpleHttpResponseRules.h",
-   "line": 51,
+   "line": 46,
    "module": "utf_baselib_utils",
    "name": "utest",
-   "sha": "0f700b73b9050ab4fd036d6f0c94c8bc"
+   "sha": "c4ece9bc21f0b92c62b6acc0e009ed60"
   },
   {
    "file": "utf_baselib_utils/TestStringUtilsAscii.h",
    "line": 37,
    "module": "utf_baselib_utils",
    "name": "utest",
-   "sha": "8fe9e875256dade5e396197c0e9e7e7c"
+   "sha": "f179ec5fcca183e6d53ea6dd514dbea2"
   }
  ],
  "shared": {
@@ -33363,6 +33436,15 @@
      "<unordered_map>"
     ],
     "path": "include/utests/baselib/HttpServerHelpers.h"
+   },
+   {
+    "includes": [
+     "<baselib/core/BaseIncludes.h>",
+     "<locale>",
+     "<string>",
+     "<vector>"
+    ],
+    "path": "include/utests/baselib/LocaleTestUtils.h"
    },
    {
     "includes": [

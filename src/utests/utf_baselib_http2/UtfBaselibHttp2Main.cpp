@@ -35,3 +35,4 @@
 #include "TestTcpPreHandshakeStageTls.h"
 #include "TestTlsHandshakeRetryClassifier.h"
 #include "TestPeerCloseErrorCodes.h"
+#include "TestTcpResolverPort.h"

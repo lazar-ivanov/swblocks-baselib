@@ -341,6 +341,9 @@ pattern is left in these places (`stream_probe` shows the first and the fourth):
 
 **Fix.** Render them with `std::to_string`. The last three are shared core code, see §7.
 
+*The port given to the resolver is fixed: 2026-12-29, CS-42a.* The other places follow with CS-30, CS-37, CS-38, CS-39
+and CS-41.
+
 ### 23. The HTTP server lets a backend's content type add headers (Medium, Astra's H07)
 
 `httpserver::Response` checks every custom header, because they "may come from a remote backend" and a line break in one

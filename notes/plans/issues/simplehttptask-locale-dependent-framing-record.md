@@ -27,6 +27,12 @@ So under the classic locale nothing reads differently, but for one refusal which
 mark for no `Content-Length`, is refused, where taking it let a short body pass as whole. "Not reachable" no longer
 matters: the facade will read through these rules, fixed before it reads anything.
 
+*Addendum, 2026-12-29, CS-42a of `../http2-full-review-implementation-plan.md`.* That was about what the task reads. A
+locale which groups digits also kept every task of the library which connects or listens, this one included, from a port
+from 1000 up: the port went to the resolver as "8,443" (`tasks/TcpBaseTasks.h`; finding 7 of
+`http2-full-review-2026-12-27-record.md`). It is plain digits now. What this task writes, the `Content-Length` of a
+request, still goes through the locale, and CS-38 fixes that.
+
 ## What is there
 
 `src/include/baselib/http/SimpleHttpTask.h` parses a response using functions that take

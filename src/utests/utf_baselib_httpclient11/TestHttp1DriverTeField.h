@@ -26,7 +26,6 @@
 
 #include <cstddef>
 #include <string>
-#include <vector>
 
 #include <utests/baselib/Http1DriverStartupHook.h>
 #include <utests/baselib/Http1DriverTestUtils.h>
@@ -43,7 +42,7 @@
  * whichever position in its list names it - which is also what keeps a browser profile's
  * 'te: trailers', a header a browser sends over HTTP/2, off HTTP/1.1.
  *
- * Each request goes out on one connection, in turn, and the peer records each whole, so every
+ * Each request goes out on a connection of its own, and the peer records it whole, so every
  * assertion is about what reached the wire: the caller's fields in its order, and the Host the
  * render appends. It uses utest::requestfields' helpers, which
  * TestRequestFields.h defines and this module's main includes first.
@@ -54,16 +53,8 @@
 UTF_AUTO_TEST_CASE( Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests )
 {
     using namespace bl;
-    using namespace bl::tasks;
     using namespace utest::http1driver;
-    using namespace utest::http1startup;
     using namespace utest::requestfields;
-
-    resetHook( false /* isArmed */ );
-
-    ScriptedPeer peer( servingUntil( "/twice" ) );
-
-    const auto port = peer.port();
 
     struct Script
     {
@@ -100,22 +91,13 @@ UTF_AUTO_TEST_CASE( Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests
         { "/twice",         nullptr,            nullptr,    "trailers",     "gzip",     "Host|"                             },
     };
 
-    std::vector< Submission > submissions;
+    for( std::size_t i = 0U; i < sizeof( scripts ) / sizeof( scripts[ 0 ] ); ++i )
+    {
+        const auto& script = scripts[ i ];
 
-    scheduleAndExecuteInParallel(
-        [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
-        {
-            eq -> setOptions( ExecutionQueue::OptionKeepAll );
-
-            const auto driver = establishPlainHookDriver( eq, port );
-            const auto driverTask = om::qi< Task >( driver );
-
-            eq -> push_back( driverTask );
-
-            for( std::size_t i = 0U; i < sizeof( scripts ) / sizeof( scripts[ 0 ] ); ++i )
+        const auto exchange = exchangeAlone(
+            [ &script ]( SAA_in const os::port_t port ) -> httpclient::ClientRequest
             {
-                const auto& script = scripts[ i ];
-
                 auto request = makeRequest( port, script.target );
 
                 if( script.connection )
@@ -135,27 +117,9 @@ UTF_AUTO_TEST_CASE( Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests
                     request.headers().append( "TE", script.secondTe );
                 }
 
-                submissions.push_back( submitAndRecord( driver, request ) );
+                return request;
             }
-
-            peer.release();
-
-            eq -> wait( driverTask );
-
-            chkTaskSucceeded( driverTask );
-        }
-        );
-
-    UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
-
-    const auto records = peer.records();
-
-    UTF_REQUIRE_EQUAL( submissions.size(), sizeof( scripts ) / sizeof( scripts[ 0 ] ) );
-    UTF_REQUIRE_EQUAL( records.size(), submissions.size() );
-
-    for( std::size_t i = 0U; i < records.size(); ++i )
-    {
-        const auto& script = scripts[ i ];
+            );
 
         UTF_MESSAGE(
             std::string( "TE: " ) + script.te + ( script.secondTe ? std::string( ", " ) + script.secondTe : std::string() ) +
@@ -164,11 +128,15 @@ UTF_AUTO_TEST_CASE( Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests
             " - sent as " + script.names
             );
 
-        UTF_CHECK( submissions[ i ].isAccepted );
-        UTF_CHECK_EQUAL( joinEvents( submissions[ i ].events ), std::string( "headers:200:final|closed:ok" ) );
+        UTF_CHECK( exchange.submission.isAccepted );
+        UTF_CHECK_EQUAL( joinEvents( exchange.submission.events ), std::string( "headers:200:final|closed:ok" ) );
 
-        UTF_CHECK_EQUAL( ScriptedPeer::requestLineOf( records[ i ] ), "GET " + std::string( script.target ) + " HTTP/1.1" );
-        UTF_CHECK_EQUAL( namesOf( fieldsOf( records[ i ] ) ), std::string( script.names ) );
+        UTF_REQUIRE_EQUAL( exchange.records.size(), 1U );
+
+        const auto& record = exchange.records[ 0 ];
+
+        UTF_CHECK_EQUAL( ScriptedPeer::requestLineOf( record ), "GET " + std::string( script.target ) + " HTTP/1.1" );
+        UTF_CHECK_EQUAL( namesOf( fieldsOf( record ) ), std::string( script.names ) );
     }
 }
 

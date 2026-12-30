@@ -43,3 +43,5 @@
 --log_level=message --run_test=PeerCloseErrorCodes_ReaderSendsAfterPeerShutdownTests
 
 --log_level=message --run_test=PeerCloseErrorCodes_CleanEndOfStreamSetTests
+
+--log_level=message --run_test=TcpBaseTasks_TheResolverGetsAPlainPortTests

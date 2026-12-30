@@ -96,10 +96,245 @@ template class bl::om::ObjectImpl
     bl::tasks::Http1ConnectionTaskT< bl::tasks::TcpSslSocketAsyncStrandedBase >
 >;
 
+namespace utest
+{
+    namespace http1driver
+    {
+        enum : std::size_t
+        {
+            /**
+             * @brief How many connections a case about reuse asks, at most
+             *
+             * THE DRIVER GIVES A CONNECTION UP NOW AND THEN FOR A REASON WHICH IS NOT THE RESPONSE'S:
+             * the response is complete before the driver has learned that its own write of the
+             * request is, which a peer on loopback is quick enough to bring about in up to one
+             * exchange of a hundred (Http1ConnectionTask.h's finishStream( );
+             * notes/plans/issues/h01-reuse-verdict-design.md, section 11). So a case which holds that a
+             * response leaves the connection reusable asks another connection when one says no. A
+             * driver which reads the response wrongly says no on each of them
+             */
+
+            MAX_REUSE_ATTEMPTS                  = 5U,
+        };
+
+        /**
+         * @brief runExchange( ), for a response which leaves the connection reusable
+         */
+
+        inline auto runReusableExchange(
+            SAA_in          const std::string&                                  response,
+            SAA_in_opt      const std::string&                                  method = "GET"
+            )
+            -> ExchangeResult
+        {
+            ExchangeResult result;
+
+            for( std::size_t i = 0U; i < MAX_REUSE_ATTEMPTS; ++i )
+            {
+                result = runExchange( response, false /* closeImmediately */, method );
+
+                if( bl::httpclient::ConnectionState::Ready == result.stateAfterResponse )
+                {
+                    break;
+                }
+            }
+
+            return result;
+        }
+
+        /**
+         * @brief What two exchanges on one connection came to; the second is missing when the first
+         * did not leave the connection Ready
+         */
+
+        struct TwoExchanges
+        {
+            bl::om::ObjPtr< RecordingSinkImpl >                                 firstSink;
+            bl::om::ObjPtr< RecordingSinkImpl >                                 secondSink;
+
+            bl::httpclient::ConnectionState                                     stateAfterFirst;
+            bl::httpclient::ConnectionState                                     stateAfterSecond;
+            std::size_t                                                         slotsAfterFirst;
+
+            std::vector< std::string >                                          records;
+
+            TwoExchanges()
+                :
+                firstSink( RecordingSinkImpl::createInstance() ),
+                secondSink( RecordingSinkImpl::createInstance() ),
+                stateAfterFirst( bl::httpclient::ConnectionState::Closed ),
+                stateAfterSecond( bl::httpclient::ConnectionState::Ready ),
+                slotsAfterFirst( 0U )
+            {
+            }
+        };
+
+        /**
+         * @brief A GET and then a POST with a buffered body on one connection, to a peer which answers
+         * the first with nothing said about the connection and the second with 'Connection: close'
+         */
+
+        inline auto exchangeTwice( SAA_in const std::string& body ) -> TwoExchanges
+        {
+            using namespace bl;
+            using namespace bl::tasks;
+
+            ScriptedPeer peer(
+                []( SAA_inout ScriptedPeer& self, SAA_inout asio::ip::tcp::socket& socket ) -> void
+                {
+                    const auto first = ScriptedPeer::readRequest( socket );
+
+                    /*
+                     * RECORDED RATHER THAN ASSERTED, because this runs on the peer's worker thread and a
+                     * UTF_REQUIRE which fails there throws boost::execution_aborted, which is not an
+                     * std::exception and would leave the process rather than the case
+                     */
+
+                    self.record(
+                        ScriptedPeer::requestHasField( first, "Host" ) ? "host:yes" : "host:no"
+                        );
+
+                    self.record( "first:" + ScriptedPeer::requestLineOf( first ) );
+
+                    ScriptedPeer::send(
+                        socket,
+                        "HTTP/1.1 200 OK\r\n"
+                        "Content-Type: text/plain\r\n"
+                        "Content-Length: 5\r\n"
+                        "\r\n"
+                        "hello"
+                        );
+
+                    const auto second = ScriptedPeer::readRequest( socket );
+
+                    self.record( "second:" + ScriptedPeer::requestLineOf( second ) );
+                    self.record( "body:" + ScriptedPeer::requestBodyOf( second ) );
+
+                    ScriptedPeer::send(
+                        socket,
+                        "HTTP/1.1 201 Created\r\n"
+                        "Content-Length: 2\r\n"
+                        "Connection: close\r\n"
+                        "\r\n"
+                        "ok"
+                        );
+
+                    self.waitForRelease();
+                }
+                );
+
+            TwoExchanges result;
+
+            scheduleAndExecuteInParallel(
+                [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
+                {
+                    eq -> setOptions( ExecutionQueue::OptionKeepAll );
+
+                    const auto driver = establishDriver( eq, peer.port() );
+                    const auto driverTask = om::qi< Task >( driver );
+
+                    eq -> push_back( driverTask );
+
+                    UTF_REQUIRE_EQUAL( driver -> negotiated().protocol(), httpclient::HttpProtocol::Http11 );
+
+                    /*
+                     * A cleartext connection was not decided by ALPN, so it reports no identifier - the
+                     * value S4.1 constructs through withoutAlpn, travelling unchanged through the factory
+                     */
+
+                    UTF_REQUIRE( ! driver -> negotiated().hasAlpn() );
+
+                    const auto firstHandle = driver -> submit(
+                        makeRequest( peer.port(), "/first" ),
+                        om::qi< httpclient::ClientStreamEventSink >( result.firstSink )
+                        );
+
+                    UTF_REQUIRE( httpclient::ClientConnection::INVALID_STREAM_HANDLE != firstHandle );
+
+                    chkOrFail(
+                        result.firstSink -> waitForClosed(),
+                        "the first stream never ended; events so far: " + joinEvents( result.firstSink -> events() )
+                        );
+
+                    result.stateAfterFirst = driver -> state();
+                    result.slotsAfterFirst = driver -> freeStreamSlots();
+
+                    if( httpclient::ConnectionState::Ready != result.stateAfterFirst )
+                    {
+                        /*
+                         * Given up by the driver, so there is no second exchange on this connection. The
+                         * driver has to close it by itself, since the peer waits for a second request: so
+                         * the wait has a bound, and one which leaves it open is a red and not a hang
+                         */
+
+                        peer.release();
+
+                        chkOrFail(
+                            waitForTaskEnd( driverTask, WAIT_TIMEOUT_IN_MILLISECONDS ),
+                            "the driver gave the connection up and did not close it"
+                            );
+
+                        chkTaskSucceeded( driverTask );
+
+                        return;
+                    }
+
+                    auto request = makeRequest( peer.port(), "/second", "POST" );
+
+                    const auto block = data::DataBlock::createInstance( body.size() );
+
+                    std::memcpy( block -> pv(), body.c_str(), body.size() );
+
+                    block -> setSize( body.size() );
+
+                    request.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
+
+                    const auto secondHandle = driver -> submit(
+                        request,
+                        om::qi< httpclient::ClientStreamEventSink >( result.secondSink )
+                        );
+
+                    chkOrFail(
+                        httpclient::ClientConnection::INVALID_STREAM_HANDLE != secondHandle,
+                        "the connection refused a second request, so it was not reused"
+                        );
+
+                    UTF_REQUIRE( secondHandle != firstHandle );
+
+                    chkOrFail(
+                        result.secondSink -> waitForClosed(),
+                        "the second stream never ended; events so far: " + joinEvents( result.secondSink -> events() )
+                        );
+
+                    result.stateAfterSecond = driver -> state();
+
+                    peer.release();
+
+                    eq -> wait( driverTask );
+
+                    chkTaskSucceeded( driverTask );
+                }
+                );
+
+            UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
+
+            if( httpclient::ConnectionState::Ready == result.stateAfterFirst )
+            {
+                UTF_REQUIRE( peer.waitForRecords( 4U ) );
+            }
+
+            result.records = peer.records();
+
+            return result;
+        }
+
+    } // http1driver
+
+} // utest
+
 UTF_AUTO_TEST_CASE( Http1Driver_RequestResponseAndKeepAliveReuseTests )
 {
     using namespace bl;
-    using namespace bl::tasks;
     using namespace utest::http1driver;
 
     /*
@@ -115,146 +350,33 @@ UTF_AUTO_TEST_CASE( Http1Driver_RequestResponseAndKeepAliveReuseTests )
 
     const std::string body( "posted-body" );
 
-    ScriptedPeer peer(
-        []( SAA_inout ScriptedPeer& self, SAA_inout asio::ip::tcp::socket& socket ) -> void
+    TwoExchanges result;
+
+    for( std::size_t i = 0U; i < MAX_REUSE_ATTEMPTS; ++i )
+    {
+        result = exchangeTwice( body );
+
+        if( httpclient::ConnectionState::Ready == result.stateAfterFirst )
         {
-            const auto first = ScriptedPeer::readRequest( socket );
-
-            /*
-             * RECORDED RATHER THAN ASSERTED, because this runs on the peer's worker thread and a
-             * UTF_REQUIRE which fails there throws boost::execution_aborted, which is not an
-             * std::exception and would leave the process rather than the case
-             */
-
-            self.record(
-                ScriptedPeer::requestHasField( first, "Host" ) ? "host:yes" : "host:no"
-                );
-
-            self.record( "first:" + ScriptedPeer::requestLineOf( first ) );
-
-            ScriptedPeer::send(
-                socket,
-                "HTTP/1.1 200 OK\r\n"
-                "Content-Type: text/plain\r\n"
-                "Content-Length: 5\r\n"
-                "\r\n"
-                "hello"
-                );
-
-            const auto second = ScriptedPeer::readRequest( socket );
-
-            self.record( "second:" + ScriptedPeer::requestLineOf( second ) );
-            self.record( "body:" + ScriptedPeer::requestBodyOf( second ) );
-
-            ScriptedPeer::send(
-                socket,
-                "HTTP/1.1 201 Created\r\n"
-                "Content-Length: 2\r\n"
-                "Connection: close\r\n"
-                "\r\n"
-                "ok"
-                );
-
-            self.waitForRelease();
+            break;
         }
-        );
-
-    const auto firstSink = RecordingSinkImpl::createInstance();
-    const auto secondSink = RecordingSinkImpl::createInstance();
-
-    auto stateAfterFirst = httpclient::ConnectionState::Closed;
-    auto stateAfterSecond = httpclient::ConnectionState::Ready;
-
-    std::size_t slotsAfterFirst = 0U;
-
-    scheduleAndExecuteInParallel(
-        [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
-        {
-            eq -> setOptions( ExecutionQueue::OptionKeepAll );
-
-            const auto driver = establishDriver( eq, peer.port() );
-            const auto driverTask = om::qi< Task >( driver );
-
-            eq -> push_back( driverTask );
-
-            UTF_REQUIRE_EQUAL( driver -> negotiated().protocol(), httpclient::HttpProtocol::Http11 );
-
-            /*
-             * A cleartext connection was not decided by ALPN, so it reports no identifier - the
-             * value S4.1 constructs through withoutAlpn, travelling unchanged through the factory
-             */
-
-            UTF_REQUIRE( ! driver -> negotiated().hasAlpn() );
-
-            const auto firstHandle = driver -> submit(
-                makeRequest( peer.port(), "/first" ),
-                om::qi< httpclient::ClientStreamEventSink >( firstSink )
-                );
-
-            UTF_REQUIRE( httpclient::ClientConnection::INVALID_STREAM_HANDLE != firstHandle );
-
-            chkOrFail(
-                firstSink -> waitForClosed(),
-                "the first stream never ended; events so far: " + joinEvents( firstSink -> events() )
-                );
-
-            stateAfterFirst = driver -> state();
-            slotsAfterFirst = driver -> freeStreamSlots();
-
-            auto request = makeRequest( peer.port(), "/second", "POST" );
-
-            const auto block = data::DataBlock::createInstance( body.size() );
-
-            std::memcpy( block -> pv(), body.c_str(), body.size() );
-
-            block -> setSize( body.size() );
-
-            request.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
-
-            const auto secondHandle = driver -> submit(
-                request,
-                om::qi< httpclient::ClientStreamEventSink >( secondSink )
-                );
-
-            chkOrFail(
-                httpclient::ClientConnection::INVALID_STREAM_HANDLE != secondHandle,
-                "the connection refused a second request, so it was not reused"
-                );
-
-            UTF_REQUIRE( secondHandle != firstHandle );
-
-            chkOrFail(
-                secondSink -> waitForClosed(),
-                "the second stream never ended; events so far: " + joinEvents( secondSink -> events() )
-                );
-
-            stateAfterSecond = driver -> state();
-
-            peer.release();
-
-            eq -> wait( driverTask );
-
-            chkTaskSucceeded( driverTask );
-        }
-        );
-
-    UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
+    }
 
     /*
      * The first exchange - persistent, so the connection went back to Ready with its slot free
      */
 
     UTF_REQUIRE_EQUAL(
-        joinEvents( firstSink -> events() ),
+        joinEvents( result.firstSink -> events() ),
         std::string( "headers:200:final|data:5|closed:ok" )
         );
 
-    UTF_REQUIRE_EQUAL( firstSink -> body(), std::string( "hello" ) );
-    UTF_REQUIRE_EQUAL( firstSink -> finalStatus(), 200U );
-    UTF_REQUIRE_EQUAL( stateAfterFirst, httpclient::ConnectionState::Ready );
-    UTF_REQUIRE_EQUAL( slotsAfterFirst, 1U );
+    UTF_REQUIRE_EQUAL( result.firstSink -> body(), std::string( "hello" ) );
+    UTF_REQUIRE_EQUAL( result.firstSink -> finalStatus(), 200U );
+    UTF_REQUIRE_EQUAL( result.stateAfterFirst, httpclient::ConnectionState::Ready );
+    UTF_REQUIRE_EQUAL( result.slotsAfterFirst, 1U );
 
-    const auto blocks = firstSink -> blocks();
+    const auto blocks = result.firstSink -> blocks();
 
     UTF_REQUIRE_EQUAL( blocks.size(), 1U );
     UTF_REQUIRE( ! blocks[ 0 ].isInterim );
@@ -265,16 +387,14 @@ UTF_AUTO_TEST_CASE( Http1Driver_RequestResponseAndKeepAliveReuseTests )
      */
 
     UTF_REQUIRE_EQUAL(
-        joinEvents( secondSink -> events() ),
+        joinEvents( result.secondSink -> events() ),
         std::string( "headers:201:final|data:2|closed:ok" )
         );
 
-    UTF_REQUIRE_EQUAL( secondSink -> body(), std::string( "ok" ) );
-    UTF_REQUIRE( httpclient::ConnectionState::Ready != stateAfterSecond );
+    UTF_REQUIRE_EQUAL( result.secondSink -> body(), std::string( "ok" ) );
+    UTF_REQUIRE( httpclient::ConnectionState::Ready != result.stateAfterSecond );
 
-    UTF_REQUIRE( peer.waitForRecords( 4U ) );
-
-    const auto records = peer.records();
+    const auto& records = result.records;
 
     UTF_REQUIRE_EQUAL( records.size(), 4U );
     UTF_REQUIRE_EQUAL( records[ 0 ], std::string( "host:yes" ) );
@@ -351,7 +471,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_ReuseVerdictInputsTests )
          * have given the wrong answer
          */
 
-        const auto result = runExchange(
+        const auto result = runReusableExchange(
             "HTTP/1.0 200 OK\r\n"
             "Content-Length: 3\r\n"
             "Connection: keep-alive\r\n"
@@ -444,7 +564,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_InterimResponsesPrecedeTheFinalBlockTests )
      * sink's status/flag invariant, and that the hints themselves are not lost on the way
      */
 
-    const auto result = runExchange(
+    const auto result = runReusableExchange(
         "HTTP/1.1 100 Continue\r\n"
         "\r\n"
         "HTTP/1.1 103 Early Hints\r\n"
@@ -499,7 +619,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_ChunkedTrailersAndBodilessTests )
          * header injection, which is the codec's rule and is preserved here
          */
 
-        const auto result = runExchange(
+        const auto result = runReusableExchange(
             "HTTP/1.1 200 OK\r\n"
             "Transfer-Encoding: chunked\r\n"
             "\r\n"
@@ -560,7 +680,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_ChunkedTrailersAndBodilessTests )
          * 204 carries no body whatever it says, so nothing follows the header block
          */
 
-        const auto result = runExchange(
+        const auto result = runReusableExchange(
             "HTTP/1.1 204 No Content\r\n"
             "\r\n"
             );
@@ -580,11 +700,10 @@ UTF_AUTO_TEST_CASE( Http1Driver_ChunkedTrailersAndBodilessTests )
          * write - so this case fails outright if that never reaches the parser
          */
 
-        const auto result = runExchange(
+        const auto result = runReusableExchange(
             "HTTP/1.1 200 OK\r\n"
             "Content-Length: 1024\r\n"
             "\r\n",
-            false /* closeImmediately */,
             "HEAD"
             );
 

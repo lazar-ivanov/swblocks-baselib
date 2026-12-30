@@ -31,13 +31,8 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/LocaleTestUtils.h>
 #include <utests/baselib/Utf.h>
-
-/*
- * The ASCII fold's facet and its global locale guard (utest::ascii)
- */
-
-#include "TestStringUtilsAscii.h"
 
 /*
  * http::SimpleHttpResponseRules, http/SimpleHttpResponseRules.h - how SimpleHttpTask reads a
@@ -58,7 +53,7 @@ namespace utest
          *
          * It reaches the two calls the old task made through std::toupper: str::to_upper on the
          * charset, and str::iequals on the Set-Cookie name, which compares octets upper-cased.
-         * The ASCII fold's facet (TestStringUtilsAscii.h) perturbs the lower-casing and the
+         * The ASCII fold's facet (LocaleTestUtils.h) perturbs the lower-casing and the
          * whitespace instead
          */
 
@@ -96,34 +91,9 @@ namespace utest
             }
         };
 
-        /**
-         * @brief A std::numpunct facet which groups digits in threes with ',', as an en_US locale
-         * does, so that a lexical_cast to an integer reads "1,000" as 1000
-         */
-
-        class GroupingNumpunct FINAL : public std::numpunct< char >
-        {
-        protected:
-
-            char do_thousands_sep() const OVERRIDE
-            {
-                return ',';
-            }
-
-            std::string do_grouping() const OVERRIDE
-            {
-                return "\3";
-            }
-        };
-
         inline std::locale turkishUpperLocale()
         {
             return std::locale( std::locale::classic(), new TurkishUpperCtype() );
-        }
-
-        inline std::locale groupingLocale()
-        {
-            return std::locale( std::locale::classic(), new GroupingNumpunct() );
         }
 
         /**
