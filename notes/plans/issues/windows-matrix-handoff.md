@@ -1526,3 +1526,16 @@ force (`httpclient/Http1ConnectionTask.h`), so that the read which waits for the
   (`utf_baselib_httpclient16`), 50 times each. On Linux it is asio's `operation_aborted`, which the driver excuses while
   it closes, as it does a peer's close. Any other code makes a failure of the connection, and the cases print it.
 - **AE2. The size** of `utf_baselib_httpclient16` on both x86 debug flavors.
+
+### CS-33, 2026-12-30 — why a request failed
+
+It does not change how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AF1. The size** of `utf_baselib_h2client18` on both x86 debug flavors. It has a whole client over TLS.
+- **AF2. A copy of an exception.** Requests which fail with the same connection get copies of its failure
+  (`httpclient/OwnFailure.h`). To make one, the original is rethrown, and there that copies the object and counts a
+  reference on its error infos with a plain int. The helper makes one copy at a time for that reason, which no run on
+  Linux can show to be enough. `H2Pool_FailedEstablishmentRetriesQueuedRequestsTests` (`utf_baselib_h2client4`),
+  `H2Driver_ACommandWhichThrowsLosesNoRequestTests` (`utf_baselib_h2client16`) and
+  `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_httpclient15`), 50 times each; and
+  `http2-l0-state/logs/cs33/review1/probe/StressMain.cpp`, with `MODE=facade`, `REQUESTS=8` and `ROUNDS=20`, since a
+  refused connect can take seconds there. It has to end, and to count no request which names another one's URL.

@@ -228,6 +228,13 @@ namespace bl
             om::ObjPtrCopyable< data::DataBlock >                               m_requestBody;
             std::string                                                         m_bodyChunk;
 
+            /*
+             * Why the request which is underway failed, where this driver knows it and the code alone does not say it -
+             * the sink's onFailure( )
+             */
+
+            std::exception_ptr                                                  m_streamFailure;
+
             bool                                                                m_headersDelivered = false;
             /*
              * NOT "bytes were written" - "this request may have been sent", which is a weaker
@@ -635,7 +642,8 @@ namespace bl
             }
 
             /**
-             * @brief Writes out the head of the request, or answers false where the request itself is at fault
+             * @brief Writes out the head of the request, or answers false where the request itself is at fault, and
+             * keeps the exception which says how
              */
 
             bool tryRenderRequestHead( SAA_in const httpclient::ClientRequest& request )
@@ -654,6 +662,8 @@ namespace bl
                             << "An HTTP/1.1 request cannot be written:\n"
                             << eh::diagnostic_information( e )
                         );
+
+                    m_streamFailure = std::current_exception();
                 }
 
                 return false;
@@ -712,6 +722,8 @@ namespace bl
                 {
                     return;
                 }
+
+                m_streamFailure = nullptr;
 
                 /*
                  * The connection is no longer idle - see chkArmIdleTimer( ). A timer which has
@@ -1290,6 +1302,8 @@ namespace bl
 
                 if( ec )
                 {
+                    setStreamFailure( httpclient::Http1ResponseParser::errorText( m_parser -> codecError() ) );
+
                     finishStream(
                         ec,
                         false /* isRetryable */,
@@ -1345,6 +1359,20 @@ namespace bl
                 }
 
                 return true;
+            }
+
+            void setStreamFailure( SAA_in const std::string& message )
+            {
+                m_streamFailure = std::make_exception_ptr( BL_EXCEPTION( HttpException(), message ) );
+            }
+
+            void setClosedByPeer( SAA_in const bool hasResponseBegun )
+            {
+                setStreamFailure(
+                    hasResponseBegun ?
+                        "The server closed the connection in the middle of the response" :
+                        "The server closed the connection before it answered"
+                    );
             }
 
             /**
@@ -1446,6 +1474,8 @@ namespace bl
                     deliverHeaders();
                     deliverBodyChunk();
 
+                    setClosedByPeer( 0 != m_parser -> statusCode() );
+
                     finishStream(
                         endCode,
                         ! m_requestMayHaveBeenSent /* isRetryable */,
@@ -1462,6 +1492,13 @@ namespace bl
                 deliverHeaders();
                 deliverBodyChunk();
                 deliverTrailers();
+
+                /*
+                 * Not the codec's own text: to it, a message which was cut short is a malformed one. Where the
+                 * message is complete nobody is told
+                 */
+
+                setClosedByPeer( httpclient::Http1CodecError::NoResponse != m_parser -> codecError() );
 
                 if( ec )
                 {
@@ -1908,6 +1945,11 @@ namespace bl
 
                 if( sink && httpclient::ClientConnection::INVALID_STREAM_HANDLE != handle )
                 {
+                    if( errorCode && m_streamFailure )
+                    {
+                        sink -> onFailure( handle, m_streamFailure );
+                    }
+
                     sink -> onClosed( handle, errorCode, isRetryable );
                 }
 

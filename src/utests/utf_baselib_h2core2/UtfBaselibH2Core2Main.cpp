@@ -63,3 +63,4 @@
 #include "TestHttp2ErrorRaisers.h"
 #include "TestHttp2ProfileStreamIds.h"
 #include "TestSessionEngineRules.h"
+#include "TestSessionCloseReasons.h"

@@ -167,7 +167,8 @@ of its own (§3.6).
 6. **The exceptions** carry the same `errinfo` fields, the same redaction in secure mode and the same messages,
    from the facade's own `enhanceException( )`. A failure of the session's own - a refused stream, a reset, a TLS
    error - passes through as the session raises it, with the same enrichment; none of those messages names the
-   path. The timeout is the exception. The session's two timeout messages render the request's path, and the
+   path. *Since CS-33 (2026-12-30)* its cause goes with it, in secure mode without the text of the server's `GOAWAY`.
+   The timeout is the exception. The session's two timeout messages render the request's path, and the
    session has no secure mode (`ClientTypes.h`, `redactedUrl( )`). So the facade raises its own `TimeoutException`,
    as the old task's `onTaskStoppedNothrow( )` does: marked expected, with the old message over the old URL, whose
    path is `[REDACTED]` in secure mode. It nests the session's exception only outside secure mode, since that one's

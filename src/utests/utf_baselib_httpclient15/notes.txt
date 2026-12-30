@@ -15,3 +15,7 @@
 --log_level=test_suite --run_test=HttpClientRequestTask_ASecondRunIsRefusedTests
 --log_level=test_suite --run_test=HttpClientRequestTask_AnExpiryBehindTheAnswerIsIgnoredTests
 --log_level=test_suite --run_test=HttpClientRequestTask_ACancelAheadOfTheStartTests
+
+# CS-33 of the same plan - a failed request says why
+--log_level=test_suite --run_test=HttpClientRequestTask_TheStreamsReasonIsChainedTests
+--log_level=test_suite --run_test=OwnFailure_ACopyIsWholeAndApartTests

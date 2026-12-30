@@ -560,6 +560,17 @@ UTF_AUTO_TEST_CASE( H2Driver_NothingIsOpenedBehindAWriteThePeerEndedTests )
     UTF_CHECK_EQUAL( late -> errorCode(), eh::errc::make_error_code( eh::errc::connection_aborted ) );
     UTF_CHECK( late -> isRetryable() );
 
+    /*
+     * And it is told what the write has found out
+     */
+
+    UTF_REQUIRE( late -> cause() );
+
+    UTF_CHECK(
+        std::string::npos !=
+            eh::diagnostic_information( late -> cause() ).find( "The server closed the connection before it answered" )
+        );
+
     UTF_CHECK_EQUAL( open -> errorCode(), eh::error_code() );
     UTF_CHECK_EQUAL( open -> status(), 200U );
 }

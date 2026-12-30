@@ -334,7 +334,9 @@ instantiates is not compiled"), "correct over all four" is a claim and not a fac
 - **(i)** `errorCodeOf` (`:908-928`) folds every HTTP/2 error code other than `NO_ERROR`, `CANCEL`
   and `REFUSED_STREAM` into `errc::protocol_error`, and the closure carries no `errinfo`. A request
   task cannot tell `ENHANCE_YOUR_CALM` or `HTTP_1_1_REQUIRED` from a malformed response. Fine for
-  L4; S5.1 may want the raw code on the event.
+  L4; S5.1 may want the raw code on the event. *Closed 2026-12-30 by CS-33 of
+  `../http2-full-review-implementation-plan.md`:* the code stays as it is, and the exception which explains it comes
+  with `onFailure()`.
 
 ### 8. Notes for later slices
 

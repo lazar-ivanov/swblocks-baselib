@@ -185,6 +185,7 @@ pushes the rest outward, and the author accepted the result:
 |---|---|---|
 | `core/Uri.h` | `bl::net` | URI parsing, resolution, normalization |
 | `core/HostSpelling.h` | `bl::net` | whether a host is made of numbers alone, and so an IPv4 address in its usual spelling or in another *(since CS-29, 2026-12-30)* |
+| `core/PeerText.h` | `bl` | a text which a server wrote, made fit to be shown (5.7) *(since CS-33, 2026-12-30)* |
 | `core/detail/BeastBoostImports.h` | `bl::beast` | the only file which includes Boost.Beast (5.5) |
 | `core/ErrorHandling.h` | `bl::eh` | new `errinfo_*` typedefs and exception declarations (additive) |
 | `tasks/TaskBase.h` | `bl::tasks` | the multi-operation handler macro (3.2) |
@@ -1546,6 +1547,30 @@ the reset. From then on it offers no slot, and holds back what it has not sent.
   what was not sent goes elsewhere.
 
 No keepalive is needed for this, and nothing is sent until a request has timed out.
+
+**A request which failed says why** (CS-33, 2026-12-30; finding 9 of `issues/http2-full-review-2026-12-27-record.md`).
+Its exception is still an `HttpException` with the code which the stream ended with, and callers compare against that.
+What explains the code is chained to it as `errinfo_nested_exception_ptr`. The drivers give it to the sink with
+`ClientStreamEventSink::onFailure()`, right before `onClosed()`:
+
+- *The stream was closed:* an `Http2StreamException` with the code, the stream's number and the engine's reason, for a
+  reset, for a response which breaks the rules and for a connection error of ours.
+- *The server sent a `GOAWAY`:* an `Http2ProtocolException` with its code, its last stream id and its text. Every
+  request which ends behind it gets this one, but for a stream which was reset by itself.
+- *The server closed without a word, or answered no `PING`:* an exception which says so. Over HTTP/1.1 it is an
+  `HttpException`, and so is the one for a response which the codec refuses, with a sentence for each reason.
+- *Otherwise* the failure of the connection's own task is chained, as before: a refused connect, a certificate. A
+  request which its caller gave up, and one which timed out, have their own exception and no cause.
+
+**No two requests share an exception,** nor a link of its chain (`httpclient/OwnFailure.h`). A connection fails once,
+and everybody who was on it, or waited for it in the pool, fails with that. But a task adds to the exception it fails
+with, printing one writes into each link, and each request does both on a thread of its own.
+
+**The text of a `GOAWAY` can be sensitive** (RFC 9113 section 6.8). It is in `errinfo_http2_debug_data` and nowhere
+else, cut at 256 octets and with a `?` for each which is not printable. The client never logs it. A program which prints
+the whole chain prints it as well, so the facade leaves it out in secure mode. `bl-tool` shows the message alone, and
+the whole chain only in the log which it writes with `--debug`, as each program does with what its command threw
+(`cmdline/CmdLineAppBase.h`).
 
 **A request which is cancelled before it was written is never sent.** `Http2ConnectionTaskT` keeps an
 accepted request in its own table, without a stream, until a write is about to take it. A cancel which

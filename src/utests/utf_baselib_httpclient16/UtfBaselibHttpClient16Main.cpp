@@ -47,3 +47,4 @@
 
 #include "TestHttp1CodecStatusLine.h"
 #include "TestHttp1DriverRequestEndings.h"
+#include "TestHttp1DriverFailureCauses.h"

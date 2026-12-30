@@ -1581,6 +1581,18 @@ UTF_AUTO_TEST_CASE( H2Pool_FailedEstablishmentRetriesQueuedRequestsTests )
         UTF_REQUIRE( nullptr == record.connection );
     }
 
+    /*
+     * The same error for both, in an exception of its own for each: a request adds to the one it fails with, and
+     * prints it, on a thread of its own
+     */
+
+    UTF_REQUIRE_EQUAL(
+        eh::diagnostic_information( records[ 0U ].exception ),
+        eh::diagnostic_information( records[ 1U ].exception )
+        );
+
+    UTF_REQUIRE( records[ 0U ].exception != records[ 1U ].exception );
+
     const auto stats = pool -> stats();
 
     UTF_REQUIRE_EQUAL( stats.connectionsCreated.value(), 3U );

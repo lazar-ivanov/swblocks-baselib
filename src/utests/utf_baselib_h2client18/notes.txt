@@ -1,0 +1,4 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-33 of notes/plans/http2-full-review-implementation-plan.md - the server's text stays out in secure mode
+--log_level=test_suite --run_test=SimpleHttp2_SecureModeKeepsTheServersTextOutTests

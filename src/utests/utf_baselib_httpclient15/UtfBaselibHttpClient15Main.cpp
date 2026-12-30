@@ -47,3 +47,5 @@
 #include "TestHttpClientRequestTaskSubmit.h"
 #include "TestHttpClientRequestTaskTimeout.h"
 #include "TestHttpClientRequestTaskLife.h"
+#include "TestHttpClientRequestTaskCause.h"
+#include "TestOwnFailure.h"

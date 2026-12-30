@@ -19,6 +19,7 @@
 
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
+#include <baselib/httpclient/OwnFailure.h>
 
 #include <baselib/tasks/SimpleTaskControlToken.h>
 #include <baselib/tasks/TaskControlToken.h>
@@ -270,6 +271,7 @@ namespace bl
                 Data,
                 Trailers,
                 BodyWanted,
+                Failed,
                 Closed,
                 Expired,
                 Cancelled,
@@ -433,6 +435,12 @@ namespace bl
 
             om::ObjPtr< ClientConnection >                                      m_connection;
             cpp::ScalarTypeIniter< stream_handle_t >                            m_handle;
+
+            /*
+             * What the connection says about a stream which failed, right before it closes it
+             */
+
+            std::exception_ptr                                                  m_streamFailure;
 
             ClientResponse                                                      m_response;
             std::vector< InterimResponse >                                      m_interimResponses;
@@ -850,6 +858,10 @@ namespace bl
 
                     case EventKind::BodyWanted:
                         applyBodyWanted( event, deferred );
+                        break;
+
+                    case EventKind::Failed:
+                        m_streamFailure = event.exception;
                         break;
 
                     case EventKind::Closed:
@@ -1791,11 +1803,12 @@ namespace bl
              * for the requests it had QUEUED; the dispatched ones, which is every first request to
              * an origin, had nowhere to get it from. This is where they get it
              *
-             * THE CONNECTION IS QUERIED FOR IT rather than told it, because ClientStreamEventSink::
-             * onClosed( ) carries an error code and nothing else, and that contract is frozen.
-             * Every driver is a tasks::Task, which is how the pool already reads one
+             * THE CONNECTION IS QUERIED FOR IT rather than told it, because its drivers do not know it
+             * while they still answer their requests: it is the failure which their task then ends
+             * with. What they do know comes through ClientStreamEventSink::onFailure( ), and goes
+             * first. Every driver is a tasks::Task, which is how the pool already reads one
              * ( om::tryQI< tasks::Task > in refreshEntry( ) ), and a task's exception( ) is its
-             * failure verbatim
+             * failure verbatim. Every request on the connection reads it, so each takes a copy
              *
              * AND IT IS DETERMINISTIC RATHER THAN A RACE, which is the one thing that makes it
              * worth pinning. notifyReadyImpl( ) holds the connection task's own lock across
@@ -1824,7 +1837,7 @@ namespace bl
 
                     if( task )
                     {
-                        cause = task -> exception();
+                        cause = OwnFailure::copyOf( task -> exception() );
                     }
                 }
 
@@ -1856,14 +1869,15 @@ namespace bl
 
                     failure << eh::errinfo_error_code( event.errorCode );
 
-                    const auto cause = connectionFailureCause();
+                    const auto cause = m_streamFailure ? m_streamFailure : connectionFailureCause();
 
                     if( cause )
                     {
                         /*
                          * CHAINED AND NOT SUBSTITUTED. The error code above is what this request
-                         * saw and stays the answer; the connection's failure is what EXPLAINS it,
-                         * and eh::diagnostic_information( ) prints a chain
+                         * saw and stays the answer; what the connection said of the stream, or else
+                         * its own failure, is what EXPLAINS it, and eh::diagnostic_information( )
+                         * prints a chain
                          */
 
                         failure << eh::errinfo_nested_exception_ptr( cause );
@@ -2665,6 +2679,21 @@ namespace bl
 
                 event.kind = EventKind::Trailers;
                 event.headers = BL_PARAM_FWD( trailers );
+
+                post( std::move( event ) );
+            }
+
+            virtual void onFailure(
+                SAA_in          const stream_handle_t                           handle,
+                SAA_in          const std::exception_ptr&                       cause
+                ) NOEXCEPT OVERRIDE
+            {
+                BL_UNUSED( handle );
+
+                Event event;
+
+                event.kind = EventKind::Failed;
+                event.exception = cause;
 
                 post( std::move( event ) );
             }

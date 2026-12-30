@@ -836,6 +836,57 @@ namespace bl
                 return m_codecError;
             }
 
+            /**
+             * @brief What a reason means, as a sentence for whoever made the request
+             */
+
+            static std::string errorText( SAA_in const Http1CodecError error )
+            {
+                switch( error )
+                {
+                    case Http1CodecError::None:
+                        break;
+
+                    case Http1CodecError::MalformedMessage:
+                        return "The response is not a well formed HTTP/1.1 message";
+
+                    case Http1CodecError::InvalidFraming:
+                        return "The response does not say in a valid way where its content ends";
+
+                    case Http1CodecError::HeadersTooLarge:
+                        return "The head of the response is larger than the limit";
+
+                    case Http1CodecError::BodyTooLarge:
+                        return "The content of the response is larger than the limit";
+
+                    case Http1CodecError::ObsoleteLineFolding:
+                        return "The response has a field which is folded over several lines";
+
+                    case Http1CodecError::ConflictingFraming:
+                        return "The response has a Content-Length and a Transfer-Encoding";
+
+                    case Http1CodecError::UnsupportedTransferCoding:
+                        return "The response has a Transfer-Encoding which is not 'chunked'";
+
+                    case Http1CodecError::InvalidContentLength:
+                        return "The response has a Content-Length which is not a number";
+
+                    case Http1CodecError::ForbiddenTrailerField:
+                        return "The response has a field in its trailer section which is not allowed there";
+
+                    case Http1CodecError::InvalidFieldSyntax:
+                        return "The response has a field with a name or a value which is not allowed";
+
+                    case Http1CodecError::NoResponse:
+                        return "The connection ended before the response began";
+
+                    case Http1CodecError::TooManyInterimResponses:
+                        return "The server sent more interim responses than the limits allow";
+                }
+
+                return std::string();
+            }
+
         private:
 
             void initState()

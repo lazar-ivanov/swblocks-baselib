@@ -512,7 +512,8 @@ namespace utest
 
             static auto goAway(
                 SAA_in          const std::uint32_t                             lastStreamId,
-                SAA_in          const std::uint32_t                             errorCode
+                SAA_in          const std::uint32_t                             errorCode,
+                SAA_in_opt      const std::string&                              debugData = std::string()
                 )
                 -> std::string
             {
@@ -520,7 +521,7 @@ namespace utest
                     bl::http2::Globals::FRAME_TYPE_GOAWAY,
                     0U,
                     0U,
-                    h2peer::uint32Octets( lastStreamId ) + h2peer::uint32Octets( errorCode )
+                    h2peer::uint32Octets( lastStreamId ) + h2peer::uint32Octets( errorCode ) + debugData
                     );
             }
 

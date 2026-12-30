@@ -370,6 +370,11 @@ namespace utest
                 m_state = state;
             }
 
+            void deliverFailure( SAA_in const std::exception_ptr& cause )
+            {
+                sink() -> onFailure( handle(), cause );
+            }
+
             /**
              * @brief The last event, and the one which RELEASES the sink
              *

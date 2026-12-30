@@ -972,9 +972,27 @@ UTF_AUTO_TEST_CASE( H2Driver_ACommandWhichThrowsLosesNoRequestTests )
         UTF_CHECK( ( *sink ) -> isRetryable() );
         UTF_CHECK( ConnectionState::Ready != ( *sink ) -> stateOnClosed() );
 
+        /*
+         * They were left over because of what the command threw, and are told that. It is a copy: what was thrown goes
+         * on to the connection's own failure, which is added to while this one is on its way to another thread
+         */
+
+        const auto cause = ( *sink ) -> cause();
+
+        UTF_REQUIRE( cause );
+        UTF_CHECK( std::string::npos != eh::diagnostic_information( cause ).find( "More octets were acknowledged" ) );
+        UTF_CHECK( om::qi< Task >( driver ) -> exception() != cause );
+
         ( *sink ) -> setConnection( nullptr );
     }
 
+    UTF_CHECK( first -> cause() != second -> cause() );
+
+    /*
+     * The one under way is answered by the end of the connection, whose failure says it
+     */
+
+    UTF_CHECK( ! underway -> cause() );
     UTF_CHECK( underway -> errorCode() );
     UTF_CHECK( ! underway -> isRetryable() );
 }

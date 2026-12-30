@@ -711,7 +711,52 @@ namespace bl
             }
 
             /**
+             * @brief A cause without the text of the server's GOAWAY, or the same one where it has none
+             *
+             * What is left is what the library says about it: the type, the message, the code and the last stream id
+             */
+
+            static auto withoutDebugData( SAA_in const std::exception_ptr& cause ) -> std::exception_ptr
+            {
+                try
+                {
+                    cpp::safeRethrowException( cause );
+                }
+                catch( Http2ProtocolException& e )
+                {
+                    if( ! eh::get_error_info< eh::errinfo_http2_debug_data >( e ) )
+                    {
+                        return cause;
+                    }
+
+                    Http2ProtocolException result;
+
+                    if( const auto* errorCode = eh::get_error_info< eh::errinfo_http2_error_code >( e ) )
+                    {
+                        result << eh::errinfo_http2_error_code( *errorCode );
+                    }
+
+                    if( const auto* lastStreamId = eh::get_error_info< eh::errinfo_http2_goaway_last_stream_id >( e ) )
+                    {
+                        result << eh::errinfo_http2_goaway_last_stream_id( *lastStreamId );
+                    }
+
+                    return std::make_exception_ptr( BL_EXCEPTION( result, std::string( e.what() ) ) );
+                }
+                catch( std::exception& )
+                {
+                    /*
+                     * Only the exception for a GOAWAY has such a text
+                     */
+                }
+
+                return cause;
+            }
+
+            /**
              * @brief Re-throws an exception of the request's own, enriched as the old task enriches its own
+             *
+             * In secure mode the server's text does not go with it, since a program may print the whole chain
              */
 
             SAA_noreturn
@@ -724,6 +769,13 @@ namespace bl
                 catch( eh::exception& exception )
                 {
                     chk2EnhanceException( exception );
+
+                    const auto* const cause = eh::get_error_info< eh::errinfo_nested_exception_ptr >( exception );
+
+                    if( m_isSecureMode && cause && *cause )
+                    {
+                        exception << eh::errinfo_nested_exception_ptr( withoutDebugData( *cause ) );
+                    }
 
                     throw;
                 }

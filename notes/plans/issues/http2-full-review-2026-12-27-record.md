@@ -426,6 +426,9 @@ sensitive (`security/AuthorizationServiceRest.h:570`).
 **Fix.** Redact it as the request's own URL is redacted. A caller who needs the target can read `Location` from the
 task.
 
+*In part 2026-12-30, CS-33:* a failure of the facade's says since then what the server gave as the reason in a `GOAWAY`,
+and in secure mode it does not. The redirect's target follows, with CS-37 and CS-38.
+
 ### 43. Over HTTP/2 a browser profile sends `content-length` in the wrong place (Medium)
 
 A profile may not name `content-length` (`httpclient/impersonation/BrowserProfiles.h:1281`), so the driver adds it to a
@@ -506,6 +509,15 @@ corrected: 2026-12-30, CS-31.* The two documents follow with CS-43.
   without answering reads as "Protocol error" (`h1_matrix`).
 
 *Fix:* attach the wire's code and the reason to the exception.
+*Fixed 2026-12-30, CS-33.* The code which the request ends with stays as it is, and what explains it is chained to its
+exception. The GOAWAY's text is an error info of its own, which the client itself never logs.
+
+*Found by the review of CS-33, and fixed with it:* requests which failed with the same connection, or had waited for it
+in the pool, shared one exception. The facade writes into it, and printing it writes too, so each of them could name
+another one's URL, and two of them on two threads corrupted the heap. *Confirmed*
+(`http2-l0-state/logs/cs33/review1/stress-own-runs.txt`): at `c87189a` nine of nine runs with up to 200 rounds against
+a port on which nobody listens crashed or hung. Each request gets an exception of its own now
+(`httpclient/OwnFailure.h`).
 
 **10. A bodiless `POST`, `PUT` or `PATCH` sends no `Content-Length`,** and a caller's explicit `Content-Length: 0` is
 removed (`httpclient/Http1ConnectionTask.h:608`, `http2/Http2ConnectionTask.h:3553`). RFC 9110 §8.6 asks for the field
@@ -551,7 +563,8 @@ should be refused, as the tunnel is what speaks `CONNECT` here. *Fixed 2026-12-3
 
 **16. The client is stricter than curl and browsers in five places.**
 - *A space at either end of an HTTP/2 field value* fails the request (`http2/Session.h:3135`). RFC 9113 §8.2.1 requires
-  it, but curl turns the check off. *Confirmed* (`curl_tolerance`). Decided: it stays so (C, §6).
+  it, but curl turns the check off. *Confirmed* (`curl_tolerance`). Decided: it stays so (C, §6), and since
+  CS-33 (2026-12-30) the failure says that it is the space.
 - *`HTTP/1.1 200` with no space after the code* is refused by the parser. *Confirmed* (`h1_matrix`). Decided: accept it
   (B, §6). *Accepted since 2026-12-30, CS-32.*
 - *A host with a trailing dot,* `https://example.com./`, can never pass the certificate check

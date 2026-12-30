@@ -19,6 +19,7 @@
 
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
+#include <baselib/httpclient/OwnFailure.h>
 
 #include <baselib/tasks/ExecutionQueueImpl.h>
 #include <baselib/tasks/ExecutionQueue.h>
@@ -2140,12 +2141,17 @@ namespace bl
 
                     if( waiter -> attempts > m_policy.maxRetriesPerRequest )
                     {
+                        /*
+                         * All who waited for the connection have the same last error, and each request
+                         * fails with the exception which it gets from here
+                         */
+
                         answerWaiter(
                             actions,
                             waiter,
                             nullptr,
                             waiter -> lastError ?
-                                waiter -> lastError :
+                                OwnFailure::copyOf( waiter -> lastError ) :
                                 makeException< UnexpectedException >(
                                     resolveMessage(
                                         BL_MSG()

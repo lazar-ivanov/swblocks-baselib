@@ -268,7 +268,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | done 2026-12-30 |
 | CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | done 2026-12-30 |
 | CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | done 2026-12-30 |
-| CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | |
+| CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | done 2026-12-30 |
 | CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | |
 | CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | |
 | CS-36 | The cookie jar | 15, 33, N32 | M | | – | |
@@ -1942,6 +1942,43 @@ debug data, whose text must not be in the line.
 **Commits:** 1; 3; 2 with 6; 4 with 7, never one without the other; 5; 8.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- Step 3: a stream error which the engine answers with a reset of its own has its reason too, whether an exception
+  says it or the state of the stream. The engine's texts say "the peer", as all of them do, since it has both roles. A
+  value with a space at its end was explained by its octets, because the header list refuses it as well: the space is
+  asked for first now.
+- Step 3: a reset behind a whole response, while the request still goes up, has its reason too, unless its code is
+  `NO_ERROR`. With any other code the request fails, and its cause ended behind the colon.
+- Step 4: the rest of the connection error's handling moves into its own event. When the last open stream ended with
+  the error, the driver closed the mailbox before it knew the reason, and a request which was in there would not have
+  been told. `H2Driver_ARefusedResponseIsExplainedTests` has that row.
+- Step 4: `chkFinishClose( )` throws what the requests are told, made by the same function.
+- Step 4: each request gets an exception of its own, all links of its chain included (`httpclient/OwnFailure.h`). The
+  engine's exception, and the one which a command threw, were one object for several of them. Each request prints its
+  chain on a thread of its own, which writes into every link; and the connection adds to what the command threw, while
+  the requests behind it read that already. ThreadSanitizer shows both. `reactive/InputConnector.h` has the same rule.
+- The same defect was there before, where requests fail with their connection. The pool gave its last error, one object,
+  to everybody who had waited for the connection, and `connectionFailureCause( )` chained the failure of the
+  connection's task to every request on it. The facade writes its URL and its request's content into the exception, so
+  each of several requests to a server which is not there said another one's; and two of them on two queues corrupted
+  the heap within some tens of tries. Both give copies now. `H2Pool_FailedEstablishmentRetriesQueuedRequestsTests`
+  (`utf_baselib_h2client4`) and `HttpClientRequestTask_TheStreamsReasonIsChainedTests` hold it.
+- Step 4: a request which is refused between a write which the server's close ended and the read which says so is told
+  of the close.
+- Still without a cause, by the table's last row: what waits on a connection which is given up without a `PING`, or
+  which we close ourselves, as idle or since its stream numbers run out. All of it goes to another connection.
+- Step 5: `onTaskStoppedNothrow( )` hands over nothing. Whatever sets the reason ends the stream in the same handler,
+  and the ending is put off only behind a request which succeeded.
+- Two of the codec's reasons cannot be provoked today, since Beast refuses these responses by itself:
+  `ConflictingFraming` and `InvalidFieldSyntax`. The case checks that they have a sentence.
+- `H2Driver_AnEndWithoutAWordIsExplainedTests` is a case more: the server's close and the unanswered `PING`. The case
+  on a command which throws (`utf_baselib_h2client16`) holds that the requests behind it get copies of that exception.
+  `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_httpclient15`) is another.
+- `HttpClientRequestTask_TheStreamsReasonIsChainedTests` has a connection which is a task as well, so it holds which of
+  the two causes goes first.
+- At clang debug (a64) `utf_baselib_h2client18` is 51.2 MB with its one case, `utf_baselib_h2client19` 38.7 MB,
+  `utf_baselib_httpclient16` 38.6 MB, `utf_baselib_httpclient15` 29.5 MB and `utf_baselib_h2core2` 24.6 MB.
 
 ### CS-34 — a profile is held to the same rules whichever way it comes in
 

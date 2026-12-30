@@ -516,9 +516,12 @@ UTF_AUTO_TEST_CASE( Http1Driver_ALongFieldLineFitsARaisedLimitTests )
 
     UTF_CHECK( ! sink -> errorCode() );
     UTF_REQUIRE_EQUAL( sink -> finalStatus(), 200U );
-    UTF_REQUIRE_EQUAL( sink -> blocks().size(), 1U );
 
-    const auto* received = sink -> blocks()[ 0U ].headers.tryGet( "x-long" );
+    const auto blocks = sink -> blocks();
+
+    UTF_REQUIRE_EQUAL( blocks.size(), 1U );
+
+    const auto* received = blocks[ 0U ].headers.tryGet( "x-long" );
 
     UTF_REQUIRE( received );
     UTF_CHECK( value == *received );

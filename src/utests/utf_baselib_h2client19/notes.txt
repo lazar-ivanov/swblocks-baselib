@@ -14,3 +14,10 @@
 --log_level=test_suite --run_test=H2Driver_TheCheckFollowsTheProfileTests
 --log_level=test_suite --run_test=H2Driver_WithoutAPingTheConnectionIsGivenUpTests
 --log_level=test_suite --run_test=H2Driver_WhatWaitsBehindAStuckWriteGoesBackTests
+
+# CS-33 of the same plan - a failed request says why
+--log_level=test_suite --run_test=H2Driver_AGoAwayIsNamedTests
+--log_level=test_suite --run_test=H2Driver_AResetIsNamedTests
+--log_level=test_suite --run_test=H2Driver_ARefusedResponseIsExplainedTests
+--log_level=test_suite --run_test=H2Driver_AnEndWithoutAWordIsExplainedTests
+--log_level=test_suite --run_test=H2Driver_ACompleteResponseHasNoCauseTests

@@ -148,7 +148,8 @@ namespace bl
          * The order is: zero or more onHeaders( ..., isInterim = true ), then exactly one
          * onHeaders( ..., isInterim = false ), then zero or more onData( ... ), then at most one
          * onTrailers( ... ), then exactly one onClosed( ... ). onClosed( ... ) arrives even when
-         * the stream failed before any header, and it is always the last event
+         * the stream failed before any header, and it is always the last event. Where the driver
+         * knows why the stream failed, one onFailure( ... ) comes right before it
          *
          * onBodyWanted( ... ) is NOT a step in that order. It belongs to the request body rather
          * than to the response and interleaves freely with everything above it; the order it is
@@ -255,6 +256,24 @@ namespace bl
                 SAA_in          const stream_handle_t                           handle,
                 SAA_in          http::HeaderList&&                              trailers
                 ) = 0;
+
+            /**
+             * @brief Why the stream which is about to be closed failed: at most once, right before its onClosed( ... )
+             *
+             * It explains the code which onClosed( ... ) gives and takes nothing from it: the request is judged by
+             * the code and by 'isRetryable' alone. Where a driver says nothing, the reason is the failure of the
+             * connection's own task, if there is one, and the request task finds that by itself. The exception is this
+             * request's alone, since it goes to another thread. An implementation need not take it
+             */
+
+            virtual void onFailure(
+                SAA_in          const stream_handle_t                           handle,
+                SAA_in          const std::exception_ptr&                       cause
+                ) NOEXCEPT
+            {
+                BL_UNUSED( handle );
+                BL_UNUSED( cause );
+            }
 
             /**
              * @brief The stream ended; a default constructed error code means it ended normally

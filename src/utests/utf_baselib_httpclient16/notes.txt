@@ -12,3 +12,6 @@
 --log_level=test_suite --run_test=Http1Driver_AnUnwritableRequestIsNotRetryableTests
 --log_level=test_suite --run_test=Http1Driver_ALongFieldLineFitsARaisedLimitTests
 --log_level=test_suite --run_test=Http1Driver_ALineWithoutAnEndIsRefusedTests
+
+# CS-33 of the same plan - a failed request says why
+--log_level=test_suite --run_test=Http1Driver_ABadResponseIsExplainedTests

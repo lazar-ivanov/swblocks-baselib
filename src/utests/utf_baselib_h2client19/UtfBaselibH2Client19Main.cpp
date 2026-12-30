@@ -46,3 +46,4 @@
  */
 
 #include "TestHttp2SilentConnection.h"
+#include "TestHttp2FailureCauses.h"

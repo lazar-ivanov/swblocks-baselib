@@ -721,6 +721,23 @@ UTF_AUTO_TEST_CASE( HttpClient_FailureCauseRuleTests )
     UTF_REQUIRE_EQUAL( command_t::causeOf( outer ), refused.message() );
 
     /*
+     * A GOAWAY is said by its code. What the server wrote into it can be sensitive (RFC 9113 6.8), and is not
+     * in the line
+     */
+
+    Http2ProtocolException goAway;
+
+    goAway << eh::errinfo_http2_debug_data( "the server's text" );
+
+    HttpException ended;
+
+    ended << eh::errinfo_nested_exception_ptr(
+        std::make_exception_ptr( BL_EXCEPTION( goAway, "The server ended the connection" ) )
+        );
+
+    UTF_REQUIRE_EQUAL( command_t::causeOf( ended ), std::string( "The server ended the connection" ) );
+
+    /*
      * An HttpException which chains nothing is said by the code the connection closed the request with, since its
      * what( ) says only that the request failed - and said as the request's end, since the connection task maps a
      * stream's end onto these codes, REFUSED_STREAM onto connection_refused among them

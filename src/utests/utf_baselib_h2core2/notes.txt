@@ -46,3 +46,7 @@
 --log_level=message --run_test=Session_ALaterErrorIsAnnouncedTests
 --log_level=message --run_test=Session_TheHeaderLimitIsTheLargerOneTests
 --log_level=message --run_test=Session_StatusAndTrailerRulesTests
+
+# CS-33 of notes/plans/http2-full-review-implementation-plan.md - a failed request says why
+--log_level=test_suite --run_test=Session_AClosedStreamSaysWhyTests
+--log_level=test_suite --run_test=PeerText_PrintableTests

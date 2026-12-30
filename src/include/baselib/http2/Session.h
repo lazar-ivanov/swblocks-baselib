@@ -173,12 +173,13 @@ namespace bl
          *
          *  - Headers               streamId, fields, status, endStream, isInformational, isTrailers
          *  - Data                  streamId, data, endStream
-         *  - StreamClosed          streamId, errorCode, isRetryable, isMessageComplete
+         *  - StreamClosed          streamId, errorCode, isRetryable, isMessageComplete, and the reason
+         *                          where the stream did not end well
          *  - SettingsReceived      settings, in the order the peer sent them
          *  - SettingsAcknowledged  settings - ours, the ones that have just taken effect
          *  - PingAcknowledged      pingData, the eight opaque octets echoed back
          *  - GoAwayReceived        errorCode, lastStreamId, debugData
-         *  - ConnectionError       errorCode, reason
+         *  - ConnectionError       errorCode, reason, and the engine's exception where there was one
          *
          * 'debugData' is arbitrary peer-controlled bytes and 'reason' is a string this library
          * wrote; the first is never logged unescaped and the second always may be
@@ -203,6 +204,7 @@ namespace bl
             std::string                                                         debugData;
             std::string                                                         pingData;
             std::string                                                         reason;
+            std::exception_ptr                                                  exception;
         };
 
         /**
@@ -876,7 +878,8 @@ namespace bl
 
                             answerStreamError(
                                 *streamId,
-                                errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR )
+                                errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR ),
+                                e.what()
                                 );
                         }
 
@@ -1689,11 +1692,16 @@ namespace bl
                 return code != nullptr ? *code : fallback;
             }
 
+            /**
+             * @brief To be called in the handler which has caught the exception
+             */
+
             void raiseConnectionErrorFromException( SAA_in const Http2ProtocolException& e )
             {
                 raiseConnectionError(
                     errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR ),
-                    std::string( e.what() != nullptr ? e.what() : "" )
+                    std::string( e.what() != nullptr ? e.what() : "" ),
+                    std::current_exception()
                     );
             }
 
@@ -1707,7 +1715,8 @@ namespace bl
 
             void raiseConnectionError(
                 SAA_in          const std::uint32_t                  errorCode,
-                SAA_in          const std::string&                   reason
+                SAA_in          const std::string&                   reason,
+                SAA_in_opt      const std::exception_ptr&            exception = nullptr
                 )
             {
                 if( m_isClosed )
@@ -1735,13 +1744,14 @@ namespace bl
 
                 m_headerBlockQueue.clear();
 
-                closeEveryStream( errorCode );
+                closeEveryStream( errorCode, "the connection failed: " + reason );
 
                 SessionEvent event;
 
                 event.type = SessionEventType::ConnectionError;
                 event.errorCode = errorCode;
                 event.reason = reason;
+                event.exception = exception;
 
                 m_events.push_back( event );
 
@@ -1754,7 +1764,8 @@ namespace bl
 
             void answerStreamError(
                 SAA_in          const std::uint32_t                  streamId,
-                SAA_in          const std::uint32_t                  errorCode
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::string&                   reason
                 )
             {
                 const auto* const machine = m_registry.findStream( streamId );
@@ -1773,9 +1784,7 @@ namespace bl
                     return;
                 }
 
-                sendRstStream( streamId, errorCode );
-
-                reapClosedStreams();
+                rejectStream( streamId, errorCode, reason );
             }
 
             void sendRstStream(
@@ -1976,7 +1985,11 @@ namespace bl
                      * and surfaced a stream error rather than throwing one
                      */
 
-                    answerStreamError( frame.header.streamId, frame.streamErrorCode );
+                    answerStreamError(
+                        frame.header.streamId,
+                        frame.streamErrorCode,
+                        "the peer sent a frame of a size which its type does not allow"
+                        );
 
                     return;
                 }
@@ -2124,7 +2137,11 @@ namespace bl
 
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -2335,7 +2352,11 @@ namespace bl
                 {
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -2531,7 +2552,11 @@ namespace bl
                 {
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -2551,6 +2576,11 @@ namespace bl
 
                     it -> second.closeErrorCode = errorCode;
                     it -> second.pendingBody.clear();
+
+                    if( ! it -> second.messageComplete || Globals::ERROR_CODE_NO_ERROR != errorCode )
+                    {
+                        it -> second.closeReason = "the peer reset the stream";
+                    }
                 }
 
                 reapClosedStreams();
@@ -2739,7 +2769,11 @@ namespace bl
                 {
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -3211,15 +3245,19 @@ namespace bl
                         return "a field name is not a token (8.2.1)";
                     }
 
+                    if( hasEdgeWhitespace( value ) )
+                    {
+                        /*
+                         * Asked first, since it is no valid value to the header list either
+                         */
+
+                        return "a field value starts or ends with whitespace (8.2.1)";
+                    }
+
                     if( ! http::HeaderList::isValidHeaderValue( value ) )
                     {
                         return "a field value carries CR, LF, NUL or another forbidden octet "
                             "(8.2.1)";
-                    }
-
-                    if( hasEdgeWhitespace( value ) )
-                    {
-                        return "a field value starts or ends with whitespace (8.2.1)";
                     }
 
                     if( isConnectionSpecificField( name ) )
@@ -3809,6 +3847,7 @@ namespace bl
                         )
                     {
                         it -> second.closeErrorCode = errorCode;
+                        it -> second.closeReason = "the peer had not processed the stream when it sent GOAWAY";
 
                         doomed.push_back( it -> first );
                     }
@@ -3822,7 +3861,15 @@ namespace bl
                 reapClosedStreams();
             }
 
-            void closeEveryStream( SAA_in const std::uint32_t errorCode )
+            /**
+             * @brief The events of these streams come before the one for the connection error, so each of them has to
+             * carry the reason itself. A stream which has one of its own keeps it
+             */
+
+            void closeEveryStream(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::string&                   reason
+                )
             {
                 std::vector< std::uint32_t > doomed;
 
@@ -3831,6 +3878,11 @@ namespace bl
                     if( it -> second.closeErrorCode == Globals::ERROR_CODE_NO_ERROR )
                     {
                         it -> second.closeErrorCode = errorCode;
+                    }
+
+                    if( it -> second.closeReason.empty() )
+                    {
+                        it -> second.closeReason = reason;
                     }
 
                     doomed.push_back( it -> first );

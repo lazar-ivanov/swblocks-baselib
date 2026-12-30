@@ -25,6 +25,7 @@
 #include <baselib/httpclient/ClientConnectionTaskBase.h>
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
+#include <baselib/httpclient/OwnFailure.h>
 
 #include <baselib/http/RequestFields.h>
 #include <baselib/http/HeaderList.h>
@@ -39,6 +40,7 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/ObjModelDefs.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/PeerText.h>
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/Uri.h>
 #include <baselib/core/BaseIncludes.h>
@@ -569,6 +571,14 @@ namespace bl
                 cpp::ScalarTypeIniter< bool >                                   isResponseEnded;
 
                 /*
+                 * Whether the final header block of the response has come, which says how a failure is explained,
+                 * and whether the caller has given the request up, whose end needs no explanation then
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isAnswered;
+                cpp::ScalarTypeIniter< bool >                                   isCancelled;
+
+                /*
                  * Whether an onBodyWanted( ) is out and unanswered - see raiseBodyWanted( ). It is
                  * what keeps the driver to at most one un-placed chunk per stream
                  */
@@ -583,6 +593,38 @@ namespace bl
                 cpp::ScalarTypeIniter< std::uint64_t >                          readsSeen;
 
                 detail::UploadQueue                                             upload;
+            };
+
+            /**
+             * @brief What the server said with its GOAWAY frames, its text already printable
+             */
+
+            struct GoAway
+            {
+                cpp::ScalarTypeIniter< bool >                                   isReceived;
+                cpp::ScalarTypeIniter< std::uint32_t >                          errorCode;
+                cpp::ScalarTypeIniter< std::uint32_t >                          lastStreamId;
+                std::string                                                     debugData;
+            };
+
+            /**
+             * @brief An end of the connection which no exception of its task tells of
+             */
+
+            enum class ConnectionEnd : std::uint8_t
+            {
+                None,
+                PeerClosed,
+                PingNotAnswered,
+            };
+
+            enum : std::size_t
+            {
+                /**
+                 * @brief How much of the text of a GOAWAY is kept
+                 */
+
+                MAX_DEBUG_DATA_SIZE                         = 256U,
             };
 
             typedef std::map< stream_handle_t, StreamState >                    streams_t;
@@ -655,9 +697,18 @@ namespace bl
             TimerArming                                                         m_pingArming;
 
             cpp::ScalarTypeIniter< std::uint64_t >                              m_pingCounter;
-            cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
 
+            /*
+             * What the requests which fail with the connection are told - see connectionCause( ). The reason of the
+             * engine's connection error is empty where there was none
+             */
+
+            cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
             std::string                                                         m_connectionErrorReason;
+            std::exception_ptr                                                  m_connectionErrorException;
+
+            GoAway                                                              m_goAway;
+            cpp::ScalarTypeIniter< ConnectionEnd >                              m_connectionEnd;
 
             /*
              * The opening's record while it is captured (httpclient::ConnectionOpening): made when
@@ -889,8 +940,8 @@ namespace bl
              * A COMMAND WHICH THROWS ENDS THE CONNECTION, by the epilog of the handler this runs in, and
              * the commands behind it are applied no more. They are in this batch and no longer in the
              * mailbox, so closeSubmissions( ) cannot find them: the submissions among them are answered
-             * here, or nobody would ever answer them. The exception itself is not handled here, whatever
-             * it is: it goes on to the epilog
+             * here, or nobody would ever answer them, and told what the exception was. It is not handled
+             * here, whatever it is: it goes on to the epilog, which adds to it
              */
 
             void applyCommands()
@@ -899,32 +950,33 @@ namespace bl
 
                 takeCommands( commands );
 
-                auto guard = BL_SCOPE_GUARD(
-                    {
-                        publishState( ConnectionState::Draining );
-
-                        if( m_streams.find( commands.front().handle ) != m_streams.end() )
-                        {
-                            /*
-                             * The command which threw is about a request in the table, so the end of the
-                             * connection answers that one
-                             */
-
-                            commands.pop_front();
-                        }
-
-                        failSubmissions( commands );
-                    }
-                    );
-
-                while( ! commands.empty() )
+                try
                 {
-                    applyCommand( commands.front() );
+                    while( ! commands.empty() )
+                    {
+                        applyCommand( commands.front() );
 
-                    commands.pop_front();
+                        commands.pop_front();
+                    }
                 }
+                catch( std::exception& )
+                {
+                    publishState( ConnectionState::Draining );
 
-                guard.dismiss();
+                    if( m_streams.find( commands.front().handle ) != m_streams.end() )
+                    {
+                        /*
+                         * The command which threw is about a request in the table, so the end of the
+                         * connection answers that one
+                         */
+
+                        commands.pop_front();
+                    }
+
+                    failSubmissions( commands, std::current_exception() );
+
+                    throw;
+                }
             }
 
             void applyCommand( SAA_inout Command& command )
@@ -994,7 +1046,8 @@ namespace bl
                     failSubmission(
                         command,
                         eh::errc::make_error_code( eh::errc::connection_aborted ),
-                        true /* isRetryable */
+                        true /* isRetryable */,
+                        connectionCause( false /* isAnswered */ )
                         );
 
                     chkPublishDraining();
@@ -1174,8 +1227,11 @@ namespace bl
                  * is deliberately not forwarded to the peer and not substituted for the closure
                  * the session is about to emit
                  *
-                 * That closure is what answers the sink, so nothing is delivered from here
+                 * That closure is what answers the sink, so nothing is delivered from here. It looks
+                 * like one of the server's, and the caller needs no explanation for its own cancel
                  */
+
+                it -> second.isCancelled = true;
 
                 if( eh::errc::timed_out == command.errorCode && m_reads == it -> second.readsSeen )
                 {
@@ -1528,6 +1584,132 @@ namespace bl
                 return eh::errc::make_error_code( eh::errc::protocol_error );
             }
 
+            /*************************************************************************************
+             * Why a request failed - ClientStreamEventSink::onFailure( ). Each request gets an exception
+             * of its own, the links of its chain included, since it goes to another thread ( OwnFailure )
+             */
+
+            /**
+             * @brief The engine closed one stream: a reset, or a response which breaks the rules
+             */
+
+            static auto makeStreamCause(
+                SAA_in              const std::uint32_t                         errorCode,
+                SAA_in              const std::uint32_t                         streamId,
+                SAA_in              const std::string&                          reason
+                )
+                -> std::exception_ptr
+            {
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        Http2StreamException()
+                            << eh::errinfo_http2_error_code( errorCode )
+                            << eh::errinfo_http2_stream_id( streamId ),
+                        resolveMessage(
+                            BL_MSG()
+                                << "The HTTP/2 stream was closed with "
+                                << http2::Globals::errorCodeToString( errorCode )
+                                << ": "
+                                << reason
+                            )
+                        )
+                    );
+            }
+
+            /**
+             * @brief The server's GOAWAY. Its text can be sensitive (RFC 9113 6.8): it is an error info of its own,
+             * and never a part of a message or of a line in the log
+             */
+
+            auto makeGoAwayCause() const -> std::exception_ptr
+            {
+                Http2ProtocolException exception;
+
+                exception
+                    << eh::errinfo_http2_error_code( m_goAway.errorCode )
+                    << eh::errinfo_http2_goaway_last_stream_id( m_goAway.lastStreamId );
+
+                if( ! m_goAway.debugData.empty() )
+                {
+                    exception << eh::errinfo_http2_debug_data( m_goAway.debugData );
+                }
+
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        exception,
+                        resolveMessage(
+                            BL_MSG()
+                                << "The server ended the HTTP/2 connection with GOAWAY and the code "
+                                << http2::Globals::errorCodeToString( m_goAway.errorCode )
+                            )
+                        )
+                    );
+            }
+
+            /**
+             * @brief The engine's connection error, for the requests and for the failure of this task
+             */
+
+            auto makeConnectionErrorCause() const -> std::exception_ptr
+            {
+                Http2ProtocolException exception;
+
+                exception << eh::errinfo_http2_error_code( m_connectionErrorCode );
+
+                if( m_connectionErrorException )
+                {
+                    exception << eh::errinfo_nested_exception_ptr(
+                        httpclient::OwnFailure::copyOf( m_connectionErrorException )
+                        );
+                }
+
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        exception,
+                        resolveMessage( BL_MSG() << "The HTTP/2 connection failed: " << m_connectionErrorReason )
+                        )
+                    );
+            }
+
+            /**
+             * @brief Why a request which ends with its connection failed, or null where only the failure of this
+             * task can say it: the request task finds that one by itself
+             *
+             * What the server did last is not always what ended the connection: behind a GOAWAY its close was to be
+             * expected, and the GOAWAY has the reason
+             *
+             * @param isAnswered whether the final header block of the response has come
+             */
+
+            auto connectionCause( SAA_in const bool isAnswered ) const -> std::exception_ptr
+            {
+                if( ! m_connectionErrorReason.empty() )
+                {
+                    return makeConnectionErrorCause();
+                }
+
+                if( m_goAway.isReceived )
+                {
+                    return makeGoAwayCause();
+                }
+
+                if( ConnectionEnd::None == m_connectionEnd )
+                {
+                    return nullptr;
+                }
+
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        Http2ProtocolException(),
+                        ConnectionEnd::PingNotAnswered == m_connectionEnd ?
+                            "The server did not answer a PING, so the connection was given up" :
+                            isAnswered ?
+                                "The server closed the connection in the middle of the response" :
+                                "The server closed the connection before it answered"
+                        )
+                    );
+            }
+
             /**
              * @brief Answers a request which never reached a stream at all
              */
@@ -1535,13 +1717,19 @@ namespace bl
             void failSubmission(
                 SAA_inout           Command&                                    command,
                 SAA_in              const eh::error_code&                       errorCode,
-                SAA_in              const bool                                  isRetryable
+                SAA_in              const bool                                  isRetryable,
+                SAA_in_opt          const std::exception_ptr&                   cause
                 ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 if( command.sink )
                 {
+                    if( cause )
+                    {
+                        command.sink -> onFailure( command.handle, cause );
+                    }
+
                     command.sink -> onClosed( command.handle, errorCode, isRetryable );
                 }
 
@@ -1553,9 +1741,14 @@ namespace bl
              *
              * Answered rather than dropped: a request whose command never reached the table was never
              * written, so it is provably unprocessed and the layer above may replay it
+             *
+             * @param cause why, or null. Each gets a copy
              */
 
-            void failSubmissions( SAA_inout std::deque< Command >& commands ) NOEXCEPT
+            void failSubmissions(
+                SAA_inout           std::deque< Command >&                      commands,
+                SAA_in_opt          const std::exception_ptr&                   cause
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
@@ -1568,7 +1761,8 @@ namespace bl
                         failSubmission(
                             command,
                             eh::errc::make_error_code( eh::errc::connection_aborted ),
-                            true /* isRetryable */
+                            true /* isRetryable */,
+                            httpclient::OwnFailure::copyOf( cause )
                             );
                     }
 
@@ -1580,12 +1774,15 @@ namespace bl
 
             /**
              * @brief Closes one stream out, or one waiting request, tells its sink and forgets it
+             *
+             * @param cause why it failed, or null where it did not or where nothing is known here
              */
 
             void closeStream(
                 SAA_in              const stream_handle_t                       handle,
                 SAA_in              const eh::error_code&                       errorCode,
-                SAA_in              const bool                                  isRetryable
+                SAA_in              const bool                                  isRetryable,
+                SAA_in_opt          const std::exception_ptr&                   cause = nullptr
                 ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
@@ -1632,6 +1829,11 @@ namespace bl
 
                 if( sink )
                 {
+                    if( cause )
+                    {
+                        sink -> onFailure( handle, cause );
+                    }
+
                     sink -> onClosed( handle, errorCode, isRetryable );
                 }
 
@@ -1652,7 +1854,8 @@ namespace bl
                     closeStream(
                         m_waiting.front(),
                         eh::errc::make_error_code( eh::errc::connection_aborted ),
-                        true /* isRetryable */
+                        true /* isRetryable */,
+                        connectionCause( false /* isAnswered */ )
                         );
                 }
 
@@ -1700,7 +1903,12 @@ namespace bl
 
                     const bool isRetryable = ! it -> second.isHeadersProduced;
 
-                    closeStream( handle, errorCode, isRetryable );
+                    closeStream(
+                        handle,
+                        errorCode,
+                        isRetryable,
+                        connectionCause( it -> second.isAnswered )
+                        );
                 }
 
                 BL_NOEXCEPT_END()
@@ -1795,7 +2003,7 @@ namespace bl
 
                     case http2::SessionEventType::GoAwayReceived:
 
-                        onGoAwayReceived();
+                        onGoAwayReceived( event );
                         break;
 
                     case http2::SessionEventType::ConnectionError:
@@ -1847,6 +2055,11 @@ namespace bl
                 }
 
                 it -> second.readsSeen = m_reads.value();
+
+                if( http2::SessionEventType::Headers == event.type && ! event.isInformational )
+                {
+                    it -> second.isAnswered = true;
+                }
 
                 if( event.endStream )
                 {
@@ -1931,9 +2144,28 @@ namespace bl
                     publishState( ConnectionState::Draining );
                 }
 
-                closeStream( handle, errorCodeOf( event ), event.isRetryable );
+                const auto errorCode = errorCodeOf( event );
 
-                chkStreamsDrained();
+                closeStream(
+                    handle,
+                    errorCode,
+                    event.isRetryable,
+                    errorCode && ! m_streams.find( handle ) -> second.isCancelled ?
+                        (
+                            m_goAway.isReceived && event.streamId > m_goAway.lastStreamId ?
+                                makeGoAwayCause() : makeStreamCause( event.errorCode, event.streamId, event.reason )
+                        ) :
+                        nullptr
+                    );
+
+                /*
+                 * An end of the connection is left to the event of the connection error, which knows the reason
+                 */
+
+                if( ! m_session -> isClosed() )
+                {
+                    chkStreamsDrained();
+                }
             }
 
             /**
@@ -1956,8 +2188,29 @@ namespace bl
                 }
             }
 
-            void onGoAwayReceived()
+            /**
+             * @brief The server ends the connection. The streams above its last stream id are closed by the events
+             * which follow this one
+             *
+             * With several of them the last id is always the latest one's, which the engine has taken for the smallest
+             * so far. The code and the text are the latest one's too, but a GOAWAY which says that all is well does not
+             * take the place of one which said what went wrong
+             */
+
+            void onGoAwayReceived( SAA_in const http2::SessionEvent& event )
             {
+                if(
+                    http2::Globals::ERROR_CODE_NO_ERROR != event.errorCode ||
+                    http2::Globals::ERROR_CODE_NO_ERROR == m_goAway.errorCode
+                    )
+                {
+                    m_goAway.errorCode = event.errorCode;
+                    m_goAway.debugData = PeerText::printable( event.debugData, MAX_DEBUG_DATA_SIZE );
+                }
+
+                m_goAway.isReceived = true;
+                m_goAway.lastStreamId = event.lastStreamId;
+
                 publishState( ConnectionState::Draining );
 
                 publishFreeStreamSlots();
@@ -1994,11 +2247,12 @@ namespace bl
 
                 publishState( ConnectionState::Draining );
 
-                failWaitingStreams();
-
                 m_isCloseWhenDrained = true;
                 m_connectionErrorCode = event.errorCode;
                 m_connectionErrorReason = event.reason;
+                m_connectionErrorException = event.exception;
+
+                closeSubmissions();
 
                 cancelKeepAliveTimers();
                 cancelIdleTimer();
@@ -2206,6 +2460,8 @@ namespace bl
 
             void onPeerClosed()
             {
+                m_connectionEnd = ConnectionEnd::PeerClosed;
+
                 publishState( ConnectionState::Draining );
 
                 closeAllStreamsUnwrittenRetryable(
@@ -2544,10 +2800,12 @@ namespace bl
                          *
                          * BUT NOTHING IS OPENED ANY MORE. A command which comes before that read would
                          * otherwise open a waiting request onto a connection which is dead, and it would
-                         * lose its right to a retry; and the pool must not hand this connection out again
+                         * lose its right to a retry; and the pool must not hand this connection out again.
+                         * What is refused until then is told why
                          */
 
                         m_isPeerGoneOnWrite = true;
+                        m_connectionEnd = ConnectionEnd::PeerClosed;
 
                         publishFreeStreamSlots();
                     }
@@ -2987,6 +3245,8 @@ namespace bl
                      * closeAllStreamsUnwrittenRetryable( ) nor closeSubmissions( ) reads the state
                      */
 
+                    m_connectionEnd = ConnectionEnd::PingNotAnswered;
+
                     publishState( ConnectionState::Closed );
 
                     closeAllStreamsUnwrittenRetryable(
@@ -3357,18 +3617,7 @@ namespace bl
                      * clean end nor an external cancel
                      */
 
-                    const auto reason = m_connectionErrorReason;
-                    const auto errorCode = m_connectionErrorCode.value();
-
-                    m_connectionErrorReason.clear();
-
-                    BL_THROW(
-                        Http2ProtocolException()
-                            << eh::errinfo_http2_error_code( errorCode ),
-                        BL_MSG()
-                            << "The HTTP/2 connection failed: "
-                            << reason
-                        );
+                    cpp::safeRethrowException( makeConnectionErrorCause() );
                 }
             }
 
@@ -3393,7 +3642,7 @@ namespace bl
 
                 m_freeStreamSlots.store( 0U );
 
-                failSubmissions( commands );
+                failSubmissions( commands, connectionCause( false /* isAnswered */ ) );
 
                 failWaitingStreams();
 
