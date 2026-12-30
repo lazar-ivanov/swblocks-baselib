@@ -205,6 +205,48 @@ module (112.7MB) once made two x86 build combinations impossible to compile at a
 Read `src/utests/AGENTS.md` before adding or splitting a test module — it carries the full rules,
 the new-module checklist, and the verification tiers.
 
+### Error Handling
+
+**A failure must stay diagnosable from what it leaves behind: its type, message, error info and nested
+cause.** Never weaken a runtime contract or an exception hierarchy without the maintainer's approval.
+
+- **Handle only what the code expects.** Handling an exception means catching its exact type, and looking at
+  its error code or other properties where the type alone is too wide, to detect the very narrow condition,
+  or the several such conditions, that the code expects in this particular place and knows how to handle.
+  That handling is then part of the code's normal logic and flow. **Anything else propagates and is never
+  swallowed**, also from inside a handler that finds it has caught something else.
+- **Catch narrowly:** by reference, and around the one call that throws. Handled means that the code still
+  reaches its goal, or that the condition is already the state it wants. Never detect a condition by the text
+  of a message.
+- **Ask instead of catching.** To learn whether something is valid or present, call a predicate, a `try…`
+  function or an `eh::error_code` overload, or write one. Never put a throwing check in a `try` for that.
+- **A broad catch** (`std::exception`, `eh::exception`, `...`) is allowed only:
+  - to undo something and rethrow, where `BL_SCOPE_GUARD` with `dismiss()` does not fit;
+  - to keep the exception itself, with `std::current_exception()`, for the code that has to see it;
+  - as the last branch when looking into a held `std::exception_ptr`, which its holder still has;
+  - where no exception may pass (`main`, a thread's entry, a C or JNI callback), after recording it whole.
+- **Logging or counting a failure and then carrying on swallows it.** A handler that is empty, carries on or
+  returns a default names in a comment the expected condition it handles.
+- **A failure is never an answer.** Never turn an unexpected failure into `false`, a null, an empty result
+  or an error code that means something else: out of memory reported as `invalid_argument` blames the
+  caller. Check every `eh::error_code`, or name the values the code expects and throw on the others. Only
+  teardown on which nothing depends may ignore one, such as a timer's cancel.
+- **Chain, never sever.** Translate with `<< eh::errinfo_nested_exception_ptr( std::current_exception() )`,
+  and add what is known as `eh::errinfo_*`. Rethrow with `throw;`, never `throw e;`, which slices.
+- **Record a failure whole where it stops**, with `eh::diagnostic_information( e )`, not only `e.what()`.
+  A failed child process carries its command, exit status and output. Add missing evidence at its source.
+- **Cleanup.** One scope guard per step, so that no failure skips the rest. `BL_SCOPE_EXIT`,
+  `BL_SCOPE_GUARD` and `BL_NOEXCEPT_*` end the process when their body throws. Their warning forms log and
+  carry on, so they are only for cleanup whose failure nothing depends on.
+- **Keep a cancel a cancel.** Never turn one into a success or an unrelated error. Only the code that
+  cancelled may say why, such as a deadline that reports a timeout.
+- **Keep secrets out.** No key, password, token, cookie or other credential goes into a message, error info
+  or a log. Code that parses one throws fixed text and does not chain an error that quotes its input.
+- **Apply these rules without asking.** A place that breaks them in a file you are changing is a defect:
+  fix it, and the others of its kind there. No review finding, plan or existing pattern justifies a
+  forbidden handler. First decide whether failing is the right outcome, which it usually is. An outcome
+  that hides or softens a failure, and that no approved design names, is the maintainer's decision.
+
 ### Networking Error Codes Are Not Portable
 
 **Never compare an asio transport error code by hand.** "The peer went away" is one event that
@@ -445,32 +487,13 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.19
-**Last Updated:** 2026-12-28
+**Document Version:** 2.20
+**Last Updated:** 2026-12-29
 
 **Changelog:**
+- v2.20 (2026-12-29): Added Error Handling - handle only the narrow conditions the code expects, propagate anything else, chain, and ask instead of catching
 - v2.19 (2026-12-28): Never start an agent unless the maintainer has authorized it for the task, by a named workflow
 - v2.18 (2026-12-24): A choice with a clear answer is not a decision to put: take it, record it with what would reverse it, and say so; put only genuine tradeoffs to the maintainer
 - v2.17 (2026-09-28): The end-of-change-set sweep also reconciles every current-status statement about its items, found by searching notes/plans/ for their identifiers, never from memory
 - v2.16 (2026-09-28): Every agent you assign work to is yours to monitor, with a stall watch from launch and a status check on a fixed cadence; a completion notice is not a watch
-- v2.15 (2026-09-27): Fold what the implementation finds into the implementation. Ask each decision as soon as it is clear, so no later work waits on it, and ask again if the implementation undermines it. Replaces "batch what the work finds", which had let findings pile up as owed work
-- v2.14 (2026-09-27): Parallel work across worktrees points to the full procedure in notes/plans/parallel-implementation-workflow.md
-- v2.13 (2026-09-24): 50 runs is the default and 600 only where the rate itself is the acceptance criterion; and batch what the work finds into one decision round instead of a lane per finding
-- v2.12 (2026-09-24): Sweep the owed list every change-set — an item observed twice is a decision waiting, not a note to write again; and evidence goes to the log directory before it is cited
-- v2.11 (2026-09-24): Added when to fold work in without asking, when a decision must be presented instead, and the shape to present it in
-- v2.10 (2026-09-24): Orchestrator validation is clang release and gcc **debug**, not gcc release — gcc debug is where assertions and the debug standard library actually fire, and the lanes' clang debug already covers that variant on one toolchain only
-- v2.9 (2026-09-22): Added Networking Error Codes Are Not Portable — ask net::, never compare transport codes by hand
-- v2.8 (2026-09-19): Added Monitoring A Long Build Or Test Run — check progress, not liveness
-- v2.7 (2026-09-17): Added the parallel-work-across-worktrees split of the toolchain and variant mix
-- v2.6 (2026-09-14): Noted that the test module size ceiling is now enforced by the build
-- v2.5 (2026-09-13): Added the Test Module Size rule and referenced src/utests/AGENTS.md
-- v2.4 (2026-09-11): Referenced the ARM64 SVE capability reporting guidance under Technical Reference
-- v2.3 (2026-09-11): Referenced the Rosetta container testing guidance under Technical Reference
-- v2.2 (2026-09-03): Noted the Windows Python provisioning procedure under the venv principle
-- v2.1 (2026-09-03): Added build and test rules to Code Change Guidelines
-- v2.0 (2026-02-11): Major restructuring — condensed from ~1,700 lines to under 500 lines. Added meta-rules. Moved technical reference to `scripts/devenv7/AGENTS.md`.
-- v1.9 (2026-02-07): Added configuration file changes section
-- v1.8 (2026-02-06): Added core principles for venv and git
-- v1.7 (2026-02-06): Added code review hygiene guidelines
-- v1.6 (2026-01-23): Changed host architecture detection
-- v1.0-1.5: Initial documentation and incremental additions
+- v1.0 to v2.15 (until 2026-09-27): in the git history of this file
