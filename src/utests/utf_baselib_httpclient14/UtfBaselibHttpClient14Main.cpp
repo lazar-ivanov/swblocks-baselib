@@ -51,3 +51,4 @@
 #include "TestClientSessionSilentConnection.h"
 #include "TestClientSessionRequestFields.h"
 #include "TestClientSessionRequestLife.h"
+#include "TestSessionHeadersLocale.h"

@@ -1337,3 +1337,6 @@ Sec-Fetch-Mode: no-cors
 Sec-Fetch-Site: same-origin
 Priority: u=0, i
 body: 0
+
+[http11.fetch.cancelled]
+ending: none

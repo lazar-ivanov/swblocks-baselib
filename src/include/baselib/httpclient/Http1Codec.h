@@ -397,6 +397,12 @@ namespace bl
             cpp::ScalarTypeIniter< std::size_t >                                m_contentLengthCount;
             cpp::ScalarTypeIniter< bool >                                       m_sawTransferEncoding;
 
+            /*
+             * Whether the status line of the current message has been taken - see parse( )
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_sawStatusLine;
+
             /**
              * @brief The obsolete-folding scanner - see the file note
              *
@@ -563,7 +569,54 @@ namespace bl
                         return consumed;
                     }
 
-                    const auto produced = m_backend -> put( data + consumed, size - consumed, ec );
+                    auto available = size - consumed;
+
+                    if( ! m_sawStatusLine && BARE_STATUS_LINE_SIZE - 1U == available && '\r' == data[ size - 1U ] )
+                    {
+                        /*
+                         * The CR which ends a bare status line, and the LF has not come yet. The backend gets what is
+                         * ahead of the CR, as it gets any other part of a line: so it refuses here what it refuses
+                         * anyway, and a close at this point is one in the middle of a message - see parseEof( )
+                         */
+
+                        --available;
+                    }
+                    else if( ! m_sawStatusLine && endsBehindTheStatusCode( data + consumed, available ) )
+                    {
+                        const std::size_t lineSize = BARE_STATUS_LINE_SIZE;
+
+                        /*
+                         * The backend gets the line with the space which it insists on, and what came of it is
+                         * accounted for as it came. Nothing else is taken from it here: it says that it needs the
+                         * rest of the head, or it refuses the line
+                         */
+
+                        auto line = std::string( data + consumed, lineSize - 2U ) + " \r\n";
+
+                        const auto taken = m_backend -> put( line.c_str(), line.size(), ec );
+
+                        if( line.size() != taken || ! backend_t::isNeedMore( ec ) )
+                        {
+                            classifyBackendError( ec );
+
+                            if( ! ec )
+                            {
+                                ec = eh::errc::make_error_code( eh::errc::protocol_error );
+                            }
+
+                            return consumed;
+                        }
+
+                        ec = eh::error_code();
+
+                        ( void ) m_foldScanner.scan( data + consumed, lineSize );
+
+                        consumed += lineSize;
+
+                        continue;
+                    }
+
+                    const auto produced = m_backend -> put( data + consumed, available, ec );
 
                     /*
                      * ... and the real scanner then advances over the bytes the backend actually
@@ -810,8 +863,36 @@ namespace bl
             {
                 m_contentLengthCount = 0U;
                 m_sawTransferEncoding = false;
+                m_sawStatusLine = false;
 
                 m_foldScanner = ObsFoldScanner();
+            }
+
+            enum : std::size_t
+            {
+                /**
+                 * "HTTP/1.1 200" and the line's end
+                 */
+
+                BARE_STATUS_LINE_SIZE = 14U,
+            };
+
+            /**
+             * @brief Whether the line at the front of the text ends where the space behind the status code should be
+             *
+             * That space has to be there also where there is no reason (RFC 9112 4), and some servers leave it out.
+             * Every browser takes such a line, and Beast refuses it as soon as it sees the CR. No other line of
+             * this length gets past the backend, which judges the line with the space in it
+             */
+
+            static bool endsBehindTheStatusCode(
+                SAA_in          const char*                                     data,
+                SAA_in          const std::size_t                               size
+                ) NOEXCEPT
+            {
+                const std::size_t end = BARE_STATUS_LINE_SIZE - 2U;
+
+                return size >= BARE_STATUS_LINE_SIZE && '\r' == data[ end ] && '\n' == data[ end + 1U ];
             }
 
             static bool isInterimStatus( SAA_in const int statusCode ) NOEXCEPT
@@ -983,9 +1064,22 @@ namespace bl
                 SAA_in          const char*                                     reason,
                 SAA_in          const std::size_t                               reasonSize,
                 SAA_in          const int                                       httpVersion,
-                SAA_inout       eh::error_code&
+                SAA_inout       eh::error_code&                                 ec
                 ) OVERRIDE
             {
+                m_sawStatusLine = true;
+
+                if( statusCode < 100 )
+                {
+                    /*
+                     * No status at all (RFC 9110 15). One from 600 on is handed over as it came, as over HTTP/2
+                     */
+
+                    fail( Http1CodecError::MalformedMessage, ec );
+
+                    return;
+                }
+
                 m_statusCode = statusCode;
                 m_httpVersion = httpVersion;
                 m_reasonPhrase.assign( reason, reasonSize );
@@ -1194,52 +1288,6 @@ namespace bl
             }
 
             /**
-             * @brief Puts the caller's headers into the profile's order, with the profile's casing
-             *
-             * The rules, which are the fingerprint (design 6.5):
-             *
-             *   - the profile's default headers come in the profile's order, and a caller who
-             *     supplied one of those names changes its VALUE and not its POSITION
-             *   - every other caller header is placed as callerHeaderPlacement says
-             *   - each name is rendered through http1CaseMap, which maps the lower-case name to
-             *     the casing this profile puts on the wire. HTTP/2 lower-cases every name
-             *     (RFC 9113 section 8.2.1), so this table is consulted on this path only
-             */
-
-            static http::HeaderList orderHeaders(
-                SAA_in          const http::HeaderList&                         callerHeaders,
-                SAA_in          const HeaderProfileForKind&                     profile
-                )
-            {
-                http::HeaderList defaults;
-                http::HeaderList extras;
-
-                for( std::size_t i = 0U; i < profile.defaultHeaders.size(); ++i )
-                {
-                    const auto& profileHeader = profile.defaultHeaders[ i ];
-
-                    const auto* supplied = callerHeaders.tryGet( profileHeader.name );
-
-                    defaults.append(
-                        renderName( profileHeader.name, profile ),
-                        supplied ? cpp::copy( *supplied ) : cpp::copy( profileHeader.value )
-                        );
-                }
-
-                for( auto it = callerHeaders.begin(); it != callerHeaders.end(); ++it )
-                {
-                    if( defaults.has( it -> name() ) )
-                    {
-                        continue;
-                    }
-
-                    extras.append( renderName( it -> name(), profile ), cpp::copy( it -> value() ) );
-                }
-
-                return merge( defaults, extras, profile );
-            }
-
-            /**
              * @brief Renders the request line, the fields in the order given, and the blank line
              *
              * @throw InvalidDataFormatException when anything in it could split the request, or
@@ -1322,63 +1370,6 @@ namespace bl
             }
 
         private:
-
-            static http::HeaderList merge(
-                SAA_in          const http::HeaderList&                         defaults,
-                SAA_in          const http::HeaderList&                         extras,
-                SAA_in          const HeaderProfileForKind&                     profile
-                )
-            {
-                http::HeaderList result;
-
-                const auto placement = profile.callerHeaderPlacement.value();
-
-                if( CallerHeaderPlacement::Prepended == placement )
-                {
-                    appendAll( result, extras );
-                    appendAll( result, defaults );
-
-                    return result;
-                }
-
-                if(
-                    CallerHeaderPlacement::BeforeAnchor == placement &&
-                    defaults.has( profile.callerHeaderAnchor )
-                    )
-                {
-                    for( auto it = defaults.begin(); it != defaults.end(); ++it )
-                    {
-                        if( http::HeaderList::equalsIgnoreCase( it -> name(), profile.callerHeaderAnchor ) )
-                        {
-                            appendAll( result, extras );
-                        }
-
-                        result.append( cpp::copy( it -> name() ), cpp::copy( it -> value() ) );
-                    }
-
-                    return result;
-                }
-
-                /*
-                 * Appended, and also BeforeAnchor when this request kind does not send the anchor
-                 */
-
-                appendAll( result, defaults );
-                appendAll( result, extras );
-
-                return result;
-            }
-
-            static void appendAll(
-                SAA_inout       http::HeaderList&                               target,
-                SAA_in          const http::HeaderList&                         source
-                )
-            {
-                for( auto it = source.begin(); it != source.end(); ++it )
-                {
-                    target.append( cpp::copy( it -> name() ), cpp::copy( it -> value() ) );
-                }
-            }
 
             static void chkToken(
                 SAA_in          const std::string&                              value,

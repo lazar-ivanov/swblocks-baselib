@@ -51,7 +51,7 @@
  * ProfileVectors_* of utf_baselib_h2profiles5 pins a connection's opening and three bare GET
  * requests. These cases pin what a session sends after that: requests with a body and with none, with
  * cookies, with the caller's own fields and behind a redirect, one after another, over HTTP/2 on one
- * connection, so that the state of the HPACK table shows; and over HTTP/2 what follows a cancel. Each
+ * connection, so that the state of the HPACK table shows; and what follows a cancel. Each
  * holds what a loopback wire peer received to its family's file, data/shapes-<family>.txt:
  *
  *  - profile: the profile's id
@@ -59,14 +59,10 @@
  *    header block's representation - then its fields, then each of its DATA frames; over HTTP/1.1 the
  *    head as it came, and the body
  *  - http2.fetch.cancelled: the frames which came for the cancelled stream, and any PING or GOAWAY
+ *  - http11.fetch.cancelled: whether a TLS close_notify came before the connection ended ( endingOf( ) )
  *
  * SETTINGS, its acknowledgement, WINDOW_UPDATE and PING are left out of the requests' sections, since
  * where they fall between the requests depends on timing; any other frame there fails the case.
- *
- * How an HTTP/1.1 connection ends behind a cancel is not in the files, because it is not always the
- * same: when the cancel comes before the driver has learned that its write is complete, a TLS
- * close_notify goes out in some runs, and otherwise none does. CS-32 of the plan makes that certain and
- * adds the section. Until then a case only holds that the connection ends
  *
  * THE FILES ARE HOW A CHANGE TO THE CLIENT SHOWS WHAT IT DOES TO A PROFILE. A change which should send
  * nothing else leaves them as they are; one which should commits the lines which moved, each with its
@@ -573,11 +569,11 @@ namespace utest
         }
 
         /**
-         * @brief Holds that the cancelled request's HTTP/1.1 connection ended by our side, with a
-         * close_notify or without one, and logs which it was and the code which said so
+         * @brief How the cancelled request's HTTP/1.1 connection ended: whether our side said goodbye over TLS,
+         * which no browser does here
          */
 
-        inline void requireEndingKnown( SAA_in const Seen& seen )
+        inline auto endingLineOf( SAA_in const Seen& seen ) -> std::string
         {
             const auto& connection = requireOneConnection( seen );
 
@@ -597,6 +593,8 @@ namespace utest
                     << ", by "
                     << code
                 );
+
+            return "ending: " + connection.ending;
         }
 
         /**
@@ -636,14 +634,12 @@ namespace utest
 
                 const auto cancelled = runCancelled( profile, isHttp2 );
 
-                if( isHttp2 )
-                {
-                    sections.push_back( section_t( protocol + "fetch.cancelled", cancelledLinesOf( cancelled ) ) );
-                }
-                else
-                {
-                    requireEndingKnown( cancelled );
-                }
+                sections.push_back(
+                    section_t(
+                        protocol + "fetch.cancelled",
+                        isHttp2 ? cancelledLinesOf( cancelled ) : lines_t( 1U, endingLineOf( cancelled ) )
+                        )
+                    );
             }
 
             return sections;

@@ -1229,3 +1229,6 @@ Accept-Language: en-US,en;q=0.9
 Priority: u=0, i
 Accept-Encoding: gzip, deflate, br
 body: 0
+
+[http11.fetch.cancelled]
+ending: none

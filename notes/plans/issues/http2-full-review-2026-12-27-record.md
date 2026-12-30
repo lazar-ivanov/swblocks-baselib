@@ -553,7 +553,7 @@ should be refused, as the tunnel is what speaks `CONNECT` here. *Fixed 2026-12-3
 - *A space at either end of an HTTP/2 field value* fails the request (`http2/Session.h:3135`). RFC 9113 §8.2.1 requires
   it, but curl turns the check off. *Confirmed* (`curl_tolerance`). Decided: it stays so (C, §6).
 - *`HTTP/1.1 200` with no space after the code* is refused by the parser. *Confirmed* (`h1_matrix`). Decided: accept it
-  (B, §6).
+  (B, §6). *Accepted since 2026-12-30, CS-32.*
 - *A host with a trailing dot,* `https://example.com./`, can never pass the certificate check
   (`crypto/TlsPeerVerification.h:141`), because OpenSSL compares the dot. *Confirmed.* The server name also goes out with
   the dot (`tasks/TcpSslBaseTasks.h:251`), which RFC 6066 §3 forbids. *Read.* Strip the dot for both, but leave the
@@ -754,6 +754,10 @@ the two cases it is in the handler (`:2670`), since that runs on the strand, as 
 This was tried in a copy of the header (`fix45`, with the change in `fix45-final.diff`). The hang was gone, the server
 got no `close_notify` in 8 runs, and 33 existing cases of the driver passed.
 
+*Fixed 2026-12-30, CS-32,* in this way. With the shutdown there the close is carried out without the count as well, on
+Linux: the read which waits for the server ends. The count stays, so that the close does not depend on that. And what
+the server had sent by then does not make a failure of the close any more (found by the review of CS-32).
+
 **Tests today.** `Http1Driver_CancelBeforeStartEndsTheConnectionTests`, in
 `src/utests/utf_baselib_httpclient11/TestHttp1DriverStartup.h:116`, and its TLS twin, in
 `src/utests/utf_baselib_httpclient12/TestHttp1DriverStartupTls.h:116`, cancel before the start. They require a clean
@@ -779,15 +783,15 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N5.** A request the engine refuses as malformed is marked retryable, so it is tried again for nothing
   (`http2/Http2ConnectionTask.h:768`). The HTTP/1.1 driver marks one which it cannot write out the same way
   (`httpclient/Http1ConnectionTask.h:760`; NEW-15). Nothing is known to get that far: a bad method is refused earlier
-  (`c_more`). *Its HTTP/2 half is fixed: 2026-12-29, CS-24. The other half follows with CS-32.*
+  (`c_more`). *Fixed: its HTTP/2 half on 2026-12-29, CS-24, the other one on 2026-12-30, CS-32.*
 - **N6.** A cancel which lands just before the start leaves the total timer armed on a finished task, 30 minutes by
   default, because `applyStart( )` lacks the check its siblings have (`httpclient/HttpClientRequestTask.h:826`). *Fixed
   2026-12-30, CS-31.*
 - **N7.** `responseHeadersTimeout` is armed when the request is submitted, so it counts the upload as well. Its comment
   does not say so. *Corrected 2026-12-30, CS-31.*
 - **N8.** Both protocols take a status below 100 or above 599 for a final response (`http2/Session.h:3249`,
-  `httpclient/Http1Codec.h:1025`). *Confirmed.* *Its HTTP/2 half is fixed: 2026-12-30, CS-26.* One below 100 is
-  malformed, and one above 599 goes on reaching the caller. The other half follows with CS-32.
+  `httpclient/Http1Codec.h:1025`). *Confirmed.* *Fixed 2026-12-30: its HTTP/2 half in CS-26, the
+  other one in CS-32.* One below 100 is malformed, and one above 599 goes on reaching the caller.
 - **N9.** A forbidden trailer field fails the response over HTTP/1.1 and passes over HTTP/2, `content-length` included.
   HTTP/2 also accepts `te: trailers` in a response, where only a request may carry it (`http2/Session.h:3145`).
   *Confirmed.* *Fixed 2026-12-30, CS-26:* a `content-length` makes the message malformed, and the other names are left
@@ -801,6 +805,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N13.** The URL a task reports after a redirect loses the original fragment, which RFC 9110 §10.2.2 keeps. *Fixed
   2026-12-30, CS-31.*
 - **N14.** `Http1RequestSerializer::orderHeaders( )` is used only by its own tests (`httpclient/Http1Codec.h:1254`).
+  *Gone since 2026-12-30, CS-32.*
 - **N15.** `httpserver/Response.h` uses `utils::lexical_cast` and does not include `core/Utils.h`, so it compiles only
   after a header which does.
 - **N16.** Cleartext HTTP/2 through a `CONNECT` proxy fails when the origin's SETTINGS arrive together with the proxy's
@@ -814,7 +819,8 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N18.** A request which is told to have no timeout still gets the pool's 30 minutes while it waits for a connection
   (`httpclient/ConnectionPool.h:2581`; L13). *Fixed 2026-12-29, CS-25.*
 - **N19.** `Http1ResponseLimits::maxHeadersSize` can be raised, but the read buffer stays at 64 KB, so a longer field
-  line still fails (`httpclient/Http1ConnectionTask.h:332`; M30).
+  line still fails (`httpclient/Http1ConnectionTask.h:332`; M30). *Fixed 2026-12-30, CS-32:* the buffer grows when a
+  line needs it.
 - **N20.** The facade and `bl-tool` build the URL by joining strings (`httpclient/SimpleHttp2Task.h:521`,
   `src/local/apps/bl-tool/commands/HttpClient.h:304`). A host with a `/` or an `@` in it is read as another host or
   path, and an IPv6 address which has its brackets already is refused (M32).

@@ -8411,13 +8411,37 @@
    "namespaces": []
   },
   {
+   "body_sha": "49cf085ad07e31f4080b37c996f1a690",
+   "doc_sha": "e0addfb5fcc8c0b41b6298eefc8d3d0d",
+   "file": "utf_baselib_httpclient16/TestHttp1CodecStatusLine.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 260,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Codec_AStatusBelow100IsRefusedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "e8504ce87073a2ccc8ee3cf208166e3b",
+   "doc_sha": "af402f27b288438cd0553f34f704e0e0",
+   "file": "utf_baselib_httpclient16/TestHttp1CodecStatusLine.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 157,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Codec_AStatusLineWithoutItsLastSpaceTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "7bd82555ecd40c6c8299492c6651672a",
    "doc_sha": "92414fe0145c29c0d6acc2f67098661f",
    "file": "utf_baselib_httpclient/TestHttp1Codec.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1745,
+   "line": 1586,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_BodyIsUncappedByDefaultTests",
    "namespaces": []
@@ -8429,7 +8453,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 530,
+   "line": 477,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_ChunkedAndTrailersTests",
    "namespaces": []
@@ -8441,7 +8465,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1624,
+   "line": 1465,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_CloseBeforeAnyResponseOctetTests",
    "namespaces": []
@@ -8453,7 +8477,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1855,
+   "line": 1696,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_InterimResponsesAreBoundedTests",
    "namespaces": []
@@ -8465,19 +8489,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1133,
+   "line": 1080,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_LimitsTests",
    "namespaces": []
   },
   {
-   "body_sha": "25e135eed33814ba5f6a36d2cb8586ad",
-   "doc_sha": "a6451e86f859ecdaaa2fbb4c65268352",
+   "body_sha": "9f9301dd15678df7c9df2d5982874f2a",
+   "doc_sha": "2412a63b88d586ae3d24ab3d9a722943",
    "file": "utf_baselib_httpclient/TestHttp1Codec.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1446,
+   "line": 1333,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_LocaleIndependenceTests",
    "namespaces": []
@@ -8489,19 +8513,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 664,
+   "line": 611,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_ReadUntilCloseAndBodilessTests",
    "namespaces": []
   },
   {
-   "body_sha": "dece285dffcd473f651d7e23126ddd9e",
+   "body_sha": "51d3e9858bf3e1d4b76682a7497d864e",
    "doc_sha": null,
    "file": "utf_baselib_httpclient/TestHttp1Codec.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1238,
+   "line": 1185,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_RequestSerializerTests",
    "namespaces": []
@@ -8513,7 +8537,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 825,
+   "line": 772,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_SmugglingDefencesTests",
    "namespaces": []
@@ -8525,9 +8549,33 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 386,
+   "line": 333,
    "module": "utf_baselib_httpclient",
    "name": "Http1Codec_StatusLineHeadersAndBodyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "9bfd5f31edaaaf3a75b521cca7e638ef",
+   "doc_sha": "756f0b9dd28550411c2023bb2261593c",
+   "file": "utf_baselib_httpclient16/TestHttp1CodecStatusLine.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 194,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Codec_WhatStaysAnErrorWithoutTheSpaceTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7cd7fbd1f7db181168280ebdd9f5e1a4",
+   "doc_sha": "06a39583d8e1a83564cb451fa9577826",
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 338,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests",
    "namespaces": []
   },
   {
@@ -8675,6 +8723,54 @@
    "namespaces": []
   },
   {
+   "body_sha": "4595b82748914405a6ad35d390435323",
+   "doc_sha": "e5638405d65293f39f5a9435d5ee1c6c",
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 262,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Driver_ACancelAfterTheStartEndsTheConnectionTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "209dd8cfcef84b63eeccccc3e3f396be",
+   "doc_sha": "22fe60fd12640b9585ca283015a5c716",
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 295,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Driver_ACancelInTheMiddleOfTheContentTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "fd797a564861e2c5dad9ae6e5c09291a",
+   "doc_sha": "645d37de23e677429d16becdf259720a",
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 532,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Driver_ALineWithoutAnEndIsRefusedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "8796b48ef069584dd1db8f9355ecdc6e",
+   "doc_sha": "ed0545811ab0839145fa82da393e6640",
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 462,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Driver_ALongFieldLineFitsARaisedLimitTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "c0958d01247dfbb32abe76c577506da1",
    "doc_sha": null,
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
@@ -8696,6 +8792,18 @@
    "line": 882,
    "module": "utf_baselib_httpclient11",
    "name": "Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "bb86fcd5c7d7c83efc1f661e9d093f72",
+   "doc_sha": "e8b633061c38ae001bcf75a6e28e598c",
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 390,
+   "module": "utf_baselib_httpclient16",
+   "name": "Http1Driver_AnUnwritableRequestIsNotRetryableTests",
    "namespaces": []
   },
   {
@@ -12379,7 +12487,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 681,
+   "line": 677,
    "module": "utf_baselib_h2profiles6",
    "name": "ProfileShapes_ChromeTests",
    "namespaces": []
@@ -12391,7 +12499,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 686,
+   "line": 682,
    "module": "utf_baselib_h2profiles6",
    "name": "ProfileShapes_EdgeTests",
    "namespaces": []
@@ -12403,7 +12511,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 691,
+   "line": 687,
    "module": "utf_baselib_h2profiles6",
    "name": "ProfileShapes_FirefoxTests",
    "namespaces": []
@@ -12415,7 +12523,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 696,
+   "line": 692,
    "module": "utf_baselib_h2profiles6",
    "name": "ProfileShapes_SafariTests",
    "namespaces": []
@@ -12982,6 +13090,18 @@
    "line": 538,
    "module": "utf_baselib_h2profiles2",
    "name": "SessionHeaders_NamesAreRenderedThroughTheCaseMapTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "826e18da54b7d7ef2ee08d29139d4ace",
+   "doc_sha": "e9732f22e18d5f844144f633136c71a3",
+   "file": "utf_baselib_httpclient14/TestSessionHeadersLocale.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 43,
+   "module": "utf_baselib_httpclient14",
+   "name": "SessionHeaders_TheCaseMapIgnoresTheLocaleTests",
    "namespaces": []
   },
   {
@@ -23283,10 +23403,10 @@
    "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
    "guards": [],
    "label": "namespace profileshapes",
-   "line": 79,
+   "line": 75,
    "module": "utf_baselib_h2profiles6",
    "ns": "utest",
-   "sha": "6dfbe102216d25873b3a1ac433dc85ee"
+   "sha": "b7898952bff13882b3418186a35625d4"
   },
   {
    "conditional_only": false,
@@ -23660,7 +23780,7 @@
    "line": 46,
    "module": "utf_baselib_httpclient",
    "ns": "utest",
-   "sha": "7959e21e804eb676a6f1b99a0e44532f"
+   "sha": "be65db4bc1ca1cc63275ca29533f33cf"
   },
   {
    "conditional_only": false,
@@ -23821,6 +23941,26 @@
    "module": "utf_baselib_httpclient15",
    "ns": "utest",
    "sha": "cb88729a778c09c18fcf3f8f28a964fd"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient16/TestHttp1CodecStatusLine.h",
+   "guards": [],
+   "label": "namespace http1statusline",
+   "line": 41,
+   "module": "utf_baselib_httpclient16",
+   "ns": "utest",
+   "sha": "e09264a69964480ac83f16f2a6591088"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "guards": [],
+   "label": "namespace http1endings",
+   "line": 51,
+   "module": "utf_baselib_httpclient16",
+   "ns": "utest",
+   "sha": "eec151db46c37f9743b68d36b304b62c"
   },
   {
    "conditional_only": false,
@@ -29960,10 +30100,10 @@
   },
   "utf_baselib_h2profiles6": {
    "data_files": {
-    "shapes-chrome.txt": "f03ba69cf81fcce9e05261101aaa9d96",
-    "shapes-edge.txt": "4e7c8ab6bf622991773634d9ffd0bb74",
-    "shapes-firefox.txt": "e59a9f2f230c8d78360109420415b2da",
-    "shapes-safari.txt": "08b023be5f9977af3bbb945038ca53a7"
+    "shapes-chrome.txt": "f3596ff65d7f0598f9299be7c5eb0c17",
+    "shapes-edge.txt": "4792c4872d9f5da04845383614e192ed",
+    "shapes-firefox.txt": "783408e30986d44b4b90745592ef5c84",
+    "shapes-safari.txt": "83bb03d530f3bc7177a01730095181fc"
    },
    "data_literals": [
     "shapes-chrome.txt",
@@ -31088,12 +31228,27 @@
     },
     {
      "includes": [
+      "<baselib/httpclient/ClientSession.h>",
+      "<baselib/httpclient/HeaderProfile.h>",
+      "<baselib/http/HeaderList.h>",
+      "<baselib/core/StringUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/LocaleTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_httpclient14/TestSessionHeadersLocale.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/http2/PreCompiled.h>",
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestClientSessionSilentConnection.h\"",
       "\"TestClientSessionRequestFields.h\"",
-      "\"TestClientSessionRequestLife.h\""
+      "\"TestClientSessionRequestLife.h\"",
+      "\"TestSessionHeadersLocale.h\""
      ],
      "path": "utf_baselib_httpclient14/UtfBaselibHttpClient14Main.cpp"
     }
@@ -31111,7 +31266,8 @@
     "ClientSession_HostsNothingCanConnectToTests",
     "ClientSession_RepeatedCallerFieldsAllGoOutTests",
     "ClientSession_TheBudgetStartsWithTheRunTests",
-    "RedirectPolicy_ARewriteDropsTheContentFieldsTests"
+    "RedirectPolicy_ARewriteDropsTheContentFieldsTests",
+    "SessionHeaders_TheCaseMapIgnoresTheLocaleTests"
    ],
    "notes_index": true
   },
@@ -31211,6 +31367,70 @@
     "HttpClientRequestTask_OnlyARequestAtFaultSparesTheConnectionTests",
     "HttpClientRequestTask_TheTotalTimeoutCountsFromTheStartTests",
     "HttpClientRequestTask_WhatIsLeftTests"
+   ],
+   "notes_index": true
+  },
+  "utf_baselib_httpclient16": {
+   "data_files": {},
+   "data_literals": [
+    "127.0.0.1"
+   ],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/httpclient/Http1Codec.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_httpclient16/TestHttp1CodecStatusLine.h"
+    },
+    {
+     "includes": [
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/httpclient/ClientTypes.h>",
+      "<baselib/httpclient/Http1Codec.h>",
+      "<baselib/httpclient/Http1ConnectionTask.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<memory>",
+      "<string>",
+      "<utests/baselib/Http1DriverTestUtils.h>",
+      "<utests/baselib/Http1DriverTlsTestUtils.h>",
+      "<utests/baselib/TlsWirePeer.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "<baselib/httpclient/PreCompiled.h>",
+      "\"TestHttp1CodecStatusLine.h\"",
+      "\"TestHttp1DriverRequestEndings.h\""
+     ],
+     "path": "utf_baselib_httpclient16/UtfBaselibHttpClient16Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "Http1Codec_AStatusBelow100IsRefusedTests",
+    "Http1Codec_AStatusLineWithoutItsLastSpaceTests",
+    "Http1Codec_WhatStaysAnErrorWithoutTheSpaceTests",
+    "Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests",
+    "Http1Driver_ACancelAfterTheStartEndsTheConnectionTests",
+    "Http1Driver_ACancelInTheMiddleOfTheContentTests",
+    "Http1Driver_ALineWithoutAnEndIsRefusedTests",
+    "Http1Driver_ALongFieldLineFitsARaisedLimitTests",
+    "Http1Driver_AnUnwritableRequestIsNotRetryableTests"
    ],
    "notes_index": true
   },
@@ -34463,10 +34683,10 @@
   },
   {
    "file": "utf_baselib_h2profiles6/TestProfileShapes.h",
-   "line": 77,
+   "line": 73,
    "module": "utf_baselib_h2profiles6",
    "name": "utest",
-   "sha": "950353ecd68cbcdc58d0b15f84e60b61"
+   "sha": "59754a3bc4df797ab069c08b3d7d3c51"
   },
   {
    "file": "utf_baselib_http/TestClientHttpTasks.h",
@@ -34613,7 +34833,7 @@
    "line": 44,
    "module": "utf_baselib_httpclient",
    "name": "utest",
-   "sha": "b2622671b673392d4f764da3848f047b"
+   "sha": "14d25b1f1b7c62a0c90e3cf473342052"
   },
   {
    "file": "utf_baselib_httpclient/TestHttpClientRequestTask.h",
@@ -34726,6 +34946,20 @@
    "module": "utf_baselib_httpclient15",
    "name": "utest",
    "sha": "858271659993ca4f8d27c6a167fc1d6f"
+  },
+  {
+   "file": "utf_baselib_httpclient16/TestHttp1CodecStatusLine.h",
+   "line": 39,
+   "module": "utf_baselib_httpclient16",
+   "name": "utest",
+   "sha": "09658ed270dfaea7fcdc4731ec2d67e9"
+  },
+  {
+   "file": "utf_baselib_httpclient16/TestHttp1DriverRequestEndings.h",
+   "line": 49,
+   "module": "utf_baselib_httpclient16",
+   "name": "utest",
+   "sha": "a038ff44bd1da0cc52d102a7c0abcadb"
   },
   {
    "file": "utf_baselib_httpclient2/TestTcpTunnelStage.h",

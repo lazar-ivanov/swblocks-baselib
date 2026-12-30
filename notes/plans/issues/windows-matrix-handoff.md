@@ -1452,11 +1452,11 @@ read a request's body, to answer by a request's path, and to say how a connectio
   section which moved on one flavor alone is a finding; do not re-pin it there.
 - **Z2. How a cancelled HTTP/1.1 connection ends.** 50 runs of `ProfileShapes_*` with `--log_level=message`. Each run logs a
   line for each family, "The cancelled request's HTTP/1.1 connection ended with …, by …": record how often each ending and
-  each code came. Linux has `none` by the truncation, and now and then `close_notify`. The case fails when the code is
+  each code came. Linux has `none` by the truncation, until CS-32 also `close_notify`. The case fails when the code is
   none which `sessionprofile::endingOf( )` knows, and prints it. Such a code belongs into that function through a
   predicate of `core/NetUtils.h`, never as a comparison (`AGENTS.md`, "Networking Error Codes Are Not Portable"). A
   `none` which stands for a reset proves nothing there, since a reset discards what the reader has not read yet, and
-  that can be a `close_notify`. CS-32 will hold the ending to `none`, so say whether resets came at all.
+  that can be a `close_notify`. Since CS-32 the files hold the ending to `none`, so say whether resets came at all.
 - **Z3. The size** of the module's object on `win-x86-vc143-debug` and `win-x86-ccl16-debug` (`make utests-sizes`).
 
 ### CS-24, 2026-12-29 — the HTTP/2 driver opens a stream only when a write takes it
@@ -1514,3 +1514,15 @@ judge the spelling of an IPv4 address by a rule of this library, `core/HostSpell
   `TcpSslTask_WhichServerNameIsSentTests`** (`utf_baselib_http2`), and `ClientSession_ATrailingDotIsServedTests`
   (`utf_baselib_h2profiles6`). The last one asks the resolver for `localhost.` first and is skipped, with a message, where
   that is not known.
+
+### CS-32, 2026-12-30 — a cancel ends an HTTP/1.1 connection
+
+**What it changed:** a cancel which comes once the HTTP/1.1 driver has begun with a request shuts its socket down by
+force (`httpclient/Http1ConnectionTask.h`), so that the read which waits for the server ends.
+
+**What Linux cannot settle:**
+- **AE1. What that read ends with there.** `Http1Driver_ACancelAfterTheStartEndsTheConnectionTests`,
+  `Http1Driver_ACancelInTheMiddleOfTheContentTests` and `Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests`
+  (`utf_baselib_httpclient16`), 50 times each. On Linux it is asio's `operation_aborted`, which the driver excuses while
+  it closes, as it does a peer's close. Any other code makes a failure of the connection, and the cases print it.
+- **AE2. The size** of `utf_baselib_httpclient16` on both x86 debug flavors.

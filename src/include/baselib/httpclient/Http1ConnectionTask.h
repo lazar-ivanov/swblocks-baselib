@@ -92,7 +92,8 @@ namespace bl
          * connection, a write, while a request is going out, the idle timer, while no request is,
          * and the deferred reuse verdict, for one strand hop - see finishStream( ). Before any of
          * them, the start handler's own, for the one strand hop which arms the read - see
-         * onStartConnection( ). That is why
+         * onStartConnection( ) - and a cancel counts one while its handler runs, see
+         * onCancelStream( ). That is why
          * MultiOperationTaskT is mixed in - with one terminal path taken only once all of them
          * have completed or been cancelled - and why the read is armed even
          * when the connection is IDLE. The idle read is not ceremony: it is what notices a pooled
@@ -161,8 +162,9 @@ namespace bl
                  * longer than this buffer would never complete, which is why it is sized at the
                  * codec's own header cap (Http1ResponseLimits::DEFAULT_MAX_HEADERS_SIZE, which is
                  * http::SimpleHttpTask's g_maxResponseHeadersSize): a line this buffer cannot hold
-                 * is one the parser's own header limit refuses first. The stall is still checked
-                 * for rather than assumed away - see onBytesRead( ... )
+                 * is one the parser's own header limit refuses first. Where the limits of a connection
+                 * allow a larger head, the buffer grows up to that when a line needs it, and the stall
+                 * is still checked for rather than assumed away - see onBytesRead( ... )
                  */
 
                 DEFAULT_READ_BUFFER_SIZE =
@@ -248,6 +250,12 @@ namespace bl
 
             bool                                                                m_isWriteInFlight = false;
             bool                                                                m_requestSaidClose = false;
+
+            /*
+             * Whether onCancelStream( ) has shut the socket down, so that initiateClose( ) need not
+             */
+
+            bool                                                                m_isShutDownByCancel = false;
 
             /*
              * HOW THE WRITE ENDED, WHICH IS EVIDENCE THE READ'S OWN CODE DOES NOT CARRY. One reset
@@ -627,19 +635,44 @@ namespace bl
             }
 
             /**
+             * @brief Writes out the head of the request, or answers false where the request itself is at fault
+             */
+
+            bool tryRenderRequestHead( SAA_in const httpclient::ClientRequest& request )
+            {
+                try
+                {
+                    m_requestHead = serializeRequestHead( request );
+
+                    return true;
+                }
+                catch( InvalidDataFormatException& e )
+                {
+                    BL_LOG_MULTILINE(
+                        Logging::debug(),
+                        BL_MSG()
+                            << "An HTTP/1.1 request cannot be written:\n"
+                            << eh::diagnostic_information( e )
+                        );
+                }
+
+                return false;
+            }
+
+            /**
              * @brief Starts the request a submit( ... ) handed over - on the stream's executor
              *
              * NOT one of the task handler macros, and that is the point of the shape below. This
              * runs from submit( )'s plain post rather than from the completion of an accounted
              * operation, so the epilogs are both wrong for it: BL_TASKS_HANDLER_END_MULTIOP would
              * account for an operation which was never begun, and an epilog which completes the
-             * task would take a terminal path with the read still in flight. Instead the two
-             * failures are separated - a request this driver cannot render fails the REQUEST and
+             * task would take a terminal path with the read still in flight. Instead the
+             * failures are separated - a request which cannot be written fails the REQUEST and
              * leaves the connection up, which is right because not one byte of it reached the wire,
-             * while a failure to start the write is accounted for as the operation it had already
-             * begun. The start handler also calls it, from inside its own accounted handler, where
-             * the same shape is right: its operation is still pending, so neither exit can make a
-             * terminal due
+             * while any other failure to make it ready, or to start the write, fails the connection
+             * and is accounted for as an operation. The start handler also calls it, from inside its
+             * own accounted handler, where the same shape is right: its operation is still pending,
+             * so no exit can make a terminal due
              */
 
             void onStartRequest() NOEXCEPT
@@ -707,6 +740,8 @@ namespace bl
 
                 std::vector< asio::const_buffer > buffers;
 
+                bool isRendered = false;
+
                 try
                 {
                     m_parser.reset(
@@ -736,7 +771,8 @@ namespace bl
                         }
                         );
 
-                    m_requestHead = serializeRequestHead( request );
+                    isRendered = tryRenderRequestHead( request );
+
                     m_requestBody = request.body();
 
                     buffers.push_back( asio::buffer( m_requestHead.c_str(), m_requestHead.size() ) );
@@ -752,23 +788,29 @@ namespace bl
                             );
                     }
                 }
-                catch( std::exception& e )
+                catch( std::exception& )
                 {
-                    BL_LOG(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "An HTTP/1.1 request could not be rendered: "
-                            << e.what()
-                        );
-
                     /*
-                     * Not one byte of it reached the socket, so the request is both replayable and
-                     * harmless to the connection - the next one may have it
+                     * No fault of the request's, so the connection fails, as where the write below cannot be
+                     * started. Nothing was written, and m_requestMayHaveBeenSent says so
+                     */
+
+                    base_type::beginOperation();
+                    base_type::onOperationCompleted( std::current_exception(), false );
+
+                    return;
+                }
+
+                if( ! isRendered )
+                {
+                    /*
+                     * Not one byte of it reached the socket, so the connection may have the next request. This one
+                     * would fail on every other connection in the same way
                      */
 
                     finishStream(
                         eh::errc::make_error_code( eh::errc::invalid_argument ),
-                        true /* isRetryable */,
+                        false /* isRetryable */,
                         true /* isConnectionUsable */
                         );
 
@@ -789,9 +831,9 @@ namespace bl
                  * that cannot be proven unwritten. The h2 driver marks at the same point and for
                  * the same reason - isHeadersProduced at hand-off, "not provably unwritten"
                  *
-                 * The two paths which legitimately claim the opposite both return ABOVE this
-                 * line: the isClosing( ) check and the render failure, neither of which reached
-                 * the socket. The exact answer - "zero octets escaped, so this is safe to
+                 * The paths which reached no socket all return ABOVE this line: the isClosing( )
+                 * check, a request which cannot be written, and a failure to make it ready. The
+                 * exact answer - "zero octets escaped, so this is safe to
                  * replay" - is answered in onWriteCompleted( ), which is the one place that can
                  * know it, and only once the write has settled
                  *
@@ -1202,6 +1244,17 @@ namespace bl
             {
                 m_readValid += bytesTransferred;
 
+                if( ! m_parser && base_type::isClosing() )
+                {
+                    /*
+                     * What the server had sent by the time a cancel, or the idle timer, ended this connection.
+                     * The read was complete already, so shutting the socket down could not end it. Nobody waits
+                     * for these bytes, and they are no reason to fail a close which is deliberate
+                     */
+
+                    return false;
+                }
+
                 if( ! m_parser )
                 {
                     /*
@@ -1264,8 +1317,22 @@ namespace bl
                     /*
                      * The buffer is full, which after the compaction above means the parser took
                      * none of it - so it is waiting for the end of a field line longer than this
-                     * whole buffer and no further read can make progress. Checked rather than
-                     * assumed away by the buffer being sized at the codec's own header cap
+                     * whole buffer. It grows while the limit on a head allows such a line, and only
+                     * then, so that a high limit costs a connection nothing until a server uses it
+                     */
+
+                    const std::size_t maxSize = m_limits.maxHeadersSize.value();
+
+                    if( m_readBuffer.size() < maxSize )
+                    {
+                        m_readBuffer.resize( std::min< std::size_t >( 2U * m_readBuffer.size(), maxSize ) );
+
+                        return true;
+                    }
+
+                    /*
+                     * No further read can make progress. The codec refuses a head which is too large by
+                     * itself, but it has no limit of its own on the line of a chunk
                      */
 
                     BL_THROW(
@@ -2211,11 +2278,14 @@ namespace bl
                  * a send side we have just shut down cannot carry a close_notify: the attempt
                  * would fail with a code that is neither eof nor expected on a handshaken task,
                  * so without the flag a cleanly closing TLS connection would FAIL
+                 *
+                 * NOT BEHIND onCancelStream( ), which has done both, and has set the flag under the
+                 * task lock, which this function must not take
                  */
 
                 if( base_type::isChannelOpen() )
                 {
-                    if( m_isWriteInFlight )
+                    if( m_isWriteInFlight && ! m_isShutDownByCancel )
                     {
                         TcpSocketCommonBase::m_wasSocketShutdownForcefully = true;
 
@@ -2482,9 +2552,8 @@ namespace bl
                  * THE REQUEST'S OWN REFUSALS COME FIRST - before the early returns and before the
                  * lock, since they are a pure function of the request (CS-13). Each is a throw,
                  * which the request task reads as the request's fault: it is not retried, and the
-                 * connection stays the pool's. Made at render instead, a refusal was answered as a
-                 * retryable stream failure, which spent the retry budget on a request no
-                 * connection of this driver can carry
+                 * connection stays the pool's. Made where the request is written instead, a refusal
+                 * would reach the caller as a bare error code, without its reason
                  *
                  * The method and the Host fields are held to http::RequestFields, the rule the
                  * HTTP/2 driver keeps too, so the outcome does not depend on the protocol. A
@@ -2690,16 +2759,60 @@ namespace bl
                     return;
                 }
 
+                bool isStarted = false;
+
+                {
+                    BL_MUTEX_GUARD( m_stateLock );
+
+                    isStarted = m_started;
+                }
+
                 /*
                  * HTTP/1.1 has no stream reset, so the response still coming has nowhere to go -
                  * see cancel( ... )
                  */
 
-                finishStream(
-                    errorCode,
-                    false /* isRetryable */,
-                    false /* isConnectionUsable */
-                    );
+                if( ! isStarted )
+                {
+                    /*
+                     * The start handler finds the connection no longer Ready, and closes it
+                     */
+
+                    finishStream( errorCode, false /* isRetryable */, false /* isConnectionUsable */ );
+
+                    return;
+                }
+
+                /*
+                 * An operation of its own, since the close is carried out where one ends, and with a server which
+                 * says nothing none does. The socket is shut down first, as the pool's cancel does it
+                 * ( shutdownOnStreamExecutor( ) ): so over TLS no close_notify goes out, which a browser does not
+                 * send here either
+                 */
+
+                base_type::beginOperation();
+
+                finishStream( errorCode, false /* isRetryable */, false /* isConnectionUsable */ );
+
+                if( base_type::isChannelOpen() )
+                {
+                    {
+                        /*
+                         * Under the task lock, as cancelTask( ) sets it: the pool cancels the connection as soon as it
+                         * hears of the stream's end, and so at the same moment
+                         */
+
+                        BL_MUTEX_GUARD( base_type::m_lock );
+
+                        TcpSocketCommonBase::m_wasSocketShutdownForcefully = true;
+                    }
+
+                    m_isShutDownByCancel = true;
+
+                    TcpSocketCommonBase::shutdownSocket( base_type::getSocket(), true /* force */ );
+                }
+
+                base_type::onOperationCompleted( nullptr, false );
 
                 BL_NOEXCEPT_END()
             }

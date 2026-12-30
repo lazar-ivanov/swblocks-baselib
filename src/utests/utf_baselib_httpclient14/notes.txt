@@ -18,3 +18,6 @@
 --log_level=test_suite --run_test=ClientSession_ASecondRunIsRefusedAfterACancelTests
 --log_level=test_suite --run_test=ClientSession_HostsNothingCanConnectToTests
 --log_level=test_suite --run_test=ClientSession_ARedirectKeepsTheFragmentTests
+
+# CS-32 of the same plan - the casing of a field's name under any locale
+--log_level=test_suite --run_test=SessionHeaders_TheCaseMapIgnoresTheLocaleTests

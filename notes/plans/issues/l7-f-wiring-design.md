@@ -235,7 +235,7 @@ only**: the order is the session's, which `buildRequestHeaders( )` already made.
   `buildRequestHeaders( )` renders each name through the kind's `http1CaseMap` as it appends it, using
   `Http1RequestSerializer::renderName( )`, made public: C1's "route through `Http1Codec`'s lookup". So the map needs
   no field on the public `ClientRequest`, and `Http1ConnectionTask.h` does not change. `orderHeaders( )` has no
-  caller and stays unused (F6).
+  caller and stays unused (F6). *CS-32 took it out on 2026-12-30.*
 - **It is safe on HTTP/2.** The HPACK encoder lowercases every name it writes (`HpackEncoder.h:354-358`), and
   `http::HeaderList` compares names without case.
 - **What it costs.** `ClientRequestTask::request( )` reports the profile's casing even for a request that went over

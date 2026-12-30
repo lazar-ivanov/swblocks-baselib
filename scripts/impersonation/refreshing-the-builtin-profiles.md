@@ -239,7 +239,8 @@ git diff src/utests/utf_baselib_h2profiles5/data/ src/utests/utf_baselib_h2profi
 `profile` section, the `user-agent` lines of every section which holds a request's fields, and the `sec-ch-ua` lines of
 Chrome's and Edge's. Everything else in them must be unchanged:
 - in the vectors, every `tls.*` and `http2.*` section;
-- in the shapes, every line on a frame, on a field's representation and on a body;
+- in the shapes, every line on a frame, on a field's representation and on a body, and the one on how a cancelled
+  request's connection ends (`ending: none`);
 - every other header line, its order, its casing and its presence.
 
 **And the profiles may change only in what names the versions or the release** (`BuiltinProfileDocuments.h`): the

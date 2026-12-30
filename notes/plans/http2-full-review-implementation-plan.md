@@ -267,7 +267,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | done 2026-12-30 |
 | CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | done 2026-12-30 |
 | CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | done 2026-12-30 |
-| CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | |
+| CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | done 2026-12-30 |
 | CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | |
 | CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | |
 | CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | |
@@ -1776,6 +1776,30 @@ becomes true. `refreshing-the-builtin-profiles.md`, step 10: the ending joins th
 **Commits:** 1; 2; 3; 4; 5; 6.
 
 **Windows:** owed, for 1: it changes how a connection ends.
+
+**What the implementation adds, 2026-12-30.**
+- Step 1: the counted operation stays, although no case holds it. With the socket shut down the pending read ends, and
+  the close is carried out behind that as well: 50 runs over each transport were green without the count. It is there so
+  that the close does not hang on what a platform makes of a read whose socket was shut down.
+- *Found by the review, and fixed here:* a cancel in the middle of a content ended the connection as well, but as a
+  failure, "The peer sent data on an idle HTTP/1.1 connection": a read which was complete already found no request any
+  more. While the connection closes, such octets are dropped (`Http1Driver_ACancelInTheMiddleOfTheContentTests`).
+- *Found by the review:* the forced shutdown is noted under the task lock, as `cancelTask( )` does it, and only once.
+  ThreadSanitizer saw the pool's cancel write the same flag at the same moment.
+- Step 2: `tryRenderRequestHead( )` has the `try`. No case holds the arm for any other exception, since only a lack of
+  memory gets there. The case on an unwritable request has the line break in the method, since no `net::Uri` takes one
+  in a target, and it sends the next request over the same connection.
+- Step 3: the buffer grows up to the limit when a line needs it, and is not made as large at once. Under a limit of
+  2^32 - 1 every connection would take 4 GB. The codec has no limit on the line of a chunk, so this one holds there
+  too (`Http1Driver_ALineWithoutAnEndIsRefusedTests`).
+- Step 4 asks only where the line ends, at the thirteenth octet. With the space put in, the backend refuses every line
+  but the ones which are meant, so a check of the version and of the digits would decide nothing. Where the `LF` is
+  still to come, the backend gets what is ahead of the `CR`: so a server which closes there has begun a response, and
+  what is refused anyway is refused at once.
+- `Http1Codec_AStatusLineWithoutItsLastSpaceTests` has a content which looks like such a line: the flag of step 4 is
+  what keeps it as it is.
+- The facet and the profile which only the moved half of `Http1Codec_LocaleIndependenceTests` used went with it.
+- `utf_baselib_httpclient16` is 38.2 MB at clang debug (a64), and `utf_baselib_httpclient14` 44.2 MB.
 
 ### CS-33 — a failed request says why
 

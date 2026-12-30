@@ -150,37 +150,6 @@ namespace utest
         }
 
         /**
-         * @brief A small profile whose only content is synthetic - no browser is described here
-         */
-
-        inline ht::HeaderProfileForKind sampleProfile()
-        {
-            ht::HeaderProfileForKind profile;
-
-            const char* names[] = { "host", "user-agent", "accept", "accept-language" };
-            const char* values[] = { "", "ProfileUA", "*/*", "en" };
-            const char* cased[] = { "Host", "User-Agent", "Accept", "Accept-Language" };
-
-            for( std::size_t i = 0U; i < 4U; ++i )
-            {
-                ht::ProfileHeader header;
-
-                header.name = names[ i ];
-                header.value = values[ i ];
-
-                profile.defaultHeaders.push_back( header );
-
-                profile.http1CaseMap[ names[ i ] ] = cased[ i ];
-            }
-
-            profile.http1CaseMap[ "x-caller" ] = "X-Caller";
-
-            profile.callerHeaderPlacement = ht::CallerHeaderPlacement::Appended;
-
-            return profile;
-        }
-
-        /**
          * @brief A std::ctype facet which is wrong on purpose, so the codec can be run under it
          *
          * A test which only asserts that the codec is ASCII-correct while the C locale is
@@ -189,15 +158,12 @@ namespace utest
          * the codec is run inside it
          *
          * The facet is constructed rather than taken from the system, which makes the case
-         * self-contained - no locale has to be generated on the host - and it perturbs the two
-         * classifications the two fixed call sites used to consult:
-         *
-         *   - ',' and one obs-text octet are classified as WHITESPACE, which is what turns a trim
-         *     through std::locale() into a way past the 'Transfer-Encoding is exactly chunked'
-         *     gate: 'chunked,' is what a front end produces when it joins two Transfer-Encoding
-         *     fields, and a locale-folded trim reduces it to the single token the gate accepts
-         *   - 'I' LOWERS to a dotless i, which is what a Turkish locale really does and what
-         *     turns a case-map key built through std::locale() into a lookup miss
+         * self-contained - no locale has to be generated on the host - and it perturbs the
+         * classification the fixed call site used to consult: ',' and one obs-text octet are
+         * classified as WHITESPACE, which is what turns a trim through std::locale() into a way
+         * past the 'Transfer-Encoding is exactly chunked' gate: 'chunked,' is what a front end
+         * produces when it joins two Transfer-Encoding fields, and a locale-folded trim reduces
+         * it to the single token the gate accepts
          *
          * WHICH OF THE TWO SPACE OCTETS ACTUALLY BITES IS A STANDARD-LIBRARY PROPERTY. libc++,
          * which this toolchain uses, short-circuits ctype< char >::is( ... ) to false for every
@@ -219,31 +185,12 @@ namespace utest
             {
                 g_spaceChar         = static_cast< unsigned char >( ',' ),
                 g_obsTextSpace      = 0x8AU,
-                g_dotlessI          = 0xFDU,
             };
 
             HostileCtype()
                 :
                 std::ctype< char >( hostileTable(), false /* del */, 0U /* refs */ )
             {
-            }
-
-        protected:
-
-            char do_tolower( char ch ) const OVERRIDE
-            {
-                return 'I' == ch ?
-                    static_cast< char >( g_dotlessI ) : std::ctype< char >::do_tolower( ch );
-            }
-
-            const char* do_tolower( char* low, const char* high ) const OVERRIDE
-            {
-                for( ; low != high; ++low )
-                {
-                    *low = do_tolower( *low );
-                }
-
-                return high;
             }
 
         private:
@@ -1285,67 +1232,6 @@ UTF_AUTO_TEST_CASE( Http1Codec_RequestSerializerTests )
     }
 
     /*
-     * The profile's order and the profile's CASING, which together are the fingerprint. A caller
-     * who supplies a name the profile already sends changes its VALUE and not its POSITION
-     */
-
-    {
-        auto profile = sampleProfile();
-
-        http::HeaderList caller;
-
-        caller.append( "host", "example.com" );
-        caller.append( "x-caller", "1" );
-
-        const auto ordered = httpclient::Http1RequestSerializer::orderHeaders( caller, profile );
-
-        UTF_CHECK_EQUAL(
-            headersAsText( ordered ),
-            std::string( "Host=example.com;User-Agent=ProfileUA;Accept=*/*;Accept-Language=en;X-Caller=1;" )
-            );
-    }
-
-    /*
-     * The three placements, each changing where the caller's own header lands and nothing else
-     */
-
-    {
-        auto profile = sampleProfile();
-
-        http::HeaderList caller;
-
-        caller.append( "host", "example.com" );
-        caller.append( "x-caller", "1" );
-
-        profile.callerHeaderPlacement = httpclient::CallerHeaderPlacement::Prepended;
-
-        UTF_CHECK_EQUAL(
-            headersAsText( httpclient::Http1RequestSerializer::orderHeaders( caller, profile ) ),
-            std::string( "X-Caller=1;Host=example.com;User-Agent=ProfileUA;Accept=*/*;Accept-Language=en;" )
-            );
-
-        profile.callerHeaderPlacement = httpclient::CallerHeaderPlacement::BeforeAnchor;
-        profile.callerHeaderAnchor = "accept-language";
-
-        UTF_CHECK_EQUAL(
-            headersAsText( httpclient::Http1RequestSerializer::orderHeaders( caller, profile ) ),
-            std::string( "Host=example.com;User-Agent=ProfileUA;Accept=*/*;X-Caller=1;Accept-Language=en;" )
-            );
-
-        /*
-         * An anchor this request kind does not send falls back to appending, rather than dropping
-         * the caller's header on the floor
-         */
-
-        profile.callerHeaderAnchor = "x-not-sent-for-this-kind";
-
-        UTF_CHECK_EQUAL(
-            headersAsText( httpclient::Http1RequestSerializer::orderHeaders( caller, profile ) ),
-            std::string( "Host=example.com;User-Agent=ProfileUA;Accept=*/*;Accept-Language=en;X-Caller=1;" )
-            );
-    }
-
-    /*
      * The rendered request, byte for byte
      */
 
@@ -1433,10 +1319,11 @@ UTF_AUTO_TEST_CASE( Http1Codec_RequestSerializerTests )
  * S2.5, the L2 review's finding 3 - the codec must not fold case or trim whitespace through
  * std::locale()
  *
- * The two sites this pins are Http1Codec.h's Transfer-Encoding gate and its http1CaseMap lookup.
- * Both used to go through str::trim_copy and str::to_lower_copy, which are boost's and take
- * std::locale(), so the answer of a SECURITY CHECK depended on a global the embedding process can
- * change - and the perturbation runs toward leniency, which is the dangerous direction
+ * The site this pins is Http1Codec.h's Transfer-Encoding gate. It used to go through
+ * str::trim_copy, which is boost's and takes std::locale(), so the answer of a SECURITY CHECK
+ * depended on a global the embedding process can change - and the perturbation runs toward
+ * leniency, which is the dangerous direction. The http1CaseMap lookup, the other site, is pinned
+ * through the session, in utf_baselib_httpclient14
  *
  * Every result below is COMPUTED inside the hostile locale and ASSERTED outside it. The global
  * locale is process-wide, so running the test framework's own formatting under a facet which is
@@ -1474,21 +1361,6 @@ UTF_AUTO_TEST_CASE( Http1Codec_LocaleIndependenceTests )
     const std::string wirePrefix = "HTTP/1.1 200 OK\r\nTransfer-Encoding: ";
     const std::string wireSuffix = "\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
 
-    /*
-     * The case-map half. The caller spells the name in upper case, the profile maps the lower-case
-     * spelling to its own casing, and 'If-Modified-Since' is chosen because it carries the one
-     * letter a Turkish locale gets wrong
-     */
-
-    auto profile = sampleProfile();
-
-    profile.http1CaseMap[ "if-modified-since" ] = "If-Modified-Since";
-
-    http::HeaderList caller;
-
-    caller.append( "host", "example.com" );
-    caller.append( "IF-MODIFIED-SINCE", "0" );
-
     std::vector< ParseAnswer > classicAnswers;
 
     for( std::size_t i = 0U; i < codings.size(); ++i )
@@ -1496,38 +1368,26 @@ UTF_AUTO_TEST_CASE( Http1Codec_LocaleIndependenceTests )
         classicAnswers.push_back( answerFor( wirePrefix + codings[ i ] + wireSuffix ) );
     }
 
-    const auto classicRendered =
-        headersAsText( httpclient::Http1RequestSerializer::orderHeaders( caller, profile ) );
-
     bool trimIsPerturbed = false;
-    bool foldIsPerturbed = false;
 
     std::vector< ParseAnswer > hostileAnswers;
-
-    std::string hostileRendered;
 
     {
         const GlobalLocaleGuard guard( hostileLocale() );
 
         /*
          * First, that the facet really does bite - without this the rest of the case is vacuous,
-         * because a locale which changes nothing cannot demonstrate anything. These two lines are
-         * the DEFECT, executed: they are exactly what the two fixed call sites used to do, and
-         * the first of them turns 'chunked,' into the single token the gate would have accepted
+         * because a locale which changes nothing cannot demonstrate anything. This line is the
+         * DEFECT, executed: it is exactly what the fixed call site used to do, and it turns
+         * 'chunked,' into the single token the gate would have accepted
          */
 
         trimIsPerturbed = ( "chunked" == str::trim_copy( std::string( "chunked," ) ) );
-
-        foldIsPerturbed =
-            ( "if-modified-since" != str::to_lower_copy( std::string( "IF-MODIFIED-SINCE" ) ) );
 
         for( std::size_t i = 0U; i < codings.size(); ++i )
         {
             hostileAnswers.push_back( answerFor( wirePrefix + codings[ i ] + wireSuffix ) );
         }
-
-        hostileRendered =
-            headersAsText( httpclient::Http1RequestSerializer::orderHeaders( caller, profile ) );
     }
 
     /*
@@ -1536,11 +1396,8 @@ UTF_AUTO_TEST_CASE( Http1Codec_LocaleIndependenceTests )
      */
 
     UTF_REQUIRE( trimIsPerturbed );
-    UTF_REQUIRE( foldIsPerturbed );
 
     /*
-     * ---- The Transfer-Encoding gate ------------------------------------------------------------
-     *
      * The hostile locale changes nothing about what the codec answers. 'chunked,' is not the single
      * token 'chunked' and is refused under both, although a locale-folded trim reduces it to
      * 'chunked' exactly as the REQUIRE above shows - and 'chunked' itself is still accepted under
@@ -1583,22 +1440,6 @@ UTF_AUTO_TEST_CASE( Http1Codec_LocaleIndependenceTests )
             labels[ i ] + ":right-reason"
             );
     }
-
-    /*
-     * ---- The http1CaseMap lookup ---------------------------------------------------------------
-     *
-     * Not a smuggling gate, the same class of defect: the key is built with an ASCII fold, so the
-     * profile's casing is what goes on the wire whatever locale the embedder installed. Through a
-     * locale-folded key, 'IF-MODIFIED-SINCE' misses the table and the request goes out in the
-     * caller's casing instead - which is exactly the fingerprint the profile exists to reproduce
-     */
-
-    UTF_CHECK_EQUAL( hostileRendered, classicRendered );
-
-    UTF_CHECK_EQUAL(
-        hostileRendered,
-        std::string( "Host=example.com;User-Agent=ProfileUA;Accept=*/*;Accept-Language=en;If-Modified-Since=0;" )
-        );
 }
 
 /**

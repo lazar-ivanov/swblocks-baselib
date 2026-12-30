@@ -1225,6 +1225,19 @@ browser profile's `te: trailers`, which a browser sends over HTTP/2, off HTTP/1.
 - *`Expect`* goes from a request without content, as RFC 9110 section 10.1.1 asks.
 - *The method `CONNECT`* is refused. The tunnel stage (3.6) speaks it, and nothing else does.
 
+*Since CS-32 (2026-12-30):*
+
+- *A cancel ends the connection at once*, since HTTP/1.1 cannot reset a stream: the socket is shut down, whether the
+  server says nothing or is in the middle of its content, and over TLS no `close_notify` goes out. No browser sends one
+  there either. Only a cancel ahead of the driver's own start ends with one. The accepted limit of a cancel which lands
+  between two steps of a TLS read holds here too (`issues/astra2-cs6-lost-forced-cancel-design.md` §5). Behind the pool
+  its own cancel follows, and ends such a read as well.
+- *A request which cannot be written* fails by itself, is not sent again, and leaves its connection in the pool.
+- *A status line which ends right behind the status code* is read, as every browser reads it, although RFC 9112 section
+  4 wants a space there also ahead of an empty reason. Here Beast is too strict, where the points below are about what
+  it is too lenient for. A status below 100 is refused, and one from 600 on is handed over as it came, as over HTTP/2.
+- *The read buffer* begins with 64 KB. It grows when a line needs it, as far as a raised limit on the head allows.
+
 **Boost.Beast (D15).** The codec starts on Beast, to see where it goes - and, as of S2.5, stays there. Beast is header-only, so there
 is no dist rebuild; it is C++11, usable sans-I/O, and heavily fuzzed; and HTTP/1.1 response parsing is
 exactly where hand-written code goes subtly wrong. Against it: Beast is template-heavy, and test module

@@ -753,7 +753,7 @@ code doesn't need to know anything about browser impersonation?"
 5. **The HTTP/1.1 case map.** The HTTP/1.1 driver passes the profile to `Http1Codec::renderName( )`,
    **for the casing only**; the order is the session's. `orderHeaders( )` has no caller and stays
    unused (F6). *Landed in L7-F in P-1's shape: the session renders each name as it builds the headers, and
-   the HTTP/1.1 driver does not change (the note's §3.5).*
+   the HTTP/1.1 driver does not change (the note's §3.5). CS-32 took `orderHeaders( )` out on 2026-12-30.*
 6. **The API.**
    - `profile( BrowserProfile )` stays beside `profile( HeaderProfile )`.
    - It throws `NotSupportedException` below 3.5, through `isTlsClientProfileSupportedOnOpenSslVersion( )`
