@@ -232,7 +232,8 @@ cause.** Never weaken a runtime contract or an exception hierarchy without the m
   caller. Check every `eh::error_code`, or name the values the code expects and throw on the others. Only
   teardown on which nothing depends may ignore one, such as a timer's cancel.
 - **Chain, never sever.** Translate with `<< eh::errinfo_nested_exception_ptr( std::current_exception() )`,
-  and add what is known as `eh::errinfo_*`. Rethrow with `throw;`, never `throw e;`, which slices.
+  and add what is known as `eh::errinfo_*`. Rethrow with `throw;`, written in the handler itself and never
+  in a function it calls. Never use `throw e;`, which slices.
 - **Record a failure whole where it stops**, with `eh::diagnostic_information( e )`, not only `e.what()`.
   A failed child process carries its command, exit status and output. Add missing evidence at its source.
 - **Cleanup.** One scope guard per step, so that no failure skips the rest. `BL_SCOPE_EXIT`,
@@ -487,13 +488,12 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.20
+**Document Version:** 2.21
 **Last Updated:** 2026-12-29
 
 **Changelog:**
+- v2.21 (2026-12-29): `throw;` is written in the handler itself, never in a function it calls
 - v2.20 (2026-12-29): Added Error Handling - handle only the narrow conditions the code expects, propagate anything else, chain, and ask instead of catching
 - v2.19 (2026-12-28): Never start an agent unless the maintainer has authorized it for the task, by a named workflow
 - v2.18 (2026-12-24): A choice with a clear answer is not a decision to put: take it, record it with what would reverse it, and say so; put only genuine tradeoffs to the maintainer
-- v2.17 (2026-09-28): The end-of-change-set sweep also reconciles every current-status statement about its items, found by searching notes/plans/ for their identifiers, never from memory
-- v2.16 (2026-09-28): Every agent you assign work to is yours to monitor, with a stall watch from launch and a status check on a fixed cadence; a completion notice is not a watch
-- v1.0 to v2.15 (until 2026-09-27): in the git history of this file
+- v1.0 to v2.17 (until 2026-09-28): in the git history of this file
