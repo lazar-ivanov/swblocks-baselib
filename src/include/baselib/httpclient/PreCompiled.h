@@ -24,6 +24,7 @@
 #include <baselib/httpclient/RedirectPolicy.h>
 #include <baselib/httpclient/ContentDecoder.h>
 #include <baselib/httpclient/OwnFailure.h>
+#include <baselib/httpclient/HeaderProfileRules.h>
 
 /*
  * httpclient/Http1Codec.h is NOT here, deliberately. It includes the HTTP/1.1 codec backend, which

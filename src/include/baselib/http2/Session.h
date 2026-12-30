@@ -39,6 +39,7 @@
 #include <deque>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -628,6 +629,8 @@ namespace bl
                 }
                 else
                 {
+                    chkClientProfile( profile );
+
                     m_registry.openLocalStreamsAbove( highestProfileStreamId( profile ) );
                 }
 
@@ -635,14 +638,20 @@ namespace bl
             }
 
             /**
-             * @brief Refuses a client profile as the constructor would - a stream above
-             * Globals::MAX_PROFILE_STREAM_ID, SETTINGS_ENABLE_PUSH other than zero, and a connection
-             * WINDOW_UPDATE increment past the window's ceiling - for a caller which takes a profile
-             * before any session exists, so that it can refuse the profile at its own call
-             * (httpclient::ClientSession::profile( BrowserProfile ), the L7-F note 3.2)
+             * @brief Refuses a client profile which would make requests that no server may accept, whether a document
+             * or a program made it: the constructor asks this, and so does whoever takes a profile before any session
+             * exists, so that it can refuse the profile at its own call (httpclient::ClientSession, and the loader of
+             * the browser profiles)
              *
-             * The push rule is queueOpeningFrames( )'s, repeated here so that no existing path
-             * changes; the other two are the constructor's own helpers
+             * What else the loader refuses is its own to refuse - httpclient::HeaderProfileRules says why. Of this
+             * layer that is
+             *
+             *   - a HEADERS dependency on a stream which the profile does not set up, and two PRIORITY frames for one
+             *     stream: they are sent
+             *   - priority fields which are not switched on: the engine does not read them
+             *   - a header table or a header list above the loader's own bounds: the decoder takes as much as the
+             *     profile advertises, so a program which advertises more lets a peer send it
+             *   - how many settings and PRIORITY frames there are
              */
 
             static void chkClientProfile( SAA_in const Http2Profile& profile )
@@ -660,6 +669,41 @@ namespace bl
                             << "with a value other than zero"
                         );
                 }
+
+                checkLocalSettingsAreInRange( profile.settings );
+
+                BL_CHK(
+                    false,
+                    profile.windowUpdateThreshold <=
+                        static_cast< std::uint32_t >( Globals::MAX_FLOW_CONTROL_WINDOW_SIZE ),
+                    BL_MSG()
+                        << "An HTTP/2 client profile has a WINDOW_UPDATE threshold above 2^31-1"
+                    );
+
+                for( const auto& frame : profile.idleStreamPriorities )
+                {
+                    BL_CHK(
+                        false,
+                        frame.streamId != Globals::STREAM_ID_CONNECTION && frame.streamId != frame.streamDependency,
+                        BL_MSG()
+                            << "An HTTP/2 client profile has a PRIORITY frame for stream 0, or for a stream "
+                            << "which depends on itself"
+                        );
+                }
+
+                const std::set< Http2PseudoHeader > pseudoHeaders(
+                    profile.pseudoHeaderOrder.begin(),
+                    profile.pseudoHeaderOrder.end()
+                    );
+
+                BL_CHK(
+                    false,
+                    profile.pseudoHeaderOrder.empty() ||
+                        ( 4U == pseudoHeaders.size() && 4U == profile.pseudoHeaderOrder.size() ),
+                    BL_MSG()
+                        << "An HTTP/2 client profile has a pseudo-header order which is neither empty nor "
+                        << "all four of them, once each"
+                    );
             }
 
             StreamRole role() const NOEXCEPT
@@ -1563,27 +1607,18 @@ namespace bl
                  * D11 - we never accept a push, so we always say so, and design 8.4 conditions the
                  * "a PUSH_PROMISE is a connection error" answer on having said it. A profile which
                  * carries the setting keeps its own position in the order, because that order is
-                 * part of the fingerprint; one which omits it gets ours appended after its own
+                 * part of the fingerprint; one which omits it gets ours appended after its own. No
+                 * client's profile has another value than zero (chkClientProfile( ))
                  */
 
                 bool sawEnablePush = false;
 
                 for( std::size_t i = 0U; i < settings.size(); ++i )
                 {
-                    if( settings[ i ].id != Globals::SETTINGS_ENABLE_PUSH )
+                    if( settings[ i ].id == Globals::SETTINGS_ENABLE_PUSH )
                     {
-                        continue;
+                        sawEnablePush = true;
                     }
-
-                    sawEnablePush = true;
-
-                    BL_CHK(
-                        false,
-                        m_role == StreamRole::Server || settings[ i ].value == 0U,
-                        BL_MSG()
-                            << "An HTTP/2 client profile cannot advertise SETTINGS_ENABLE_PUSH "
-                            << "with a value other than zero"
-                        );
                 }
 
                 if( ! sawEnablePush && m_role == StreamRole::Client )

@@ -263,7 +263,14 @@ until this is reopened:
       Firefox and Safari siblings, each apply a built-in profile to a session, so they are expected to fail on 1.1.1w,
       by design, by the same choice of this record over a skip.
     - **Still owed:** build and run `utf_baselib_h2profiles6` under `BL_USE_OPENSSL_1X=1`, and read its four cases as
-      the refusal.
+      the refusal - seven since CS-34 (below).
+  - **CS-34 of the full review has landed (2026-12-30).** It adds no OpenSSL call.
+    - `utf_baselib_h2profiles6` has seven cases since, and each applies a browser profile: the four above, CS-29's
+      `ClientSession_ATrailingDotIsServedTests`, and CS-34's `ClientSession_ACodeBuiltBrowserProfileIsCheckedTests` and
+      `ProfileFidelity_ReplacedDefaultsAreNamedTests`. So all seven are expected to fail on 1.1.1w, by design.
+    - `utf_baselib_h2profiles3` has nine since. CS-34's two, `HeaderProfileRules_EveryRuleTests` and
+      `HeaderProfileRules_WhatIsTheLoadersAloneTests`, apply no profile, and so are expected to pass there.
+    - **Still owed:** in the runs of the two modules above, read the seven as the refusal and the nine as passes.
 
 ## Why deferring is reasonable, and where the risk actually sits
 

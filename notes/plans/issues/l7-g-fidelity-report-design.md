@@ -267,7 +267,8 @@ Each status names the source it rests on.
   - `Content-Length`, and a `Host` without a marker, at the HTTP/1.1 driver's positions (the L7-F note's §3.5 and Q8);
   - `accept-language` past the ladder's end, for a family whose rule is not Chromium's, and the ladder exact only at
     the counts its source recorded (§3.8 and Q5 there);
-  - the `sec-fetch-site` rule (§3.10 there).
+  - the `sec-fetch-site` rule (§3.10 there);
+  - *since CS-34 (2026-12-30):* a default of the profile's which went out with another value, since the caller gave one.
 
 ### 3.6 The log
 

@@ -29,6 +29,7 @@
 #include <baselib/httpclient/CookieJar.h>
 #include <baselib/httpclient/RedirectPolicy.h>
 #include <baselib/httpclient/HeaderProfile.h>
+#include <baselib/httpclient/HeaderProfileRules.h>
 #include <baselib/httpclient/ClientTypes.h>
 #include <baselib/httpclient/ClientConnection.h>
 
@@ -243,6 +244,9 @@ namespace bl
             /**
              * @brief Replaces the header layer only - after a browser profile too, whose TLS and
              * HTTP/2 layers then stay in force (the L7-F note, 3.6), which browserProfile( ) says
+             *
+             * @throw ArgumentException for a profile which breaks a rule of HeaderProfileRules, before anything
+             * changes. The constructor holds the configured one to the same rules
              */
 
             virtual void profile( SAA_in HeaderProfile profile ) = 0;
@@ -269,9 +273,10 @@ namespace bl
              * @throw SecurityException from TlsProfileContext::create( ), naming a TLS name the
              * linked OpenSSL refuses
              * @throw UnexpectedException, the HTTP/2 engine's own, when the profile's HTTP/2 layer
-             * names a stream above http2::Globals::MAX_PROFILE_STREAM_ID, advertises
-             * SETTINGS_ENABLE_PUSH other than zero, or asks for a connection WINDOW_UPDATE past the
-             * window's ceiling (http2::Session::chkClientProfile( ))
+             * breaks a rule of http2::Session::chkClientProfile( ): a stream which no profile may name, a
+             * setting, a window or a threshold out of its range, or an order of the pseudo-headers which
+             * does not have each of them once
+             * @throw ArgumentException when its header layer breaks one of HeaderProfileRules
              */
 
             virtual void profile( SAA_in impersonation::BrowserProfile profile ) = 0;
@@ -869,8 +874,7 @@ namespace bl
                  * taking the caller's value IN THE PROFILE'S POSITION - placement is part of the
                  * fingerprint (design 6.5), so a caller header which the browser also sends belongs
                  * where the browser sends it. A caller who gave several gets all of them there, in
-                 * their order, one field each - and once, in the first place, where a profile built
-                 * in code names the field twice
+                 * their order, one field each. No profile names a field twice ( HeaderProfileRules )
                  */
 
                 std::vector< std::string > placed;
@@ -917,11 +921,6 @@ namespace bl
 
                         if( ! callerValues.empty() )
                         {
-                            if( contains( placed, header.name ) )
-                            {
-                                continue;
-                            }
-
                             for( const auto& callerValue : callerValues )
                             {
                                 result.append( renderedName( header.name, kindProfile ), cpp::copy( callerValue ) );
@@ -1058,6 +1057,11 @@ namespace bl
 
                 if( kindProfile )
                 {
+                    ComputedValues computed;
+
+                    computed.acceptLanguage = acceptLanguageValue( languages, headerProfile.acceptLanguageQValues );
+                    computed.secFetchSite = fetchSite;
+
                     for( std::size_t i = 0U; i < kindProfile -> defaultHeaders.size(); ++i )
                     {
                         const auto& header = kindProfile -> defaultHeaders[ i ];
@@ -1069,19 +1073,43 @@ namespace bl
                             continue;
                         }
 
+                        const auto callerValues = callerHeaders.getAll( header.name );
+
+                        if( ! callerValues.empty() )
+                        {
+                            /*
+                             * A caller who writes what the profile sends has replaced nothing, and a Host is
+                             * the URL's authority, whoever writes it
+                             */
+
+                            if(
+                                ! equalsIgnoreCase( header.name, g_headerHost ) &&
+                                (
+                                    callerValues.size() > 1U ||
+                                    callerValues.front() !=
+                                        ( header.isComputed ? computedValueOf( header, computed ) : header.value )
+                                )
+                                )
+                            {
+                                facts.replacedDefaults.push_back( header.name );
+                            }
+
+                            continue;
+                        }
+
                         /*
                          * A computed name went out computed only when the caller gave none, and
                          * there was something to compute it from - computedValueOf( )'s rule
                          */
 
-                        if( ! header.isComputed || nullptr != callerHeaders.tryGet( header.name ) )
+                        if( ! header.isComputed )
                         {
                             continue;
                         }
 
                         if( equalsIgnoreCase( header.name, g_headerAcceptLanguage ) )
                         {
-                            if( ! acceptLanguageValue( languages, headerProfile.acceptLanguageQValues ).empty() )
+                            if( ! computed.acceptLanguage.empty() )
                             {
                                 facts.renderedLanguages = languages.size();
                             }
@@ -2966,6 +2994,9 @@ namespace bl
             {
                 chkAcceptLanguages( m_config.acceptLanguages );
 
+                HeaderProfileRules::chkHeaderProfile( m_config.headerProfile );
+                http2::Session::chkClientProfile( m_config.http2Config.profile );
+
                 /*
                  * THE SESSION'S HALF OF L6 FINDING 4a ( astra H21 ), AND IT IS THE ONLY LAYER
                  * WHICH CAN ANSWER. Riding the preface is a bet that the establishing connection
@@ -3384,6 +3415,8 @@ namespace bl
 
             virtual void profile( SAA_in HeaderProfile profile ) OVERRIDE
             {
+                HeaderProfileRules::chkHeaderProfile( profile );
+
                 m_config.headerProfile = BL_PARAM_FWD( profile );
 
                 m_isBrowserHeaderLayer = false;
@@ -3494,8 +3527,8 @@ namespace bl
             /**
              * @brief profile( BrowserProfile ) on a TLS session (the L7-F note, 3.0 to 3.6)
              *
-             * EVERY REFUSAL COMES BEFORE ANYTHING CHANGES: the OpenSSL version, the HTTP/2 engine's
-             * three refusals of a client profile (http2::Session::chkClientProfile( )), the ALPN
+             * EVERY REFUSAL COMES BEFORE ANYTHING CHANGES: the OpenSSL version, the rules for a profile's
+             * HTTP/2 and header layers (http2::Session::chkClientProfile( ), HeaderProfileRules), the ALPN
              * list's two refusals, and then TlsProfileContext::create( ), which refuses a name the
              * linked OpenSSL does not implement. Both registry entries are made before the
              * session's ids move. The context is therefore built even when the registry already
@@ -3522,6 +3555,7 @@ namespace bl
                     );
 
                 http2::Session::chkClientProfile( profile.http2 );
+                HeaderProfileRules::chkHeaderProfile( profile.headers );
 
                 auto offer = narrowedAlpnOffer( profile.tls.alpnProtocols, m_config.connectionConfig.alpnOffer );
 

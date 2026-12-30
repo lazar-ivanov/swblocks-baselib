@@ -1825,7 +1825,7 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
 
         /*
          * Two languages are what the ladder was recorded at, and a caller's own accept-language
-         * renders nothing
+         * renders nothing: it is reported as what it is, a field in the place of the profile's
          */
 
         session -> acceptLanguages( std::vector< std::string >{ "fr-CA", "fr" } );
@@ -1842,7 +1842,19 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
 
         const auto own = utest::sessiontls::runRequest( session, callers );
 
-        UTF_REQUIRE_EQUAL( joined( requireReportOf( own ) -> parts().deviations, "\n" ), joined( firefox.deviations, "\n" ) );
+        UTF_REQUIRE_EQUAL(
+            joined( requireReportOf( own ) -> parts().deviations, "\n" ),
+            joined(
+                withAppended(
+                    firefox.deviations,
+                    std::vector< std::string >
+                    {
+                        "headers: the caller's own accept-language replaced the profile's",
+                    }
+                    ),
+                "\n"
+                )
+            );
     }
 
     /*

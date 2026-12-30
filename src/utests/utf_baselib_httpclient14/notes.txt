@@ -21,3 +21,6 @@
 
 # CS-32 of the same plan - the casing of a field's name under any locale
 --log_level=test_suite --run_test=SessionHeaders_TheCaseMapIgnoresTheLocaleTests
+
+# CS-34 of the same plan - a program's profile is checked as well
+--log_level=test_suite --run_test=ClientSession_ACodeBuiltHeaderProfileIsCheckedTests

@@ -37,6 +37,8 @@ namespace bl
          *
          * Content - the actual header names, values and orders of a given browser - is captured
          * ground truth and belongs to the profile data, not to this header (6.7)
+         *
+         * A program may build one itself. A session holds it to HeaderProfileRules, whoever made it
          */
 
         /**

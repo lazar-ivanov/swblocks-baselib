@@ -23,15 +23,17 @@
  * plan reserved for the source data and the vectors: the built-in browser profiles' sources, stored
  * in data/ byte for byte with the MIT notices of lexiforest/curl-impersonate and of the original
  * lwthiker/curl-impersonate, their PROVENANCE, and a README.md telling where they came from; and the
- * match check which holds each built-in profile to them
+ * match check which holds each built-in profile to them. The rules which every header profile is held to
+ * have their cases here as well (CS-34 of notes/plans/http2-full-review-implementation-plan.md)
  *
  * data/ is written by scripts/impersonation/builtin_profiles.py's import, never by hand, and the
  * .gitattributes beside this file keeps any checkout from converting its line ends. The same script
  * generates httpclient/impersonation/BuiltinProfileDocuments.h from it; the match check here is a
  * second derivation from the same files, independent of the script's, so that the two must agree
  *
- * WHAT THIS MODULE PAYS FOR: the browser profile loader, BrowserProfiles.h, and a reader of the
- * stored sources. It names no session, driver or TLS context, so it stays near the ~21 MB floor
+ * WHAT THIS MODULE PAYS FOR: the browser profile loader, BrowserProfiles.h, which brings the HTTP/2
+ * engine with it for the rules which it asks of its result, and a reader of the stored sources. It names
+ * no client session, driver or TLS context, so it stays near the ~21 MB floor
  *
  * OpenSSL: the loader makes no OpenSSL call and the cases here apply no profile, so they run on every
  * flavor the module builds on
@@ -52,3 +54,4 @@
  */
 
 #include "TestBuiltinProfileSources.h"
+#include "TestHeaderProfileRules.h"

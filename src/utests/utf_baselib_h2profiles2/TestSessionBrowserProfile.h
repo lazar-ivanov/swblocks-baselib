@@ -259,7 +259,7 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileSetsItsLayersTests )
 
 /**
  * @brief Every refusal of profile( BrowserProfile ) comes before anything changes - the HTTP/2
- * engine's three refusals of a client profile, the ALPN list's two refusals and
+ * engine's refusals of a client profile, the ALPN list's two refusals and
  * TlsProfileContext::create( )'s own (the note, 3.2, 3.4 and 3.6)
  */
 
@@ -321,9 +321,10 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileRefusalsChangeNothingTests )
         UTF_REQUIRE_EQUAL( describe( stateOf( session ) ), held );
 
         /*
-         * The engine's other two refusals of a client profile, made at the call as well: a
+         * Two more of the engine's refusals of a client profile, made at the call as well: a
          * profile which advertises push, and one whose connection WINDOW_UPDATE would drive the
-         * window past 2^31-1 (http2::Session::chkClientProfile( ))
+         * window past 2^31-1 (http2::Session::chkClientProfile( )). The others have their rows in
+         * utf_baselib_h2core2's Session_AClientProfileIsCheckedWholeTests
          */
 
         {

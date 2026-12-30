@@ -64,3 +64,4 @@
 #include "TestHttp2ProfileStreamIds.h"
 #include "TestSessionEngineRules.h"
 #include "TestSessionCloseReasons.h"
+#include "TestHttp2ClientProfileRules.h"

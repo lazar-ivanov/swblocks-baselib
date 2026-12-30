@@ -603,12 +603,6 @@ UTF_AUTO_TEST_CASE( ClientSession_RepeatedCallerFieldsAllGoOutTests )
             profileHeader( "x-first", "1" ),
             profileHeader( "x-a", "the profile's" ),
             profileHeader( "x-last", "1" ),
-
-            /*
-             * Only a profile built in code can name a field twice. The caller's values go to the first place
-             */
-
-            profileHeader( "x-a", "the profile's again" ),
         }
         );
 

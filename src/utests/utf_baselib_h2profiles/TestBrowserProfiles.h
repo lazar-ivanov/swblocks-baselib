@@ -2020,8 +2020,9 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_HeaderNamesAndValuesAreValidatedTests )
 
     /*
      * The headers the session or a driver owns: the session merges cookie and drops
-     * proxy-authorization; authorization is a credential; the drivers own the framing; and the
-     * connection-specific fields RFC 9113 8.2.2 forbids are no browser's default
+     * proxy-authorization; authorization is a credential; the drivers own the framing; the
+     * connection-specific fields RFC 9113 8.2.2 forbids are no browser's default; and expect
+     * announces a body, which not every request of a kind has
      */
 
     for( const auto& owned :
@@ -2034,6 +2035,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_HeaderNamesAndValuesAreValidatedTests )
             "keep-alive",
             "proxy-connection",
             "upgrade",
+            "expect",
         } )
     {
         requireRefused(

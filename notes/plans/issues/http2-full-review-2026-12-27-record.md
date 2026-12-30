@@ -414,6 +414,9 @@ three checks (`http2/Session.h:626`). So a program can install what the loader r
 
 **Fix.** One validator, called by the loader and wherever a session takes a profile.
 
+*Fixed 2026-12-30, CS-34:* `HeaderProfileRules` for the header layer, and `http2::Session::chkClientProfile( )` for
+the HTTP/2 one. A session asks both, with its configuration and later.
+
 ### 41. In secure mode an exception still shows where a redirect goes (Medium, Astra's M31)
 
 Secure mode replaces the request's path, its details and the response's headers by `[REDACTED]`. The target of a
@@ -841,7 +844,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   rules out (`http2/Http2ConnectionTask.h:3250`). Nothing depends on it (L16). *Fixed 2026-12-29, CS-24.*
 - **N22.** The fidelity report does not say when a caller's own header replaced a profile's default
   (`httpclient/impersonation/FidelityReport.h:1444`), nor explain it when a streamed body's `h2` replaced an offer which
-  did not list it (`:1056`; L07, L08, D07).
+  did not list it (`:1056`; L07, L08, D07). *Fixed 2026-12-30, CS-34.*
 - **N23.** The gateway's table of requests has three small gaps (`rest/HttpServerBackendMessagingBridge.h`):
   - its limit of 16,384 is not applied to the gateway's own requests (`:575`; M45);
   - a second reply replaces the first one until the request is closed (`:445`; M46);

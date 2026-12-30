@@ -27,6 +27,8 @@
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/Globals.h>
 
+#include <baselib/http/HeaderList.h>
+
 #include <baselib/crypto/ErrorHandling.h>
 
 #include <baselib/core/Logging.h>
@@ -276,6 +278,14 @@ namespace bl
                  */
 
                 cpp::ScalarTypeIniter< bool >                                   isFetchSiteComputed;
+
+                /*
+                 * The names of the kind's defaults which the caller's own fields replaced with something
+                 * else, in the profile's order. Those of the session, which the caller cannot replace,
+                 * are not here
+                 */
+
+                std::vector< std::string >                                      replacedDefaults;
             };
 
             /**
@@ -1047,10 +1057,27 @@ namespace bl
 
                     std::vector< std::string > kept;
                     std::vector< std::string > dropped;
+                    std::vector< std::string > added;
 
                     for( const auto& id : asked )
                     {
                         ( contains( sent, id ) ? kept : dropped ).push_back( id );
+                    }
+
+                    for( const auto& id : sent )
+                    {
+                        if( ! contains( asked, id ) )
+                        {
+                            added.push_back( id );
+                        }
+                    }
+
+                    if( ! added.empty() )
+                    {
+                        deviations.push_back(
+                            "tls: the ALPN offer was " + joined( sent ) + ", which the profile does not list: the "
+                                "session offers h2 alone for a streaming body (F11)"
+                            );
                     }
 
                     if( ! dropped.empty() && kept == sent )
@@ -1553,6 +1580,31 @@ namespace bl
                                     "layer has no host marker (the L7-F note, 3.5)"
                                 );
                         }
+                    }
+
+                    std::vector< std::string > replaced;
+
+                    for( const auto& name : facts.replacedDefaults )
+                    {
+                        /*
+                         * Over HTTP/2 no connection field goes out, whoever wrote it (RFC 9113 8.2.2)
+                         */
+
+                        if(
+                            HttpProtocol::Http2 != inputs.protocol.value() ||
+                            ! http::HeaderList::equalsIgnoreCase( name, "connection" )
+                            )
+                        {
+                            replaced.push_back( name );
+                        }
+                    }
+
+                    if( ! replaced.empty() )
+                    {
+                        deviations.push_back(
+                            "headers: the caller's own " + joinedWith( replaced, " and " ) + " replaced " +
+                                ( inputs.isHeaderLayerTheProfiles.value() ? "the profile's" : "the header layer's" )
+                            );
                     }
 
                     if( facts.isFetchSiteComputed.value() )

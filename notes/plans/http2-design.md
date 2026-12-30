@@ -215,6 +215,9 @@ depends only on `http/HeaderList.h` and `core/Uri.h`.*
 `http/HeaderList.h`, `http2/` and `httpclient/HeaderProfile.h`, and nothing in `crypto/`, `tasks/`, `http2/` or the
 rest of `httpclient/` depends on it. The session will (5.8), from above, and no header under `impersonation/`
 includes one that includes it back (`issues/tls-impersonation-isolation-design.md` §5.1).
+*Since then* the fidelity report depends on `httpclient/ClientConnection.h` and `httpclient/ClientTypes.h` as well
+(L7-G), and the loader on `httpclient/HeaderProfileRules.h` (CS-34, 2026-12-30), which depends only on
+`httpclient/HeaderProfile.h` and `http/HeaderList.h`.
 
 **`http2/Http2ConnectionTask.h` is the one exception, and it was always going to be** (recorded in
 S4.2, when it landed). It is the HTTP/2 driver, so it has to derive from the establishment base and
@@ -1681,6 +1684,14 @@ supplied profiles take one code path.
 **Loaded profiles are untrusted input.** Validation on load: cipher names against the allowlist of
 3.3; setting ids and values in range; header names as tokens and values free of CR, LF and NUL (header
 injection); priority fields in range; every list bounded in length.
+
+**A profile which a program builds is checked as well** (CS-34, 2026-12-30; finding 31 of
+`issues/http2-full-review-2026-12-27-record.md`). Until then only a document was. A session holds every profile it is
+given, with its configuration or later, to the rules which keep a credential where it belongs and a request
+acceptable: `HeaderProfileRules` for the header layer (names and values, no field which the session or a driver owns, no
+name twice, a case map which spells its own names) and `http2::Session::chkClientProfile()` for the HTTP/2 layer. A
+refusal comes before anything changes. The loader asks the same two on its result, and refuses more by itself: its other
+rules catch a slip in a document, or are bounds on untrusted input. The notes of the two list them.
 
 ### 6.3 The TLS layer on OpenSSL
 

@@ -57,3 +57,4 @@
 
 #include "TestProfileShapes.h"
 #include "TestSessionTrailingDot.h"
+#include "TestSessionProfileRules.h"

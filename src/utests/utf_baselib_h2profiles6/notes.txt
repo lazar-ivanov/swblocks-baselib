@@ -13,3 +13,7 @@
 
 # CS-29 of the same plan - a host with a dot at the end
 --log_level=message --run_test=ClientSession_ATrailingDotIsServedTests
+
+# CS-34 of the same plan - a program's profile is checked as well, and two more deviations are reported
+--log_level=test_suite --run_test=ClientSession_ACodeBuiltBrowserProfileIsCheckedTests
+--log_level=test_suite --run_test=ProfileFidelity_ReplacedDefaultsAreNamedTests

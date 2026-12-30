@@ -7,3 +7,7 @@
 --log_level=message --run_test=BuiltinProfiles_EdgeMatchesItsSourcesTests
 --log_level=message --run_test=BuiltinProfiles_FirefoxMatchesItsSourcesTests
 --log_level=message --run_test=BuiltinProfiles_SafariMatchesItsSourcesTests
+
+# CS-34 of notes/plans/http2-full-review-implementation-plan.md - what every header profile is held to
+--log_level=test_suite --run_test=HeaderProfileRules_EveryRuleTests
+--log_level=test_suite --run_test=HeaderProfileRules_WhatIsTheLoadersAloneTests

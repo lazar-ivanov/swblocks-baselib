@@ -269,7 +269,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | done 2026-12-30 |
 | CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | done 2026-12-30 |
 | CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | done 2026-12-30 |
-| CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | |
+| CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | done 2026-12-30 |
 | CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | |
 | CS-36 | The cookie jar | 15, 33, N32 | M | | – | |
 | CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | |
@@ -2076,6 +2076,28 @@ line: the rules a program's profile is held to as well).
 **Commits:** 1 with its callers; 2; 5.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- A profile which names a field twice is refused now, so what CS-30 did with one goes: its check in
+  `buildRequestHeaders( )`, and the row in `ClientSession_RepeatedCallerFieldsAllGoOutTests`.
+- A refusal says that a name is not a token, or that a value is not a field value, and shows neither.
+- One existing case changes: in `FidelityReport_TheRequestsRulesAreReportedTests` (h2profiles5) a caller's own
+  `accept-language` gets the new deviation. A caller's `Host` gets none, since both drivers write the URL's authority.
+- The loader's two calls on its result can refuse nothing today, since it has looked at all of it by then. They are
+  there in case the rules come apart, and no case holds them.
+- What stays the loader's alone has a case of its own, `HeaderProfileRules_WhatIsTheLoadersAloneTests`, with the four
+  built-in profiles.
+- Step 4's table has two lines which are not quite right: a marked `host` sends the URL's authority whatever value it
+  has, and a marked `accept-language` without a ladder sends a single language by itself. The class note says so, and
+  has what the table leaves out. The lines about the HTTP/2 layer are in the note of `chkClientProfile( )`.
+- Step 2: the ranges of the two SETTINGS stay in one place, `checkLocalSettingsAreInRange( )`, and the engine's second
+  check of push goes, since a client's constructor asks `chkClientProfile( )` first.
+- Step 5: a field with the value which would have gone out anyway has replaced nothing, and is no deviation. Nor is a
+  `connection` over HTTP/2, which the driver drops whoever wrote it. The text is "headers: the caller's own accept and
+  user-agent replaced the profile's", since not every field of a caller's goes out: the HTTP/2 driver drops a `te` which
+  does not list `trailers`. Where `profile( HeaderProfile )` replaced the layer, it ends in "the header layer's".
+- At clang debug (a64) `utf_baselib_h2core2` is 25.2 MB, `utf_baselib_h2profiles3` 24.7 MB, `utf_baselib_h2profiles6`
+  51.2 MB and `utf_baselib_httpclient14` 44.6 MB.
 
 ### CS-35 — a fetch and an image look like the browser's
 
