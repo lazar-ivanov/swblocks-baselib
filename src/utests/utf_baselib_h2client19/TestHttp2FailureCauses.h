@@ -308,7 +308,8 @@ namespace utest
             SAA_in          const std::size_t                                   waiting,
             SAA_in          const std::function< void ( SAA_inout Setting& setting ) >& what,
             SAA_in_opt      const Http2ConnectionConfig&                        h2config = Http2ConnectionConfig(),
-            SAA_out_opt     std::string*                                        failureOfTheTask = nullptr
+            SAA_out_opt     std::string*                                        failureOfTheTask = nullptr,
+            SAA_in_opt      const bool                                          isEndSeenFirst = false
             )
             -> texts_t
         {
@@ -321,6 +322,11 @@ namespace utest
             DirectedPeer peer( options );
 
             const auto driver = makeDriver< LivenessProbe >( peer.port(), h2config );
+
+            if( isEndSeenFirst )
+            {
+                driver -> seeTheEndFirst();
+            }
 
             texts_t result;
             std::vector< std::exception_ptr > failures;
@@ -613,27 +619,37 @@ UTF_AUTO_TEST_CASE( H2Driver_ARefusedResponseIsExplainedTests )
     const auto ofTheConnection =
         "connection: The HTTP/2 connection failed: " + sizeError + "|code=FRAME_SIZE_ERROR|chained";
 
-    std::string failureOfTheTask;
+    const auto badPing = utest::h2peer::frameOctets( Globals::FRAME_TYPE_PING, 0U, 0U, "1234567" );
 
-    chkTexts(
-        causesAfter(
-            1U /* open */,
-            2U /* waiting */,
-            []( SAA_inout Setting& setting ) -> void
+    /*
+     * The connection has failed with it also where the server closes before our GOAWAY is out
+     */
+
+    for( const bool isEndSeenFirst : { false, true } )
+    {
+        std::string failureOfTheTask;
+
+        chkTexts(
+            causesAfter(
+                1U /* open */,
+                2U /* waiting */,
+                [ &badPing ]( SAA_inout Setting& setting ) -> void
+                {
+                    setting.peer.send( badPing );
+                },
+                Http2ConnectionConfig(),
+                &failureOfTheTask,
+                isEndSeenFirst
+                ),
             {
-                setting.peer.send( utest::h2peer::frameOctets( Globals::FRAME_TYPE_PING, 0U, 0U, "1234567" ) );
-            },
-            Http2ConnectionConfig(),
-            &failureOfTheTask
-            ),
-        {
-            streamText( "FRAME_SIZE_ERROR", 3U, "the connection failed: " + sizeError ),
-            ofTheConnection,
-            ofTheConnection,
-        }
-        );
+                streamText( "FRAME_SIZE_ERROR", 3U, "the connection failed: " + sizeError ),
+                ofTheConnection,
+                ofTheConnection,
+            }
+            );
 
-    UTF_CHECK_EQUAL( failureOfTheTask, ofTheConnection );
+        UTF_CHECK_EQUAL( failureOfTheTask, ofTheConnection );
+    }
 
     /*
      * A request which comes while the open ones are answered already is behind the same end
@@ -656,7 +672,7 @@ UTF_AUTO_TEST_CASE( H2Driver_ARefusedResponseIsExplainedTests )
 
             ( void ) sendTo( connection, peer, "/open", sink );
 
-            peer.send( utest::h2peer::frameOctets( Globals::FRAME_TYPE_PING, 0U, 0U, "1234567" ) );
+            peer.send( badPing );
 
             sink -> waitForClosed();
             next -> waitForClosed();
@@ -664,6 +680,51 @@ UTF_AUTO_TEST_CASE( H2Driver_ARefusedResponseIsExplainedTests )
         );
 
     UTF_CHECK_EQUAL( textOf( next -> cause() ), ofTheConnection );
+
+    /*
+     * And where the server does not read, so that our GOAWAY never goes out. The deadline of the drain ends the
+     * connection then, and nobody has cancelled it
+     */
+
+    StalledPeer stalled;
+
+    Http2ConnectionConfig h2config;
+
+    h2config.drainTimeout = bl::time::milliseconds( 50 );
+
+    const auto stuck = makeDriver< BlockedWriteProbe >( stalled.port(), h2config );
+    const auto task = bl::om::qi< bl::tasks::Task >( stuck );
+    const auto upload = RecordingSink::createInstance();
+
+    runDriver(
+        stuck,
+        [ & ]() -> void
+        {
+            const EndsThePeer guard( stalled );
+
+            ( void ) submitTo(
+                bl::om::qi< ClientConnection >( stuck ),
+                requestTo( "/upload", "POST", std::string( BLOCKED_BODY_SIZE, 'u' ) ),
+                upload
+                );
+
+            UTF_REQUIRE( stuck -> waitForBigWrite( WHILE_STUCK_IN_MILLISECONDS ) );
+
+            stalled.send( badPing );
+
+            upload -> waitForClosed();
+
+            UTF_CHECK( waitUntil( [ &task ]() -> bool { return bl::tasks::Task::Completed == task -> getState(); } ) );
+        }
+        );
+
+    UTF_REQUIRE_EQUAL( stalled.failure(), std::string() );
+
+    UTF_CHECK_EQUAL(
+        textOf( upload -> cause() ),
+        streamText( "FRAME_SIZE_ERROR", 1U, "the connection failed: " + sizeError )
+        );
+    UTF_CHECK_EQUAL( textOf( task -> exception() ), ofTheConnection );
 }
 
 /**

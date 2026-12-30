@@ -2253,7 +2253,7 @@ namespace bl
                  * answered by the StreamClosed events which preceded this one
                  *
                  * The CONNECTION, however, did not end because it was done, and the pool must not
-                 * be told it did - so the reason is remembered and thrown from chkFinishClose( ),
+                 * be told it did - so the reason is remembered and thrown from closeNow( ),
                  * AFTER the GOAWAY which RFC 9113 5.4.1 asks for has gone out. Throwing here would
                  * take the task down with the GOAWAY still in the queue
                  */
@@ -2485,9 +2485,7 @@ namespace bl
 
                 cancelTimers();
 
-                publishState( ConnectionState::Closed );
-
-                base_type::beginClose();
+                closeNow();
             }
 
             /*************************************************************************************
@@ -3471,7 +3469,8 @@ namespace bl
              * So the drain has a deadline of its own, armed wherever m_isCloseWhenDrained is set
              * and disarmed by cancelTimers( ) once the close is taken. On expiry the task is
              * cancelled, which is the PING deadline's ending and for the same reason - a peer
-             * which is not reading will not read a GOAWAY either
+             * which is not reading will not read a GOAWAY either. A connection which has failed
+             * already ends with its connection error then
              */
 
             void armDrainDeadline()
@@ -3546,6 +3545,10 @@ namespace bl
                      * Every live stream is failed and the task is cancelled, which completes the
                      * connection FAILED - it did not end because it was done, it ended because the
                      * peer stopped taking what we had already decided to say
+                     *
+                     * Where that was the GOAWAY of a connection error, nobody has cancelled anything:
+                     * the error is what ended the connection, and the close shuts the socket down
+                     * under the write which is stuck
                      */
 
                     closeAllStreamsUnwrittenRetryable(
@@ -3554,9 +3557,16 @@ namespace bl
 
                     closeSubmissions();
 
-                    publishState( ConnectionState::Closed );
+                    if( ! m_connectionErrorReason.empty() )
+                    {
+                        closeNow();
+                    }
+                    else
+                    {
+                        publishState( ConnectionState::Closed );
 
-                    TaskBase::requestCancelInternal();
+                        TaskBase::requestCancelInternal();
+                    }
                 }
 
                 BL_TASKS_HANDLER_END_MULTIOP()
@@ -3615,6 +3625,20 @@ namespace bl
                     eh::errc::make_error_code( eh::errc::connection_aborted )
                     );
 
+                closeNow();
+            }
+
+            /**
+             * @brief Closes the connection, and fails it with the engine's connection error where there was one
+             *
+             * That one is thrown at the end and not when it happens, since its GOAWAY has to go out first. But the
+             * server can close before that, or the write can fail with it, and then its close is what ends the
+             * connection; and where the server does not read, the deadline of the drain is. So all three ways out go
+             * through here
+             */
+
+            void closeNow()
+            {
                 publishState( ConnectionState::Closed );
 
                 base_type::beginClose();

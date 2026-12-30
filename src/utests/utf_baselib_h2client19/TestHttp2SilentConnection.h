@@ -83,6 +83,7 @@ namespace utest
         protected:
 
             bl::cpp::ScalarTypeIniter< std::size_t >                            m_lateExpiries;
+            bl::cpp::ScalarTypeIniter< bool >                                   m_isEndSeenFirst;
 
             LivenessProbeT(
                 SAA_in          ConnectionKey                                   key,
@@ -98,6 +99,29 @@ namespace utest
                     BL_PARAM_FWD( config )
                     )
             {
+            }
+
+            virtual void onWriteScheduled(
+                SAA_in          const bl::http2::Session::wire_buffer_t&        buffer
+                ) OVERRIDE
+            {
+                base_type::onWriteScheduled( buffer );
+
+                if( m_isEndSeenFirst && base_type::m_session -> isClosed() )
+                {
+                    m_isEndSeenFirst = false;
+
+                    base_type::beginOperation();
+
+                    base_type::postToStrand(
+                        bl::cpp::bind( &this_type::onEndOfTheStream, self_ref_t::acquireRef( this ) )
+                        );
+                }
+            }
+
+            void onEndOfTheStream() NOEXCEPT
+            {
+                base_type::onRead( bl::asio::error::make_error_code( bl::asio::error::eof ), 0U );
             }
 
             void onLatePingDeadline( SAA_in const number_t number ) NOEXCEPT
@@ -143,6 +167,19 @@ namespace utest
             }
 
         public:
+
+            /**
+             * @brief The driver hears that the server has closed ahead of the end of the write which has the GOAWAY of
+             * a connection error. A real close comes at any time, and here it is queued on the strand before that
+             * write is started, so this happens on every run. onRead( ) completes the operation begun for it
+             */
+
+            void seeTheEndFirst()
+            {
+                BL_MUTEX_GUARD( base_type::m_lock );
+
+                m_isEndSeenFirst = true;
+            }
 
             bool isPingOutstanding() const
             {

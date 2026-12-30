@@ -528,6 +528,10 @@ another one's URL, and two of them on two threads corrupted the heap. *Confirmed
 a port on which nobody listens crashed or hung. Each request gets an exception of its own now
 (`httpclient/OwnFailure.h`).
 
+*Found by the gate of CS-36, and fixed with it, 2026-12-30:* the connection's own task lost the error when the server
+closed before our GOAWAY was out, and ended as one which was done. It lost it as well when the GOAWAY could not go out
+at all, and ended as one which was cancelled.
+
 **10. A bodiless `POST`, `PUT` or `PATCH` sends no `Content-Length`,** and a caller's explicit `Content-Length: 0` is
 removed (`httpclient/Http1ConnectionTask.h:608`, `http2/Http2ConnectionTask.h:3553`). RFC 9110 §8.6 asks for the field
 where the method gives a body a meaning, and some servers answer 411 without it. *Confirmed* on both protocols
@@ -567,6 +571,8 @@ should be refused, as the tunnel is what speaks `CONNECT` here. *Fixed 2026-12-3
 - 50 cookies of 60 KB set by one host for its parent domain were all stored. The next request to a sibling host would
   have carried a 3 MB `Cookie` field, which servers refuse. RFC 6265bis allows 4096 octets for a name and value.
 - `__Host-` and `__Secure-` cookies set over `http://` with a `Domain` were stored and sent.
+
+*Fixed 2026-12-30, CS-36.*
 
 ### Interoperability and robustness
 
@@ -693,6 +699,8 @@ use anywhere. *Fix:* refuse it where a session takes a request, since nothing he
   (`maxage`).
 - An expired cookie still counts while its replacement is stored (`:838`), so an expired `HttpOnly` one can keep a new
   one out. *Confirmed* (`engine`).
+
+*All four fixed 2026-12-30, CS-36.*
 
 **34. `bl-tool` puts its own headers over the caller's** (M34). `--in body.json --headers Content-Type=application/json`
 sends `text/plain; charset=UTF-8`, and `--headers user-agent=a --agent b` sends both fields
@@ -909,7 +917,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   every later request to that host then fails (NEW-10). *Confirmed* (`c_engine`). A server cannot do it, since both
   protocols refuse such a header. *Fix:* refuse control characters there, except for a tab, which a server can send. The
   draft of RFC 6265bis makes the same exception (§5.6), and so does Firefox. Chromium refuses a tab too
-  (`browser_behaviour`).
+  (`browser_behaviour`). *Fixed 2026-12-30, CS-36.*
 - **N33.** Disposing of the pool can take as long as an idle connection lives, 5 minutes by default, when another
   thread hands it a new connection at that moment. The pool cancels every task it started, but not a driver which took
   over from one (`httpclient/ConnectionPool.h:2446`). A comment there says so and how to shorten the wait (`:2539`), and

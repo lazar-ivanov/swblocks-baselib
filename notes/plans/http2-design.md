@@ -1337,13 +1337,13 @@ multi-label public suffixes such as `co.uk` is documented rather than hidden. Th
 and thread safe.
 
 Three points on which RFC 6265 is not the last word, and what S2.7 settled (L2 review): replacement
-identity includes the host-only flag, per RFC 6265bis section 5.6 rather than 6265's name, domain and
+identity includes the host-only flag, per RFC 6265bis section 5.7 rather than 6265's name, domain and
 path - 6265's rule lets a page widen its own host-only cookie into a domain cookie silently; a
 `Domain` attribute identical to a single-label request host (`Domain=localhost` on `localhost`) was
 rejected by S2.7 as first landed rather than stored host-only, which is what 6265's step 5 does for
 a public suffix, so a test server on `localhost` lost the cookie - a defect, fixed after the L2
 review, and the sentence above now states the rule; and Secure cookies follow 6265 alone, so
-RFC 6265bis section 5.5's "leave secure cookies alone" - an `http` response can neither set nor
+RFC 6265bis section 5.7's "leave secure cookies alone" - an `http` response can neither set nor
 overwrite a `Secure` cookie - is **not** implemented. The last is a session-fixation surface for a
 session which speaks both schemes to one host, and it is left as a decision for a later slice rather
 than added silently.
@@ -1372,6 +1372,13 @@ the server's. That
 settles the last paragraph above - the Secure-cookie session-fixation surface needs one session
 speaking both schemes to one host, which this type cannot do - and it settles `isHttpApi`, which is
 always `true` because there is no non-HTTP API here for RFC 6265 section 5.3 step 11 to be about.
+
+*Since CS-36 (2026-12-30)* the jar keeps of RFC 6265bis, the draft which browsers follow, what makes a cookie no more
+than its name says and no larger than a server may expect. A cookie with more than 4,096 octets in its name and value
+is refused, and an attribute with more than 1,024 is ignored. `__Secure-` and `__Host-` at the front of a name, in any
+case, are held to what they promise, and so are the newer `__Http-` and `__Host-Http-`. A control character other than
+a tab refuses the whole `Set-Cookie`. An expired cookie is dropped before a new one is stored, so it keeps none out, and
+a new limit applies when it is set.
 
 **One `Cookie` field, merged.** RFC 6265 section 5.4 gives a request exactly one, and the jar and a
 caller-supplied header both produce one; they are merged rather than both appended. The caller's
@@ -1500,6 +1507,8 @@ buffer full would otherwise hold a closing connection open for as long as TCP ke
 than closed - a peer which is not reading will not read a `GOAWAY` either, which is the same
 reasoning the keepalive `PING` deadline already follows. RFC 9113 section 5.4.1 asks for the
 `GOAWAY` with a SHOULD, and it is still sent first on every path where it can be.
+*Since CS-36 (2026-12-30)* a connection which has failed ends with its connection error on this path too, and not as one
+which was cancelled.
 
 **The idle row said "pool" and the pool has never had a reaper** (L6 finding 5). It said so because
 the knob is pool policy, and that half is right: `ConnectionPoolPolicy::idleTimeout` is where the

@@ -31,6 +31,9 @@
  * translation unit floor once; not splitting costs a four-way split later, which is what
  * utf_baselib_messaging had to do at 112.7MB
  *
+ * The cookie jar's cases of CS-36 (notes/plans/http2-full-review-implementation-plan.md) are here as well, since the
+ * base module is full. They are pure, and cost 0.6 MB: 26.9 MB with them, at clang debug (a64)
+ *
  * The module is devenv7+ only: the devenv7_only marker next to this file is what keeps it out of
  * the build on devenv2-6 (projects/make/common.mk). Headers never test BL_DEVENV_VERSION; they
  * guard on the capability they need - BOOST_VERSION, OPENSSL_VERSION_NUMBER - with a clear #error
@@ -55,3 +58,4 @@
  */
 
 #include "TestTcpTunnelStage.h"
+#include "TestCookieJarBrowserRules.h"

@@ -5417,6 +5417,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "aff726fa14e75f06fefdd4db932135c6",
+   "doc_sha": "9b355b6d4acb2271ef2e7e13d17a3483",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 447,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_AnExpiredHttpOnlyCookieDoesNotBlockTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "ac21224e20c3f1bde46b9acbc6fde81e",
    "doc_sha": null,
    "file": "utf_baselib_httpclient/TestCookieJar.h",
@@ -5426,6 +5438,30 @@
    "line": 1183,
    "module": "utf_baselib_httpclient",
    "name": "CookieJar_CapsAndEvictionTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "2cbaa4ce43fa9ed87823cc25fe648278",
+   "doc_sha": "84a21a1ee2905a7360b55c374384c56b",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 230,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_ControlCharactersTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "e4601894342345e45da3d26671b1870c",
+   "doc_sha": "6defe763caec95150a94f64946f8301e",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 382,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_DateNumbersEndTests",
    "namespaces": []
   },
   {
@@ -5477,6 +5513,54 @@
    "namespaces": []
   },
   {
+   "body_sha": "6d90e6960ba2091fba897d6249ceb84b",
+   "doc_sha": "2c18f372e4df87c30e1bab618c426fea",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 257,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_LimitsApplyAtOnceTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "57bc55107088e7449a0dc6fac1d5607e",
+   "doc_sha": "040b3c0c6eb764c4c9bd8b45564f3501",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 335,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_LimitsUnderTheLockTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "15dd395a02eaf9fb35a8e7f93d3cadbc",
+   "doc_sha": "c3e1d0f8a220a6d456db1c79b6c9473a",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 416,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_MaxAgeTailTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5a7d4b82606220d1358e3c76fd164a64",
+   "doc_sha": "11d7554855b546253275d2b97814b8ee",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 156,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_NamePrefixTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "d0816159561e0629333a602bd3c9a708",
    "doc_sha": null,
    "file": "utf_baselib_httpclient/TestCookieJar.h",
@@ -5522,6 +5606,18 @@
    "line": 309,
    "module": "utf_baselib_httpclient",
    "name": "CookieJar_SingleLabelDomainAttributeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "92312af0ad13c37cd40846eb90f88272",
+   "doc_sha": "c52f2c2a2b4f2798d47420f12f7496d6",
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 127,
+   "module": "utf_baselib_httpclient2",
+   "name": "CookieJar_SizeLimitTests",
    "namespaces": []
   },
   {
@@ -6841,7 +6937,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 976,
+   "line": 1013,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ACheckWhichEndedCanBeginAgainTests",
    "namespaces": []
@@ -6865,7 +6961,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 730,
+   "line": 791,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ACompleteResponseHasNoCauseTests",
    "namespaces": []
@@ -6901,7 +6997,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 399,
+   "line": 405,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AGoAwayIsNamedTests",
    "namespaces": []
@@ -6925,7 +7021,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1029,
+   "line": 1066,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ALateDeadlineIsIgnoredTests",
    "namespaces": []
@@ -6937,7 +7033,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1099,
+   "line": 1136,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ALateDeadlineSparesAGracefulCloseTests",
    "namespaces": []
@@ -6955,13 +7051,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "ddb40931105e6be3467972f18e8227d7",
+   "body_sha": "bf188c5dd686c1779057686d7f9663d0",
    "doc_sha": "255e4beb6690394e46690a3486a94e5d",
    "file": "utf_baselib_h2client19/TestHttp2FailureCauses.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 570,
+   "line": 576,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ARefusedResponseIsExplainedTests",
    "namespaces": []
@@ -6985,7 +7081,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 526,
+   "line": 532,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AResetIsNamedTests",
    "namespaces": []
@@ -6997,7 +7093,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 800,
+   "line": 837,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AResponseWhichStopsHalfwayIsCheckedTests",
    "namespaces": []
@@ -7009,7 +7105,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 842,
+   "line": 879,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ASecondTimeoutMovesNoDeadlineTests",
    "namespaces": []
@@ -7021,7 +7117,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 524,
+   "line": 561,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ATimeoutOnASilentConnectionIsCheckedTests",
    "namespaces": []
@@ -7033,7 +7129,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 912,
+   "line": 949,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ATimeoutTurnsAKeepaliveIntoACheckTests",
    "namespaces": []
@@ -7069,7 +7165,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 588,
+   "line": 625,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AnAnswerEndsTheCheckTests",
    "namespaces": []
@@ -7081,7 +7177,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 673,
+   "line": 734,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AnEndWithoutAWordIsExplainedTests",
    "namespaces": []
@@ -7275,7 +7371,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 671,
+   "line": 708,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_NoCheckWhenTheConnectionSpokeTests",
    "namespaces": []
@@ -7287,7 +7383,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1138,
+   "line": 1175,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_NoPingGoesOutBehindOurGoAwayTests",
    "namespaces": []
@@ -7445,7 +7541,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1193,
+   "line": 1230,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_TheCheckFollowsTheProfileTests",
    "namespaces": []
@@ -7529,7 +7625,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1325,
+   "line": 1362,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_WhatWaitsBehindAStuckWriteGoesBackTests",
    "namespaces": []
@@ -7541,7 +7637,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1258,
+   "line": 1295,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_WithoutAPingTheConnectionIsGivenUpTests",
    "namespaces": []
@@ -23078,7 +23174,7 @@
    "line": 50,
    "module": "utf_baselib_h2client19",
    "ns": "utest",
-   "sha": "34bebda0400aa76b2c133fb72c3ba467"
+   "sha": "c9e9645d2a1ade03395cdabbffe3b252"
   },
   {
    "conditional_only": false,
@@ -23088,7 +23184,7 @@
    "line": 57,
    "module": "utf_baselib_h2client19",
    "ns": "utest",
-   "sha": "cb25aab3a8268efe916f7ebf4530458b"
+   "sha": "ad06eefeab8c54b2aee0354aa29c0d83"
   },
   {
    "conditional_only": false,
@@ -24405,6 +24501,16 @@
    "module": "utf_baselib_httpclient16",
    "ns": "utest",
    "sha": "eec151db46c37f9743b68d36b304b62c"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "guards": [],
+   "label": "namespace cookierules",
+   "line": 43,
+   "module": "utf_baselib_httpclient2",
+   "ns": "utest",
+   "sha": "e1b0472de7e0955b3dc3ef61d5300752"
   },
   {
    "conditional_only": false,
@@ -32174,6 +32280,21 @@
    "files": [
     {
      "includes": [
+      "<baselib/httpclient/CookieJar.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/Uri.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<memory>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h"
+    },
+    {
+     "includes": [
       "<baselib/tasks/TcpTunnelStage.h>",
       "<baselib/tasks/TcpBaseTasks.h>",
       "<baselib/tasks/Algorithms.h>",
@@ -32197,12 +32318,21 @@
      "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/httpclient/PreCompiled.h>",
-      "\"TestTcpTunnelStage.h\""
+      "\"TestTcpTunnelStage.h\"",
+      "\"TestCookieJarBrowserRules.h\""
      ],
      "path": "utf_baselib_httpclient2/UtfBaselibHttpClient2Main.cpp"
     }
    ],
    "notes_cases": [
+    "CookieJar_AnExpiredHttpOnlyCookieDoesNotBlockTests",
+    "CookieJar_ControlCharactersTests",
+    "CookieJar_DateNumbersEndTests",
+    "CookieJar_LimitsApplyAtOnceTests",
+    "CookieJar_LimitsUnderTheLockTests",
+    "CookieJar_MaxAgeTailTests",
+    "CookieJar_NamePrefixTests",
+    "CookieJar_SizeLimitTests",
     "TcpTunnelStage_CancelDuringTunnelTests",
     "TcpTunnelStage_HttpConnectNegotiationTests",
     "TcpTunnelStage_HttpConnectTunnelTests",
@@ -35099,14 +35229,14 @@
    "line": 48,
    "module": "utf_baselib_h2client19",
    "name": "utest",
-   "sha": "2437ca5d931942511549b1fc7763033b"
+   "sha": "2a80db45648cb93a7027ce819ac905f9"
   },
   {
    "file": "utf_baselib_h2client19/TestHttp2SilentConnection.h",
    "line": 55,
    "module": "utf_baselib_h2client19",
    "name": "utest",
-   "sha": "58adf27302773548e397b854c80ed7cc"
+   "sha": "de800f8cc6fb16c6670e0ce46629cd5a"
   },
   {
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",
@@ -35772,6 +35902,13 @@
    "module": "utf_baselib_httpclient16",
    "name": "utest",
    "sha": "a038ff44bd1da0cc52d102a7c0abcadb"
+  },
+  {
+   "file": "utf_baselib_httpclient2/TestCookieJarBrowserRules.h",
+   "line": 41,
+   "module": "utf_baselib_httpclient2",
+   "name": "utest",
+   "sha": "f3b8bb02bf9b05565c2762a91f6275d4"
   },
   {
    "file": "utf_baselib_httpclient2/TestTcpTunnelStage.h",

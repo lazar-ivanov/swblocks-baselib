@@ -201,9 +201,9 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
   what it began with, start a sibling with the next free number.
 - A module which includes the new client, or `TlsEndingPeer.h`, needs the empty file `devenv7_only` in its directory, as
   its siblings have. Of the eleven only `utf_baselib_http4` and `utf_baselib_rest2` do without.
-- Room today, in MB at clang debug: `utils` 22.2, `h2core2` 24.0, `h2profiles3` 24.0, `httpclient2` 26.3, `baselib2`
-  27.2, `h2client4` 29.6 (since CS-25), `http2` 30.5 (since CS-42a), `httpclient11` 31.6. Take no new case into any
-  other module there is. Rows in a case which a module has already are fine, as in `apps4` (49.1; CS-33).
+- Room today, in MB at clang debug: `utils` 22.2, `h2core2` 25.3 and `h2profiles3` 25.2 (since CS-35), `httpclient2`
+  26.9 (since CS-36), `baselib2` 27.2, `h2client4` 29.8, `http2` 31.0 (since CS-29), `httpclient11` 32.0. Take no new
+  case into any other module there is. Rows in a case which a module has already are fine, as in `apps4` (49.1; CS-33).
 
 ### The gate
 
@@ -271,7 +271,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | done 2026-12-30 |
 | CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | done 2026-12-30 |
 | CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | done 2026-12-30 |
-| CS-36 | The cookie jar | 15, 33, N32 | M | | – | |
+| CS-36 | The cookie jar | 15, 33, N32 | M | | – | done 2026-12-30 |
 | CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | |
 | CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | |
 | CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | |
@@ -2407,6 +2407,29 @@ a long cookie, a prefix or a control character, the limits are set before anythi
 **Commits:** 1 with 2; 3; 4; 5 with 6; 7.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- `tryParseCookieDate( )` caught every exception to find a day which its month does not have, and took a lack of memory
+  for one. It asks the calendar now ("Error Handling" in `AGENTS.md`).
+- Step 2: a prefixed cookie which breaks its promise is refused ahead of the check on `HttpOnly` and on the domain.
+- Two newer prefixes are enforced as well: `__Http-`, which asks for `Secure`, `https` and `HttpOnly`, and
+  `__Host-Http-`, which asks for that and for all that `__Host-` does (draft-ietf-httpbis-layered-cookies-02 §4.1.3).
+  Chromium 150 refuses a cookie which breaks either (`net/cookies/cookie_util.cc:342`). Firefox 144 has both
+  (`netwerk/cookie/CookiePrefixes.cpp:37`), but takes the first prefix which fits, so that it holds a `__Host-Http-`
+  cookie to `__Host-` alone. A browser which stores such a cookie would be a reason to take the two back.
+- Step 6: the value stops growing once it is over the longest age, where it cannot overflow, and the caller cuts it
+  down to that as before.
+- An expired cookie is dropped now with every cookie which is stored, so the ones behind it move up without a copy: one
+  which failed for lack of memory left the value of one cookie under the domain of another.
+- *Found by the gate, and fixed here, since it was the open change-set:* the HTTP/2 driver could end a connection which
+  had failed as one which was done. It throws the connection error once its GOAWAY is out (`chkFinishClose( )`). Where
+  the server closed before that, or the write failed with its close, `onPeerClosed( )` ended the task without the error.
+  Where the server read nothing, so that the GOAWAY never went out, the deadline of the drain ended it as a task which
+  was cancelled (`http2-l4-review-record.md`, departure 2). All of them go through `closeNow( )` now. It is as old as
+  the driver, and a row of CS-33 found the first, once in some hundreds of runs.
+  `H2Driver_ARefusedResponseIsExplainedTests` (`utf_baselib_h2client19`) has each on every run now. The requests were
+  told the right cause in every case.
+- At clang debug (a64) `utf_baselib_httpclient2` is 26.9 MB and `utf_baselib_h2client19` 39.0 MB.
 
 ### CS-37 — the facade and `bl-tool` build a request with care
 

@@ -647,7 +647,8 @@ names, nothing lost.
   baseline cannot fail it; the jni premise is mis-cited; `clean` and `failures` are differential
   without need (departure 5).
 - *New, Low:* a drain-deadline expiry reports `operation_aborted`, classified expected, and drops
-  the connection-error reason (departure 2).
+  the connection-error reason (departure 2). *2026-12-30, CS-36:* where there is such a reason, the connection ends with
+  it now. A close without one still ends as a cancel, as design 5.7 has it.
 - *Nits:* `ClientConnectionTaskBase.h:521-523` and the one clause on the 134 s; the unlocked
   first-call race on the ALPN slot.
 
