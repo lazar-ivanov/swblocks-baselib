@@ -281,7 +281,7 @@ namespace utest
 
             {
                 /*
-                 * One pair below the 20 octets from which Chromium indexes a cookie, and one above.
+                 * One pair below the 20 octets from which Firefox indexes a cookie, and one above.
                  * The jar holds them for this request alone
                  */
 

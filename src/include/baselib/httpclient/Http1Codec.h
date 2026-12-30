@@ -101,6 +101,7 @@
 #include <baselib/httpclient/detail/Http1CodecBeastImpl.h>
 #include <baselib/httpclient/HeaderProfile.h>
 
+#include <baselib/http/TrailerFields.h>
 #include <baselib/http/HeaderList.h>
 
 #include <baselib/core/Uri.h>
@@ -953,52 +954,6 @@ namespace bl
                 return true;
             }
 
-            /**
-             * @brief RFC 9110 section 6.5.1 - what a trailer section may not carry
-             */
-
-            static bool isForbiddenTrailerField( SAA_in const std::string& name ) NOEXCEPT
-            {
-                static const char* g_forbidden[] =
-                {
-                    /*
-                     * Message framing
-                     */
-
-                    "transfer-encoding", "content-length", "host",
-
-                    /*
-                     * Routing and authentication
-                     */
-
-                    "location", "authorization", "proxy-authorization", "www-authenticate",
-                    "proxy-authenticate", "set-cookie", "cookie",
-
-                    /*
-                     * Request modifiers and response control data
-                     */
-
-                    "cache-control", "expect", "max-forwards", "pragma", "range", "te",
-                    "age", "expires", "date", "retry-after", "vary",
-
-                    /*
-                     * Payload processing
-                     */
-
-                    "content-encoding", "content-type", "content-range", "trailer",
-                };
-
-                for( std::size_t i = 0U; i < ( sizeof( g_forbidden ) / sizeof( g_forbidden[ 0 ] ) ); ++i )
-                {
-                    if( http::HeaderList::equalsIgnoreCase( name, g_forbidden[ i ] ) )
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
             bool chkFieldSyntax(
                 SAA_in          const std::string&                              name,
                 SAA_in          const std::string&                              value,
@@ -1123,7 +1078,7 @@ namespace bl
                     return;
                 }
 
-                if( isForbiddenTrailerField( fieldName ) )
+                if( http::TrailerFields::isForbiddenTrailerField( fieldName ) )
                 {
                     fail( Http1CodecError::ForbiddenTrailerField, ec );
 

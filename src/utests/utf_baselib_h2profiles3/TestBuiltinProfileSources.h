@@ -1240,6 +1240,27 @@ namespace utest
             requireNamed( "http2: ", "windowUpdateThreshold 0" );
 
             UTF_REQUIRE( profile.http2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::Incremental );
+
+            /*
+             * Firefox alone keeps credentials out of the HPACK tables, by its own source; the entry on the
+             * defaults says so
+             */
+
+            const bool isFirefox = "firefox" == profile.family;
+
+            UTF_REQUIRE(
+                profile.http2.hpackSensitiveFields.value() == (
+                    isFirefox ?
+                        http2::HpackSensitiveFields::NeverIndexShortCookies :
+                        http2::HpackSensitiveFields::IndexAsAnyOther
+                    )
+                );
+
+            requireNamed(
+                "http2: ",
+                isFirefox ? "hpackSensitiveFields is sourced" : "HPACK representation is not sourced"
+                );
+
             UTF_REQUIRE_EQUAL( profile.http2.hpackEncoderTableSize.value(), 0U );
             UTF_REQUIRE_EQUAL( profile.http2.windowUpdateThreshold.value(), 0U );
 

@@ -160,6 +160,7 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "authority", "scheme", "path"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
+                                "hpackSensitiveFields": "IndexAsAnyOther",
                                 "cookieCrumbling": true
                             },
                             "headers": {
@@ -373,6 +374,7 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "authority", "scheme", "path"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
+                                "hpackSensitiveFields": "IndexAsAnyOther",
                                 "cookieCrumbling": true
                             },
                             "headers": {
@@ -387,9 +389,9 @@ namespace bl
                                         {"name": "user-agent"},
                                         {
                                             "name": "accept",
-                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
-                                        },)BL_PROFILE"
+                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")BL_PROFILE"
                         R"BL_PROFILE(
+                                        },
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
                                         {"name": "sec-fetch-user", "value": "?1"},
@@ -517,7 +519,7 @@ namespace bl
                                 "tls: ec_point_formats offers 0, 1 and 2, where the recording offers 0",
                                 "http2: the first request goes on stream 1; the recording's is on stream 15, which the source cannot show was the connection's first",
                                 "http2: headersPriority's streamDependency 0 is derived; the target table names none",
-                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; HPACK representation is not sourced",
+                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; of the HPACK representation only hpackSensitiveFields is sourced, from Firefox 144.0's Http2Compression.cpp:1135-1168",
                                 "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's window is not sourced",
                                 "headers: over HTTP/1.1 the host marker goes first and connection: keep-alive second, derived; the source records HTTP/2 only",
                                 "headers: fetch and subresource follow the navigation's names and order, derived from the Fetch Metadata rules",
@@ -591,6 +593,7 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "path", "authority", "scheme"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
+                                "hpackSensitiveFields": "NeverIndexShortCookies",
                                 "cookieCrumbling": true
                             },
                             "headers": {
@@ -600,10 +603,10 @@ namespace bl
                                         {"name": "connection", "value": "keep-alive"},
                                         {"name": "user-agent"},
                                         {
-                                            "name": "accept",
-                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-                                        },)BL_PROFILE"
+                                            "name": "accept",)BL_PROFILE"
                         R"BL_PROFILE(
+                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+                                        },
                                         {"name": "accept-language", "value": "en-US,en;q=0.5", "isComputed": true},
                                         {"name": "accept-encoding", "isComputed": true},
                                         {"name": "upgrade-insecure-requests", "value": "1"},
@@ -795,6 +798,7 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "scheme", "authority", "path"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
+                                "hpackSensitiveFields": "IndexAsAnyOther",
                                 "cookieCrumbling": true
                             },
                             "headers": {
@@ -810,9 +814,9 @@ namespace bl
                                         },
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
-                                        {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"},)BL_PROFILE"
+                                        {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},)BL_PROFILE"
                         R"BL_PROFILE(
+                                        {"name": "priority", "value": "u=0, i"},
                                         {"name": "accept-encoding", "isComputed": true}
                                     ],
                                     "callerHeaderPlacement": "Appended",

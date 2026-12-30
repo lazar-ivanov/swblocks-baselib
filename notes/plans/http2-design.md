@@ -195,6 +195,7 @@ pushes the rest outward, and the author accepted the result:
 | `httpclient/impersonation/*.h` | `bl::httpclient::impersonation` | TLS client profiles, their name rules and contexts; ClientHello parsing, JA3 and JA4; browser profiles and their loader (3.3, 6.2) *(moved from `crypto/` and `httpclient/` by the TLS isolation, 2026-12-22, `issues/tls-impersonation-isolation-design.md`)* |
 | `http/HeaderList.h` | `bl::http` | ordered multi-value header list (3.5) |
 | `http/RequestFields.h` | `bl::http` | the rules a request's method and `Host` field are held to, by both drivers *(since CS-13, 2026-12-23, `issues/cs13-rider-host-refusal-design.md`)* |
+| `http/TrailerFields.h` | `bl::http` | the fields a trailer section may not carry, for both protocols *(since CS-26, 2026-12-30)* |
 | `http2/*.h` | `bl::http2` | frames, HPACK, flow control, stream states, `Session`, fingerprint |
 | `http2/Http2ConnectionTask.h` | `bl::tasks` | the HTTP/2 I/O shell |
 | `httpclient/*.h` | `bl::httpclient` | session, pool, HTTP/1.1 codec, cookies, redirects, decoder seam, header profiles |
@@ -205,6 +206,8 @@ Dependency direction is one way: `httpclient/` depends on `http2/`; `http2/` dep
 `http/HeaderList.h`, `core/` and, for its task only, `tasks/`. Nothing generic depends on either.
 *Since CS-13 (2026-12-23) the task also depends on `http/RequestFields.h`, the rule both drivers keep, which
 depends only on `http/HeaderList.h` and `core/Uri.h`.*
+*Since CS-26 (2026-12-30) the engine also depends on `http/TrailerFields.h`, which depends only on
+`http/HeaderList.h`.*
 *Since the TLS isolation (2026-12-22):* `httpclient/impersonation/` depends on `core/`, `crypto/`, `data/`,
 `http/HeaderList.h`, `http2/` and `httpclient/HeaderProfile.h`, and nothing in `crypto/`, `tasks/`, `http2/` or the
 rest of `httpclient/` depends on it. The session will (5.8), from above, and no header under `impersonation/`
@@ -715,7 +718,8 @@ All of this is `bl::http2`, sans-I/O, role-neutral. RFC 9113 throughout, RFC 754
   anything else is `COMPRESSION_ERROR`.
 - **Bounded work.** Cumulative decoded size is checked against the section 4.6 row - our
   `SETTINGS_MAX_HEADER_LIST_SIZE` when the profile advertises more than the row, the row otherwise,
-  and in force from construction because that setting is advisory (RFC 9113 section 6.5.2) -
+  and in force from construction because that setting is advisory (RFC 9113 section 6.5.2). The peer's
+  acknowledgement changes nothing about it (until CS-26 it put a smaller advertised number in force) -
   *during* decoding. On overflow the decoder keeps consuming the block - the dynamic table must stay
   in sync - but discards the fields, and the stream is reset. Separately, compressed header-block
   bytes and `CONTINUATION` frame count per block are capped; exceeding either is a connection error
@@ -740,6 +744,13 @@ All of this is `bl::http2`, sans-I/O, role-neutral. RFC 9113 throughout, RFC 754
 - Encoder: a policy object decides per field between indexed, incremental-indexed, literal and
   never-indexed, and whether Huffman is shorter. Cookie crumbling (RFC 9113 section 8.2.3) is a
   profile switch, since browsers do it.
+- **Credentials stay out of the tables** (CS-26, 2026-12-30). `HpackSensitiveFields` says which fields always
+  go out never-indexed (RFC 7541 section 7.1.3): `authorization` and `cookie` without a profile, and under a
+  browser profile what that browser does. Firefox keeps `authorization` out, and a cookie, or a piece of one,
+  under 20 octets; Chrome and Edge treat no field differently, and nor does Safari's profile, for which nothing
+  is known.
+- The encoder announces the size of its table whenever the peer's `SETTINGS_HEADER_TABLE_SIZE` goes below what
+  the peer's decoder holds, also when the table does not change (RFC 9113 section 4.3.1; CS-26).
 
 ### 4.3 Stream state machine - `http2/StreamStateMachine.h`
 
@@ -756,10 +767,13 @@ connection stalls.
 
 Signed 32-bit windows at connection and stream level, in both directions. A `SETTINGS_INITIAL_WINDOW_SIZE`
 change adjusts every open stream and may drive a window negative, which is legal. A zero increment is
-a stream `PROTOCOL_ERROR`; overflow past `2^31 - 1` is `FLOW_CONTROL_ERROR`.
+a stream `PROTOCOL_ERROR`; overflow past `2^31 - 1` is `FLOW_CONTROL_ERROR`. The text of such an error is
+built only when there is one: a frame of 16 KB can bring 2,700 changes for each open stream (CS-26).
 
 Receive side: `WINDOW_UPDATE` is sent only as the **consumer** acknowledges data, at a threshold of
-half the window. This is the backpressure mechanism of the whole client (5.3).
+half the window. This is the backpressure mechanism of the whole client (5.3). Credit which is owed already
+is looked at again when the peer acknowledges a new window size of ours: a window which is empty by then
+brings no more data, whose consumption would send it (CS-26).
 
 *As built, CS-21, 2026-12-26:* a connection which no browser profile shapes advertises Chrome's windows, 6 MiB for
 each stream and 15 MiB for the connection, where until then it advertised the protocol's 65,535 octets for each
@@ -784,10 +798,16 @@ Commands: submit request (header list, priority, whether a body follows), provid
 stream, consumed (drives `WINDOW_UPDATE`), ping, GOAWAY, apply local settings.
 
 **Message validation** (RFC 9113 sections 8.1-8.3): pseudo-headers first and only the defined ones;
-exactly one three-digit `:status`; no uppercase names; no connection-specific fields (`connection`,
-`keep-alive`, `proxy-connection`, `transfer-encoding`, `upgrade`; `te` only as `trailers`); no CR, LF
-or NUL in values; `content-length` consistent with the `DATA` total; `101` invalid; trailers carry no
-pseudo-headers. A malformed message is a stream `PROTOCOL_ERROR`.
+exactly one three-digit `:status`, of 100 or above; no uppercase names; no connection-specific fields
+(`connection`, `keep-alive`, `proxy-connection`, `transfer-encoding`, `upgrade`; `te` only as `trailers`,
+and not in a response's header section); no CR, LF or NUL in values; `content-length` consistent with the
+`DATA` total; `101` invalid; trailers carry no pseudo-headers and no `content-length`. A malformed message
+is a stream `PROTOCOL_ERROR`. The other fields which a trailer section may not carry (RFC 9110 section
+6.5.1, `http/TrailerFields.h`) are left out of the trailers, where the HTTP/1.1 codec refuses the response.
+*The rules on a status below 100, on `te` in a response and on fields in trailers are CS-26's, 2026-12-30.*
+
+**Our own `GOAWAY`.** One is sent, and a second one only when the first said `NO_ERROR` and an error
+follows. It names no higher stream than the first (RFC 9113 section 6.8; CS-26).
 
 **Write scheduling.** Control frames (`SETTINGS` ack, `PING` ack, `WINDOW_UPDATE`, `RST_STREAM`,
 `GOAWAY`) precede everything. A header block with its `CONTINUATION` frames is atomic. `DATA` is
@@ -818,8 +838,9 @@ A client needs fewer defenses than a server, not none. All are configurable, wit
 | Compressed header block bytes | 256 KB | connection error, `ENHANCE_YOUR_CALM` |
 | `CONTINUATION` frames per block | 64 | connection error |
 | Queued control-frame bytes (acks owed to a peer that will not read) | 64 KB | connection error |
-| Inbound `PING` and `SETTINGS` per second | 100 | connection error |
-| Remembered closed streams | 1000 or 30 s | oldest forgotten |
+| Inbound `SETTINGS` per second | 100 | connection error |
+| Inbound `PING` per second | 10,000 | connection error |
+| Remembered closed streams | 1000 or 30 s, looked at whenever something arrives | oldest forgotten |
 | Response body, buffered mode | 64 MB, matching `SimpleHttpTask.h:83` | stream `CANCEL`, exception |
 | Retries of one request (D6) | 3 | fail with the last error |
 
@@ -1642,7 +1663,8 @@ questions and is left out of the first version.
 `Http2Profile`: an ordered list of `( id, value )` settings, allowing ids the library does not itself
 interpret; the connection `WINDOW_UPDATE` increment; a list of `PRIORITY` frames to send on idle
 streams after `SETTINGS`; optional priority fields on `HEADERS`; pseudo-header order; HPACK encoder
-table size, indexing policy and cookie crumbling; the `WINDOW_UPDATE` threshold.
+table size, indexing policy, the fields kept out of its tables (4.2) and cookie crumbling; the
+`WINDOW_UPDATE` threshold.
 
 **The RFC 9218 `priority` header value by request kind lives in `httpclient/`, not here.** This
 paragraph originally placed it under `Http2Profile`, which cannot hold: it is keyed by the request

@@ -231,6 +231,19 @@ def test_the_table_weight_is_the_octet_on_the_wire():
     assert http2["headersPriority"] == {"isSet": False} and http2["cookieCrumbling"] is False
 
 
+def test_the_fields_kept_out_of_the_hpack_tables_are_the_familys():
+    recorded = bp.read_http2(frames(), "test")
+    entry = {"http2_no_priority": True}
+    http2, deviations = bp.derive_http2(recorded, entry, "test")
+    assert http2["hpackSensitiveFields"] == "IndexAsAnyOther"
+    assert any(text.endswith("HPACK representation is not sourced") for text in deviations)
+    http2, deviations = bp.derive_http2(recorded, entry, "test", ("NeverIndexShortCookies", "a file"))
+    assert http2["hpackSensitiveFields"] == "NeverIndexShortCookies"
+    assert any(text.endswith("only hpackSensitiveFields is sourced, from a file") for text in deviations)
+    documents = {family["family"]: family["sensitive"][0] for family in bp.FAMILIES if "sensitive" in family}
+    assert documents == {"chrome": "IndexAsAnyOther", "firefox": "NeverIndexShortCookies", "safari": "IndexAsAnyOther"}
+
+
 def test_a_later_stream_and_an_early_empty_settings_are_listed():
     recorded = bp.read_http2(frames({"frame_type": "SETTINGS", "settings": [], "stream_id": 0}, stream=15), "test")
     _, deviations = bp.derive_http2(recorded, {"http2_no_priority": True}, "test")

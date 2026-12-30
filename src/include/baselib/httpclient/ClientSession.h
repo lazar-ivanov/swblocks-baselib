@@ -2532,6 +2532,11 @@ namespace bl
                     "hpackIndexingPolicy",
                     static_cast< unsigned >( profile.hpackIndexingPolicy.value() )
                     );
+                appendNumber(
+                    text,
+                    "hpackSensitiveFields",
+                    static_cast< unsigned >( profile.hpackSensitiveFields.value() )
+                    );
                 appendNumber( text, "cookieCrumbling", profile.cookieCrumbling ? 1U : 0U );
 
                 return text;

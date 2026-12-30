@@ -34,3 +34,15 @@
 --log_level=message --run_test=Http2ProfileStreamIds_TheBoundIsEnforcedTests
 --log_level=message --run_test=Http2ProfileStreamIds_RegistryOpensAboveAnIdentifierTests
 --log_level=message --run_test=Http2ProfileStreamIds_FramesOnSkippedIdentifiersTests
+
+# CS-26 of the full review of 2026-12-27 - rules of the engine
+# (notes/plans/http2-full-review-implementation-plan.md)
+--log_level=message --run_test=FlowControl_AWindowChangeBuildsNoTextTests
+--log_level=message --run_test=Session_CreditOwedSurvivesAWindowChangeTests
+--log_level=message --run_test=Session_ASmallTableIsAnnouncedWhenTheServerNeedsItTests
+--log_level=message --run_test=HpackEncoder_CredentialsAreNeverIndexedTests
+--log_level=message --run_test=Session_PingAndSettingsAreCountedApartTests
+--log_level=message --run_test=Session_ClosedStreamsAgeWithoutATimerTests
+--log_level=message --run_test=Session_ALaterErrorIsAnnouncedTests
+--log_level=message --run_test=Session_TheHeaderLimitIsTheLargerOneTests
+--log_level=message --run_test=Session_StatusAndTrailerRulesTests

@@ -102,6 +102,7 @@ namespace
         "        \"pseudoHeaderOrder\": [ \"method\", \"authority\", \"scheme\", \"path\" ],"
         "        \"hpackEncoderTableSize\": 555,"
         "        \"hpackIndexingPolicy\": \"Incremental\","
+        "        \"hpackSensitiveFields\": \"NeverIndexShortCookies\","
         "        \"cookieCrumbling\": true"
         "    },"
         "    \"headers\":"
@@ -202,6 +203,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE( h2.idleStreamPriorities.empty() );
     UTF_REQUIRE( h2.pseudoHeaderOrder.empty() );
     UTF_REQUIRE_EQUAL( h2.hpackEncoderTableSize.value(), 0U );
+    UTF_REQUIRE( h2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndex );
     UTF_REQUIRE_EQUAL( h2.cookieCrumbling.value(), false );
 
     /*
@@ -380,6 +382,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
         UTF_REQUIRE_EQUAL( h2 -> headersPriority() -> weight(), 33 );
 
         UTF_REQUIRE_EQUAL( h2 -> hpackIndexingPolicy(), "Incremental" );
+        UTF_REQUIRE_EQUAL( h2 -> hpackSensitiveFields(), "NeverIndexShortCookies" );
         UTF_REQUIRE_EQUAL( h2 -> cookieCrumbling(), true );
     }
 

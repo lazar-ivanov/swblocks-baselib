@@ -189,6 +189,7 @@ namespace bl
                 BL_DM_DECLARE_SIMPLE_VECTOR_PROPERTY( pseudoHeaderOrder, std::string, get_string )
                 BL_DM_DECLARE_UINT64_PROPERTY( hpackEncoderTableSize )
                 BL_DM_DECLARE_STRING_PROPERTY( hpackIndexingPolicy )
+                BL_DM_DECLARE_STRING_PROPERTY( hpackSensitiveFields )
                 BL_DM_DECLARE_BOOL_PROPERTY( cookieCrumbling )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
@@ -200,6 +201,7 @@ namespace bl
                     BL_DM_IMPL_PROPERTY( pseudoHeaderOrder )
                     BL_DM_IMPL_PROPERTY( hpackEncoderTableSize )
                     BL_DM_IMPL_PROPERTY( hpackIndexingPolicy )
+                    BL_DM_IMPL_PROPERTY( hpackSensitiveFields )
                     BL_DM_IMPL_PROPERTY( cookieCrumbling )
                 BL_DM_PROPERTIES_IMPL_END()
 
@@ -213,6 +215,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( Http2Profile, pseudoHeaderOrder )
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackEncoderTableSize )
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackIndexingPolicy )
+            BL_DM_DEFINE_PROPERTY( Http2Profile, hpackSensitiveFields )
             BL_DM_DEFINE_PROPERTY( Http2Profile, cookieCrumbling )
 
             /**

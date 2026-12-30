@@ -530,6 +530,7 @@ values are kept in the tables at both ends. *Confirmed* (`session_probe2`, `reco
 `Authorization`, nor a cookie under 20 octets. A comment calls this the encoder's business (`http2/Http2Profile.h:101`),
 but nothing marks a request's fields never-indexed (`http2/HpackDynamicTable.h:195`). *Fix:* never index them in
 sessions without a profile. Under a browser profile do what that browser does: Chrome and Edge do index them (§7).
+*Fixed 2026-12-30, CS-26,* as `Http2Profile::hpackSensitiveFields`.
 
 **14. The method `CONNECT` is accepted** and sent as an ordinary request: `CONNECT / HTTP/1.1` over HTTP/1.1, and with
 `:scheme` and `:path` over HTTP/2, which RFC 9113 §8.5 forbids. *Confirmed* on both (`wire_h1`, `record_probe`). It
@@ -557,13 +558,15 @@ should be refused, as the tunnel is what speaks `CONNECT` here.
   design §12 until someone needs the absolute form.
 - *More than 100 PING and SETTINGS frames in a second* is a connection error (`http2/Session.h:2695`), acknowledgements
   included. *Confirmed* (`engine_probe`). A gRPC server which measures bandwidth on a fast local network can pass that
-  during an upload. Once 17 makes SETTINGS cheap, give PING a higher limit of its own.
+  during an upload. Once 17 makes SETTINGS cheap, give PING a higher limit of its own. *Fixed 2026-12-30, CS-26:*
+  10,000 PINGs a second, and 100 SETTINGS as before.
 
 **17. A hostile server can keep a CPU core busy with little traffic.** A `SETTINGS_INITIAL_WINDOW_SIZE` entry is applied
 to every open stream, and each application builds the text of an error which has not happened
 (`http2/FlowControlWindow.h:390`). *Measured* (`settings_probe`): 16 to 19 ms for a 16 KB frame with 100 streams open. At
 the 100 frames a second the client accepts, that is more than 1.6 s of CPU a second for 1.6 MB/s of traffic.
-`WINDOW_UPDATE` has the same shape (`:317`). *Fix:* build the text only once the check has failed.
+`WINDOW_UPDATE` has the same shape (`:317`). *Fix:* build the text only once the check has failed. *Fixed 2026-12-30,
+CS-26.*
 
 **18. An explicit default port stays in `Host` and `:authority`,** as in `https://example.com:443/`. The comment on
 `hostHeaderValue( )` says that the default port is omitted (`httpclient/Http1Codec.h:1236`), and browsers omit it.
@@ -604,7 +607,7 @@ One is a profile built by the caller with a window below 65,535 octets: the defa
 more. The other is a server which sends data before it acknowledges our SETTINGS, which RFC 9113 §6.5.3 rules out. A
 program which uses the engine itself meets it with a server which keeps every rule, if it lowers the window on a running
 connection (`applyLocalSettings( )`, `http2/Session.h:1287`). *Confirmed* (`engine26`). Only tests do that today. *Fix:*
-check for a due `WINDOW_UPDATE` after the change.
+check for a due `WINDOW_UPDATE` after the change. *Fixed 2026-12-30, CS-26.*
 
 **27. A small HPACK table is not announced** (M12). A profile may give our encoder a table of fewer than 4,096 octets.
 The encoder starts at that size without telling the server, and a comment says that this is safe
@@ -613,7 +616,7 @@ then requires a size update in the next block, and none is sent, because our siz
 (`http2/HpackEncoder.h:148`). *Confirmed* (`engine`, `nghttp2_probe`): nghttp2 closes the connection with
 `COMPRESSION_ERROR`. It takes a profile built by the caller. *Fix:* remember the size which the server takes our table
 to have, 4,096 octets until we announce another, and send the update when the server lowers its own table below that.
-The built-in profiles use the default size, so they send nothing new.
+The built-in profiles use the default size, so they send nothing new. *Fixed 2026-12-30, CS-26.*
 
 ### The client, from Astra's review
 
@@ -770,13 +773,16 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N7.** `responseHeadersTimeout` is armed when the request is submitted, so it counts the upload as well. Its comment
   does not say so.
 - **N8.** Both protocols take a status below 100 or above 599 for a final response (`http2/Session.h:3249`,
-  `httpclient/Http1Codec.h:1025`). *Confirmed.*
+  `httpclient/Http1Codec.h:1025`). *Confirmed.* *Its HTTP/2 half is fixed: 2026-12-30, CS-26.* One below 100 is
+  malformed, and one above 599 goes on reaching the caller. The other half follows with CS-32.
 - **N9.** A forbidden trailer field fails the response over HTTP/1.1 and passes over HTTP/2, `content-length` included.
   HTTP/2 also accepts `te: trailers` in a response, where only a request may carry it (`http2/Session.h:3145`).
-  *Confirmed.*
+  *Confirmed.* *Fixed 2026-12-30, CS-26:* a `content-length` makes the message malformed, and the other names are left
+  out of the trailers.
 - **N10.** The 30-second limit on remembered closed streams is applied only when the SETTINGS timer fires
-  (`http2/Http2ConnectionTask.h:2261`), so in practice only the count of 1000 bounds them.
+  (`http2/Http2ConnectionTask.h:2261`), so in practice only the count of 1000 bounds them. *Fixed 2026-12-30, CS-26.*
 - **N11.** After our own graceful GOAWAY, the code of a later connection error is never sent (`http2/Session.h:1779`).
+  *Fixed 2026-12-30, CS-26.*
 - **N12.** A proxy's refusal text goes into the exception unfiltered, control characters included
   (`tasks/TcpTunnelStage.h:851`).
 - **N13.** The URL a task reports after a redirect loses the original fragment, which RFC 9110 §10.2.2 keeps.
@@ -815,7 +821,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   - §4.2 and §4.6: the limit on a decoded header list is the larger of our own limit and the one we advertise. The
     class comment says so too (`http2/Session.h:79`). But once the server acknowledges our SETTINGS, the advertised one
     applies even when it is smaller (`:2883`; D03). *Confirmed* (`c_engine`): 65,536 before and 16,384 after. It takes a
-    profile built by the caller. *Fix:* take the larger one there too.
+    profile built by the caller. *Fix:* take the larger one there too. *Fixed 2026-12-30, CS-26.*
   - §4.7: `ORIGIN` frames "are parsed and recorded". Nothing handles them. A comment says the same
     (`httpclient/ConnectionPool.h:348`; D04). *Corrected 2026-12-29, CS-25.*
   - §5.3: a connection does not always hold less than its window, because a finished stream's credit goes back while its
@@ -848,7 +854,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N29.** When the system's clock is set back, the one-second count of PING and SETTINGS frames runs on until the clock
   has caught up (`http2/Session.h:2697`), and a healthy connection is closed for sending too many (NEW-05). *Confirmed*
   (`c_engine`), with 10 PINGs a second for 10 seconds. *Fix:* start a new count when the time is before the old one's
-  start.
+  start. *Fixed 2026-12-30, CS-26.*
 - **N30.** A URI which has no host, and a path which begins with two slashes, is written out so that it reads back with
   a host: `http:/.//a.example/p` becomes `http://a.example/p` (`core/Uri.h:1328`; NEW-07). *Confirmed* (`c_engine`). The
   client refuses such a redirect (`c_more`). *Fix:* write `/.` before such a path, as the URL standard does.

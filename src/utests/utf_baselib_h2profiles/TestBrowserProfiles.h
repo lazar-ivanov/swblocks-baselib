@@ -99,6 +99,7 @@ namespace utest
             std::string pseudoHeaderOrder = R"json([ "method", "authority", "scheme", "path" ])json";
             std::string hpackEncoderTableSize = "666";
             std::string hpackIndexingPolicy = R"json("WithoutIndexing")json";
+            std::string hpackSensitiveFields = R"json("NeverIndexShortCookies")json";
 
             bool hasHeaders = true;
             std::string navigation =
@@ -170,6 +171,7 @@ namespace utest
                 append( http2, "pseudoHeaderOrder", pseudoHeaderOrder );
                 append( http2, "hpackEncoderTableSize", hpackEncoderTableSize );
                 append( http2, "hpackIndexingPolicy", hpackIndexingPolicy );
+                append( http2, "hpackSensitiveFields", hpackSensitiveFields );
                 append( http2, "cookieCrumbling", "true" );
 
                 http2 += " }";
@@ -772,6 +774,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
         UTF_REQUIRE_EQUAL( h2.hpackEncoderTableSize.value(), 666U );
         UTF_REQUIRE( h2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::WithoutIndexing );
+        UTF_REQUIRE( h2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndexShortCookies );
         UTF_REQUIRE_EQUAL( h2.cookieCrumbling.value(), true );
     }
 
@@ -834,12 +837,14 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
     /*
      * An absent enumerated property takes the shape type's default, and an empty list is a valid
-     * list - for the suites it means "the library default" (CryptoBase.h)
+     * list - for the suites it means "the library default" (CryptoBase.h). hpackSensitiveFields is the
+     * exception: a document from before that property keeps the meaning which it had
      */
 
     auto defaults = document;
 
     defaults.hpackIndexingPolicy.clear();
+    defaults.hpackSensitiveFields.clear();
     defaults.cipherSuitesTls12 = "[]";
     defaults.cipherSuitesTls13 = "[]";
     defaults.groups.clear();
@@ -850,6 +855,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
     const auto defaulted = requireLoads( defaults );
 
     UTF_REQUIRE( defaulted.http2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::Incremental );
+    UTF_REQUIRE( defaulted.http2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::IndexAsAnyOther );
     UTF_REQUIRE( defaulted.tls.cipherSuitesTls12.empty() );
     UTF_REQUIRE( defaulted.tls.groups.empty() );
     UTF_REQUIRE( defaulted.http2.pseudoHeaderOrder.empty() );
@@ -1746,6 +1752,24 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests )
         windows.hpackIndexingPolicy = R"json("NeverIndexed")json";
         UTF_REQUIRE(
             requireLoads( windows ).http2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::NeverIndexed
+            );
+
+        windows = document;
+        windows.hpackSensitiveFields = R"json("Never")json";
+        requireRefused(
+            windows,
+            "http2.hpackSensitiveFields is none of NeverIndex, NeverIndexShortCookies and IndexAsAnyOther"
+            );
+
+        windows.hpackSensitiveFields = R"json("NeverIndex")json";
+        UTF_REQUIRE(
+            requireLoads( windows ).http2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndex
+            );
+
+        windows.hpackSensitiveFields = R"json("IndexAsAnyOther")json";
+        UTF_REQUIRE(
+            requireLoads( windows ).http2.hpackSensitiveFields.value() ==
+                http2::HpackSensitiveFields::IndexAsAnyOther
             );
     }
 

@@ -91,8 +91,8 @@ namespace bl
              *     SETTINGS_ENABLE_PUSH to zero, because this client never accepts a push (D11) and the
              *     session refuses a profile which says otherwise, and SETTINGS_HEADER_TABLE_SIZE and
              *     SETTINGS_MAX_HEADER_LIST_SIZE to MAX_ADVERTISED_HEADER_TABLE_SIZE and
-             *     MAX_ADVERTISED_HEADER_LIST_SIZE, because the session adopts what it advertises for
-             *     either as its own HPACK decoding bound (http2/Session.h, SessionLimits) and a
+             *     MAX_ADVERTISED_HEADER_LIST_SIZE, because the session raises its own HPACK decoding
+             *     bound to what it advertises for either (http2/Session.h, SessionLimits), so a
              *     document could otherwise lift both; every other id passes through unread, as
              *     http2::Http2Profile allows. A repeated id is legal - 6.5.3 gives it a meaning, the
              *     later value, and the session implements exactly that. Those two ceilings are held at
@@ -233,8 +233,8 @@ namespace bl
                     MAX_DEVIATION_SIZE                      = 256U,
 
                     /*
-                     * What a profile advertises for SETTINGS_HEADER_TABLE_SIZE and
-                     * SETTINGS_MAX_HEADER_LIST_SIZE the session adopts as its own HPACK decoding bounds,
+                     * The session raises its own HPACK decoding bounds to what a profile advertises for
+                     * SETTINGS_HEADER_TABLE_SIZE and SETTINGS_MAX_HEADER_LIST_SIZE,
                      * so these two are held at the largest value a browser is known to advertise
                      * rather than at a generous multiple of it: the decoder's work for each literal a
                      * peer sends grows with the table. Until a capture raises one, a supplied profile
@@ -1258,6 +1258,33 @@ namespace bl
                         refuse(
                             "http2.hpackIndexingPolicy",
                             "is none of Incremental, WithoutIndexing and NeverIndexed"
+                            );
+                    }
+
+                    /*
+                     * A document which does not say treats no field differently, as before the property
+                     * was there
+                     */
+
+                    const auto& sensitive = model.hpackSensitiveFields();
+
+                    if( sensitive.empty() || "IndexAsAnyOther" == sensitive )
+                    {
+                        result.hpackSensitiveFields = http2::HpackSensitiveFields::IndexAsAnyOther;
+                    }
+                    else if( "NeverIndex" == sensitive )
+                    {
+                        result.hpackSensitiveFields = http2::HpackSensitiveFields::NeverIndex;
+                    }
+                    else if( "NeverIndexShortCookies" == sensitive )
+                    {
+                        result.hpackSensitiveFields = http2::HpackSensitiveFields::NeverIndexShortCookies;
+                    }
+                    else
+                    {
+                        refuse(
+                            "http2.hpackSensitiveFields",
+                            "is none of NeverIndex, NeverIndexShortCookies and IndexAsAnyOther"
                             );
                     }
 

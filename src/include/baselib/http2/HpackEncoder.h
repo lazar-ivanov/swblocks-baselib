@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 namespace bl
@@ -45,9 +46,10 @@ namespace bl
          *
          * THE REPRESENTATION CHOSEN FOR A FIELD, in the order the questions are asked:
          *
-         *  1. a field marked neverIndexed( ) always takes the literal never-indexed form of
-         *     section 6.2.3, whatever the policy says and even when the very same name and value
-         *     are already in a table. Section 7.1.3 is explicit that the point of that form is
+         *  1. a field marked neverIndexed( ), or one which the policy's HpackSensitiveFields names,
+         *     always takes the literal never-indexed form of section 6.2.3, whatever the indexing
+         *     policy says and even when the very same name and value are already in a table.
+         *     Section 7.1.3 is explicit that the point of that form is
          *     that the value must not enter a compression context, and an indexed representation
          *     would put it there
          *  2. otherwise, a name AND value which are both already in the static or the dynamic
@@ -85,13 +87,15 @@ namespace bl
              * @brief What the encoder does with a field it is not required to send literally
              *
              * These are the knobs design 6.4 keeps in a profile - Http2Profile carries
-             * hpackIndexingPolicy and cookieCrumbling already - held here as a plain value so
-             * that this header does not depend on a profile it has no other use for
+             * hpackIndexingPolicy, hpackSensitiveFields and cookieCrumbling - held here as a plain
+             * value so that this header does not depend on a profile it has no other use for
              */
 
             struct Policy
             {
                 HpackIndexingPolicy                 indexingPolicy = HpackIndexingPolicy::Incremental;
+
+                HpackSensitiveFields                sensitiveFields = HpackSensitiveFields::IndexAsAnyOther;
 
                 bool                                huffman = true;
 
@@ -114,7 +118,8 @@ namespace bl
                 m_dynamicTable( dynamicTableCapacity ),
                 m_sizeUpdatePending( false ),
                 m_pendingSmallest( 0U ),
-                m_pendingFinal( 0U )
+                m_pendingFinal( 0U ),
+                m_announcedCapacity( static_cast< std::size_t >( Globals::HEADER_TABLE_SIZE_DEFAULT ) )
             {
             }
 
@@ -143,13 +148,21 @@ namespace bl
              * more than once before the next block is encoded, the SMALLEST of the values is
              * signalled first and the final one after it, so that a decoder which has to evict
              * on the way down does so
+             *
+             * 'peerMaximum' is the peer's SETTINGS_HEADER_TABLE_SIZE. When it is below the size which
+             * the peer's decoder holds, the next block has to begin with a size update (RFC 9113
+             * 4.3.1), also when this encoder's own table is small enough already and does not change
              */
 
-            void setDynamicTableCapacity( SAA_in const std::size_t capacity ) NOEXCEPT
+            void setDynamicTableCapacity(
+                SAA_in          const std::size_t               capacity,
+                SAA_in_opt      const std::size_t               peerMaximum =
+                    std::numeric_limits< std::size_t >::max()
+                ) NOEXCEPT
             {
                 if( ! m_sizeUpdatePending )
                 {
-                    if( capacity == m_dynamicTable.capacity() )
+                    if( capacity == m_dynamicTable.capacity() && m_announcedCapacity <= peerMaximum )
                     {
                         return;
                     }
@@ -209,7 +222,11 @@ namespace bl
                     transaction.commit();
                 }
 
-                m_sizeUpdatePending = false;
+                if( m_sizeUpdatePending )
+                {
+                    m_announcedCapacity = m_pendingFinal;
+                    m_sizeUpdatePending = false;
+                }
 
                 buffer.append( block );
             }
@@ -299,6 +316,16 @@ namespace bl
 
         private:
 
+            enum : std::size_t
+            {
+                /*
+                 * Below this a cookie is short - HpackSensitiveFields::NeverIndexShortCookies
+                 */
+
+                SHORT_COOKIE_SIZE                               = 20U,
+            };
+
+            static const std::string                            g_authorizationName;
             static const std::string                            g_cookieName;
             static const std::string                            g_cookieCrumbSeparator;
 
@@ -308,6 +335,13 @@ namespace bl
             bool                                                m_sizeUpdatePending;
             std::size_t                                         m_pendingSmallest;
             std::size_t                                         m_pendingFinal;
+
+            /*
+             * What the peer's decoder holds: the protocol's 4,096 until a block has announced
+             * another size. Only such a block moves it
+             */
+
+            std::size_t                                         m_announcedCapacity;
 
             static bool hasUpperAscii( SAA_in const std::string& value ) NOEXCEPT
             {
@@ -407,6 +441,34 @@ namespace bl
                 }
             }
 
+            /**
+             * @brief Whether the policy keeps this field out of the tables. The name is lower case, and
+             * the value is one piece when cookies are split
+             */
+
+            bool isSensitive(
+                SAA_in          const std::string&              name,
+                SAA_in          const std::string&              value
+                ) const NOEXCEPT
+            {
+                if( HpackSensitiveFields::IndexAsAnyOther == m_policy.sensitiveFields )
+                {
+                    return false;
+                }
+
+                if( name == g_authorizationName )
+                {
+                    return true;
+                }
+
+                return
+                    name == g_cookieName &&
+                    (
+                        HpackSensitiveFields::NeverIndex == m_policy.sensitiveFields ||
+                        value.size() < SHORT_COOKIE_SIZE
+                    );
+            }
+
             void encodeOneField(
                 SAA_in          const std::string&              name,
                 SAA_in          const std::string&              value,
@@ -414,8 +476,8 @@ namespace bl
                 SAA_inout       std::string&                    block
                 )
             {
-                const auto indexing =
-                    neverIndexed ? HpackIndexingPolicy::NeverIndexed : m_policy.indexingPolicy;
+                const auto indexing = neverIndexed || isSensitive( name, value ) ?
+                    HpackIndexingPolicy::NeverIndexed : m_policy.indexingPolicy;
 
                 if( indexing != HpackIndexingPolicy::NeverIndexed )
                 {
@@ -462,6 +524,7 @@ namespace bl
             }
         };
 
+        BL_DEFINE_STATIC_CONST_STRING( HpackEncoderT, g_authorizationName )         = "authorization";
         BL_DEFINE_STATIC_CONST_STRING( HpackEncoderT, g_cookieName )                = "cookie";
         BL_DEFINE_STATIC_CONST_STRING( HpackEncoderT, g_cookieCrumbSeparator )      = "; ";
 

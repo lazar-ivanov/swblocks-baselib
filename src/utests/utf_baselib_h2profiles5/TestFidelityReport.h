@@ -370,6 +370,7 @@ namespace utest
                 "http2.windowUpdateThreshold: Honored, by rule\n"
                 "http2.hpackEncoderTableSize: Honored, by rule\n"
                 "http2.hpackIndexingPolicy: Honored, by rule\n"
+                "http2.hpackSensitiveFields: Honored, by rule\n"
                 "http2.cookieCrumbling: Honored, by rule\n";
         }
 

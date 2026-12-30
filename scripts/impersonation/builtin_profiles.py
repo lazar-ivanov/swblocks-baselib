@@ -82,15 +82,17 @@ class ProfileError(Exception):
 
 # The families, in the header's order (the note's section 1). recording and target name each one's sources; version is
 # how much of the browser's version its id carries; ladder is its accept-language rule (L7-F 3.8): Chromium's nine
-# steps, or the recording's own - which for Safari no decision settled, so it is listed
+# steps, or the recording's own - which for Safari no decision settled, so it is listed; sensitive says which fields the
+# browser keeps out of the HPACK tables (HpackSensitiveFields, Http2Profile.h), and its source where that is known
 FAMILIES = (
     {"family": "chrome", "browser": "Chrome", "recording": "chrome_150.0.7871.127_macOS.yaml", "target": "chrome150",
-     "version": "major", "ladder": "chromium"},
+     "version": "major", "ladder": "chromium", "sensitive": ("IndexAsAnyOther", None)},
     {"family": "edge", "browser": "Edge", "base": "chrome"},
     {"family": "firefox", "browser": "Firefox", "recording": "firefox_144.0.0_linux.yaml", "target": "firefox144",
-     "version": "major", "ladder": "recorded"},
+     "version": "major", "ladder": "recorded",
+     "sensitive": ("NeverIndexShortCookies", "Firefox 144.0's Http2Compression.cpp:1135-1168")},
     {"family": "safari", "browser": "Safari", "recording": "safari_26.0.1_macOS.yaml", "target": "safari2601",
-     "version": "full", "ladder": "recorded, listed"},
+     "version": "full", "ladder": "recorded, listed", "sensitive": ("IndexAsAnyOther", None)},
 )
 
 # Edge is Chrome below its brand headers (the note's 3.3): its sec-ch-ua names the second brand where Chrome's names the
@@ -246,9 +248,11 @@ PSK_DHE_KE = 1
 # The loader's SETTINGS ceilings (BrowserProfiles.h): a source above one is a decision, not a derivation
 SETTINGS_CEILINGS = {0x1: 65536, 0x6: 262144}
 
+HPACK_DEFAULTS = "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; "
+HPACK_UNSOURCED = HPACK_DEFAULTS + "HPACK representation is not sourced"
+HPACK_SOURCED = HPACK_DEFAULTS + "of the HPACK representation only hpackSensitiveFields is sourced, from %s"
+
 HTTP2_DEVIATIONS = (
-    "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; HPACK "
-    "representation is not sourced",
     "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's "
     "window is not sourced",
 )
@@ -776,9 +780,9 @@ def derive_tls(hello, browser, where):
     return tls, deviations
 
 
-def derive_http2(recorded, entry, where):
+def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None)):
     """The HTTP/2 layer and its deviations: the recording's opening, and the HEADERS priority and the cookie
-    crumbling from the target table, which the recording does not carry."""
+    crumbling from the target table, which the recording does not carry. sensitive is the family's."""
     settings = []
     for key, value in recorded["settings"]:
         if key in SETTINGS_CEILINGS and value > SETTINGS_CEILINGS[key]:
@@ -804,6 +808,7 @@ def derive_http2(recorded, entry, where):
         # The model holds the octet on the wire, the weight less one (BrowserProfiles.h)
         priority = {"isSet": True, "streamDependency": 0, "weight": weight - 1, "exclusive": exclusive == 1}
         deviations.append("http2: headersPriority's streamDependency 0 is derived; the target table names none")
+    deviations.append(HPACK_SOURCED % sensitive[1] if sensitive[1] else HPACK_UNSOURCED)
     deviations += HTTP2_DEVIATIONS
 
     http2 = {
@@ -815,6 +820,7 @@ def derive_http2(recorded, entry, where):
         "pseudoHeaderOrder": recorded["headers"]["pseudo"],
         "hpackEncoderTableSize": 0,
         "hpackIndexingPolicy": "Incremental",
+        "hpackSensitiveFields": sensitive[0],
         "cookieCrumbling": entry.get("split_cookies") is True,
     }
     return http2, deviations
@@ -988,7 +994,7 @@ def derive_profile(family, recording, entry, citation):
     identifier, version = identity(recording, family, where)
     hello = dict(recording["hello"], permutes=recording["permutes"])
     tls, tls_deviations = derive_tls(hello, family["browser"], where)
-    http2, http2_deviations = derive_http2(recording["http2"], entry, where)
+    http2, http2_deviations = derive_http2(recording["http2"], entry, where, family["sensitive"])
     headers, strings, headers_deviations = derive_headers(recording["http2"], entry, family, where)
     document = {
         "id": identifier,

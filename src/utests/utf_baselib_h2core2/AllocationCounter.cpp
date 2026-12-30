@@ -24,7 +24,8 @@
  * WHAT IT IS FOR. HpackBlockBounds_DroppedFieldsAreNotBuiltTests shows, deterministically and with
  * no production API, that the HPACK decoder builds nothing for a field it will drop: it counts
  * the octets the calling thread requests of operator new around one decode( ) (CS-11's design
- * note, notes/plans/issues/cs11-hpack-block-insertion-cap-design.md, section 5.3)
+ * note, notes/plans/issues/cs11-hpack-block-insertion-cap-design.md, section 5.3).
+ * FlowControl_AWindowChangeBuildsNoTextTests counts them around one feed( ) of a session
  *
  * WHAT IT REPLACES is the scalar operator new( std::size_t ) and operator delete( void* ) only.
  * On libc++ and libstdc++ at C++11 every other form reaches that pair - the array and nothrow
@@ -42,9 +43,9 @@
  * this replacement, clang's ThreadSanitizer and MemorySanitizer and gcc's ThreadSanitizer refuse
  * to link it, clang's AddressSanitizer aborts at the first string libc++ releases, and gcc's
  * misses operator new[ ]. So under one this file replaces nothing, isAllocationCountAvailable( )
- * says so, and the case skips itself - listed under SKIPPED CASES rather than passed. Clang
+ * says so, and both cases skip themselves - listed under SKIPPED CASES rather than passed. Clang
  * defines no __SANITIZE_* macro, hence the feature test, nested because not every compiler has
- * __has_feature. UndefinedBehaviorSanitizer defines no allocation function, and keeps the case
+ * __has_feature. UndefinedBehaviorSanitizer defines no allocation function, and keeps the cases
  */
 
 #include <baselib/core/BaseIncludes.h>

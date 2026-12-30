@@ -1324,7 +1324,7 @@ namespace bl
              *
              * The count bound is applied as streams close; this is the age bound, and it is a
              * separate call because it needs a clock reading rather than an event. The session
-             * has a timer already
+             * makes it whenever something arrives, and from its timer
              */
 
             void forgetClosedStreamsOlderThan( SAA_in const time::ptime& now )

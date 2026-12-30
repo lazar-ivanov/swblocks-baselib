@@ -98,7 +98,7 @@ namespace bl
          * @brief How the HPACK encoder represents a header field it is not required to send literally
          *
          * The three representations of RFC 7541 section 6.2. This is a policy, not a per-header
-         * decision: a field whose value must never be indexed is the encoder's own business
+         * decision: which fields are never indexed whatever it says is HpackSensitiveFields, below
          */
 
         enum class HpackIndexingPolicy : std::uint8_t
@@ -106,6 +106,34 @@ namespace bl
             Incremental,
             WithoutIndexing,
             NeverIndexed,
+        };
+
+        /**
+         * @brief Which fields the HPACK encoder keeps out of both compression tables (RFC 7541 7.1.3),
+         * whatever HpackIndexingPolicy says: a credential which is in a table can be guessed by whoever
+         * can add fields of its own to the connection and sees the size of what is sent
+         */
+
+        enum class HpackSensitiveFields : std::uint8_t
+        {
+            /*
+             * authorization and cookie always go out never-indexed
+             */
+
+            NeverIndex,
+
+            /*
+             * authorization always, and a cookie, or a piece of one, of less than 20 octets: a short
+             * value is the one which can be guessed
+             */
+
+            NeverIndexShortCookies,
+
+            /*
+             * No field is treated differently
+             */
+
+            IndexAsAnyOther,
         };
 
         /**
@@ -135,6 +163,7 @@ namespace bl
 
             cpp::ScalarTypeIniter< std::uint32_t >                              hpackEncoderTableSize;
             cpp::ScalarTypeIniter< HpackIndexingPolicy >                        hpackIndexingPolicy;
+            cpp::ScalarTypeIniter< HpackSensitiveFields >                       hpackSensitiveFields;
 
             /*
              * Whether a cookie header is split into one field per crumb (RFC 9113 section 8.2.3)

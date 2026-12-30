@@ -1425,6 +1425,7 @@ namespace bl
                         "windowUpdateThreshold",
                         "hpackEncoderTableSize",
                         "hpackIndexingPolicy",
+                        "hpackSensitiveFields",
                         "cookieCrumbling",
                     };
 
@@ -1749,16 +1750,20 @@ namespace bl
                     catch( std::exception& e )
                     {
                         /*
-                         * The log is a diagnostic, and a response which arrived is never failed for
-                         * it: the pair stays unmarked, so a later report tries again
+                         * What is expected here is what parts( ) may throw, a failure of OpenSSL or of
+                         * memory. By the report's design no exception passes from here into the request:
+                         * the log is a diagnostic, and a response which arrived is never failed for it
+                         * (notes/plans/issues/l7-g-fidelity-report-design.md, 8, step 2). So the failure
+                         * is recorded whole, and the pair stays unmarked, so that a later report tries
+                         * again
                          */
 
-                        BL_LOG(
+                        BL_LOG_MULTILINE(
                             Logging::debug(),
                             BL_MSG()
                                 << "The first fidelity report of a browser profile could not be computed for "
-                                << "the log: "
-                                << e.what()
+                                << "the log:\n"
+                                << eh::diagnostic_information( e )
                             );
 
                         return;

@@ -26,6 +26,7 @@
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/StreamStateMachine.h>
 
+#include <baselib/http/TrailerFields.h>
 #include <baselib/http/HeaderList.h>
 
 #include <baselib/core/BaseIncludes.h>
@@ -114,8 +115,11 @@ namespace bl
             std::uint32_t   maxQueuedControlFrameBytes =
                                 Globals::MAX_QUEUED_CONTROL_FRAME_BYTES_DEFAULT;
 
-            std::uint32_t   maxInboundPingAndSettingsPerSecond =
-                                Globals::MAX_INBOUND_PING_AND_SETTINGS_PER_SECOND_DEFAULT;
+            std::uint32_t   maxInboundSettingsPerSecond =
+                                Globals::MAX_INBOUND_SETTINGS_PER_SECOND_DEFAULT;
+
+            std::uint32_t   maxInboundPingsPerSecond =
+                                Globals::MAX_INBOUND_PINGS_PER_SECOND_DEFAULT;
 
             std::uint32_t   maxRememberedClosedStreams =
                                 Globals::MAX_REMEMBERED_CLOSED_STREAMS_DEFAULT;
@@ -296,8 +300,9 @@ namespace bl
          *    makes this one advisory - exceeding it is no violation and a block over it is ours to
          *    refuse whenever we like. Enforced only from the ack it is not enforced at all for a
          *    profile which advertises none, and HPACK expands far enough for that to matter, so
-         *    the bound is a limits row applied FROM CONSTRUCTION and the ack merely applies what
-         *    we advertised on top of it
+         *    the bound is a limits row applied FROM CONSTRUCTION. What we advertise can raise it
+         *    and never takes it below that row: the profile's own number from construction as well,
+         *    and one which is sent later from its ack
          *
          *    The receive-side window is the instance of this rule that bites: applied at send
          *    time, a window we have just made smaller makes onDataReceived( ) raise
@@ -435,6 +440,16 @@ namespace bl
             };
 
             /**
+             * @brief How many frames of one kind have come in the second which began at 'startedAt'
+             */
+
+            struct InboundRate
+            {
+                time::ptime                                     startedAt;
+                cpp::ScalarTypeIniter< std::uint32_t >          count;
+            };
+
+            /**
              * @brief A serialized header block waiting to be written, and the stream it is for
              *
              * The identifier travels WITH the block because the queue outlives the decision to
@@ -511,13 +526,17 @@ namespace bl
 
             cpp::ScalarTypeIniter< std::uint32_t >                              m_highestPeerStreamIdSeen;
             cpp::ScalarTypeIniter< bool >                                       m_goAwaySent;
+            cpp::ScalarTypeIniter< std::uint32_t >                              m_goAwaySentErrorCode;
+            cpp::ScalarTypeIniter< std::uint32_t >                              m_goAwaySentLastStreamId;
             cpp::ScalarTypeIniter< bool >                                       m_goAwayReceived;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_goAwayLastStreamId;
             cpp::ScalarTypeIniter< bool >                                       m_isClosed;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
 
             cpp::ScalarTypeIniter< std::uint32_t >                              m_dataCursorStreamId;
-            cpp::ScalarTypeIniter< std::uint32_t >                              m_inboundRateCount;
+
+            InboundRate                                                         m_inboundSettingsRate;
+            InboundRate                                                         m_inboundPingRate;
 
             cpp::ScalarTypeIniter< std::size_t >                                m_prefaceRemaining;
 
@@ -531,7 +550,6 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                       m_peerPrefaceSettingsSeen;
 
             time::ptime                                                         m_now;
-            time::ptime                                                         m_rateWindowStart;
 
         public:
 
@@ -564,9 +582,11 @@ namespace bl
                  * permits it: applyPeerSettings( )'s SETTINGS_HEADER_TABLE_SIZE arm raises the
                  * encoder to min( profile, peer ), and setDynamicTableCapacity( ) arms the size
                  * update that announces it at the start of the next block (RFC 7541 4.2). A
-                 * SMALLER profile capacity needs no announcement and is left alone by the min:
-                 * both tables insert the same entries in the same order, so the peer's is a
-                 * superset of ours and every index we emit names the same entry in both
+                 * SMALLER profile capacity needs no announcement at first: both tables insert the
+                 * same entries in the same order, so the peer's is a superset of ours and every
+                 * index we emit names the same entry in both. It needs one once the peer lowers its
+                 * maximum below what its decoder holds (RFC 9113 4.3.1), which
+                 * setDynamicTableCapacity( ) sees to as well
                  */
 
                 m_encoder(
@@ -581,12 +601,12 @@ namespace bl
                     connectionReceiveWindowSize( profile )
                     ),
                 m_localMaxHeaderListSize( initialMaxDecodedHeaderListSize( profile, limits ) ),
-                m_now( now ),
-                m_rateWindowStart( now )
+                m_now( now )
             {
                 HpackEncoder::Policy policy;
 
                 policy.indexingPolicy = profile.hpackIndexingPolicy;
+                policy.sensitiveFields = profile.hpackSensitiveFields;
                 policy.crumbleCookies = profile.cookieCrumbling;
 
                 m_encoder.setPolicy( policy );
@@ -801,6 +821,13 @@ namespace bl
                 {
                     return;
                 }
+
+                /*
+                 * Here as well as in onTimer( ), which a caller need not call while nothing it waits
+                 * for has a deadline
+                 */
+
+                m_registry.forgetClosedStreamsOlderThan( now );
 
                 try
                 {
@@ -1260,7 +1287,7 @@ namespace bl
 
             /**
              * @brief The consumer took 'bytes' of what arrived on this stream - the backpressure
-             * signal, and the only thing that ever sends a WINDOW_UPDATE
+             * signal, and what a WINDOW_UPDATE for octets of the caller's waits for
              *
              * A stream whose context is gone is a no-op rather than an error: when a stream
              * closes, everything that had arrived on it and would never be consumed is credited
@@ -1426,8 +1453,8 @@ namespace bl
                  * NOT contract 3, and the one place that rule does not reach - see contract 3
                  * above. The bound is in force from here: the limits row, or what the profile
                  * advertises when that is larger, because a peer which has read our SETTINGS may
-                 * legitimately send up to the number it saw. applyAcknowledgedSettings( ) applies
-                 * the advertised value exactly when the peer acknowledges it
+                 * legitimately send up to the number it saw. applyAcknowledgedSettings( ) goes by the
+                 * same rule
                  */
 
                 const auto advertised = findSetting(
@@ -1788,13 +1815,29 @@ namespace bl
                 SAA_in          const std::string&                   debugData
                 )
             {
-                if( m_goAwaySent )
+                /*
+                 * One GOAWAY, and a second one only when the first said that all is well and this one
+                 * says what went wrong. Its last stream identifier may not be higher than the first
+                 * one's (6.8)
+                 */
+
+                if(
+                    m_goAwaySent &&
+                    (
+                        m_goAwaySentErrorCode != Globals::ERROR_CODE_NO_ERROR ||
+                        errorCode == Globals::ERROR_CODE_NO_ERROR
+                    )
+                    )
                 {
                     return;
                 }
 
+                const auto lastStreamId = m_goAwaySent ?
+                    std::min< std::uint32_t >( m_highestPeerStreamIdSeen, m_goAwaySentLastStreamId ) :
+                    m_highestPeerStreamIdSeen.value();
+
                 FrameCodec::serializeGoAway(
-                    m_highestPeerStreamIdSeen,
+                    lastStreamId,
                     errorCode,
                     debugData.empty() ?
                         nullptr : reinterpret_cast< const std::uint8_t* >( debugData.data() ),
@@ -1803,6 +1846,8 @@ namespace bl
                     );
 
                 m_goAwaySent = true;
+                m_goAwaySentErrorCode = errorCode;
+                m_goAwaySentLastStreamId = lastStreamId;
             }
 
             /**
@@ -1827,7 +1872,7 @@ namespace bl
                  * SAME BOUND. handleSettings( ) queues an ack as an entry of STREAM_ID_CONNECTION
                  * in the header block queue so that it keeps its place against the blocks around
                  * it; those octets are still control-frame octets owed to a peer which may not be
-                 * reading, and checkInboundFrameRate( ) bounds the RATE of inbound SETTINGS rather
+                 * reading, and countInbound( ) bounds the RATE of inbound SETTINGS rather
                  * than the total. A walk of a short deque once per control frame, rather than a
                  * counter to be kept in step at every site which queues one
                  */
@@ -2513,7 +2558,11 @@ namespace bl
 
             void handleSettings( SAA_in const FrameView& frame )
             {
-                checkInboundFrameRate();
+                countInbound(
+                    m_inboundSettingsRate,
+                    m_limits.maxInboundSettingsPerSecond,
+                    "the peer is sending SETTINGS frames faster than this client accepts them"
+                    );
 
                 if( 0U != ( frame.header.flags & Globals::FRAME_FLAG_ACK ) )
                 {
@@ -2588,7 +2637,11 @@ namespace bl
 
             void handlePing( SAA_in const FrameView& frame )
             {
-                checkInboundFrameRate();
+                countInbound(
+                    m_inboundPingRate,
+                    m_limits.maxInboundPingsPerSecond,
+                    "the peer is sending PING frames faster than this client accepts them"
+                    );
 
                 const auto* const opaqueData = FrameCodec::parsePing( frame );
 
@@ -2701,26 +2754,35 @@ namespace bl
             }
 
             /**
-             * @brief Design 4.6 - inbound PING and SETTINGS per second
+             * @brief Design 4.6 - inbound SETTINGS and PING frames per second, each kind counted by itself
              */
 
-            void checkInboundFrameRate()
+            void countInbound(
+                SAA_inout       InboundRate&                         rate,
+                SAA_in          const std::uint32_t                  limit,
+                SAA_in          const char*                          reason
+                )
             {
-                if( m_now - m_rateWindowStart >= time::seconds( 1 ) )
+                /*
+                 * A clock which was set back starts a new second, or all frames would count into one
+                 * until it is back where it was
+                 */
+
+                if(
+                    rate.startedAt.is_special() ||
+                    m_now < rate.startedAt ||
+                    m_now - rate.startedAt >= time::seconds( 1 )
+                    )
                 {
-                    m_rateWindowStart = m_now;
-                    m_inboundRateCount = 0U;
+                    rate.startedAt = m_now;
+                    rate.count = 0U;
                 }
 
-                m_inboundRateCount = m_inboundRateCount + 1U;
+                rate.count = rate.count + 1U;
 
-                if( m_inboundRateCount > m_limits.maxInboundPingAndSettingsPerSecond )
+                if( rate.count > limit )
                 {
-                    throwConnectionError(
-                        Globals::ERROR_CODE_ENHANCE_YOUR_CALM,
-                        "the peer is sending PING and SETTINGS frames faster than this client "
-                            "accepts them"
-                        );
+                    throwConnectionError( Globals::ERROR_CODE_ENHANCE_YOUR_CALM, reason );
                 }
             }
 
@@ -2761,7 +2823,8 @@ namespace bl
                                 std::min< std::size_t >(
                                     encoderTableSize( m_profile ),
                                     static_cast< std::size_t >( value )
-                                    )
+                                    ),
+                                static_cast< std::size_t >( value )
                                 );
                             break;
 
@@ -2887,12 +2950,15 @@ namespace bl
 
                             /*
                              * The exception to this function's rule, and the only setting here
-                             * which was already in force before the ack: 6.5.2 makes it advisory,
-                             * so the limits row bounded the decoded list from construction and
-                             * this is where the advertised number replaces it
+                             * which was already in force before the ack: 6.5.2 makes it advisory, so
+                             * the limits row bounded the decoded list from construction. The larger of
+                             * the two goes on applying: what we advertised asks the peer to keep to
+                             * it, and a peer which sends more is refused only above our own limit
                              */
 
-                            m_localMaxHeaderListSize = static_cast< std::size_t >( value );
+                            m_localMaxHeaderListSize = static_cast< std::size_t >(
+                                std::max< std::uint32_t >( value, m_limits.maxDecodedHeaderListSize )
+                                );
                             break;
 
                         default:
@@ -2954,6 +3020,13 @@ namespace bl
                 for( auto it = m_streams.begin(); it != m_streams.end(); ++it )
                 {
                     it -> second.receiveWindow.applyInitialWindowSizeChange( previous, value );
+
+                    /*
+                     * Credit which is owed already may be due now: a window which has become empty or
+                     * negative brings no DATA any more, whose consumption would send it
+                     */
+
+                    flushStreamWindowUpdate( it -> first, it -> second, false /* force */ );
                 }
 
                 m_localInitialWindowSize = value;
@@ -3171,6 +3244,11 @@ namespace bl
                             return "the te field appears more than once (8.2.2)";
                         }
 
+                        if( m_role == StreamRole::Client && ! isTrailerSection )
+                        {
+                            return "a response carries the te field, which only a request may (RFC 9110 10.1.4)";
+                        }
+
                         sawTe = true;
 
                         continue;
@@ -3178,6 +3256,11 @@ namespace bl
 
                     if( name == "content-length" )
                     {
+                        if( isTrailerSection )
+                        {
+                            return "a trailer section carries a content-length (RFC 9110 6.5.1)";
+                        }
+
                         std::int64_t parsed = 0;
 
                         if( ! parseContentLength( value, parsed ) )
@@ -3274,6 +3357,11 @@ namespace bl
                         static_cast< unsigned >( value[ 0 ] - '0' ) * 100U +
                         static_cast< unsigned >( value[ 1 ] - '0' ) * 10U +
                         static_cast< unsigned >( value[ 2 ] - '0' );
+
+                    if( status < 100U )
+                    {
+                        return ":status is below 100 (RFC 9110 15)";
+                    }
 
                     if( status == 101U )
                     {
@@ -3491,6 +3579,24 @@ namespace bl
                 if( verdict.isTrailerSection )
                 {
                     context.trailersReceived = true;
+
+                    /*
+                     * What a trailer section may not carry is left out, where the HTTP/1.1 codec refuses
+                     * the whole response: a field which takes effect only ahead of the content must not
+                     * be taken for one which did
+                     */
+
+                    fields.erase(
+                        std::remove_if(
+                            fields.begin(),
+                            fields.end(),
+                            []( SAA_in const HpackField& field ) -> bool
+                            {
+                                return http::TrailerFields::isForbiddenTrailerField( field.name() );
+                            }
+                            ),
+                        fields.end()
+                        );
                 }
                 else if( ! verdict.isInformational )
                 {

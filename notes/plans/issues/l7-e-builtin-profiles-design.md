@@ -147,6 +147,7 @@ check's specification (§3.8): each row names what the check proves.
 | `http2.idleStreamPriorities` | none: none is recorded, and Firefox's Akamai text has none | Firefox's first request stream (§9's Q5) |
 | `http2.cookieCrumbling` | true, the table's `split_cookies` (`curl.patch:4705`, `:5455`, `:6415`) | - |
 | `http2.hpackIndexingPolicy`, `hpackEncoderTableSize` | the library's defaults, `Incremental` (`HpackEncoder.h:94`) and 0, the library's 4096 bounded by the peer (`Session.h:1411-1421`); HPACK representation choices are not supplied (D-L7-1) | each |
+| `http2.hpackSensitiveFields` | *added 2026-12-30, CS-26:* `IndexAsAnyOther`, which treats no field differently, but for Firefox: `NeverIndexShortCookies`, from Firefox 144.0's `Http2Compression.cpp:1135-1168` | the entry above, which names the source for Firefox |
 | `http2.windowUpdateThreshold` | the library's default, 0, the window's own (`Session.h:596`); not supplied | it |
 | Safari's empty SETTINGS before its HEADERS | - | the frame order (§3.7) |
 | `headers.navigation.defaultHeaders` | the host marker first and `connection: keep-alive` second, both derived (§3.5), then the recording's HEADERS: names in order, each literal as recorded, but for the computed names | the two derived entries |

@@ -261,7 +261,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-42a | The resolver's port | 7 (resolver) | S | yes | – | done 2026-12-29 |
 | CS-24 | The HTTP/2 driver | **22**, 3, 4, 12, 25, 21 (strand), N5, N21 | L | | CS-23 | done 2026-12-29 |
 | CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | done 2026-12-29 |
-| CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | |
+| CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | done 2026-12-30 |
 | CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | |
 | CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | |
 | CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | |
@@ -1050,6 +1050,21 @@ for Firefox's list of deviations.
 **Commits:** 1; 2; 3; 4 with the generated documents; 5 with 6; 7; 8; 9; 10; 11.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- The gate is the whole library, and not only the modules with the client: `http/TrailerFields.h` and
+  `data/models/HttpClientProfiles.h` are outside `http2/` and `httpclient/`, and the maintainer's rule for the gate goes
+  by that.
+- A second GOAWAY's last stream is held to the first one's in a server's session as well, where it can matter: a client's
+  is 0 each time.
+- The count of a second begins with the first frame of its kind, and no longer with the session.
+- The case-insensitive `te: Trailers` is held for a request now, in `Session_StatusAndTrailerRulesTests`: the block of
+  `Session_MessageValidationTests` which held it was about a response.
+- `shapes-firefox.txt` changes in exactly the lines on `authorization` and on the short cookie, and in the table indexes
+  behind them, which move because the two no longer take a place. The other three families' files are the same.
+- By the rules on error handling, `logOnce( )` in `FidelityReport.h` records a failure whole (§1). That it does not fail
+  the request is the report's design. `FidelityReport_AFailureIsLoggedWholeAndFailsNobodyTests` (`utf_baselib_h2profiles`,
+  28.2 MB with it) holds both, over a stub of a report.
 
 ### CS-27 — a timer which was met or armed again does nothing late
 
@@ -2041,6 +2056,9 @@ The octet on the wire is the weight less one. Safari keeps everything it has.
 - *A caller's own field in a page load stays last,* as today. A browser has none there.
 
 **Traps**
+- *To look up first, from the review of CS-26 (2026-12-30), from memory there and not checked:* Firefox's
+  `ProcessHeader( )` is said to send a field which is larger than half its table without indexing. If the source says
+  so, a cookie piece of about 2,000 octets or more differs from ours, and Appendix B gets the line.
 - Both drivers call `HeaderList::set( "Content-Length", … )`, which keeps the place it finds and takes the spelling it
   is given. That is the spelling of all three families over HTTP/1.1. Do not add another way to place it.
 - `placed` is compared without case, and `content-length` is there twice for Firefox.
