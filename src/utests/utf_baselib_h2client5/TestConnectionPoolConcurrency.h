@@ -45,16 +45,11 @@
 /************************************************************************
  * THE POOL'S CAPACITY LOGIC, COMPOSED WITH A REAL DRIVER AND A REAL PEER (L6, evidence finding 7)
  *
- * WHAT WAS MISSING. The pool decides how many streams it may put on one connection from a single
- * number the driver publishes, freeStreamSlots( ), and from the rule the L5 round built around it:
- * ONE stream until the peer's limit is known, because a driver which has not heard the peer's
- * SETTINGS may offer no more than one and a burst dispatched against a number the peer never gave
- * cannot be unwound. utf_baselib_h2client4 pins every limb of that rule against a stub which
- * publishes whatever the case tells it to. What no case anywhere ran was the rule against a driver
- * which publishes the number for itself, with several requests actually in flight: every composed
- * case in the feature runs its requests one after another, and in that regime the pool learns the
- * peer's limit from releaseStream( )'s markPeerLimitKnown( ) and NONE of the concurrency logic -
- * the inference or the burst bound - has to decide anything.
+ * The pool decides how many streams it may put on one connection from the limit which the driver
+ * states, ONE until the peer has stated its own, because a burst dispatched against a number the peer
+ * never gave cannot be unwound. utf_baselib_h2client4 pins that against a stub which states whatever
+ * the case tells it to. This case runs it against a driver which states the limit for itself, with
+ * several requests actually in flight.
  *
  * WHY THIS CASE CANNOT PASS VACUOUSLY, which is the whole difficulty. Requests which happen to run
  * one after another prove nothing and look exactly like requests which overlapped: all complete,
@@ -67,14 +62,9 @@
  * count against the PEER's limit of three, at a moment the test thread controls, rather than by a
  * race with a timer.
  *
- * WHAT DISCRIMINATES THE PEER'S NUMBER. The peer advertises SETTINGS_MAX_CONCURRENT_STREAMS = 3,
- * so with the first request in flight the driver reports TWO free - a reading a driver which had
- * not heard the peer could not have published, since such a driver offers at most one. That is the
- * only route to a capacity of three here, and the capacity is asserted while the first request is
- * STILL IN FLIGHT, which is before any response has completed and therefore before
- * markPeerLimitKnown( ) has been called from releaseStream( ) - the route the sequential cases
- * take and the one this case exists to avoid. There is no longer a settle window for the pool to
- * fall back on; the change-set which gave the driver its sentinel retired it.
+ * WHAT DISCRIMINATES THE PEER'S NUMBER. The peer advertises SETTINGS_MAX_CONCURRENT_STREAMS = 3, and
+ * the capacity is asserted while the first request is STILL IN FLIGHT, which is before any response
+ * has completed.
  *
  * THE ONE DURATION, and what it is for. The peer is told to say nothing at all for two seconds
  * (setOpeningDelayInMilliseconds, which gates the peer's WRITES and not its reads). That is not a
@@ -82,15 +72,6 @@
  * the peer's limit long enough to assert something about, since on loopback a peer's SETTINGS
  * otherwise arrive a fraction of a millisecond after the connection. Every actual rendezvous in
  * the case is an event: a pool answer, a peer record, or a stream closing at the sink.
- *
- * THE LAST ASSERTION IS THE ONE WHICH USED TO FAIL UNDER LOAD, and what makes it deterministic is
- * an ordering in the driver rather than anything written here. The capacity read at the end is
- * stored from the driver's reading at the moment the pool's last slot goes back - slotsInUse == 0,
- * the one moment learnPeerLimit( ) takes a reading outright - and the driver now accounts a closed
- * stream BEFORE it tells that stream's sink. So a sink's waitForClosed( ) returning means the
- * reading the pool is about to take already excludes the stream which closed. Before that ordering
- * this case raced it and, under a concurrent compile, read one short and stored THAT as the peer's
- * limit; the two preserved failures are at this assertion and not at the one above it.
  *
  * WHAT IS REAL HERE AND WHAT IS STOOD IN FOR. The pool, the HTTP/2 driver, the sockets and the
  * peer are the production objects. What the case stands in for is the request task of S5.1: it
@@ -121,14 +102,8 @@ namespace utest
             /**
              * @brief What the peer advertises, and why this number
              *
-             * IT HAS TO BE THREE, and the arithmetic is the whole of the pool's inference. A
-             * driver which has not heard the peer's SETTINGS offers at most one slot, so a reading
-             * ABOVE one is the only thing which proves the peer has spoken. The reading taken
-             * while the first request is in flight is ( peer's limit - 1 ), so a peer allowing two
-             * reports one - which is exactly what a silent driver reports, and the pool is right
-             * not to believe it. Three is the smallest limit whose in-flight reading says
-             * something, and it is still far below the hundred a peer with no limit of its own
-             * would produce, so neither end of the inference is reached by accident
+             * More than the one of a silent peer, less than the four requests of the case, and far
+             * below the hundred a peer with no limit of its own gets
              */
 
             PEER_MAX_CONCURRENT_STREAMS                 = 3U,
@@ -585,10 +560,8 @@ UTF_AUTO_TEST_CASE( H2Pool_RequestsInFlightTogetherOnOneConnectionTests )
             h2driver::requireRecorded( peer -> recorder(), "request GET /a on stream 1" );
 
             /*
-             * The opening delay expires, the peer's SETTINGS arrive, the driver republishes its
-             * free slots from the peer's number and the pool's next examine reads a number no
-             * silent driver could have published - two free with one out, where a driver which had
-             * not heard the peer may offer at most one. So it dispatches TWO more requests onto the
+             * The opening delay expires, the peer's SETTINGS arrive, the driver states the peer's limit
+             * and the pool's next examine reads it. So it dispatches TWO more requests onto the
              * same connection, up to the peer's three, and no more.
              *
              * THIS WAIT IS THE RENDEZVOUS FOR THE ASSERTION BELOW: the pool answering a queued
@@ -604,9 +577,7 @@ UTF_AUTO_TEST_CASE( H2Pool_RequestsInFlightTogetherOnOneConnectionTests )
             /*
              * THE PEER'S NUMBER, AND NOT A COMPLETED RESPONSE. The first request is still in
              * flight - its response is held at the peer - so releaseStream( ) has not been called
-             * for anything and markPeerLimitKnown( ) has not run from there. The only route to a
-             * capacity of three is learnPeerLimit( )'s inference from what the peer actually said,
-             * which is the limb of the L5 round that no composed case has ever entered
+             * for anything
              */
 
             UTF_REQUIRE_EQUAL( pool -> dispatchCapacity( connection ), 3U );
@@ -704,11 +675,7 @@ UTF_AUTO_TEST_CASE( H2Pool_RequestsInFlightTogetherOnOneConnectionTests )
             UTF_REQUIRE_EQUAL( pool -> slotsInUse( connection ), 0U );
 
             /*
-             * AND THE PEER'S NUMBER SURVIVED THE LAST SLOT COMING BACK. Every stream is closed out
-             * at the driver before its sink is told, so the reading this last release takes at
-             * slotsInUse == 0 - the one moment the pool stores a reading outright - is the peer's
-             * three and not a count taken while a closed stream was still on the driver's books.
-             * This assertion is what used to fail under a concurrent compile
+             * And the capacity is the peer's number still, now that nothing is on the connection
              */
 
             UTF_REQUIRE_EQUAL( pool -> dispatchCapacity( connection ), 3U );

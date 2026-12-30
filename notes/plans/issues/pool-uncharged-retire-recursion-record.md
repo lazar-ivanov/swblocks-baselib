@@ -13,6 +13,11 @@ its cases in `utf_baselib_h2client4`, as the implementing lane's section below d
 written, and is left as written, in the house pattern of `s6r1-design.md`. *(Marked 2026-09-28,
 astra's third review, T02.)*
 
+**Completed 2026-12-29, CS-25** of `../http2-full-review-implementation-plan.md`. The bound charges a waiter only
+when no live connection of the key is left. Beside a live one, which only HTTP/1.1 has, the same recursion
+was still there: a connection which was closed at the pool's first look was followed by the next one on the
+same stack. A failed attempt which nobody is charged for now waits for the maintenance tick.
+
 ## The hazard
 
 `examineKey( )` charges the waiters of a key — `++attempts`, the counter `maxRetriesPerRequest`

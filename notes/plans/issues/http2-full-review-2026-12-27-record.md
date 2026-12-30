@@ -160,9 +160,10 @@ is only a safety net. A request which goes back is not sent again when retries a
 body cannot be read again (`chkRequestMayBeReplayed( )`, `httpclient/ConnectionPool.h:504`).
 
 *The strand's half is fixed: 2026-12-29, CS-24.* The driver opens no stream over the limit. A request which finds the limit
-reached waits in the driver instead of going back (P1 of the plan). The pool's half follows with CS-25.
-
-Design §5.4 says that the pool under-dispatches and never over-dispatches, which is not so.
+reached waits in the driver instead of going back (P1 of the plan). *The pool's half: 2026-12-29, CS-25.* The driver
+states the server's limit, and the pool holds its own count against it. A raised limit counts at once, a server which
+allows two gets two, and 0 is a limit like any other. Design §5.4 says so now, and no longer that the pool never
+over-dispatches.
 
 **Tests today.** `H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests` expects a capacity of 251 when the driver reports 250
 free streams with one request out. That is right only if the request already has its stream.
@@ -228,6 +229,10 @@ so.
 
 **Fix.** When the total cap blocks a waiter, retire the least recently used connection which holds no request, then
 start the new one. curl and Go's `net/http` do the same. Add the two limits to the facade's §3.6.
+
+*Fixed 2026-12-29, CS-25,* but for the facade's §3.6, which is CS-37's. A connection whose own key has waiters is not
+given up, and neither is an HTTP/1.1 driver which an ALPN fallback has just built, while the request it was built for is
+on its way back.
 
 **Tests today.** The cases which read `maxTotalConnections`, in
 `src/utests/utf_baselib_h2client4/TestConnectionPoolRetiredEntry.h`, are about retired entries, not idle ones.
@@ -323,6 +328,9 @@ It needs one of two conditions:
 - The waiting request's body cannot be replayed.
 
 **Fix.** Start a connection only while fewer are being set up for the key than requests are waiting.
+
+*Fixed 2026-12-29, CS-25.* A connection which a request rides already does not count as one which is being set up, or
+several requests at once would open theirs partly one after another.
 
 ### 6. The total timeout starts when the task is created, not when it runs
 
@@ -630,7 +638,8 @@ only queues the expiry behind other events.
 only (`httpclient/ConnectionPool.h:1915`). A request behind it which has timed out stays, with its body, until its turn
 comes. *Confirmed* (`pool`). Its caller is told in time, by the request task. *Fix:* check every waiter's deadline on
 each pass. A request which is cancelled still waits for its deadline after that, 30 minutes by default. To let it leave
-at once, a pool request has to become one which can be taken back (§6).
+at once, a pool request has to become one which can be taken back (§6). *Both are fixed: 2026-12-29, CS-25.* A request
+gives the pool a token, and one which is cancelled leaves the queue on the pool's next pass.
 
 **32. Two kinds of host are taken for one** (H06). `https://[v1.example]/` and `https://v1.example/` are different
 authorities, and `net::Uri` tells them apart (`core/Uri.h:642`). The connection key
@@ -660,7 +669,8 @@ may use a connection which is still being set up, the pool calls `BodySource::ca
 (`httpclient/ConnectionPool.h:1761`). Its own rule is that nothing which can call back is called there (`:542`), and the
 method's contract gives no warning (`httpclient/ClientTypes.h:294`). *Read.* It deadlocks if `canRewind( )` comes back
 into the pool, or waits for a lock which the application holds while it disposes of the session. An ordinary one returns
-a constant. *Fix:* read it once in `acquire( )`, before the lock.
+a constant. *Fix:* read it once in `acquire( )`, before the lock. *Fixed 2026-12-29, CS-25.* The pool no longer keeps
+the request either, so a caller's body source cannot end under its lock.
 
 ### The HTTP server, the gateway and the legacy client, from Astra's review
 
@@ -782,7 +792,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   ends. But RFC 9110 §15.2 says where, at the end of its header section, and requires a client to read it.
 - **N17.** Now finding 42.
 - **N18.** A request which is told to have no timeout still gets the pool's 30 minutes while it waits for a connection
-  (`httpclient/ConnectionPool.h:2581`; L13).
+  (`httpclient/ConnectionPool.h:2581`; L13). *Fixed 2026-12-29, CS-25.*
 - **N19.** `Http1ResponseLimits::maxHeadersSize` can be raised, but the read buffer stays at 64 KB, so a longer field
   line still fails (`httpclient/Http1ConnectionTask.h:332`; M30).
 - **N20.** The facade and `bl-tool` build the URL by joining strings (`httpclient/SimpleHttp2Task.h:521`,
@@ -807,17 +817,18 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
     applies even when it is smaller (`:2883`; D03). *Confirmed* (`c_engine`): 65,536 before and 16,384 after. It takes a
     profile built by the caller. *Fix:* take the larger one there too.
   - §4.7: `ORIGIN` frames "are parsed and recorded". Nothing handles them. A comment says the same
-    (`httpclient/ConnectionPool.h:348`; D04).
+    (`httpclient/ConnectionPool.h:348`; D04). *Corrected 2026-12-29, CS-25.*
   - §5.3: a connection does not always hold less than its window, because a finished stream's credit goes back while its
     data may still wait in the request's queue (D02).
   - §5.4: "never over-dispatch" (21, D01); a retry goes to "another connection", although a healthy one is used again
-    (M29); and it counts three attempts where four are made (D05).
+    (M29); and it counts three attempts where four are made (D05). *Corrected 2026-12-29, CS-25.*
   - §5.7: the pool's bound is said to cover the preface. It ends at `Ready`, which is published before the preface is
     written (M11).
 - **N26.** The pool trusts its connection factory in two places (`httpclient/ConnectionPool.h`). When a slow one
   returns, the pool does not check that the connection is still wanted, which costs one unused connection (`:2195`;
   M05). And one which throws costs every waiting request a retry, even when a working connection is left to serve them
-  (`:2240`; M06). The session's own factory is not slow, and throws only when memory runs out.
+  (`:2240`; M06). The session's own factory is not slow, and throws only when memory runs out. *Fixed 2026-12-29,
+  CS-25.*
 - **N27.** The server counts the blank line towards the 64 KB limit on a request's head until that line has arrived
   whole (`httpserver/Parser.h:132`). So a head within three bytes of the limit is accepted in one piece and refused in
   two (M41). *Confirmed* (`server`).
@@ -852,7 +863,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N33.** Disposing of the pool can take as long as an idle connection lives, 5 minutes by default, when another
   thread hands it a new connection at that moment. The pool cancels every task it started, but not a driver which took
   over from one (`httpclient/ConnectionPool.h:2446`). A comment there says so and how to shorten the wait (`:2539`), and
-  nothing has taken it up (NEW-11). *Read.* *Fix:* cancel such a driver as well.
+  nothing has taken it up (NEW-11). *Read.* *Fix:* cancel such a driver as well. *Fixed 2026-12-29, CS-25.*
 - **N34.** The refresh of the browser profiles asks for gcc release, and gives the rules of `AGENTS.md` as the reason
   (`scripts/impersonation/refreshing-the-builtin-profiles.md:263`). Those rules name clang release and gcc debug
   (NEW-18). *Fixed 2026-12-29, CS-23.* The step also said that only the profile modules compile the generated header;
@@ -1003,7 +1014,8 @@ smaller one. What would bring the larger one back:
 - **21,** a count of reservations shared by the pool and the driver: a driver which cannot know its peer's limit.
 - **29,** a number for each arming of a timer: a failing case which checking the deadline does not cover.
 - **30,** a pool request which can be taken back: cancelled requests which are seen to pile up. Until then one can wait
-  for up to 30 minutes with its body.
+  for up to 30 minutes with its body. *Reversed by the maintainer on 2026-12-28 (P13 of the plan), and done on
+  2026-12-29 in CS-25:* a token which the pool looks at is far less than what was put off here.
 - **40,** the new parser for the legacy client: the design's non-goal is lifted.
 
 ### Choices made for Carbon's items

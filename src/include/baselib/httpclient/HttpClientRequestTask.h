@@ -20,6 +20,8 @@
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
 
+#include <baselib/tasks/SimpleTaskControlToken.h>
+#include <baselib/tasks/TaskControlToken.h>
 #include <baselib/tasks/TaskBase.h>
 #include <baselib/tasks/TasksIncludes.h>
 
@@ -27,6 +29,7 @@
 
 #include <baselib/core/ThreadPool.h>
 #include <baselib/core/TimeUtils.h>
+#include <baselib/core/Logging.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
@@ -357,6 +360,14 @@ namespace bl
             const om::ObjPtrCopyable< BodySink >                                m_bodySink;
 
             /*
+             * What the pool looks at while this request waits in its queue - marked by cancelStream( )
+             * while there is no connection. It is there from the beginning, so that a cancel which comes
+             * ahead of the start is not lost
+             */
+
+            const om::ObjPtr< tasks::TaskControlTokenRW >                       m_poolWaitToken;
+
+            /*
              * The mailbox and its lock - a LEAF lock (design 5.2 rule L4). Nothing is called while
              * it is held, not even the task lock
              */
@@ -463,7 +474,10 @@ namespace bl
                 m_key( BL_PARAM_FWD( key ) ),
                 m_config( BL_PARAM_FWD( config ) ),
                 m_pool( BL_PARAM_FWD( pool ) ),
-                m_bodySink( BL_PARAM_FWD( bodySink ) )
+                m_bodySink( BL_PARAM_FWD( bodySink ) ),
+                m_poolWaitToken(
+                    tasks::SimpleTaskControlTokenImpl::createInstance< tasks::TaskControlTokenRW >()
+                    )
             {
                 BL_CHK_T(
                     false,
@@ -744,6 +758,8 @@ namespace bl
 
             /**
              * @brief Runs one deferred list with each action guarded, keeping the first failure
+             *
+             * The request fails with the first one, so a later one goes to the log, whole
              */
 
             static void runDeferred(
@@ -757,11 +773,20 @@ namespace bl
                     {
                         deferred[ i ]();
                     }
-                    catch( std::exception& )
+                    catch( std::exception& e )
                     {
                         if( ! firstException )
                         {
                             firstException = std::current_exception();
+                        }
+                        else
+                        {
+                            BL_LOG_MULTILINE(
+                                Logging::debug(),
+                                BL_MSG()
+                                    << "An action of an HTTP request which has failed already threw:\n"
+                                    << eh::diagnostic_information( e )
+                                );
                         }
                     }
                 }
@@ -825,20 +850,31 @@ namespace bl
 
             void applyStart( SAA_inout std::vector< cpp::void_callback_t >& deferred )
             {
-                armTimer(
-                    m_totalTimer,
-                    effectiveTimeout( m_request.totalTimeout(), m_config.totalTimeout ),
-                    TimeoutKind::Total
-                    );
+                const auto totalTimeout = effectiveTimeout( m_request.totalTimeout(), m_config.totalTimeout );
+
+                armTimer( m_totalTimer, totalTimeout, TimeoutKind::Total );
 
                 const auto self = self_ref_t::acquireRef( this );
                 const om::ObjPtrCopyable< ConnectionPool > pool( m_pool );
 
                 const auto key = m_key;
-                const auto request = m_request;
+                auto request = m_request;
+
+                if( ! HttpClientRequestConfig::isArmed( totalTimeout ) )
+                {
+                    /*
+                     * No timeout, which is said and not left out: the pool has a default for a request
+                     * which says nothing
+                     */
+
+                    request.totalTimeout( time::milliseconds( 0 ) );
+                }
+
+                const auto token =
+                    om::ObjPtrCopyable< tasks::TaskControlToken >::acquireRef( m_poolWaitToken.get() );
 
                 deferred.push_back(
-                    [ self, pool, key, request ]() -> void
+                    [ self, pool, key, request, token ]() -> void
                     {
                         pool -> acquire(
                             key,
@@ -855,7 +891,8 @@ namespace bl
                                 answer.exception = exception;
 
                                 const_cast< this_type* >( self.get() ) -> post( std::move( answer ) );
-                            }
+                            },
+                            token
                             );
                     }
                     );
@@ -942,6 +979,26 @@ namespace bl
 
                 stream_handle_t handle = ClientConnection::INVALID_STREAM_HANDLE;
 
+                std::exception_ptr failure;
+                bool isRequestAtFault = false;
+
+                /*
+                 * A THROW IS CAUGHT AT ALL because this call is in phase one: see the class comment. An
+                 * escape here reaches onDrain( )'s BL_NOEXCEPT_END, which is BL_RIP_MSG. The exception is
+                 * what the request fails with, and it is not marked retryable: the drivers say with a
+                 * refusal, and not with a throw, that another connection may do better.
+                 *
+                 * Two types say that THIS REQUEST is at fault and nothing is wrong with the connection:
+                 * either driver's ArgumentException over a method or a Host field no protocol may carry
+                 * (http::RequestFields, CS-13), and the HTTP/1.1 driver's NotSupportedException over a
+                 * caller's Transfer-Encoding, framing which is the driver's own. A retry would only
+                 * reproduce the same exception - on any connection for a method or a Host, and for a
+                 * Transfer-Encoding on every HTTP/1.1 one. A retry goes to the same key, and the pool does
+                 * not choose a connection by protocol, so only an origin whose connections answer ALPN
+                 * differently could give it HTTP/2. CS-13 refuses once rather than spend the retries on
+                 * that chance (its note's Q1)
+                 */
+
                 try
                 {
                     handle = m_connection -> submit(
@@ -949,30 +1006,36 @@ namespace bl
                         om::qi< ClientStreamEventSink >( static_cast< tasks::Task* >( this ) )
                         );
                 }
+                catch( ArgumentException& )
+                {
+                    failure = std::current_exception();
+                    isRequestAtFault = true;
+                }
+                catch( NotSupportedException& )
+                {
+                    failure = std::current_exception();
+                    isRequestAtFault = true;
+                }
                 catch( std::exception& )
                 {
+                    failure = std::current_exception();
+                }
+
+                if( failure )
+                {
                     /*
-                     * A THROW IS ALWAYS THE REQUEST'S FAULT, where a refusal is the connection's
-                     * unless the branch below finds otherwise. A driver which cannot turn THIS
-                     * request into a submission - either driver's ArgumentException over a method
-                     * or a Host field no protocol may carry (http::RequestFields, CS-13), or the
-                     * HTTP/1.1 driver's NotSupportedException over a caller's Transfer-Encoding,
-                     * framing which is the driver's own - has nothing wrong with it, so the
-                     * outcome is Failed and the connection stays poolable. It is not marked
-                     * retryable either: a retry would only reproduce the same exception on the
-                     * same request - on any connection for a method or a Host, and for a
-                     * Transfer-Encoding on every HTTP/1.1 one. A retry goes to the same key, and
-                     * the pool does not choose a connection by protocol, so only an origin whose
-                     * connections answer ALPN differently could give it HTTP/2. CS-13 refuses once
-                     * rather than spend the retries on that chance (its note's Q1)
-                     *
-                     * It is caught at all because this call is in phase one: see the class comment.
-                     * An escape here reaches onDrain( )'s BL_NOEXCEPT_END, which is BL_RIP_MSG
+                     * After any other failure nobody knows what state the driver is in, so the pool gives
+                     * the connection no more requests; those which run on it end first
                      */
 
-                    m_outcome = RequestOutcome::Failed;
+                    m_outcome = isRequestAtFault ? RequestOutcome::Failed : RequestOutcome::ConnectionUnusable;
 
-                    failWith( std::current_exception(), false /* isExpected */ );
+                    /*
+                     * An own failure whatever was thrown, so that it is what the caller gets: a request
+                     * which is sent again would leave no trace of it
+                     */
+
+                    failWith( failure, false /* isExpected */, true /* isOwnFailure */ );
 
                     releaseConnectionSlot( event.connection, m_outcome.value(), deferred );
 
@@ -1288,26 +1351,27 @@ namespace bl
 
                     std::size_t taken = 0U;
 
-                    try
                     {
+                        /*
+                         * Latched when the sink throws. runDeferred( ) is what turns the throw into this
+                         * request's failure. The credit for what earlier blocks of this offer took is not
+                         * sent - the stream is reset for the throw ( applyEvents( ) ), and a reset
+                         * stream's unconsumed bytes are credited to the connection when the session
+                         * reaps it
+                         */
+
+                        auto guard = BL_SCOPE_GUARD(
+                            {
+                                m_hasSinkThrown = true;
+                            }
+                            );
+
                         taken = std::min< std::size_t >(
                             offered,
                             m_bodySink -> onData( block )
                             );
-                    }
-                    catch( std::exception& )
-                    {
-                        /*
-                         * Latched before the throw leaves, and the throw is not swallowed:
-                         * runDeferred( ) is what turns it into this request's failure. The credit
-                         * for what earlier blocks of this offer took is not sent - the stream is
-                         * reset for the throw ( applyEvents( ) ), and a reset stream's unconsumed
-                         * bytes are credited to the connection when the session reaps it
-                         */
 
-                        m_hasSinkThrown = true;
-
-                        throw;
+                        guard.dismiss();
                     }
 
                     /*
@@ -1968,10 +2032,9 @@ namespace bl
              * isOwnFailure is TRUE WHERE THE TASK DECIDES THE FAILURE ITSELF - a timeout or a cancel
              * ( applyStopped( ) ), a body cap ( applyData( ), applyOverflow( ) ), a deferred action
              * which threw ( applyEvents( ) ) - the caller's sink or source, or anything else the
-             * deferred phase calls - and false elsewhere: the connection's failures, the pool's
-             * answer, and a submit( ) which threw, which the replay rule already refuses as not
-             * retryable. It is recorded with the exception, so it describes the failure which won;
-             * see isOwnFailure( )
+             * deferred phase calls - and a submit( ) which threw ( applyAcquired( ) ). It is false
+             * elsewhere: the connection's failures and the pool's answer. It is recorded with the
+             * exception, so it describes the failure which won; see isOwnFailure( )
              */
 
             void failWith(
@@ -2150,7 +2213,20 @@ namespace bl
 
             void cancelStream( SAA_inout std::vector< cpp::void_callback_t >& deferred )
             {
-                if( ! m_connection || ClientConnection::INVALID_STREAM_HANDLE == m_handle )
+                if( ! m_connection )
+                {
+                    /*
+                     * The request may wait in the pool's queue, and the pool takes it out when it sees
+                     * this. The token calls nothing back, since no task is registered with it. An answer
+                     * which is on its way already gives its slot back in applyAcquired( )
+                     */
+
+                    m_poolWaitToken -> requestCancel();
+
+                    return;
+                }
+
+                if( ClientConnection::INVALID_STREAM_HANDLE == m_handle )
                 {
                     return;
                 }
@@ -2552,7 +2628,8 @@ namespace bl
 
             /**
              * @brief Whether this hop's failure was decided by the task itself - a timeout, a
-             * cancel, a body cap, a sink or source which threw - rather than by the connection
+             * cancel, a body cap, a sink, a source or a submit( ) which threw - rather than by the
+             * connection
              *
              * THE THIRD READING THE SESSION TAKES BEFORE IT REPLAYS - the general rule the maintainer
              * decided with owed-list row I5: such a hop is never replayed, and only a failure which

@@ -8,3 +8,6 @@
 --log_level=test_suite --run_test=H2Driver_NothingIsOpenedBehindAWriteThePeerEndedTests
 --log_level=test_suite --run_test=H2Driver_ACancelWhichFoundNoReadEndsTheTaskTests
 --log_level=test_suite --run_test=H2Driver_UploadQueueNeverCopiesTests
+
+# CS-25 of the same plan - the pool over a real driver and a server which allows few streams
+--log_level=test_suite --run_test=H2Pool_ABusyClientStaysUnderTheLimitTests

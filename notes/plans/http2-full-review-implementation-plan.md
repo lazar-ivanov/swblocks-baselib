@@ -184,8 +184,8 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
   | Module | For | Change-sets |
   |---|---|---|
   | `utf_baselib_h2profiles6` | what each profile sends, over TLS | CS-23, CS-29, CS-32, CS-34, CS-35 |
-  | `utf_baselib_h2client16` | the HTTP/2 driver, with the request task and the pool over it | CS-24, CS-25, CS-30 |
-  | `utf_baselib_h2client17` | the HTTP/2 driver: how a connection ends, the upload's queue, timers | CS-24, CS-27 |
+  | `utf_baselib_h2client16` | the HTTP/2 driver, with the request task over it | CS-24, CS-30 |
+  | `utf_baselib_h2client17` | the HTTP/2 driver: how a connection ends, the upload's queue, the pool over it, timers | CS-24, CS-25, CS-27 |
   | `utf_baselib_httpclient15` | the request task | CS-25, CS-28, CS-31, CS-33 |
   | `utf_baselib_http4` | the HTTP server | CS-27, CS-39 |
   | `utf_baselib_h2client19` | a silent connection, and why a request failed | CS-28, CS-33 |
@@ -202,8 +202,8 @@ One of the header layer has its field in `httpclient/HeaderProfile.h`, and neith
 - A module which includes the new client, or `TlsEndingPeer.h`, needs the empty file `devenv7_only` in its directory, as
   its siblings have. Of the eleven only `utf_baselib_http4` and `utf_baselib_rest2` do without.
 - Room today, in MB at clang debug: `utils` 22.2, `h2core2` 24.0, `h2profiles3` 24.0, `httpclient2` 26.3, `baselib2`
-  27.2, `h2client4` 28.4, `http2` 30.5 (since CS-42a), `httpclient11` 31.6. Take no new case into any other module there
-  is. Rows in a case which a module has already are fine, as in `apps4` (49.1; CS-33).
+  27.2, `h2client4` 29.6 (since CS-25), `http2` 30.5 (since CS-42a), `httpclient11` 31.6. Take no new case into any
+  other module there is. Rows in a case which a module has already are fine, as in `apps4` (49.1; CS-33).
 
 ### The gate
 
@@ -260,7 +260,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-23 | What each profile sends is pinned | N34 | M | | – | done 2026-12-29 |
 | CS-42a | The resolver's port | 7 (resolver) | S | yes | – | done 2026-12-29 |
 | CS-24 | The HTTP/2 driver | **22**, 3, 4, 12, 25, 21 (strand), N5, N21 | L | | CS-23 | done 2026-12-29 |
-| CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | |
+| CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | done 2026-12-29 |
 | CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | |
 | CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | |
 | CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | |
@@ -706,10 +706,11 @@ N26, N33.
 
 **Owns:** `httpclient/ConnectionPool.h`, `httpclient/ClientConnection.h`; the publishing half in
 `http2/Http2ConnectionTask.h`; the constructor, `applyStart( )` and `cancelStream( )` in
-`httpclient/HttpClientRequestTask.h` (30); two lines in `httpclient/ClientSession.h` (N18); a sentence in
-`httpclient/ClientTypes.h` (`canRewind( )`). Tests: `utf_baselib_h2client4` (28.4 MB; it may grow to about 33, then a
-sibling), `utf_baselib_h2client16`, `utf_baselib_h2client5`'s one case, and the new module `utf_baselib_httpclient15`
-with its shared header (step 0).
+`httpclient/HttpClientRequestTask.h` (30), and there, for the rules on error handling, `applyAcquired( )`,
+`runDeferred( )` and `offerToSink( )`; a sentence each in `httpclient/ClientTypes.h` (`canRewind( )` and
+`totalTimeout( )`). Tests: `utf_baselib_h2client4` (28.4 MB; it may grow to about 33, then a sibling),
+`utf_baselib_h2client17`, `utf_baselib_h2client5`'s one case, and the new module `utf_baselib_httpclient15` with its
+shared header (step 0).
 
 **Read first:** `ConnectionPool.h` whole; `ClientConnection.h:340-380`, `:455-480`, `:689-752`;
 `HttpClientRequestTask.h:826-915`, `:2144-2175`; `tasks/TaskControlToken.h` and `SimpleTaskControlToken.h`;
@@ -799,9 +800,9 @@ yet". The other items are separate defects of `examineKey( )` and of the pool's 
    With the library's own request task that does not happen, because the callback holds the request too.
 8. **No timeout means none (N18).** `acquire( )` takes the pool's default only for a special duration, as
    `HttpClientRequestTaskT::effectiveTimeout( )` does; one which is zero or negative gives the waiter no deadline. In
-   `SessionRequestTaskT::startHop( )` a chain without a deadline stamps a zero on the request it sends, so that the pool
-   does not put its 30 minutes back. CS-31 rewrites that function; whichever lands second keeps both. This step must not
-   land without step 6: the 30 minutes are what bounds a cancelled waiter today.
+   `HttpClientRequestTaskT::applyStart( )` a request without a total timeout gets a zero for the pool, so that the pool
+   does not put its 30 minutes back. This step must not land without step 6: the 30 minutes are what bounds a cancelled
+   waiter today.
 9. **The factory's two edges (N26).** When it is back, `startConnection( )` takes the lock, and the first line which
    fits decides:
    - *the pool was disposed, or a tick has retired the entry meanwhile:* cancel the attempt, and nothing else. That tick
@@ -847,7 +848,7 @@ server raises its limit, as in a browser.
 | Case (module) | Set-up | Red today because |
 |---|---|---|
 | `H2Pool_DispatchesByTheStatedLimitTests` (h2client4) | a stub with a settable limit whose free slots do not move. The first request goes out while the connection is silent, and then the stub states 2, 3 or 100. On a connection which has stated its limit while it was idle: 3, raised to 100 with three requests out; and 100, lowered to 2 with one out. As controls 0 and 1 in the first set-up, and each limit in the second without a change. Retries 0; a body which cannot rewind | the pool takes the free slots plus its own count for the limit: it hands out 3, 4 and 101, stays at 3 after the raise, and hands out 3 after the lowering |
-| `H2Pool_ABusyClientStaysUnderTheLimitTests` (h2client16) | real driver, and a peer which allows 2. One `acquire( )` is answered while the connection is silent; its callback keeps the connection and submits nothing until it is told. When the peer has seen our acknowledgement of its `SETTINGS`, 19 more of the same kind. Once more with a limit of 2^32 - 1 | the driver offers two slots, and the pool adds the one which is out: `slotsInUse( )` reads 3 and `waiterCount( )` 17. After: 2 and 18, then all 20 are served. With the large limit it is 20 and 0 on both sides, a control, but for a 32-bit build, where today's sum overflows. The wire itself is right since CS-24, and has its case there |
+| `H2Pool_ABusyClientStaysUnderTheLimitTests` (h2client17) | real driver, and a peer which allows 2. One `acquire( )` is answered while the connection is silent; its callback keeps the connection and submits nothing until it is told. When the peer has seen our acknowledgement of its `SETTINGS`, 19 more of the same kind. Once more with a limit of 2^32 - 1 | the driver offers two slots, and the pool adds the one which is out: `slotsInUse( )` reads 3 and `waiterCount( )` 17. After: 2 and 18, then all 20 are served. With the large limit it is 20 and 0 on both sides, a control, but for a 32-bit build, where today's sum overflows. The wire itself is right since CS-24, and has its case there |
 | `H2Pool_AnIdleConnectionMakesRoomTests` (h2client4) | total of 2; two idle keys, used in a known order; a third key asks. Then again with both busy; and with a total of 1 and one key, whose waiter stands behind a limit of 0 | no third connection is ever started. In the last two set-ups none may be, before and after |
 | `H2Pool_ACancelledWaiterLeavesTheQueueTests` (h2client4) | a server which allows 0; three requests without a timeout, the middle one with a body source which notes its own end, and with a callback which holds another object of that kind. The case lets the request go, and then cancels its token | the pool holds the source for as long as the request waits, and the interface has no token. After: the source is gone once `acquire( )` has returned; the answer is `operation_aborted`, and the other two still wait. Then the callback's object goes too: wait for its end, since the thread which made the call can hold it a little longer |
 | `H2Pool_ACancelWhichMeetsTheDispatchTests` (h2client4) | 1,000 rounds: one thread raises the limit, another cancels the token | *regression only:* one answer for each `acquire( )`, and `slotsInUse( )` 0 at the end |
@@ -858,6 +859,8 @@ server raises its limit, as in a browser.
 | `H2Pool_CanRewindIsAskedOnceTests` (h2client4) | a stub which stays `Connecting`, `ridePreface` on, and a source which counts the calls and says no; wait until the stub's `state( )` was read in several more passes | it is asked again in every pass |
 | `H2Pool_AFactoryWhichReturnsLateTests` (h2client4) | the factory comes back after the establishment bound; no retries, or the tick would call the factory a second time while the first call is still out. *a:* behind a tick, once `establishmentTimeouts` reads 1. *b:* ahead of any tick: it runs on the case's own thread, and that blocks every thread of the pool which runs the maintenance timer (`ThreadPoolId::GeneralPurpose`). *c:* as *b*, with a stub which says `Ready` at once | *a:* the connection is scheduled, and nobody ever cancels it. *b:* it is scheduled, and cancelled after that. *c:* it is used. After: each is cancelled, none is ever scheduled, and `establishmentTimeouts` reads 1 in each |
 | `H2Pool_AFactoryWhichThrowsChargesNobodyWithALiveSiblingTests` (h2client4) | HTTP/1.1, one busy, retries 0, the factory throws for the second | the waiter is failed although the live connection can serve it |
+| `H2Pool_AFallbackDriverWaitsForItsRequestTests` (h2client4) | a total of 1; a request rides a task which then falls back to HTTP/1.1, and another key waits for room. The request gives the task back, as bounced and as refused, and asks again; once it does not come back, and a derived pool lets the time pass | *red against steps 1 to 11 as they stand, green before them:* the other key gets the connection in between |
+| `H2Pool_AnUnchargedFailureWaitsForTheTickTests` (h2client4) | HTTP/1.1, one busy, and every further connection is closed at the pool's first look | the pool starts one after another on the same stack, until that overflows |
 | `H2Pool_DisposalReachesAnAdoptedDriverTests` (h2client4) | a derived pool collects a batch which adopts a driver, and runs it only when `dispose( )` has made its sweep. Until then a second stub, whose task ends only when the case says so and not by a cancel, keeps `dispose( )` in its flush | disposal waits for the driver's own end (bounded wait) |
 
 **Existing tests which change,** in `utf_baselib_h2client4` unless named. `StubConnectionTaskT` implements the new
@@ -884,6 +887,38 @@ frames are not parsed, N25), and in the record the choice on 30 in its §6: what
 **Commits:** 0; 2 with its interface; 3; 4; 5; 6 with 8; 7; 9; 10; 11.
 
 **Windows:** the row with a limit of 2^32 - 1 proves its point on `win-x86` only.
+
+**What the implementation adds, 2026-12-29.**
+- `H2Pool_ABusyClientStaysUnderTheLimitTests` is in `utf_baselib_h2client17`, since `utf_baselib_h2client16` is at
+  39.4 MB. `utf_baselib_h2client17` is at 38.0 MB with it. CS-27 looks at that before it adds its case there.
+- The second half of step 8 was planned for the session's `startHop( )`. In the request task it holds for a program which
+  uses that without a session as well, and CS-31 wants it there anyway.
+- Cases more than the table has, in `utf_baselib_httpclient15`:
+  `HttpClientRequestTask_ARequestWithoutATimeoutSaysSoToThePoolTests` holds the point above, and
+  `HttpClientRequestTask_OnlyARequestAtFaultSparesTheConnectionTests` the change below.
+- The rules on error handling (§1) changed three places in `HttpClientRequestTask.h`. A `submit( )` which throws spares
+  the connection only for the two types with which a driver blames the request, `ArgumentException` and
+  `NotSupportedException`; after any other exception the pool gives the connection no more requests. A second failure
+  behind the one a request fails with goes to the log. And a sink which throws is noted by a scope guard.
+- A pass is as cheap as before, although it does more under the pool's lock. It looks for an idle connection once, and not
+  for each key which waits. And it looks through a whole queue at most every 10 ms, since each `acquire( )` is a pass; a
+  request which comes to the head is looked at in any case, so that none which is over gets a connection.
+- *Left as it is:* a connection which is still being set up, and which nobody waits for any more, keeps its place until
+  the establishment bound, 120 s at most. Step 4 gives up only a ready one. To take one which is on its way means to
+  know that no bounced request is coming back for it, which is where the point on ALPN below went wrong. What would
+  reverse it: a program whose cancelled requests keep a full pool busy with connections of this kind.
+- An evicted connection counts in `connectionsRetired`, and a request which was cancelled in no number of the pool's: it
+  is no failure of the pool.
+- *A full pool and servers which speak HTTP/1.1 behind ALPN.* The request which rides the preface is bounced by the
+  fallback and comes back through a fresh `acquire( )`. In between, the new driver is ready, holds no slot, and its key
+  has no waiter, so step 4 gave it up, and the request rode and was bounced again until its attempts were spent. With
+  300 servers and the default 64 connections, 270 to 295 of 300 requests failed, and none before. The pool now keeps
+  such a driver for its request (`Entry::keptUntil`). And a request which reaches the task just after the fallback, and
+  is refused there, no longer costs the driver (`isFallenBackTask( )`), which was so before.
+- A failed attempt which nobody is charged for waits for the tick, whatever failed, and not only a factory (step 9).
+- A `submit( )` which throws is the request's own failure. Otherwise a session which sends an idempotent request again
+  after a lost connection would do so here, and the exception would be gone without a trace.
+- The comments which counted three attempts of an establishment where four are made say four (D05).
 
 ### CS-26 — the HTTP/2 engine: flow control, HPACK and its limits
 
@@ -1213,8 +1248,7 @@ sent. Nothing changes otherwise, so the CS-23 files stay.
 - `TestSessionProfileRegistry.h:278` (the count of fields, and a variation) and `TestFidelityReport.h:386` (one line),
   as in CS-26.
 
-**Documents:** design §5.4 (the knob it names does not exist: the interval is
-`Http2ConnectionConfig::keepAliveInterval`), §5.7 (the PING row: when it is sent, and what counts as an answer), §6.4.
+**Documents:** design §5.7 (the PING row: when it is sent, and what counts as an answer), §6.4.
 
 **Commits:** 1; 2 to 4 with 7, for `CountingPing` alone; 5; 6 with the other two settings and the generated documents.
 
@@ -2750,7 +2784,7 @@ lands.
 |---|---|---|
 | CS-23 | the files hold on every flavor, and the code with which a cancelled connection ends there | `h2profiles5`, `h2profiles6`, 50 runs of `ProfileShapes_*` |
 | CS-24 | a peer's close now decides between success and failure (4), and what is retryable (12) | `h2client2`, `h2client6`, `h2client16`, `h2client17`, 50 runs of `H2Driver_ACompleteResponseSurvivesThePeersCloseTests` |
-| CS-25 | on `win-x86` a `std::size_t` has 32 bits, and a server may state a limit of 2^32 - 1 (step 2) | `h2client4`, `h2client16`; `win-x86` is the one which can show it |
+| CS-25 | on `win-x86` a `std::size_t` has 32 bits, and a server may state a limit of 2^32 - 1 (step 2) | `h2client4`, `h2client17`; `win-x86` is the one which can show it |
 | CS-29 | the resolver's own reading of `127.1` | `HostSpelling_…`, and one `getaddrinfo` of each spelling |
 | CS-32 | a cancel shuts the socket down (45) | `httpclient16`, `httpclient12`, `h2profiles6`, 50 runs of the TLS case and of `ProfileShapes_*` |
 | CS-38 | where a response without a body ends (40) | `http`, `http3`, `http5` |

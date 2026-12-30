@@ -21,13 +21,17 @@
 
 #include <baselib/http/HeaderList.h>
 
+#include <baselib/tasks/TaskControlToken.h>
+
 #include <baselib/data/DataBlock.h>
 
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
 #include <string>
@@ -36,6 +40,7 @@
 BL_IID_DECLARE( ClientStreamEventSink, "f2642719-a67a-42c5-8b26-7385bcfa9979" )
 BL_IID_DECLARE( ClientConnection, "075efa1e-c818-480a-9698-59abb3b6501c" )
 BL_IID_DECLARE( ConnectionOpeningSource, "5243223e-aaff-4e5a-9f1c-b075e5f3caac" )
+BL_IID_DECLARE( ConnectionStreamLimitSource, "4789a236-bd4f-4243-a27c-245adcb440d0" )
 BL_IID_DECLARE( ConnectionPool, "60c0d216-2279-4246-aa9c-04dbbdaa08c9" )
 
 namespace bl
@@ -353,16 +358,11 @@ namespace bl
              * Bounded by the peer's SETTINGS_MAX_CONCURRENT_STREAMS, or by one in flight for
              * HTTP/1.1. Zero for a connection which is Connecting, Draining or Closed.
              *
-             * AT MOST ONE UNTIL THE PEER HAS SPOKEN, which is a requirement on the implementation
-             * and not a description of one. A pool cannot ask whether a peer has stated its
-             * concurrency limit, so what tells it that this number is the PEER's is that a driver
-             * which has not heard from the peer could not have reported it: while that is so the
-             * answer is at most ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS, minus
-             * whatever is already open. An implementation which reports more than that before the
-             * peer has spoken will have that number dispatched against as if the peer had promised
-             * it, and what comes back over the peer's real limit costs a round trip and one of the
-             * request's three attempts - or the request itself at the edges of that budget. See
-             * ConnectionPoolImplT's note. HTTP/1.1, having no such moment, never reports above one
+             * AT MOST ONE UNTIL THE PEER HAS STATED ITS LIMIT, because until then nothing says that it
+             * takes more than the one request which rides the preface. Which limit the peer has
+             * stated is asked of ConnectionStreamLimitSource and never worked out from this number:
+             * it is already lower by the requests which run, but not yet by those on their way to the
+             * driver
              */
 
             virtual std::size_t freeStreamSlots() const NOEXCEPT = 0;
@@ -689,6 +689,42 @@ namespace bl
         };
 
         /**
+         * @brief How many requests the server lets a connection carry at once, asked for by query as
+         * ConnectionOpeningSource is
+         *
+         * A connection which does not implement it carries one request at a time, which is what
+         * HTTP/1.1 does
+         *
+         * A REQUIREMENT ON EVERY IMPLEMENTATION: safe from any thread at any time, and it takes no
+         * lock and calls nothing back, because a pool asks it under its own lock
+         */
+
+        class ConnectionStreamLimitSource : public om::Object
+        {
+            BL_DECLARE_INTERFACE( ConnectionStreamLimitSource )
+
+        public:
+
+            enum : std::size_t
+            {
+                /**
+                 * What streamLimit( ) answers until the server has said what it allows
+                 */
+
+                LIMIT_UNKNOWN = std::numeric_limits< std::size_t >::max(),
+            };
+
+            /**
+             * @brief The server's limit, or LIMIT_UNKNOWN. Zero is a limit like any other, and the
+             * server may raise and lower it at any time
+             *
+             * A limit as large as LIMIT_UNKNOWN is stated one lower, which only a 32-bit build can meet
+             */
+
+            virtual std::size_t streamLimit() const NOEXCEPT = 0;
+        };
+
+        /**
          * @brief What a request task asks of the connection pool (design 5.4)
          *
          * acquire( ... ) never returns a connection: it posts one. A pool which answered inline
@@ -722,13 +758,23 @@ namespace bl
              *
              * The request is a parameter because the pool's decision depends on it - its deadline
              * bounds the FIFO wait, and its replayability decides what may be moved to another
-             * connection - and not because the pool submits it; submitting is the request task's
+             * connection - and not because the pool submits it; submitting is the request task's.
+             * A totalTimeout( ) which is special leaves the bound to the pool, and one of zero or less
+             * asks for none
+             *
+             * A request which is given up while it waits says so through 'controlToken': the pool then
+             * takes it out of the queue and answers it with operation_aborted. Nobody tells the pool,
+             * which looks at the token on its next pass, so this is no promise of a time. The pool asks
+             * isCanceled( ) under its own lock, and may drop the last reference to the token there. So
+             * the function reads an atomic, takes no lock and calls nothing back, and the destructor
+             * does no more than SimpleTaskControlTokenImpl's
              */
 
             virtual void acquire(
                 SAA_in          const ConnectionKey&                            key,
                 SAA_in          const ClientRequest&                            request,
-                SAA_in          on_ready_callback_t&&                           onReady
+                SAA_in          on_ready_callback_t&&                           onReady,
+                SAA_in_opt      const om::ObjPtrCopyable< tasks::TaskControlToken >& controlToken = nullptr
                 ) = 0;
 
             /**

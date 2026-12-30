@@ -1,5 +1,11 @@
 # One until the peer has spoken: the driver's half of L5 finding 5(c), and the end of the settle window
 
+**Superseded in the pool, 2026-12-29, by CS-25** of `../http2-full-review-implementation-plan.md`. The driver
+states the peer's limit itself now (`ConnectionStreamLimitSource`), so the pool infers nothing: §2's rule is
+gone, and with it the cost it accepted, a peer which allows two and got one request at a time. The driver's
+half stands: it offers one stream until the peer has spoken (§1), and the ordering of §4. What follows is
+history.
+
 **Landed:** 2026-09-20, as one gated change-set (driver, pool, contract, cases). **Status:** DONE
 and validated - the release pass and the G1 gate are below. The maintainer reviews the diff himself
 before anything merges.

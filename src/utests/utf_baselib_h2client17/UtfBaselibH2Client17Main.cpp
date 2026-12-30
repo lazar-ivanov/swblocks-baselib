@@ -22,8 +22,8 @@
  * notes/plans/http2-full-review-implementation-plan.md; CS-27 of that plan adds the case on the
  * connect timer
  *
- * WHAT THIS MODULE PAYS FOR. One HTTP/2 driver over the cleartext stranded policy, its fallback factory
- * and a raw peer. It is 35.7 MB clang debug (a64) with its first six
+ * WHAT THIS MODULE PAYS FOR. One HTTP/2 driver over the cleartext stranded policy, its fallback factory,
+ * a raw peer, and the connection pool for one case. It is 38.0 MB clang debug (a64) with its first seven
  * cases, and so over the 40 MB target on win-x86 from the start, as utf_baselib_h2client6 is near it: a
  * translation unit which names the driver costs most of that before any case, so a split would not make
  * it smaller
@@ -49,3 +49,4 @@
 
 #include "TestHttp2DriverEndings.h"
 #include "TestHttp2UploadQueue.h"
+#include "TestConnectionPoolUnderTheLimit.h"

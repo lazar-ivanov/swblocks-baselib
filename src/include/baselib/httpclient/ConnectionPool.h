@@ -23,6 +23,7 @@
 #include <baselib/tasks/ExecutionQueueImpl.h>
 #include <baselib/tasks/ExecutionQueue.h>
 #include <baselib/tasks/Task.h>
+#include <baselib/tasks/TaskControlToken.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/core/ThreadPool.h>
@@ -97,16 +98,7 @@ namespace bl
                  * unknown. This is design 5.1's own rule - "exactly one rides the preface,
                  * because until the peer's SETTINGS arrive nothing else is known" - applied by
                  * the layer which dispatches rather than only by the one which writes; the note
-                 * on the peer's limit at ConnectionPoolImplT says why the pool may not assume.
-                 *
-                 * IT IS ALSO THE NUMBER THE POOL INFERS FROM, and that half is load bearing
-                 * rather than incidental: the pool cannot ask whether the peer has spoken, so the
-                 * only thing which tells it that a reading of freeStreamSlots( ) is the PEER's is
-                 * that a driver which has not heard from the peer may not report more than this.
-                 * ClientConnection::freeStreamSlots( ) is where that is required of every driver,
-                 * the h2 driver's own UNCONFIRMED_MAX_CONCURRENT_STREAMS is the same number - the
-                 * pool's cases pin the two together with a static_assert - and HTTP/1.1 reports
-                 * one or none in any case
+                 * on the peer's limit at ConnectionPoolImplT says why the pool may not assume
                  */
 
                 UNCONFIRMED_MAX_CONCURRENT_STREAMS          = 1U,
@@ -210,6 +202,16 @@ namespace bl
 
                 MIN_MAINTENANCE_INTERVAL_IN_MILLISECONDS    = 10L,
                 MAX_MAINTENANCE_INTERVAL_IN_MILLISECONDS    = 250L,
+
+                /**
+                 * How long an adopted HTTP/1.1 driver is kept for the request which rode the task that
+                 * built it - see ConnectionPoolImplT::Entry::keptUntil. That request is on its way back,
+                 * which takes a few milliseconds, and much longer when the thread pool is busy. The time
+                 * costs something only when it does not come back: another key waits that long for the
+                 * place
+                 */
+
+                ADOPTED_DRIVER_KEPT_IN_MILLISECONDS         = 10L * 1000L,
             };
 
             cpp::ScalarTypeIniter< std::size_t >                                maxConnectionsPerKey;
@@ -346,7 +348,7 @@ namespace bl
              *     result has to be kept with the connection rather than discarded after connect;
              *   - a 421 Misdirected Request is remembered per ( connection, host ) and forces a
              *     dedicated connection from then on;
-             *   - an ORIGIN frame, which the engine parses and records, narrows the set a
+             *   - an ORIGIN frame, which the engine ignores today, would narrow the set a
              *     connection claims and may only ever narrow it.
              *
              * What makes it more than an optimization is that a mistake here sends a request for
@@ -549,8 +551,10 @@ namespace bl
          *
          * WHAT IS CALLED UNDER THE LOCK, SINCE IT IS NOT NOTHING, and the reason it is safe is
          * worth writing down because a future driver is what would break it. refreshEntry( ),
-         * findDispatchable( ) and effectiveMaxConnectionsPerKey( ) read a connection - state( ),
-         * freeStreamSlots( ), negotiated( ) - and a task - getState( ), exception( ). For the h2
+         * findDispatchable( ), capacityOf( ) and effectiveMaxConnectionsPerKey( ) read a connection -
+         * state( ), freeStreamSlots( ), streamLimit( ), negotiated( ) - and a task - getState( ),
+         * exception( ) - and answerWaitersWhichAreOver( ) reads isCanceled( ) of a caller's token, of
+         * which ConnectionPool::acquire( ) asks the same. For the h2
          * driver the connection reads are atomic loads and a reference; for the h1 driver state( )
          * and freeStreamSlots( ) take that driver's own state lock, and TaskBase::exception( )
          * takes the task's. So the real order is POOL LOCK, then a driver's or a task's lock, and
@@ -601,7 +605,7 @@ namespace bl
          * timeouts and one of those is the 134 s above. An origin whose first address is dead and
          * whose second answers - a dual-stack host with a stale AAAA, which getaddrinfo returns
          * first - would have connected at about 135 s and is failed at 120 instead, on each of the
-         * three attempts design 4.6 allows. So this bound does truncate something which would have
+         * four attempts design 4.6 allows. So this bound does truncate something which would have
          * succeeded, and the claim that it does not was simply wrong.
          *
          * IT IS KEPT AT 120 ANYWAY, because no single overall number is right and a larger one is
@@ -610,8 +614,8 @@ namespace bl
          * is no number which rescues the ordinary case without giving up on bounding anything. And
          * a caller does not wait this once - an establishment which expires retires the placeholder
          * and the waiters behind it are retried, up to maxRetriesPerRequest - so what a caller
-         * actually waits is up to THREE times the bound, and 200 s would be ten minutes of silence
-         * for an origin the operating system is going to refuse anyway. Two minutes, three times,
+         * actually waits is up to FOUR times the bound, and 200 s would be 13 minutes of silence
+         * for an origin the operating system is going to refuse anyway. Two minutes, four times,
          * ending in a TimeoutException the caller can act on, is the choice this slice makes.
          *
          * THE REAL FIX IS NOT A NUMBER HERE. It is a per-endpoint connect bound in the establisher
@@ -626,48 +630,16 @@ namespace bl
          * THE PEER'S CONCURRENCY LIMIT, AND WHY THE POOL WILL NOT ASSUME IT
          * ------------------------------------------------------------------------------------
          *
-         * The driver publishes Ready BEFORE the opening write, so that the first request's HEADERS
-         * can join the preface - that is design 5.1's rule and the establishment contract S4.1 and
-         * S5.2 both read. It means Ready comes one whole round trip BEFORE the peer's SETTINGS,
-         * and until those arrive freeStreamSlots( ) says nothing whatever about the peer. A pool
-         * which took such a reading as the peer's limit would send a burst to a peer which allows
-         * far fewer, and everything over the limit comes back as REFUSED_STREAM or, from a strict
-         * peer, as a connection error.
+         * The limit is the driver's to state ( ConnectionStreamLimitSource ), and the pool holds its
+         * own count of what it has handed out against it. It never works the limit out from
+         * freeStreamSlots( ), which does not count a request yet that is on its way to the driver.
          *
-         * WHAT IT WOULD COST TO BE WRONG, WHICH IS WHY THE ANSWER IS NOT "BROWSERS ASSUME 100 TOO".
-         * They do, and RFC 9113 6.5.2 recommends no less than 100, so the assumption is not
-         * unreasonable - but a browser hedges it by REPLAYING what a REFUSED_STREAM bounced. So
-         * does this library, since S6.1 - SessionRequestTaskT::chkPrepareRetry( ) counts a
-         * request's attempts and replays it through a fresh acquire( ). The hedge is BOUNDED,
-         * though: a request whose body cannot rewind, one whose three attempts are spent, and one
-         * a strict peer answers with a connection error are lost. A burst above the peer's limit
-         * is paid in round trips and retry budget, and at the edges in requests themselves.
-         *
-         * SO THE POOL WAITS UNTIL IT KNOWS, and while it does not know it dispatches ONE - design
-         * 5.1's own preface rule, applied where the dispatching happens. Nothing is ever put on a
-         * connection under an assumption except the single request which rides the preface, so
-         * there is never a burst to unwind - which matters, because a burst cannot be unwound: the
-         * HEADERS are gone.
-         *
-         * WHAT ENDS "DOES NOT KNOW" IS A READING NO SILENT DRIVER COULD HAVE PUBLISHED, which is
-         * what L5 finding 5(c) bought: a driver which has not heard the peer's SETTINGS reports at
-         * most UNCONFIRMED_MAX_CONCURRENT_STREAMS - one - so ANY reading above one is the peer's
-         * and learnPeerLimit( ) takes it as such. The second route is a completed response, in
-         * releaseStream( ), which proves the peer has spoken whatever it reported.
-         *
-         * THIS IS WHY THERE IS NO LONGER A SETTLE WINDOW. Before 5(c) a silent driver reported the
-         * assumed 100, which no reading could be told apart from a peer allowing about 100, and a
-         * one second window was the answer for that peer: after it, the pool took the reading as
-         * the peer's. Under 5(c) that same window would take the SENTINEL as the peer's limit for
-         * any peer slower than a second and pin the connection at one stream until an idle moment,
-         * while the peer it existed for now distinguishes itself the moment it speaks.
-         *
-         * WHAT IT COSTS, AND WHO PAYS: a peer which allows exactly two. Its reading while the one
-         * stream the pool allowed itself is open is one, which is what a silent driver reports, so
-         * the pool cannot tell and carries one at a time until that request finishes - and a first
-         * request which never finishes, an event stream or a long download, holds the key there
-         * for its whole life, since neither route to known can fire and the HTTP/2 default is one
-         * connection per key. Under-dispatch, never over-dispatch.
+         * A connection reads Ready one round trip before the peer's SETTINGS arrive, and until then
+         * its limit is unknown. The pool gives it ONE request while that is so - design 5.1's own
+         * preface rule - and does not assume a number, as a browser does: what is sent over the
+         * peer's real limit comes back as REFUSED_STREAM, which costs a retry, or from a strict peer
+         * as a connection error. A limit which is raised or lowered later counts from the next pass
+         * on, and a request above a lowered one is not taken back.
          *
          * ------------------------------------------------------------------------------------
          * WHAT IT WATCHES, AND WHAT IT CANNOT
@@ -768,32 +740,46 @@ namespace bl
                 cpp::ScalarTypeIniter< std::size_t >                            slotsInUse;
 
                 /**
-                 * What the pool believes this connection's concurrency limit is: exact when it
-                 * was read at a moment the pool held no slot, and otherwise an upper bound which
-                 * refreshEntry( ) only ever lowers. Zero means nothing has been read yet
+                 * Where current( ) states the server's limit, or null for a connection which carries
+                 * one request at a time. It is asked for once for each connection, where that is set
                  */
 
-                cpp::ScalarTypeIniter< std::size_t >                            peerLimit;
+                om::ObjPtrCopyable< ConnectionStreamLimitSource >               limitSource;
 
                 /**
-                 * Whether peerLimit above is the PEER's number rather than the driver's
-                 * assumption of it - see the note on the peer's limit at ConnectionPoolImplT.
-                 * capacityOf( ) dispatches one at a time until this is true
+                 * Whether a response completed on it, so that it was usable whatever the pool has
+                 * seen of its state
                  */
 
-                cpp::ScalarTypeIniter< bool >                                   isPeerLimitKnown;
+                cpp::ScalarTypeIniter< bool >                                   hasServed;
 
                 cpp::ScalarTypeIniter< bool >                                   isReady;
                 cpp::ScalarTypeIniter< bool >                                   isRetired;
-                cpp::ScalarTypeIniter< bool >                                   isScheduled;
 
                 /**
-                 * A failed attempt the ConnectionUnusable arm of releaseStream( ) retired this entry
-                 * for and left to the next refreshEntry( ) to report - which reports it once and
-                 * clears it
+                 * A failed attempt the ConnectionUnusable arm of releaseStream( ) or
+                 * startConnection( ) retired this entry for and left to the next refreshEntry( ) to
+                 * report - which reports it once and clears it. The second one says why it failed
                  */
 
                 cpp::ScalarTypeIniter< bool >                                   hasUnreportedFailure;
+                std::exception_ptr                                              startFailure;
+
+                /**
+                 * When it was used last, by the pool's own count of such moments and not by a clock:
+                 * it became ready, or a slot came back
+                 */
+
+                cpp::ScalarTypeIniter< std::uint64_t >                          lastUsed;
+
+                /**
+                 * Until when an adopted driver which has not served yet is not given up for another key.
+                 * The request which rode the preface was bounced by the fallback, and comes back for this
+                 * driver through a fresh acquire( ). If the connection were given up in between, that
+                 * request would ride and be bounced again, until it has no attempt left
+                 */
+
+                time::ptime                                                     keptUntil;
 
                 /**
                  * Whether the pool has already asked this entry's tasks to stop - see
@@ -815,15 +801,22 @@ namespace bl
             /**
              * @brief One request waiting for a connection
              *
-             * The request is held BY VALUE. acquire( ) takes it by reference and answers later, so
-             * a reference kept here would outlive the call; and the pool reads isReplayable( ) and
-             * the method off it long after the caller has moved on
+             * WHAT THE POOL NEEDS OF THE REQUEST IS READ BEFORE THE LOCK IS TAKEN, and the request
+             * itself is not kept: canRewind( ) is a caller's code, and so is the destructor of a body
+             * source, and neither may run under the pool's lock
              */
 
             struct Waiter
             {
-                ClientRequest                                                   request;
                 on_ready_callback_t                                             onReady;
+
+                om::ObjPtrCopyable< tasks::TaskControlToken >                   controlToken;
+
+                /**
+                 * ClientRequest::isReplayable( ), asked once
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isReplayable;
 
                 time::ptime                                                     deadline;
 
@@ -843,6 +836,20 @@ namespace bl
             {
                 std::vector< entry_ptr_t >                                      connections;
                 std::deque< waiter_ptr_t >                                      waiters;
+
+                /**
+                 * An attempt failed while it was being started, or no waiter was charged for one, so
+                 * the next one waits for the maintenance tick. Without that an attempt which fails each
+                 * time, and at once, would be followed by the next one on the same stack
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isStartHeld;
+
+                /**
+                 * When the whole queue was looked through last - see answerWaitersWhichAreOver( )
+                 */
+
+                time::ptime                                                     lookedThroughAt;
             };
 
             /**
@@ -876,6 +883,14 @@ namespace bl
                 std::vector< entry_ptr_t >                                      starts;
 
                 cpp::ScalarTypeIniter< bool >                                   armMaintenance;
+
+                /**
+                 * No action: this pass has looked for an idle connection and there is none. A pass over
+                 * a full pool would look through all keys for each key which waits otherwise. One which
+                 * becomes idle later in the same pass can be missed, and the next pass finds it
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isNoneIdle;
 
                 bool empty() const NOEXCEPT
                 {
@@ -945,6 +960,7 @@ namespace bl
             cpp::ScalarTypeIniter< long >                                       m_maintenanceIntervalMs;
 
             cpp::ScalarTypeIniter< std::size_t >                                m_totalConnections;
+            cpp::ScalarTypeIniter< std::uint64_t >                              m_usesCounter;
             cpp::ScalarTypeIniter< bool >                                       m_isDisposed;
 
             Stats                                                               m_stats;
@@ -1061,7 +1077,7 @@ namespace bl
                     );
             }
 
-            static auto makeAbortedException() NOEXCEPT -> std::exception_ptr
+            static auto makeAbortedException( SAA_in std::string message ) NOEXCEPT -> std::exception_ptr
             {
                 return std::make_exception_ptr(
                     BL_EXCEPTION(
@@ -1069,11 +1085,29 @@ namespace bl
                             << eh::errinfo_error_code(
                                 eh::error_code( asio::error::operation_aborted )
                                 ),
-                        resolveMessage(
-                            BL_MSG()
-                                << "The connection pool was disposed while the request was waiting "
-                                << "for a connection"
-                            )
+                        BL_PARAM_FWD( message )
+                        )
+                    );
+            }
+
+            static auto makeDisposedException() NOEXCEPT -> std::exception_ptr
+            {
+                return makeAbortedException(
+                    "The connection pool was disposed while the request was waiting for a connection"
+                    );
+            }
+
+            static auto makeCanceledException( SAA_in const ConnectionKey& key ) NOEXCEPT
+                -> std::exception_ptr
+            {
+                return makeAbortedException(
+                    resolveMessage(
+                        BL_MSG()
+                            << "A request for a connection to '"
+                            << key.host
+                            << ":"
+                            << key.port.value()
+                            << "' was canceled while it was waiting"
                         )
                     );
             }
@@ -1101,6 +1135,30 @@ namespace bl
             /*************************************************************************************
              * Everything below runs UNDER the pool lock and calls nothing ( rule L4 )
              */
+
+            /**
+             * @brief Whether a request gives back the task which has fallen back to HTTP/1.1, and not the
+             * driver which that task has built
+             *
+             * A request which rides the preface can reach the task just after the fallback. It is refused
+             * there, and that says nothing of the driver. The driver may be read once the task says
+             * Closed - refreshEntry( ) says why
+             */
+
+            static bool isFallenBackTask(
+                SAA_in          const Entry&                                    entry,
+                SAA_in          const om::ObjPtr< ClientConnection >&           connection
+                ) NOEXCEPT
+            {
+                if( ! entry.taskConnection || entry.taskConnection.get() != connection.get() )
+                {
+                    return false;
+                }
+
+                return
+                    entry.driverConnection ||
+                    ( ConnectionState::Closed == connection -> state() && resolveDriver( entry.attempt ) );
+            }
 
             /**
              * @brief Design 5.4's connections per key - one for HTTP/2, six for HTTP/1.1
@@ -1148,111 +1206,33 @@ namespace bl
              * @brief How many streams the pool will have outstanding on one connection
              *
              * ONE UNTIL THE PEER'S LIMIT IS KNOWN, which is the whole of the note on the peer's
-             * limit at the top of this class: a number the pool has not been told is not a number
-             * it may dispatch a burst against, since what comes back refused costs a retry at best
+             * limit at the top of this class
              */
 
             std::size_t capacityOf( SAA_in const Entry& entry ) const NOEXCEPT
             {
-                if( ! entry.isPeerLimitKnown || ! entry.peerLimit )
+                if( ! entry.limitSource )
+                {
+                    return 1U;
+                }
+
+                const auto limit = entry.limitSource -> streamLimit();
+
+                if( ConnectionStreamLimitSource::LIMIT_UNKNOWN == limit )
                 {
                     return ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS;
                 }
 
-                return std::min< std::size_t >(
-                    m_policy.maxStreamsPerConnection,
-                    entry.peerLimit.value()
-                    );
+                return std::min< std::size_t >( m_policy.maxStreamsPerConnection, limit );
             }
 
             /**
-             * @brief The peer's limit has just become known, and what is stored is not it
-             *
-             * Every reading taken before this moment was a silent driver's sentinel, and
-             * learnPeerLimit( ) only ever takes the stored value DOWNWARD - so a peer which allows
-             * more than the bound taken over that sentinel would stay capped at it for as long as
-             * the connection lived, since the one moment which stores a reading outright is
-             * slotsInUse == 0 and under steady load that moment never comes. Dropping the stored
-             * reading here makes the next one the fresh one; until it is taken - which for the
-             * inference inside learnPeerLimit( ) is the next line, and for a completed response is
-             * the refresh of the examine which follows it - capacityOf( ) answers one stream,
-             * which is what it was answering a moment ago
+             * @brief Notes that the entry is in use now - see Entry::lastUsed
              */
 
-            static void markPeerLimitKnown( SAA_in const entry_ptr_t& entry ) NOEXCEPT
+            void markUsed( SAA_in const entry_ptr_t& entry ) NOEXCEPT
             {
-                if( entry -> isPeerLimitKnown )
-                {
-                    return;
-                }
-
-                entry -> isPeerLimitKnown = true;
-                entry -> peerLimit = 0U;
-            }
-
-            /**
-             * @brief Takes one reading of a Ready connection's free slots and learns what it can
-             *
-             * THE READING IS limit - <streams the driver has open>, and the driver's open count is
-             * at most what the pool has dispatched, so:
-             *
-             *   limit  >=  slots                    always, and
-             *   limit  <=  slots + slotsInUse       always, exactly when nothing is in flight -
-             *
-             * which at slotsInUse == 0 makes the reading the limit itself. That is the only exact
-             * moment and under steady load it never comes, so the upper bound is what keeps the
-             * pool honest between such moments: it is only ever taken DOWNWARD, since a reading
-             * lower than expected is a peer which lowered its SETTINGS ( or one whose SETTINGS
-             * arrived after a bound was stored ), while a higher one is the pool's own in-flight
-             * dispatches not yet counted by the driver. It also bounds a single examine, which is
-             * the burst finding 5 named: the loop in examineKey( ) dispatches while slotsInUse is
-             * under this capacity, so it cannot dispatch more than the slots this reading reported.
-             *
-             * WHETHER THE READING IS THE PEER'S is a different question and this is where it is
-             * answered. A driver which has not heard the peer's SETTINGS may not report more than
-             * UNCONFIRMED_MAX_CONCURRENT_STREAMS - that is the contract at ClientConnection::
-             * freeStreamSlots( ) and design 5.1's rule at the layer which knows - so ANY reading
-             * above that number is one no silent driver could have published and is therefore the
-             * peer's. A reading of one or none proves nothing either way - a silent driver with
-             * its rider out reports it, and so does a peer allowing one, two or ( legally ) none.
-             * It waits for a completed response - or, allowing two, for an idle reading of two.
-             *
-             * THE DOWNWARD RULE APPLIES ONLY TO READINGS WHICH ARE THE PEER'S, which is what
-             * markPeerLimitKnown( ) is for: what was stored while the limit was unknown was a
-             * bound over the sentinel rather than anything the peer said, and keeping it would cap
-             * the connection at about one stream until an idle moment the pool may never see
-             */
-
-            void learnPeerLimit(
-                SAA_in          const entry_ptr_t&                              entry,
-                SAA_in          const std::size_t                               slots
-                ) NOEXCEPT
-            {
-                const auto inUse = entry -> slotsInUse.value();
-
-                if(
-                    slots >
-                        static_cast< std::size_t >(
-                            ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS
-                            )
-                    )
-                {
-                    markPeerLimitKnown( entry );
-                }
-
-                if( 0U == inUse )
-                {
-                    entry -> peerLimit = slots;
-
-                    return;
-                }
-
-                const auto bound = slots + inUse;
-
-                if( ! entry -> peerLimit || bound < entry -> peerLimit )
-                {
-                    entry -> peerLimit = bound;
-                }
+                entry -> lastUsed = ++m_usesCounter.lvalue();
             }
 
             static void chkCancelTask(
@@ -1337,13 +1317,13 @@ namespace bl
              * since it takes the same requestCancelInternal( ) path.
              *
              * THE DRIVER WHICH REALLY DOES STAY UP IS NARROWER than "Draining with nothing in
-             * flight": Draining published from the REFUSED branch of applySubmit( ) with an empty
-             * stream table - a session draining from birth - and a healthy connection which a
-             * request task reported ConnectionUnusable, which for an h1 driver refusing a
-             * BodySource request is a connection with nothing wrong with it. Those are the ones
-             * which would run until the pool itself was disposed, and they are what this cancel is
-             * for. Cancelling a Closed one is harmless, since Closed is published only once there
-             * is nothing left to write.
+             * flight": an idle one which makes room for another key ( evictIdleConnection( ) );
+             * Draining published from the REFUSED branch of applySubmit( ) with an empty stream
+             * table - a session draining from birth; and one which a request task reported
+             * ConnectionUnusable after a submit( ) which threw. Those are the ones which would run
+             * until the pool itself was disposed, and they are what this cancel is for. Cancelling a
+             * Closed one is harmless, since Closed is published only once there is nothing left to
+             * write.
              *
              * If a driver ever offers a public "say GOAWAY and close" - the design says none does,
              * and disposal names the idle lifetime as the graceful path - this is the second place
@@ -1368,6 +1348,29 @@ namespace bl
                 }
             }
 
+            static bool isEstablishmentOver(
+                SAA_in          const Entry&                                    entry,
+                SAA_in          const time::ptime&                              timeNow
+                ) NOEXCEPT
+            {
+                return ! entry.establishBy.is_special() && timeNow >= entry.establishBy;
+            }
+
+            void logAbandoned( SAA_in const ConnectionKey& key ) const
+            {
+                BL_LOG(
+                    Logging::debug(),
+                    BL_MSG()
+                        << "A connection to '"
+                        << key.host
+                        << ":"
+                        << key.port.value()
+                        << "' did not become usable within "
+                        << m_policy.establishmentTimeout
+                        << " and was abandoned by the pool"
+                    );
+            }
+
             /**
              * @brief Looks at one connection and answers whether its attempt has just failed
              *
@@ -1390,16 +1393,21 @@ namespace bl
                 if( entry -> hasUnreportedFailure )
                 {
                     /*
-                     * The failed attempt releaseStream( )'s ConnectionUnusable arm retired this entry
-                     * for, reported here and once - the arms below all find it retired
+                     * The failed attempt startConnection( ) or releaseStream( )'s ConnectionUnusable
+                     * arm retired this entry for, reported here and once - the arms below all find it
+                     * retired
                      */
 
                     entry -> hasUnreportedFailure = false;
 
                     hasFailed = true;
 
-                    const auto eptr = entry -> attempt.task ?
-                        entry -> attempt.task -> exception() : std::exception_ptr();
+                    auto eptr = entry -> startFailure;
+
+                    if( ! eptr && entry -> attempt.task )
+                    {
+                        eptr = entry -> attempt.task -> exception();
+                    }
 
                     failure = eptr ? eptr : makeException< UnexpectedException >(
                         resolveMessage(
@@ -1482,6 +1490,14 @@ namespace bl
 
                         entry -> driverConnection = om::ObjPtrCopyable< ClientConnection >( driver );
 
+                        entry -> limitSource = om::ObjPtrCopyable< ConnectionStreamLimitSource >(
+                            om::tryQI< ConnectionStreamLimitSource >( entry -> driverConnection )
+                            );
+
+                        entry -> keptUntil = timeNow + time::milliseconds(
+                            static_cast< long >( ConnectionPoolPolicy::ADOPTED_DRIVER_KEPT_IN_MILLISECONDS )
+                            );
+
                         m_byConnection[ entry -> driverConnection.get() ] = entry;
 
                         auto driverTask = om::tryQI< tasks::Task >( entry -> driverConnection );
@@ -1510,14 +1526,14 @@ namespace bl
 
                     if( ConnectionState::Ready == state )
                     {
-                        entry -> isReady = true;
+                        if( ! entry -> isReady )
+                        {
+                            entry -> isReady = true;
 
-                        /*
-                         * ONE reading per examine, which is what bounds one examine's burst -
-                         * learnPeerLimit( ) says what can be concluded from it and what cannot
-                         */
+                            markUsed( entry );
 
-                        learnPeerLimit( entry, connection -> freeStreamSlots() );
+                            actions.isNoneIdle = false;
+                        }
                     }
                     else if( ConnectionState::Draining == state || ConnectionState::Closed == state )
                     {
@@ -1531,7 +1547,7 @@ namespace bl
                              * A CLEAN CLOSE IS NOT A FAILURE - unless the connection was never
                              * usable, and then it is the only failure there will ever be. Such an
                              * entry holds no slot, so it is forgotten in the same pass; nothing
-                             * counts it, canStartConnection( ) says yes, and a replacement goes
+                             * counts it, needsConnection( ) says yes, and a replacement goes
                              * out - with nothing having spent maxRetriesPerRequest. An origin
                              * which answers every connection with an immediate GOAWAY is then
                              * reconnected to once per round trip until the waiter's own deadline,
@@ -1543,20 +1559,15 @@ namespace bl
                              * the pool's own record of having OBSERVED Ready, and it is not
                              * enough by itself: the first request rides the preface of a
                              * connection which is still Connecting, so a connection can serve a
-                             * request without that reading ever being taken. isPeerLimitKnown is
-                             * the second, through releaseStream( )'s Completed arm - a response
+                             * request without that reading ever being taken. hasServed is the
+                             * second, through releaseStream( )'s Completed arm - a response
                              * came back, so the connection WAS usable whatever the pool saw of
                              * it. Without it an origin which answers one request per connection
                              * and then closes would be charged for behaving normally, and would
-                             * stop being served after maxRetriesPerRequest connections.
-                             *
-                             * ( learnPeerLimit( )'s own route to markPeerLimitKnown( ) cannot
-                             * reach here with isReady false - it runs in the Ready arm above,
-                             * which sets isReady first. So the second witness is exactly the
-                             * completed response and nothing else )
+                             * stop being served after maxRetriesPerRequest connections
                              */
 
-                            if( ! entry -> isReady && ! entry -> isPeerLimitKnown )
+                            if( ! entry -> isReady && ! entry -> hasServed )
                             {
                                 hasFailed = true;
 
@@ -1588,11 +1599,7 @@ namespace bl
                  * without producing a connection apply
                  */
 
-                if(
-                    ! entry -> establishBy.is_special() &&
-                    timeNow >= entry -> establishBy &&
-                    ! entry -> isRetired
-                    )
+                if( isEstablishmentOver( *entry, timeNow ) && ! entry -> isRetired )
                 {
                     entry -> isRetired = true;
                     hasFailed = true;
@@ -1626,17 +1633,7 @@ namespace bl
 
                     chkCancelEntry( entry, actions );
 
-                    BL_LOG(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "A connection to '"
-                            << entry -> key.host
-                            << ":"
-                            << entry -> key.port.value()
-                            << "' did not become usable within "
-                            << m_policy.establishmentTimeout
-                            << " and was abandoned by the pool"
-                        );
+                    logAbandoned( entry -> key );
 
                     return hasFailed;
                 }
@@ -1719,10 +1716,10 @@ namespace bl
                     if( ConnectionState::Ready == state )
                     {
                         /*
-                         * freeStreamSlots( ) is stale HIGH while the pool's dispatches are still
-                         * on their way to the strand, never stale low, so a zero read is a true
-                         * zero and is the one thing it can be trusted for. The limit which
-                         * actually bounds dispatch is the pool's own count against the capacity
+                         * freeStreamSlots( ) is asked for one thing only: zero is how a driver says
+                         * "nothing now". Its number is stale HIGH while the pool's dispatches are
+                         * still on their way to the strand, so what bounds dispatch is the pool's own
+                         * count against the capacity
                          */
 
                         if(
@@ -1759,7 +1756,7 @@ namespace bl
                  * so; see the note on it at ConnectionPoolPolicy ( L6 finding 4a, astra H21 )
                  */
 
-                if( connecting && m_policy.ridePreface && waiter.request.isReplayable() )
+                if( connecting && m_policy.ridePreface && waiter.isReplayable )
                 {
                     return connecting;
                 }
@@ -1767,24 +1764,142 @@ namespace bl
                 return entry_ptr_t();
             }
 
-            bool canStartConnection( SAA_in const KeyState& ks ) const NOEXCEPT
+            /**
+             * @brief Whether the key may have another connection, and whether its waiters need one
+             *
+             * ONE CONNECTION FOR EACH WAITER AND NOT MORE: an entry which is free and still being set
+             * up is there for one of them. One which a request rides already does not count, since
+             * that request takes no other one before the entry is ready. If it did, several requests at
+             * once to a server which speaks HTTP/1.1 only would open their connections partly one
+             * after another
+             */
+
+            bool needsConnection( SAA_in const KeyState& ks ) const NOEXCEPT
             {
-                if( m_totalConnections >= m_policy.maxTotalConnections )
+                if( ks.isStartHeld )
                 {
                     return false;
                 }
 
                 std::size_t live = 0U;
+                std::size_t onTheirWay = 0U;
 
                 for( const auto& entry : ks.connections )
                 {
-                    if( ! entry -> isRetired )
+                    if( entry -> isRetired )
                     {
-                        ++live;
+                        continue;
+                    }
+
+                    ++live;
+
+                    if( ! entry -> isReady && 0U == entry -> slotsInUse )
+                    {
+                        ++onTheirWay;
                     }
                 }
 
-                return live < effectiveMaxConnectionsPerKey( ks );
+                return live < effectiveMaxConnectionsPerKey( ks ) && onTheirWay < ks.waiters.size();
+            }
+
+            bool hasRoomForConnection() const NOEXCEPT
+            {
+                return m_totalConnections < m_policy.maxTotalConnections;
+            }
+
+            /**
+             * @brief Lets go of the idle connection which was used longest ago, whatever its key, so
+             * that another key can have one. Answers false when there is none
+             *
+             * A connection whose own key has waiters is not taken: they are about to use it, or they
+             * wait for a limit of zero to rise. That also keeps two keys from taking the last
+             * connection from each other in turn. Nor is one taken which waits for the request it was
+             * built for - Entry::keptUntil
+             *
+             * It erases from the vector of another key, so it is not called while one is being walked
+             */
+
+            bool evictIdleConnection(
+                SAA_in          const time::ptime&                              timeNow,
+                SAA_inout       Actions&                                        actions
+                )
+            {
+                if( actions.isNoneIdle )
+                {
+                    return false;
+                }
+
+                KeyState* owner = nullptr;
+                std::size_t position = 0U;
+
+                for( auto& pair : m_keys )
+                {
+                    auto& ks = pair.second;
+
+                    if( ! ks.waiters.empty() )
+                    {
+                        continue;
+                    }
+
+                    for( std::size_t i = 0U; i < ks.connections.size(); ++i )
+                    {
+                        const auto& entry = ks.connections[ i ];
+
+                        if( ! entry -> isReady || entry -> isRetired || entry -> slotsInUse )
+                        {
+                            continue;
+                        }
+
+                        if(
+                            ! entry -> hasServed &&
+                            ! entry -> keptUntil.is_special() &&
+                            timeNow < entry -> keptUntil
+                            )
+                        {
+                            continue;
+                        }
+
+                        if(
+                            ! owner ||
+                            entry -> lastUsed < owner -> connections[ position ] -> lastUsed
+                            )
+                        {
+                            owner = &ks;
+                            position = i;
+                        }
+                    }
+                }
+
+                if( ! owner )
+                {
+                    actions.isNoneIdle = true;
+
+                    return false;
+                }
+
+                const auto entry = owner -> connections[ position ];
+
+                entry -> isRetired = true;
+
+                ++m_stats.connectionsRetired.lvalue();
+
+                forgetConnection( entry, actions );
+
+                owner -> connections.erase( owner -> connections.begin() + position );
+
+                --m_totalConnections.lvalue();
+
+                BL_LOG(
+                    Logging::debug(),
+                    BL_MSG()
+                        << "An idle connection to '"
+                        << entry -> key.host
+                        << ":"
+                        << entry -> key.port.value()
+                        << "' was given up by the pool to make room for another one"
+                    );
+
+                return true;
             }
 
             /**
@@ -1834,6 +1949,92 @@ namespace bl
             }
 
             /**
+             * @brief Answers a waiter which is over: its deadline has passed, or its request was cancelled
+             */
+
+            bool answerIfOver(
+                SAA_in          const ConnectionKey&                            key,
+                SAA_in          const waiter_ptr_t&                             waiter,
+                SAA_in          const time::ptime&                              timeNow,
+                SAA_inout       Actions&                                        actions
+                )
+            {
+                if( ! waiter -> deadline.is_special() && timeNow >= waiter -> deadline )
+                {
+                    answerWaiter( actions, waiter, nullptr, makeTimeoutException( key ) );
+
+                    ++m_stats.requestTimeouts.lvalue();
+                    ++m_stats.failures.lvalue();
+
+                    return true;
+                }
+
+                if( waiter -> controlToken && waiter -> controlToken -> isCanceled() )
+                {
+                    answerWaiter( actions, waiter, nullptr, makeCanceledException( key ) );
+
+                    return true;
+                }
+
+                return false;
+            }
+
+            /**
+             * @brief Answers every waiter which is over, wherever it stands in the queue
+             *
+             * At most once in the shortest interval of the maintenance tick: each acquire( ) and each
+             * release is a pass, so the cost of a request would grow with the length of the queue
+             * otherwise. examineKey( ) looks at each waiter as well when that comes to the head
+             */
+
+            void answerWaitersWhichAreOver(
+                SAA_in          const ConnectionKey&                            key,
+                SAA_inout       KeyState&                                       ks,
+                SAA_in          const time::ptime&                              timeNow,
+                SAA_inout       Actions&                                        actions
+                )
+            {
+                /*
+                 * A clock which was set back does not count as "just now"
+                 */
+
+                const bool isJustLookedThrough =
+                    ! ks.lookedThroughAt.is_special() &&
+                    timeNow >= ks.lookedThroughAt &&
+                    timeNow - ks.lookedThroughAt < time::milliseconds(
+                        static_cast< long >(
+                            ConnectionPoolPolicy::MIN_MAINTENANCE_INTERVAL_IN_MILLISECONDS
+                            )
+                        );
+
+                if( isJustLookedThrough )
+                {
+                    return;
+                }
+
+                ks.lookedThroughAt = timeNow;
+
+                std::size_t kept = 0U;
+
+                for( std::size_t i = 0U; i < ks.waiters.size(); ++i )
+                {
+                    if( answerIfOver( key, ks.waiters[ i ], timeNow, actions ) )
+                    {
+                        continue;
+                    }
+
+                    if( kept != i )
+                    {
+                        ks.waiters[ kept ].swap( ks.waiters[ i ] );
+                    }
+
+                    ++kept;
+                }
+
+                ks.waiters.resize( kept );
+            }
+
+            /**
              * @brief The whole of the pool's decision making, for one key
              */
 
@@ -1844,6 +2045,8 @@ namespace bl
                 )
             {
                 const auto timeNow = now();
+
+                answerWaitersWhichAreOver( key, ks, timeNow, actions );
 
                 std::exception_ptr failure;
                 bool hasFailedAttempt = false;
@@ -1912,19 +2115,18 @@ namespace bl
 
                     ++m_stats.establishmentRetries.lvalue();
                 }
+                else if( hasFailedAttempt )
+                {
+                    ks.isStartHeld = true;
+                }
 
                 while( ! ks.waiters.empty() )
                 {
                     const auto waiter = ks.waiters.front();
 
-                    if( ! waiter -> deadline.is_special() && timeNow >= waiter -> deadline )
+                    if( answerIfOver( key, waiter, timeNow, actions ) )
                     {
-                        answerWaiter( actions, waiter, nullptr, makeTimeoutException( key ) );
-
                         ks.waiters.pop_front();
-
-                        ++m_stats.requestTimeouts.lvalue();
-                        ++m_stats.failures.lvalue();
 
                         continue;
                     }
@@ -1970,7 +2172,10 @@ namespace bl
                         continue;
                     }
 
-                    if( canStartConnection( ks ) )
+                    if(
+                        needsConnection( ks ) &&
+                        ( hasRoomForConnection() || evictIdleConnection( timeNow, actions ) )
+                        )
                     {
                         actions.starts.push_back( insertPlaceholder( key, ks ) );
 
@@ -2159,9 +2364,25 @@ namespace bl
                             << "A client connection factory created no connection task"
                         );
                 }
-                catch( std::exception& )
+                catch( std::exception& e )
                 {
+                    /*
+                     * Logged as well, because no request may be told: one which another connection can
+                     * serve goes on waiting
+                     */
+
                     failure = std::current_exception();
+
+                    BL_LOG_MULTILINE(
+                        Logging::debug(),
+                        BL_MSG()
+                            << "A connection to '"
+                            << entry -> key.host
+                            << ":"
+                            << entry -> key.port.value()
+                            << "' could not be started:\n"
+                            << eh::diagnostic_information( e )
+                        );
                 }
 
                 Actions actions;
@@ -2169,85 +2390,84 @@ namespace bl
                 {
                     BL_MUTEX_GUARD( m_lock );
 
-                    if( failure )
+                    if( m_isDisposed || entry -> isRetired )
                     {
                         /*
-                         * The attempt never started. Retiring the placeholder is what turns it
-                         * into a failed attempt on the next examine, which is what retries or
-                         * fails the waiters queued behind it - one path for both, rather than a
-                         * second copy of the retry rule here
+                         * The pool has let go of the entry while the factory was at work: it was
+                         * disposed, or a tick has found the establishment to take too long, which has
+                         * reported that failure as well
                          */
 
-                        entry -> isRetired = true;
-
-                        if( entry -> attempt.task )
-                        {
-                            entry -> attempt.task.reset();
-                        }
-
-                        markAttemptFailed( entry, failure, actions );
-                    }
-                    else if( m_isDisposed )
-                    {
-                        actions.cancels.push_back( attempt.task );
+                        chkCancelTask( attempt.task, actions );
                     }
                     else
                     {
-                        entry -> attempt = attempt;
-
-                        entry -> taskConnection = om::ObjPtrCopyable< ClientConnection >(
-                            om::tryQI< ClientConnection >( attempt.task )
-                            );
-
-                        if( entry -> taskConnection )
+                        if( ! failure && isEstablishmentOver( *entry, now() ) )
                         {
-                            m_byConnection[ entry -> taskConnection.get() ] = entry;
+                            /*
+                             * No tick has looked yet, but the time is over just the same, whatever
+                             * the connection says of itself
+                             */
+
+                            failure = makeTimeoutException( entry -> key );
+
+                            ++m_stats.establishmentTimeouts.lvalue();
+                            ++m_stats.connectionsRetired.lvalue();
+
+                            logAbandoned( entry -> key );
                         }
 
-                        entry -> isScheduled = true;
+                        if( failure )
+                        {
+                            /*
+                             * A failed attempt like any other: the examine below decides who is
+                             * charged for it
+                             */
 
-                        actions.schedules.push_back( entry -> attempt.task );
+                            entry -> isRetired = true;
+                            entry -> hasUnreportedFailure = true;
+                            entry -> startFailure = failure;
+
+                            m_keys[ entry -> key ].isStartHeld = true;
+
+                            chkCancelTask( attempt.task, actions );
+                        }
+                        else
+                        {
+                            entry -> attempt = attempt;
+
+                            entry -> taskConnection = om::ObjPtrCopyable< ClientConnection >(
+                                om::tryQI< ClientConnection >( attempt.task )
+                                );
+
+                            entry -> limitSource = om::ObjPtrCopyable< ConnectionStreamLimitSource >(
+                                om::tryQI< ConnectionStreamLimitSource >( attempt.task )
+                                );
+
+                            if( entry -> taskConnection )
+                            {
+                                m_byConnection[ entry -> taskConnection.get() ] = entry;
+                            }
+                        }
 
                         examineAll( actions );
+
+                        if( ! entry -> isRetired )
+                        {
+                            /*
+                             * BEHIND THE EXAMINE, which may have given the connection up at its first
+                             * look: runActions( ) schedules before it cancels, and one which is not
+                             * wanted is never started
+                             */
+
+                            actions.schedules.push_back( entry -> attempt.task );
+                        }
                     }
                 }
 
                 runActions( actions );
 
                 BL_NOEXCEPT_END()
-            }
-
-            /**
-             * @brief Fails the waiters of a key whose attempt could not even be started
-             *
-             * Called under the lock. It walks the same path examineKey( ) does for an attempt
-             * which failed later, so the bound and the "fail with the last error" rule are stated
-             * once
-             */
-
-            void markAttemptFailed(
-                SAA_in          const entry_ptr_t&                              entry,
-                SAA_in          const std::exception_ptr&                       failure,
-                SAA_inout       Actions&                                        actions
-                )
-            {
-                const auto it = m_keys.find( entry -> key );
-
-                if( it == m_keys.end() )
-                {
-                    return;
-                }
-
-                for( const auto& waiter : it -> second.waiters )
-                {
-                    ++waiter -> attempts.lvalue();
-
-                    waiter -> lastError = failure;
-                }
-
-                ++m_stats.establishmentRetries.lvalue();
-
-                examineAll( actions );
             }
 
             void armMaintenance() NOEXCEPT
@@ -2313,6 +2533,11 @@ namespace bl
                         m_isMaintenanceArmed = false;
 
                         return;
+                    }
+
+                    for( auto& pair : m_keys )
+                    {
+                        pair.second.isStartHeld = false;
                     }
 
                     /*
@@ -2434,7 +2659,7 @@ namespace bl
                                 Answer answer;
 
                                 answer.onReady = waiter -> onReady;
-                                answer.exception = makeAbortedException();
+                                answer.exception = makeDisposedException();
 
                                 answers.push_back( std::move( answer ) );
                             }
@@ -2447,6 +2672,18 @@ namespace bl
                             if( entry -> attempt.task )
                             {
                                 tasks.push_back( entry -> attempt.task );
+                            }
+
+                            if( entry -> driverConnection )
+                            {
+                                auto driverTask = om::tryQI< tasks::Task >( entry -> driverConnection );
+
+                                if( driverTask )
+                                {
+                                    tasks.push_back(
+                                        om::ObjPtrCopyable< tasks::Task >( driverTask )
+                                        );
+                                }
                             }
                         }
 
@@ -2539,13 +2776,11 @@ namespace bl
                  * which is the edge rule L4 forbids. So the window stands, and closing it is a
                  * change to this disposal protocol which nothing has taken.
                  *
-                 * WHAT WOULD SHORTEN IT, for whichever change-set owns that protocol: the sweep
-                 * above collects entry -> attempt.task and NOT entry -> driverConnection, so a
-                 * driver pushed during the wait is not cancel-requested and idles its full
-                 * lifetime. Collecting it too makes such a driver refuse its own schedule -
-                 * TaskBase::scheduleNothrow( ) throws operation_aborted for a task already
-                 * cancel-requested - so it completes at once instead. That is a reduction of the
-                 * window's DURATION and not of the window, and it is not H04a's
+                 * WHAT KEEPS IT SHORT is that the sweep above asks the adopted drivers to cancel too,
+                 * and not only the tasks which built them. A driver which is pushed during the wait
+                 * then refuses its own schedule - TaskBase::scheduleNothrow( ) throws
+                 * operation_aborted for a task already cancel-requested - and completes at once, where
+                 * it would idle its full lifetime otherwise
                  */
 
                 if( m_eqConnections )
@@ -2565,7 +2800,8 @@ namespace bl
             virtual void acquire(
                 SAA_in          const ConnectionKey&                            key,
                 SAA_in          const ClientRequest&                            request,
-                SAA_in          on_ready_callback_t&&                           onReady
+                SAA_in          on_ready_callback_t&&                           onReady,
+                SAA_in_opt      const om::ObjPtrCopyable< tasks::TaskControlToken >& controlToken = nullptr
                 ) OVERRIDE
             {
                 BL_CHK_T(
@@ -2578,11 +2814,18 @@ namespace bl
 
                 auto waiter = std::make_shared< Waiter >();
 
-                waiter -> request = request;
                 waiter -> onReady = BL_PARAM_FWD( onReady );
+                waiter -> controlToken = controlToken;
+                waiter -> isReplayable = request.isReplayable();
 
-                const auto& timeout = isEnabled( request.totalTimeout() ) ?
-                    request.totalTimeout() : m_policy.requestTimeout;
+                /*
+                 * The default is for a request which says nothing, as it is for the request task's own
+                 * timer. One which asks for no timeout, by a duration of zero or less, waits as long as
+                 * it takes
+                 */
+
+                const auto& timeout = request.totalTimeout().is_special() ?
+                    m_policy.requestTimeout : request.totalTimeout();
 
                 if( isEnabled( timeout ) )
                 {
@@ -2599,7 +2842,7 @@ namespace bl
                         Answer answer;
 
                         answer.onReady = waiter -> onReady;
-                        answer.exception = makeAbortedException();
+                        answer.exception = makeDisposedException();
 
                         actions.answers.push_back( std::move( answer ) );
                     }
@@ -2639,26 +2882,18 @@ namespace bl
                             --entry -> slotsInUse.lvalue();
                         }
 
+                        markUsed( entry );
+
                         ++m_stats.released.lvalue();
 
                         if( RequestOutcome::Completed == outcome )
                         {
-                            /*
-                             * A RESPONSE CAME BACK, SO THE PEER HAS SPOKEN. Its SETTINGS is the
-                             * first frame it sends ( RFC 9113 3.4 ) and a driver applies frames in
-                             * the order they arrive, so a fully received response cannot have been
-                             * delivered before the peer's SETTINGS were applied. From here on
-                             * freeStreamSlots( ) is the peer's number, whatever it reads - which
-                             * is the one proof available for a peer restrictive enough that its
-                             * readings stay at or below the sentinel and which therefore never
-                             * distinguishes itself. What was stored before this moment was not the
-                             * peer's, so it goes with the sentinel it was taken over -
-                             * markPeerLimitKnown( )
-                             */
-
-                            markPeerLimitKnown( entry );
+                            entry -> hasServed = true;
                         }
-                        else if( RequestOutcome::ConnectionUnusable == outcome )
+                        else if(
+                            RequestOutcome::ConnectionUnusable == outcome &&
+                            ! isFallenBackTask( *entry, connection )
+                            )
                         {
                             if( ! entry -> isRetired )
                             {
@@ -2678,7 +2913,7 @@ namespace bl
                                  * the examine below, which is where waiters are charged
                                  */
 
-                                if( ! entry -> isReady && ! entry -> isPeerLimitKnown )
+                                if( ! entry -> isReady && ! entry -> hasServed )
                                 {
                                     entry -> hasUnreportedFailure = true;
                                 }

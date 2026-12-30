@@ -832,8 +832,8 @@ conformant peer can reach it (CS-11, C1-6).
 
 Server push and `h2c` via `Upgrade` (D11). Extended `CONNECT` and WebSockets (RFC 8441). The
 `PRIORITY` dependency tree as a *scheduler* - RFC 9113 deprecates it; we send whatever priority signals
-a profile dictates and ignore the peer's. `ORIGIN` frames are parsed and recorded, and only consulted
-if coalescing is enabled (D21).
+a profile dictates and ignore the peer's. `ORIGIN` frames, which are ignored: they would matter only if
+coalescing were implemented (D21).
 
 ---
 
@@ -974,77 +974,59 @@ inserted under the pool lock *before* the lock is released and the task is creat
 requests for the same key queue behind it instead of each opening a connection. The connection task is
 pushed onto the pool's private queue (`OptionKeepNone`) outside the pool lock (L4).
 
-**Dispatch.** Prefer a `Ready` connection with a free stream slot. Slots are bounded by the peer's
-`SETTINGS_MAX_CONCURRENT_STREAMS`; until the peer's `SETTINGS` arrives the driver offers exactly
-**one** - the request which rides the preface, as a browser's first request does - and a peer whose
-`SETTINGS` names no limit gets the assumed 100, which is our own ceiling rather than the peer's,
-since RFC 9113 section 6.5.2 gives that setting no initial value at all. (As first implemented the
-driver offered 100 before the peer had spoken; L5 finding 5(c), below, is why it no longer does.)
-Otherwise wait, FIFO, up to the request's own deadline. Policy knobs: connections per key (1 for
-HTTP/2 by default, 6 for HTTP/1.1), total connections, idle lifetime, keepalive `PING` interval.
+**Dispatch.** Prefer a `Ready` connection which can carry one more request. Otherwise wait, FIFO, up to
+the request's own deadline. What a connection can carry is the **limit which the server has stated**
+against the **pool's own count** of what it has handed out:
 
-Three things S5.2 settled about that paragraph. The count which limits dispatch is the **pool's
-own**, not `freeStreamSlots()`: a request the pool has answered has not reached the driver's strand
-yet, so that value is stale *high* for as long as that takes; it is read only for its zero and to
-latch the peer's limit at a moment when the pool holds no slot. The request which rides the preface
-must be **replayable**, because a connection which is still establishing may yet turn out to speak
-`http/1.1` and bounce it - a request which cannot be replayed waits for `Ready` instead, which
-costs it milliseconds. And the pool caps what it will put on one connection whatever the peer
-advertises (`maxStreamsPerConnection`, 256), since RFC 9113 section 6.5.2 gives that setting no
-upper bound and one connection absorbing every request also means every request failing together.
+- *The limit is the driver's to state* (`ConnectionStreamLimitSource`, which the pool asks for by query).
+  It is the peer's `SETTINGS_MAX_CONCURRENT_STREAMS`, zero included, raised or lowered at any time. For a
+  peer whose `SETTINGS` names none it is the assumed 100, which is our own ceiling rather than the
+  peer's, since RFC 9113 section 6.5.2 gives that setting no initial value at all.
+- *Until the peer's `SETTINGS` arrive it is unknown*, and the connection gets exactly **one** request -
+  the one which rides the preface, as a browser's first request does. `Ready` is published before the
+  preface is written (5.1), so that takes a round trip.
+- *The count is the pool's*, not `freeStreamSlots()`: a request the pool has answered has not reached the
+  driver's strand yet, so that value is stale *high* for as long as that takes. It is read only for its
+  zero, with which a driver says "nothing now".
+- *The pool has a ceiling of its own* (`maxStreamsPerConnection`, 256), since RFC 9113 section 6.5.2 gives
+  the setting no upper bound, and one connection absorbing every request also means every request failing
+  together.
 
-**What the L5 review found in that latch, and what the fix round did.** "At a moment when the pool
-holds no slot" is right about the arithmetic and wrong about the clock: the driver publishes `Ready`
-*before* it writes the preface - which is design 5.1's rule and the establishment contract S4.1 and
-S5.2 both read - so the first such moment precedes the peer's `SETTINGS` by a round trip, and what
-was latched was the driver's assumed 100. A peer which allows 16 was then sent bursts sized to 100
-for as long as the connection stayed busy, and each burst above 16 lost requests rather than
-retrying them, because the dispatched half of the retry below belonged to nobody yet - S6.1 has
-since supplied it, `SessionRequestTaskT::chkPrepareRetry( )`, bounded by the same three attempts.
-`Ready` was not
-moved; the pool changed. It now dispatches **one** stream to a connection whose limit it has not
-been told, which is design 5.1's own preface rule applied by the dispatcher, and it learns the limit
-in one of two ways: a reading **above one**, which a driver that has not heard the peer's `SETTINGS`
-may not publish; or a response which came back in full, since a peer's `SETTINGS` is the first frame
-it sends (RFC 9113 section 3.4) and frames are applied in order. Between the exact moments
-`freeStreamSlots() + <dispatched>` is an upper bound on the limit which the pool only ever takes
-downward, and that is also what bounds one examine's burst to what the driver last reported.
+A server which lowers its limit while requests are on their way meets the driver's own check: it opens no
+stream over the limit, and what is over it waits there.
 
-**5(c) landed, and it did not merely remove a cost: it removed the band and the settle window, and
-this paragraph used to argue the opposite.** The first round inferred from a band,
-`[ assumed - dispatched, assumed ]`, and gave the peer whose limit *is* the assumed number a one
-second settle window, since no reading could distinguish it. What this section then said of 5(c) -
-that it "would remove the settle window's cost, since a reading of one is one the assumption cannot
-produce" - is false, and the reasoning is worth keeping so that neither mechanism is rebuilt beside
-the sentinel. With the driver reporting one until the peer has spoken, a silent driver's readings
-are `{ 0, 1 }`, and those are a **subset** of what a peer which has spoken can report: a peer
-allowing two with the rider still out reports exactly one. A reading of one is therefore not proof
-of anything - it *is* the sentinel - and a band kept beside the sentinel takes it for the peer's
-number and stores one **or two**: the reading plus what the pool has dispatched *and the driver has
-not yet opened*. It is two only inside the window between the pool's answer and the driver's
-`applySubmit( )`, and one both before any dispatch and once the rider's stream is open. Which of the
-two it stores depends only on where the refresh lands, and both are wrong - one caps the connection
-below the peer's limit, the other **dispatches against a number the peer never gave**, which is the
-expensive half: S6.1's dispatched retry does replay what a `REFUSED_STREAM` bounced
-(`SessionRequestTaskT::chkPrepareRetry( )`), so the ordinary price is a round trip and one of the
-request's three attempts - but a request whose body cannot rewind, one whose attempts are spent, and
-one a strict peer answers with a connection error rather than `REFUSED_STREAM` are lost outright.
-The composed case in `utf_baselib_h2client5` fails on it deterministically, at its negative control
-- taken before the first request is submitted, where the pool answers a second acquire it should
-not have.
-The only sound inference left is a reading of **two or more**. The settle window went with it for a
-stronger reason than redundancy: "after a second, take the reading as the peer's" would take the
-*sentinel* as the peer's number for any peer slower than a second. The peer it existed for now
-distinguishes itself the moment it speaks.
+*Until CS-25 (2026-12-29) the pool worked the limit out* from `freeStreamSlots()` plus its own count, and
+counted a request on its way twice. So it did over-dispatch, by one; it never saw a limit rise while
+requests ran; and it took a limit of two for "not known yet". How that rule came about, and why the
+settle window before it went, is in `issues/http2-peer-limit-sentinel-record.md`.
 
-**What 5(c) costs, and it is a real regression for one population.** A peer which allows exactly
-two reports one while the rider's stream is open, which is what a silent driver reports, so the pool
-cannot tell and carries one request at a time until that one finishes. (A peer which allows one pays
-nothing: one is its limit, and one is what the pool carries.) With one connection per key
-and a first request which never finishes - an event stream, a long download - that lasts as long as
-the request does, since neither route to "known" can fire. Under-dispatch, never over-dispatch, and
-accepted deliberately: the alternative is believing a number the peer never gave. See
-`issues/http2-peer-limit-sentinel-record.md`.
+The request which rides the preface must be **replayable**, because a connection which is still
+establishing may yet turn out to speak `http/1.1` and bounce it - a request which cannot be replayed
+waits for `Ready` instead, which costs it milliseconds. The pool asks a body source once whether it can
+rewind, in `acquire`, ahead of its lock.
+
+**Starting connections.** The pool starts one for a waiting request while the key may have another, and
+only while fewer connections of the key are free and still being set up than requests wait for it: one for
+each waiter, and not more. When the total is reached, the idle connection which was used longest ago is
+given up for it, whatever its key; one whose own key has waiters is not. Nor is an HTTP/1.1 driver which an
+ALPN fallback has just built (5.5): the request which rode the preface was bounced, and is on its way back
+to it through a fresh `acquire`. The pool keeps the driver for it until it has served, or for 10 seconds.
+
+An attempt which fails while it is being started - the factory throws, or returns after the establishment
+bound - is a failed attempt like any other: only waiters which no live connection can serve are charged
+for it. The key then starts nothing more before the next maintenance tick, and neither does it after any
+other failure which nobody is charged for.
+
+**Leaving the queue.** A waiter goes, wherever it stands, when its deadline has passed or its request was
+cancelled. The request says the second through a `TaskControlToken` which it gives to `acquire`; the pool
+looks at it on its next pass, which is at most 250 ms away, and that is no promise of a time. A request
+which asks for no timeout has no deadline here either; the pool's default is for one which says nothing.
+
+Policy knobs (`ConnectionPoolPolicy`): connections per key (1 for HTTP/2 by default, 6 for HTTP/1.1),
+total connections, streams per connection, retries, whether a request may ride the preface, the draining
+reserve, the establishment bound, the idle lifetime, the default request timeout, and the replay of
+idempotent requests on a lost connection. The keepalive `PING` interval is not among them: it is the
+driver's, in `Http2ConnectionConfig`.
 
 **The draining reserve, chosen in S5.2: 1024 identifiers.** Section 4.3's "approaching `2^31 - 1`"
 is a margin `StreamRegistry` leaves to the pool, and it has to cover what the pool has committed to
@@ -1072,14 +1054,16 @@ maintenance tick which runs only while it has a waiter or a connection which is 
 whose interval backs off from 10 ms to 250 ms for every tick that changes nothing. That is the seam
 the notification plugs into; nothing above the pool would change.
 
-**Retry (D6).** A request is replayed on another connection when both hold:
+**Retry (D6).** A request is replayed when both hold - through a fresh `acquire`, so on another connection
+if the one which failed it is gone, and on the same one if that is sound, as after a `REFUSED_STREAM`:
 
 - *provably unprocessed*: its stream id is above a GOAWAY's last-stream-id; or it was reset with
   `REFUSED_STREAM`; or the connection failed before any byte of the request was written;
 - *replayable*: its body is buffered or its source can rewind.
 
-Bounded by the retry limit (4.6). A request the server may have processed is **not** retried
-automatically; retrying idempotent methods after connection loss is a separate knob, default off.
+Bounded by the retry limit (4.6): three retries are four attempts. A request the server may have
+processed is **not** retried automatically; retrying idempotent methods after connection loss is a separate
+knob, default off. A `submit` which throws is no such loss: the request fails with the exception.
 
 **Which half of the retry the pool counts, settled in S5.2.** The *rule* is one predicate,
 `chkRequestMayBeReplayed` in `httpclient/ConnectionPool.h`, which the session's dispatched half
@@ -1411,13 +1395,13 @@ that sum exceeds 120 by the two legs, and the per-attempt deadline does not cove
 resolve-and-connect at all - which is the whole reason this bound exists. What it truncates is
 measured in SYN timeouts. An origin whose **first** address is black-holed and whose second answers
 - a dual-stack host with a stale `AAAA`, which `getaddrinfo` returns first - would have connected at
-about 135 s and is failed at 120 instead, on each of the three attempts section 4.6 allows.
+about 135 s and is failed at 120 instead, on each of the four attempts section 4.6 allows.
 
 **It stays at 120 s, as a policy choice and not as a free one.** What is being bounded is
 addresses x SYN timeout x handshake attempts, so a bound which clears one dead address is about
 200 s, two about 330 and three about 470: no single number rescues the ordinary case without giving
-up on bounding anything. And the bound is spent once per retry, so what a caller waits is up to
-three times it - 200 s would be ten minutes of silence for an origin the operating system is going
+up on bounding anything. And the bound is spent once per attempt, so what a caller waits is up to
+four times it - 200 s would be 13 minutes of silence for an origin the operating system is going
 to refuse anyway. **So a black-holed first address is a hard failure through the pool**, written
 here rather than left to be discovered. The real fix is not a number in the pool: it is the
 **per-endpoint connect bound** in the establisher, the front end this section already defers (L4

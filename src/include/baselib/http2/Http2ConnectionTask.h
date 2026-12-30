@@ -428,7 +428,8 @@ namespace bl
         class Http2ConnectionTaskT :
             public ClientConnectionTaskBaseT< STREAM >,
             public httpclient::ClientConnection,
-            public httpclient::ConnectionOpeningSource
+            public httpclient::ConnectionOpeningSource,
+            public httpclient::ConnectionStreamLimitSource
         {
         public:
 
@@ -445,6 +446,7 @@ namespace bl
             BL_QITBL_BEGIN()
                 BL_QITBL_ENTRY( httpclient::ClientConnection )
                 BL_QITBL_ENTRY( httpclient::ConnectionOpeningSource )
+                BL_QITBL_ENTRY( httpclient::ConnectionStreamLimitSource )
                 BL_QITBL_ENTRY_CHAIN_BASE( base_type )
             BL_QITBL_END( Task )
 
@@ -453,10 +455,11 @@ namespace bl
             /**
              * @brief The reference this task's own handlers hold on it
              *
-             * om::Object is a base of this type THREE TIMES - once through the task chain, once
-             * through ClientConnection and once through ConnectionOpeningSource - so a plain
-             * om::ObjPtrCopyable< this_type > cannot be formed at all: its acquireRef( ) converts
-             * to om::Object to call addRef( ) and that conversion is ambiguous. Naming the
+             * om::Object is a base of this type FOUR TIMES - once through the task chain and once
+             * through each of ClientConnection, ConnectionOpeningSource and
+             * ConnectionStreamLimitSource - so a plain om::ObjPtrCopyable< this_type > cannot be
+             * formed at all: its acquireRef( ) converts to om::Object to call addRef( ) and that
+             * conversion is ambiguous. Naming the
              * interface half of the pointer resolves it to the task subobject, which is the one the
              * object model's implementation lives in, and the pointer still points at this_type so
              * a handler can be a member of it
@@ -470,7 +473,7 @@ namespace bl
             enum : std::size_t
             {
                 /**
-                 * What freeStreamSlots( ) answers for a peer which HAS spoken and set no limit of
+                 * The limit which streamLimit( ) states for a peer which HAS spoken and set none of
                  * its own - SETTINGS_MAX_CONCURRENT_STREAMS has no initial value and is unlimited
                  * until a peer sends one ( RFC 9113 6.5.2 ), so this is OUR ceiling for such a
                  * peer rather than the peer's, and design 5.4's assumed 100 is where it comes from
@@ -481,15 +484,8 @@ namespace bl
                 /**
                  * What freeStreamSlots( ) answers UNTIL the peer's SETTINGS have arrived - design
                  * 5.1's own rule, "exactly one rides the preface, because until the peer's
-                 * SETTINGS arrive nothing else is known", published by the layer which knows
-                 * whether the peer has spoken ( L5 finding 5(c) ).
-                 *
-                 * AND IT IS WHAT THE POOL INFERS FROM, which is why it may not be exceeded.
-                 * ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS is the same number and
-                 * has to be: the pool cannot ask whether the peer has spoken, so the only thing
-                 * which tells it that a reading is the PEER's is that this driver could not have
-                 * published that reading before the peer spoke. Anything above this number,
-                 * published before the peer's SETTINGS arrive, is believed
+                 * SETTINGS arrive nothing else is known". The pool carries as many on a connection
+                 * whose limit is unknown, ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS
                  */
 
                 UNCONFIRMED_MAX_CONCURRENT_STREAMS  = 1U,
@@ -619,7 +615,7 @@ namespace bl
 
             /**
              * Whether the peer's SETTINGS have arrived at this driver - strand state, read by
-             * publishFreeStreamSlots( ) and set by the event which carries them. It is not the
+             * peerStatedLimit( ) and set by the event which carries them. It is not the
              * same question as Session::peerLimitsConcurrentStreams( ), which a peer that sends
              * no SETTINGS_MAX_CONCURRENT_STREAMS leaves false for ever
              */
@@ -657,6 +653,7 @@ namespace bl
 
             std::atomic< ConnectionState >                                      m_connectionState;
             std::atomic< std::size_t >                                          m_freeStreamSlots;
+            std::atomic< std::size_t >                                          m_streamLimit;
 
             /*
              * The opening's record, written once by publishOpening( ) and never again. Off the
@@ -690,6 +687,7 @@ namespace bl
                 m_isSubmitClosed( false ),
                 m_connectionState( ConnectionState::Connecting ),
                 m_freeStreamSlots( 0U ),
+                m_streamLimit( httpclient::ConnectionStreamLimitSource::LIMIT_UNKNOWN ),
                 m_isOpeningPublished( false )
             {
                 /*
@@ -3286,9 +3284,41 @@ namespace bl
                 }
             }
 
+            /**
+             * @brief The limit which the peer has stated, or LIMIT_UNKNOWN until it has
+             *
+             * A peer which has named a limit is honoured at its own number, and one which has sent its
+             * SETTINGS without that setting has said that it has none, so our own ceiling applies
+             */
+
+            std::size_t peerStatedLimit() const NOEXCEPT
+            {
+                typedef httpclient::ConnectionStreamLimitSource source_t;
+
+                if( m_session && m_session -> peerLimitsConcurrentStreams() )
+                {
+                    /*
+                     * A peer may state 2^32 - 1, which is LIMIT_UNKNOWN itself on a 32-bit build
+                     */
+
+                    return std::min< std::size_t >(
+                        m_session -> peerMaxConcurrentStreams(),
+                        static_cast< std::size_t >( source_t::LIMIT_UNKNOWN ) - 1U
+                        );
+                }
+
+                return m_session && m_isPeerSettingsSeen ?
+                    static_cast< std::size_t >( ASSUMED_MAX_CONCURRENT_STREAMS ) :
+                    static_cast< std::size_t >( source_t::LIMIT_UNKNOWN );
+            }
+
             void publishFreeStreamSlots() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                const auto stated = peerStatedLimit();
+
+                m_streamLimit.store( stated );
 
                 /*
                  * canOpenStream( ) and not just the published state, so that a connection which
@@ -3305,26 +3335,15 @@ namespace bl
                 }
 
                 /*
-                 * ONE UNTIL THE PEER HAS SPOKEN ( design 5.1, L5 finding 5(c) ), and the three
-                 * answers are three different facts. A peer which has named a concurrency limit
-                 * is honoured at its own number; a peer which has sent its SETTINGS without that
-                 * setting has told us it has no limit, so our own ceiling applies; and a peer
-                 * which has not spoken at all has told us nothing, so exactly one stream - the one
-                 * which rides the preface - is offered.
-                 *
-                 * THE THIRD ANSWER IS WHAT THE POOL READS THE PEER'S LIMIT FROM. Reporting ASSUMED
-                 * there instead, as this did, publishes a number the pool cannot tell apart from a
-                 * peer which allows exactly that many - which is what the pool's settle window
-                 * existed for and what it no longer needs
+                 * ONE UNTIL THE PEER HAS SPOKEN ( design 5.1, L5 finding 5(c) ): it has told us nothing
+                 * yet, so exactly one stream - the one which rides the preface - is offered
                  */
 
-                const std::size_t limit = m_session -> peerLimitsConcurrentStreams() ?
-                    static_cast< std::size_t >( m_session -> peerMaxConcurrentStreams() ) :
-                    (
-                        m_isPeerSettingsSeen ?
-                            static_cast< std::size_t >( ASSUMED_MAX_CONCURRENT_STREAMS ) :
-                            static_cast< std::size_t >( UNCONFIRMED_MAX_CONCURRENT_STREAMS )
-                    );
+                const std::size_t limit =
+                    static_cast< std::size_t >(
+                        httpclient::ConnectionStreamLimitSource::LIMIT_UNKNOWN
+                        ) == stated ?
+                        static_cast< std::size_t >( UNCONFIRMED_MAX_CONCURRENT_STREAMS ) : stated;
 
                 const auto used = m_streams.size();
 
@@ -3703,6 +3722,15 @@ namespace bl
             virtual std::size_t freeStreamSlots() const NOEXCEPT OVERRIDE
             {
                 return m_freeStreamSlots.load();
+            }
+
+            /**
+             * @brief The limit which the peer has stated - httpclient::ConnectionStreamLimitSource
+             */
+
+            virtual std::size_t streamLimit() const NOEXCEPT OVERRIDE
+            {
+                return m_streamLimit.load();
             }
 
             virtual ConnectionState state() const NOEXCEPT OVERRIDE

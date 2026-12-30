@@ -1478,3 +1478,18 @@ published.
   `HttpClientRequestTask_ATimeoutBehindAStalledWriteSendsNothingTests` rest on a write which stalls in small socket
   buffers. If the case fails because no write stalled ("waitForBigWrite"), the buffers there are larger than asked for.
 - **AA3. The sizes** of `utf_baselib_h2client16` and `utf_baselib_h2client17` on both x86 debug flavors.
+
+### CS-25, 2026-12-29 — the pool dispatches by the limit which the server states
+
+**What it changed:** `httpclient/ConnectionPool.h`, with one interface in `httpclient/ClientConnection.h` which the HTTP/2
+driver implements, and the request task, which tells the pool when it gives up.
+
+**What Linux cannot settle:**
+- **AB1. A limit of 2^32 - 1 on a 32-bit build.** `H2Pool_ABusyClientStaysUnderTheLimitTests` (`utf_baselib_h2client17`) on
+  `win-x86`. There that number is the one which means "not known yet", so the driver states it one lower. A red second
+  half (`slotsInUse( )` of 1 and not 20) means that it does not.
+- **AB2. The pool's modules:** `utf_baselib_h2client4`, `utf_baselib_h2client5` and `utf_baselib_httpclient15`, whole.
+  `H2Pool_AFactoryWhichReturnsLateTests` keeps every thread of the general pool busy, and
+  `H2Pool_ACancelWhichMeetsTheDispatchTests` rests on two threads which start together: its message says how many
+  requests were served and how many cancelled, and neither should be 0.
+- **AB3. The sizes** of `utf_baselib_h2client17` and `utf_baselib_httpclient15` on both x86 debug flavors.

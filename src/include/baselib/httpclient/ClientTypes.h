@@ -289,6 +289,8 @@ namespace bl
 
             /**
              * @brief Whether rewind() can restart this source from its first byte
+             *
+             * It is called on the thread which makes the request or replays it, and must not block
              */
 
             virtual bool canRewind() const NOEXCEPT = 0;
@@ -499,7 +501,8 @@ namespace bl
              * A special value - the default is time::neg_infin - means "unset, apply the session
              * default", which is the sentinel this library already uses for an optional duration
              * ( HttpServerBackendMessagingBridge.h:1125, HttpServer.h:94 ). The session default is
-             * 30 minutes ( design 5.7 )
+             * 30 minutes ( design 5.7 ). A duration of zero or less means no deadline, neither while
+             * the request runs nor while it waits for a connection
              */
 
             const time::time_duration& totalTimeout() const NOEXCEPT
