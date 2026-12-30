@@ -113,6 +113,7 @@ namespace utest
             bl::cpp::ScalarTypeIniter< ConnectionState >                        m_state;
 
             std::exception_ptr                                                  m_submitFailure;
+            bl::eh::error_code                                                  m_cancelCode;
 
             /**
              * @brief The two refusals a driver has, and they are not the same refusal
@@ -184,6 +185,17 @@ namespace utest
                 BL_MUTEX_GUARD( m_lock );
 
                 return m_handle;
+            }
+
+            /**
+             * @brief Why the request task gave its stream up
+             */
+
+            auto cancelCode() const -> bl::eh::error_code
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                return m_cancelCode;
             }
 
             /**
@@ -422,7 +434,11 @@ namespace utest
                 SAA_in          const bl::eh::error_code&                       errorCode
                 ) NOEXCEPT OVERRIDE
             {
-                BL_UNUSED( errorCode );
+                {
+                    BL_MUTEX_GUARD( m_lock );
+
+                    m_cancelCode = errorCode;
+                }
 
                 record( "cancel:" + bl::utils::lexical_cast< std::string >( handle ) );
             }

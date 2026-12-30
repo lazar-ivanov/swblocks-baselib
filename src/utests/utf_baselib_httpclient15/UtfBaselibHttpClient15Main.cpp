@@ -45,3 +45,4 @@
 
 #include "TestHttpClientRequestTaskWaiting.h"
 #include "TestHttpClientRequestTaskSubmit.h"
+#include "TestHttpClientRequestTaskTimeout.h"

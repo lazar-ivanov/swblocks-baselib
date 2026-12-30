@@ -103,7 +103,8 @@ namespace
         "        \"hpackEncoderTableSize\": 555,"
         "        \"hpackIndexingPolicy\": \"Incremental\","
         "        \"hpackSensitiveFields\": \"NeverIndexShortCookies\","
-        "        \"cookieCrumbling\": true"
+        "        \"cookieCrumbling\": true,"
+        "        \"livenessCheck\": \"ZeroPing\""
         "    },"
         "    \"headers\":"
         "    {"
@@ -205,6 +206,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE_EQUAL( h2.hpackEncoderTableSize.value(), 0U );
     UTF_REQUIRE( h2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndex );
     UTF_REQUIRE_EQUAL( h2.cookieCrumbling.value(), false );
+    UTF_REQUIRE( h2.livenessCheck.value() == http2::LivenessCheck::CountingPing );
 
     /*
      * A default Http2HeadersPriority is 'not set' rather than 'set, all zero'. Those are different
@@ -384,6 +386,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
         UTF_REQUIRE_EQUAL( h2 -> hpackIndexingPolicy(), "Incremental" );
         UTF_REQUIRE_EQUAL( h2 -> hpackSensitiveFields(), "NeverIndexShortCookies" );
         UTF_REQUIRE_EQUAL( h2 -> cookieCrumbling(), true );
+        UTF_REQUIRE_EQUAL( h2 -> livenessCheck(), "ZeroPing" );
     }
 
     {

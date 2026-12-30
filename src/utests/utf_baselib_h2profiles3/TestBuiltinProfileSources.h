@@ -1261,6 +1261,24 @@ namespace utest
                 isFirefox ? "hpackSensitiveFields is sourced" : "HPACK representation is not sourced"
                 );
 
+            /*
+             * Chromium's PINGs count up and Firefox's are zeros. Safari's are not known, so it sends none
+             */
+
+            const bool isSafari = "safari" == profile.family;
+
+            UTF_REQUIRE(
+                profile.http2.livenessCheck.value() == (
+                    isSafari ? http2::LivenessCheck::NoPing :
+                    isFirefox ? http2::LivenessCheck::ZeroPing : http2::LivenessCheck::CountingPing
+                    )
+                );
+
+            if( isSafari )
+            {
+                requireNamed( "http2: ", "given up without a PING" );
+            }
+
             UTF_REQUIRE_EQUAL( profile.http2.hpackEncoderTableSize.value(), 0U );
             UTF_REQUIRE_EQUAL( profile.http2.windowUpdateThreshold.value(), 0U );
 

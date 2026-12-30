@@ -2538,6 +2538,7 @@ namespace bl
                     static_cast< unsigned >( profile.hpackSensitiveFields.value() )
                     );
                 appendNumber( text, "cookieCrumbling", profile.cookieCrumbling ? 1U : 0U );
+                appendNumber( text, "livenessCheck", static_cast< unsigned >( profile.livenessCheck.value() ) );
 
                 return text;
             }

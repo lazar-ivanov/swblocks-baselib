@@ -1289,6 +1289,25 @@ namespace bl
                     }
 
                     result.cookieCrumbling = model.cookieCrumbling();
+
+                    const auto& liveness = model.livenessCheck();
+
+                    if( liveness.empty() || "CountingPing" == liveness )
+                    {
+                        result.livenessCheck = http2::LivenessCheck::CountingPing;
+                    }
+                    else if( "ZeroPing" == liveness )
+                    {
+                        result.livenessCheck = http2::LivenessCheck::ZeroPing;
+                    }
+                    else if( "NoPing" == liveness )
+                    {
+                        result.livenessCheck = http2::LivenessCheck::NoPing;
+                    }
+                    else
+                    {
+                        refuse( "http2.livenessCheck", "is none of CountingPing, ZeroPing and NoPing" );
+                    }
                 }
 
                 /*************************************************************************************

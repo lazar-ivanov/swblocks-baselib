@@ -137,6 +137,32 @@ namespace bl
         };
 
         /**
+         * @brief What a connection does once a request has timed out on it and nothing at all has come from
+         * the server since that request last heard of it
+         */
+
+        enum class LivenessCheck : std::uint8_t
+        {
+            /*
+             * It sends a PING whose octets count up, and takes no request until something is read
+             */
+
+            CountingPing,
+
+            /*
+             * The same with a PING of zeros
+             */
+
+            ZeroPing,
+
+            /*
+             * It sends nothing and takes no request any more
+             */
+
+            NoPing,
+        };
+
+        /**
          * @brief The shaping knobs of an HTTP/2 connection
          */
 
@@ -170,6 +196,12 @@ namespace bl
              */
 
             cpp::ScalarTypeIniter< bool >                                       cookieCrumbling;
+
+            /*
+             * It says what the octets of a keepalive PING are, too
+             */
+
+            cpp::ScalarTypeIniter< LivenessCheck >                              livenessCheck;
 
             /*
              * NOT here, deliberately: the RFC 9218 'priority' header value by request kind, which

@@ -319,6 +319,11 @@ namespace bl
 
             /**
              * @brief Cancels one stream; the connection itself stays up (design 5.7)
+             *
+             * The code says why, and only one is more than that: with eh::errc::timed_out the caller has
+             * waited in vain, so the server may be gone. A connection which has heard nothing since looks
+             * whether it is, and takes no request until it knows. One which has no way to look takes none
+             * any more, and ends with its last stream
              */
 
             virtual void cancel(

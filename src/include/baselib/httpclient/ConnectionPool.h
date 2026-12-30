@@ -1812,9 +1812,9 @@ namespace bl
              * that another key can have one. Answers false when there is none
              *
              * A connection whose own key has waiters is not taken: they are about to use it, or they
-             * wait for a limit of zero to rise. That also keeps two keys from taking the last
-             * connection from each other in turn. Nor is one taken which waits for the request it was
-             * built for - Entry::keptUntil
+             * wait for a limit of zero to rise, or until the driver knows whether its server is still
+             * there. That also keeps two keys from taking the last connection from each other in turn.
+             * Nor is one taken which waits for the request it was built for - Entry::keptUntil
              *
              * It erases from the vector of another key, so it is not called while one is being walked
              */

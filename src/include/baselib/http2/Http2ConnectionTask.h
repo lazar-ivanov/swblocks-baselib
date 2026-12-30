@@ -31,6 +31,7 @@
 
 #include <baselib/tasks/MultiOperationTask.h>
 #include <baselib/tasks/TaskBase.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/data/DataBlock.h>
@@ -226,8 +227,7 @@ namespace bl
             enum : long
             {
                 /**
-                 * Design 5.7's keepalive PING reply deadline, which is only armed when the
-                 * keepalive interval is set at all
+                 * Design 5.7's deadline for the answer to a PING, the keepalive's or that of a check
                  */
 
                 DEFAULT_PING_REPLY_TIMEOUT_IN_SECONDS       = 15L,
@@ -256,6 +256,13 @@ namespace bl
 
             http2::Http2Profile                                                 profile;
             http2::SessionLimits                                                limits;
+
+            /*
+             * The keepalive is a PING at every interval. A connection which is silent when a request times
+             * out on it is checked with a PING of its own (see applyCancel( )): that needs no keepalive,
+             * and sends nothing until then. The reply timeout is the deadline of both, and without it there
+             * is no such check
+             */
 
             time::time_duration                                                 keepAliveInterval;
             time::time_duration                                                 keepAlivePingReplyTimeout;
@@ -366,8 +373,8 @@ namespace bl
          * write which went well, and onProtocolNegotiated( ). Each empties the mailbox, then calls
          * openWaitingStreams( ), then pumpWrites( ). pumpWrites( ) itself opens nothing, because three
          * timers call it as well and do not empty the mailbox, where a cancel could lie unread. A
-         * request waits only while a write runs or the server's limit is reached, and each of these
-         * ends in one of the four.
+         * request waits only while a write runs, the server's limit is reached or the connection is
+         * being checked, and each of these ends in one of the four.
          *
          * WHERE THE LINE IS: the swap in takeCommands( ). A cancel which is in the mailbox by then is
          * applied before anything is opened. One which comes later, while the same handler is still at
@@ -568,6 +575,13 @@ namespace bl
 
                 cpp::ScalarTypeIniter< bool >                                   isBodyWantedOutstanding;
 
+                /*
+                 * What m_reads was when the headers went out, and then at each event the sink was given.
+                 * While it is still the same, nothing at all has come from the server since
+                 */
+
+                cpp::ScalarTypeIniter< std::uint64_t >                          readsSeen;
+
                 detail::UploadQueue                                             upload;
             };
 
@@ -621,6 +635,24 @@ namespace bl
              */
 
             cpp::ScalarTypeIniter< bool >                                       m_isPeerSettingsSeen;
+
+            /**
+             * How many reads have brought something, whatever it was
+             */
+
+            cpp::ScalarTypeIniter< std::uint64_t >                              m_reads;
+
+            /**
+             * Whether a PING of ours is out and nothing has been read since; and whether the connection is
+             * being checked, because a request timed out on it in silence - it takes no request until the
+             * check is over. The second implies the first, and endLivenessCheck( ) clears both
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isPingOutstanding;
+            cpp::ScalarTypeIniter< bool >                                       m_isSuspect;
+
+            TimerArming                                                         m_keepAliveArming;
+            TimerArming                                                         m_pingArming;
 
             cpp::ScalarTypeIniter< std::uint64_t >                              m_pingCounter;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
@@ -936,8 +968,12 @@ namespace bl
 
             bool canOpenStream() const NOEXCEPT
             {
+                const auto state = m_connectionState.load();
+
                 return
                     m_session &&
+                    ConnectionState::Draining != state &&
+                    ConnectionState::Closed != state &&
                     ! m_isPeerGoneOnWrite &&
                     ! m_isCloseWhenDrained &&
                     ! m_session -> isClosed() &&
@@ -1004,9 +1040,10 @@ namespace bl
              * @brief Opens a stream for each waiting request the connection may carry now - called right
              * before pumpWrites( ), whose produce( ) then writes their headers (see the class comment)
              *
-             * It does nothing while a write runs, since nothing would take the headers. A request above
-             * the server's limit goes on waiting: it was not sent, so nothing is lost, where one which
-             * is sent over the limit costs the connection.
+             * It does nothing while a write runs, since nothing would take the headers, nor while the
+             * connection is being checked, since a request which was not sent can still go elsewhere. A
+             * request above the server's limit goes on waiting: it was not sent, so nothing is lost,
+             * where one which is sent over the limit costs the connection.
              *
              * A request which is not well formed cannot be sent on any connection: it is answered, for
              * good, and the next one has its turn. NOTHING WHICH submitRequest( ) THROWS IS HANDLED HERE.
@@ -1018,7 +1055,7 @@ namespace bl
 
             void openWaitingStreams()
             {
-                if( m_isWriteInFlight || base_type::isClosing() || ! m_session )
+                if( m_isWriteInFlight || m_isSuspect || base_type::isClosing() || ! m_session )
                 {
                     return;
                 }
@@ -1100,6 +1137,14 @@ namespace bl
              * Session::produce( ) writes the control queue ahead of the header blocks, and a reset
              * which overtook its stream's own HEADERS would reach the server on an idle stream, which
              * RFC 9113 5.1 makes a connection error
+             *
+             * A TIMEOUT ON A CONNECTION WHICH HAS GONE SILENT ALSO ASKS WHETHER THE SERVER IS STILL THERE,
+             * or gives the connection up, where the profile sends no PING - see beginLivenessCheck( ). The
+             * code tells a timeout from a caller's own cancel, which asks nothing. Nor does the timeout of
+             * a waiting request, of which the server knows nothing. What counts is what has come since the
+             * stream's last event, once it had one, so a timeout which cuts a response that is still coming
+             * in asks as well, and the next read answers it. The check comes before the reset, because the
+             * sink's onClosed( ) lets the pool look at this connection at once
              */
 
             void applyCancel( SAA_inout Command& command )
@@ -1132,12 +1177,26 @@ namespace bl
                  * That closure is what answers the sink, so nothing is delivered from here
                  */
 
+                if( eh::errc::timed_out == command.errorCode && m_reads == it -> second.readsSeen )
+                {
+                    beginLivenessCheck();
+                }
+
                 m_session -> resetStream(
                     it -> second.streamId,
                     http2::Globals::ERROR_CODE_CANCEL
                     );
 
                 drainSessionEvents();
+
+                if( m_isSuspect )
+                {
+                    /*
+                     * Behind the reset. While one is out already this does nothing
+                     */
+
+                    sendPing();
+                }
             }
 
             void applyConsumed( SAA_inout Command& command )
@@ -1727,7 +1786,11 @@ namespace bl
 
                     case http2::SessionEventType::PingAcknowledged:
 
-                        onPingAcknowledged();
+                        /*
+                         * Every read says that the server is there, and the one which brought this has
+                         * ended the wait for it - see endLivenessCheck( )
+                         */
+
                         break;
 
                     case http2::SessionEventType::GoAwayReceived:
@@ -1770,20 +1833,22 @@ namespace bl
             }
 
             /**
-             * @brief Remembers that the sink has been told all of its response - called behind the
-             * delivery, for the event which carries the end of the stream
+             * @brief Remembers what the sink has been told, behind the delivery: that the server has just
+             * spoken on this stream, and whether this was the end of its response
              */
 
-            void chkResponseEnded( SAA_in const http2::SessionEvent& event )
+            void onDelivered( SAA_in const http2::SessionEvent& event )
             {
-                if( ! event.endStream )
+                const auto it = m_streams.find( handleOf( event.streamId ) );
+
+                if( it == m_streams.end() )
                 {
                     return;
                 }
 
-                const auto it = m_streams.find( handleOf( event.streamId ) );
+                it -> second.readsSeen = m_reads.value();
 
-                if( it != m_streams.end() )
+                if( event.endStream )
                 {
                     it -> second.isResponseEnded = true;
                 }
@@ -1804,7 +1869,7 @@ namespace bl
                 {
                     sink -> onTrailers( handle, headerListOf( event.fields ) );
 
-                    chkResponseEnded( event );
+                    onDelivered( event );
 
                     return;
                 }
@@ -1816,7 +1881,7 @@ namespace bl
                     event.isInformational
                     );
 
-                chkResponseEnded( event );
+                onDelivered( event );
             }
 
             void onDataEvent( SAA_in const http2::SessionEvent& event )
@@ -1835,14 +1900,14 @@ namespace bl
                      * is what says so - there is nothing to deliver
                      */
 
-                    chkResponseEnded( event );
+                    onDelivered( event );
 
                     return;
                 }
 
                 sink -> onData( handleOf( event.streamId ), blockOf( event.data ) );
 
-                chkResponseEnded( event );
+                onDelivered( event );
             }
 
             void onStreamClosedEvent( SAA_in const http2::SessionEvent& event )
@@ -2100,6 +2165,10 @@ namespace bl
 
                     BL_TASKS_HANDLER_CHK_CANCEL_IMPL()
 
+                    ++m_reads.lvalue();
+
+                    endLivenessCheck();
+
                     m_session -> feed(
                         reinterpret_cast< const std::uint8_t* >( m_readBlock -> begin() ),
                         bytesTransferred,
@@ -2320,9 +2389,10 @@ namespace bl
 
                 for( auto it = m_streams.begin(); it != m_streams.end(); ++it )
                 {
-                    if( 0U != it -> second.streamId )
+                    if( 0U != it -> second.streamId && ! it -> second.isHeadersProduced )
                     {
                         it -> second.isHeadersProduced = true;
+                        it -> second.readsSeen = m_reads.value();
                     }
                 }
 
@@ -2706,6 +2776,7 @@ namespace bl
                     cpp::bind(
                         &this_type::onKeepAlive,
                         self_ref_t::acquireRef( this ),
+                        m_keepAliveArming.arm(),
                         asio::placeholders::error
                         )
                     );
@@ -2713,14 +2784,120 @@ namespace bl
                 guard.dismiss();
             }
 
-            void onKeepAlive( SAA_in const eh::error_code& ec ) NOEXCEPT
+            /**
+             * @brief The keepalive's interval is over. It is a counted operation, as every timer here is, so
+             * a late expiry does not return early (see TimerArming)
+             */
+
+            void onKeepAlive(
+                SAA_in              const TimerArming::number_t                 number,
+                SAA_in              const eh::error_code&                       ec
+                ) NOEXCEPT
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( isExpired( ec ) && m_session && ! base_type::isClosing() && ! m_isCloseWhenDrained )
+                if( isExpired( ec ) && m_keepAliveArming.isCurrent( number ) && m_session )
                 {
-                    std::uint8_t opaque[ 8 ];
+                    sendPing();
 
+                    pumpWrites();
+                }
+
+                BL_TASKS_HANDLER_END_MULTIOP()
+            }
+
+            /**
+             * @brief A request timed out, and since it last heard of its server nothing at all has come on
+             * this connection. It takes no request until something does, and what has not been sent yet
+             * keeps its right to go elsewhere
+             *
+             * How the server is asked is the profile's ( LivenessCheck ). applyCancel( ) sends the PING, behind
+             * the reset of the stream; a keepalive's which is out already becomes the check, with the
+             * deadline which it has. Without a PING there is nothing to wait for, so the connection is given
+             * up: the streams which are left may end, and the last of them closes it
+             */
+
+            void beginLivenessCheck()
+            {
+                if( http2::LivenessCheck::NoPing == m_h2config.profile.livenessCheck )
+                {
+                    if( ConnectionState::Ready == m_connectionState.load() )
+                    {
+                        /*
+                         * Behind an earlier such timeout, or a GOAWAY, it is on its way out already
+                         */
+
+                        BL_LOG(
+                            Logging::debug(),
+                            BL_MSG()
+                                << "An HTTP/2 connection to '"
+                                << base_type::key().host
+                                << "' is given up, since a request timed out on it in silence"
+                            );
+                    }
+
+                    publishState( ConnectionState::Draining );
+
+                    failWaitingStreams();
+
+                    return;
+                }
+
+                if( ! isEnabled( m_h2config.keepAlivePingReplyTimeout ) )
+                {
+                    /*
+                     * Without a deadline a check would not end on a server which is gone
+                     */
+
+                    return;
+                }
+
+                m_isSuspect = true;
+
+                publishFreeStreamSlots();
+            }
+
+            /**
+             * @brief Something was read, so the server is there, whatever it said: a server whose answer to
+             * the PING has to wait behind a large upload is not taken for a dead one
+             *
+             * The two flags are cleared together, here and nowhere else. The next silence then gets a PING
+             * and a deadline of its own
+             */
+
+            void endLivenessCheck()
+            {
+                if( ! m_isPingOutstanding )
+                {
+                    return;
+                }
+
+                cancelPingDeadline();
+
+                m_isPingOutstanding = false;
+                m_isSuspect = false;
+
+                publishFreeStreamSlots();
+
+                chkArmKeepAlive();
+            }
+
+            /**
+             * @brief Sends a PING and arms the deadline for the answer, unless one is out already, whose
+             * deadline stands
+             */
+
+            void sendPing()
+            {
+                if( m_isPingOutstanding || m_isCloseWhenDrained || base_type::isClosing() )
+                {
+                    return;
+                }
+
+                std::uint8_t opaque[ 8 ] = { 0U };
+
+                if( http2::LivenessCheck::ZeroPing != m_h2config.profile.livenessCheck )
+                {
                     m_pingCounter = m_pingCounter.value() + 1U;
 
                     const auto value = m_pingCounter.value();
@@ -2730,15 +2907,13 @@ namespace bl
                         opaque[ i ] =
                             static_cast< std::uint8_t >( ( value >> ( 8U * ( 7U - i ) ) ) & 0xFFU );
                     }
-
-                    m_session -> ping( opaque );
-
-                    armPingDeadline();
-
-                    pumpWrites();
                 }
 
-                BL_TASKS_HANDLER_END_MULTIOP()
+                m_session -> ping( opaque );
+
+                m_isPingOutstanding = true;
+
+                armPingDeadline();
             }
 
             void armPingDeadline()
@@ -2768,6 +2943,7 @@ namespace bl
                     cpp::bind(
                         &this_type::onPingDeadline,
                         self_ref_t::acquireRef( this ),
+                        m_pingArming.arm(),
                         asio::placeholders::error
                         )
                     );
@@ -2776,34 +2952,24 @@ namespace bl
             }
 
             /**
-             * @brief The peer answered our PING - the connection is alive, so start waiting again
-             *
-             * Any acknowledgement disarms the deadline rather than only the matching one. A PING
-             * ack is only ever produced for a PING WE sent (one the peer sends is answered by the
-             * engine and produces no event), so a mismatch would mean a peer echoing the wrong
-             * eight octets - a protocol defect which says nothing about liveness, which is the one
-             * thing this timer is asking about
+             * @brief Nothing at all was read since the PING went out
              */
 
-            void onPingAcknowledged()
-            {
-                cancelPingDeadline();
-
-                chkArmKeepAlive();
-            }
-
-            void onPingDeadline( SAA_in const eh::error_code& ec ) NOEXCEPT
+            void onPingDeadline(
+                SAA_in              const TimerArming::number_t                 number,
+                SAA_in              const eh::error_code&                       ec
+                ) NOEXCEPT
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( isExpired( ec ) && ! base_type::isClosing() )
+                if( isExpired( ec ) && m_pingArming.isCurrent( number ) && ! base_type::isClosing() )
                 {
                     BL_LOG(
                         Logging::debug(),
                         BL_MSG()
                             << "An HTTP/2 connection to '"
                             << base_type::key().host
-                            << "' did not answer a keepalive PING within "
+                            << "' did not answer a PING within "
                             << m_h2config.keepAlivePingReplyTimeout
                         );
 
@@ -2839,6 +3005,8 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
+                m_pingArming.retire();
+
                 if( m_pingDeadlineTimer )
                 {
                     eh::error_code ec;
@@ -2852,6 +3020,9 @@ namespace bl
             void cancelKeepAliveTimers() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                m_keepAliveArming.retire();
+                m_pingArming.retire();
 
                 eh::error_code ec;
 
@@ -2977,6 +3148,9 @@ namespace bl
             void cancelTimers() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                m_keepAliveArming.retire();
+                m_pingArming.retire();
 
                 eh::error_code ec;
 
@@ -3327,7 +3501,7 @@ namespace bl
                  * strand, while the refusal is decided per submission
                  */
 
-                if( ! canOpenStream() || ConnectionState::Ready != m_connectionState.load() )
+                if( ! canOpenStream() || m_isSuspect || ConnectionState::Ready != m_connectionState.load() )
                 {
                     m_freeStreamSlots.store( 0U );
 

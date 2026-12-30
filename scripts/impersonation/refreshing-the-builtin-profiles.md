@@ -102,7 +102,10 @@ Edit `scripts/impersonation/builtin_profiles.py`:
 - **`FAMILIES`**: each family's `recording` (the YAML file's name) and `target` (the target-table entry's name). For
   Firefox also `sensitive`, the fields which it keeps out of the HPACK tables. That comes from Firefox's own source and
   not from the fork: read `netwerk/protocol/http/Http2Compression.cpp`, `EncodeHeaderBlock( )`, at the new release, and
-  correct the release and the lines which the entry cites.
+  correct the release and the lines which the entry cites. `liveness` is how the browser checks a connection which has
+  gone silent, and says what the octets of its `PING` are. It comes from the browsers' sources too: Chromium's
+  `net/spdy/spdy_session.cc`, `WritePingFrame( )`, and Firefox's `netwerk/protocol/http/Http2Session.cpp`,
+  `GeneratePing( )`. Safari's is not known.
 - **`EDGE`**: only if the fork now records a newer Edge and Chrome pair, as `evidence`.
 
 Leave everything else alone for now: step 5 tells you if more is needed.

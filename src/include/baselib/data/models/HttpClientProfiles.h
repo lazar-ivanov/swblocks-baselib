@@ -191,6 +191,7 @@ namespace bl
                 BL_DM_DECLARE_STRING_PROPERTY( hpackIndexingPolicy )
                 BL_DM_DECLARE_STRING_PROPERTY( hpackSensitiveFields )
                 BL_DM_DECLARE_BOOL_PROPERTY( cookieCrumbling )
+                BL_DM_DECLARE_STRING_PROPERTY( livenessCheck )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( settings )
@@ -203,6 +204,7 @@ namespace bl
                     BL_DM_IMPL_PROPERTY( hpackIndexingPolicy )
                     BL_DM_IMPL_PROPERTY( hpackSensitiveFields )
                     BL_DM_IMPL_PROPERTY( cookieCrumbling )
+                    BL_DM_IMPL_PROPERTY( livenessCheck )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( Http2Profile )
@@ -217,6 +219,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackIndexingPolicy )
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackSensitiveFields )
             BL_DM_DEFINE_PROPERTY( Http2Profile, cookieCrumbling )
+            BL_DM_DEFINE_PROPERTY( Http2Profile, livenessCheck )
 
             /**
              * @brief Class ProfileHeader - httpclient::ProfileHeader

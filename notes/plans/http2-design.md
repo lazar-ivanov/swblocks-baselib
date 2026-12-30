@@ -824,7 +824,7 @@ acknowledged; unknown ids are ignored; out-of-range values are connection errors
 
 **Early responses.** A complete response followed by `RST_STREAM( NO_ERROR )` while we are still
 uploading is a success; we stop sending (RFC 9113 section 8.1). So is a complete response followed by the
-end of the connection: the peer closes or resets it or stops answering the keepalive `PING`, or the
+end of the connection: the peer closes or resets it or stops answering a `PING`, or the
 connection's own task fails or is cancelled. The driver decides it from what it has delivered to the
 request, and closes such a stream with no error (CS-24, 2026-12-29). A connection error is not one of
 these: the peer broke the protocol, and every stream on the connection fails.
@@ -887,8 +887,8 @@ task's to set; S4.1 chooses the h2 task's budget and records it in its acceptanc
    re-arm.
 3. **The write pump**: exactly one `async_write` in flight, gathering what `Session::produce` offers;
    re-armed on completion while `wantsWrite()`.
-4. **Timers**, on the strand: connect deadline, `SETTINGS` ack, optional keepalive `PING` and its
-   deadline, idle close.
+4. **Timers**, on the strand: connect deadline, `SETTINGS` ack, optional keepalive `PING`, the deadline
+   for the answer to a `PING`, idle close.
 
 It ends on GOAWAY drained, idle timeout, fatal error, or cancel. On a graceful end it sends
 `GOAWAY( NO_ERROR )` best-effort; the inherited `isCloseStreamOnTaskFinish( true )` then performs the
@@ -1359,7 +1359,7 @@ off in any case.
 | Response headers | off | request task |
 | Stream idle | off | request task |
 | `SETTINGS` acknowledgement | **10 s** | connection task |
-| Keepalive `PING` reply | 15 s, when keepalive is on | connection task |
+| `PING` reply: the keepalive's, and that of a check (below) | 15 s | connection task |
 | Drain: a close waiting on its `GOAWAY` | 10 s | connection task |
 | Connection idle | 5 min | **pool sets it, each driver enforces it** |
 
@@ -1467,14 +1467,36 @@ magnitude above a wide-area round trip.
 A request timeout, or `requestCancel()` on a request task, posts a cancel to the connection, which
 becomes a `RST_STREAM( CANCEL )` if the request was sent, and completes the request - with
 `TimeoutException` and the existing message shape in the first case. **Cancelling a request never closes
-the connection.** Cancelling a connection task fails every stream on it whose response is not complete,
-each flagged retryable or not by the rule in 5.4.
+the connection.** Only a timeout in silence can end it, as the next paragraph has it. Cancelling a connection
+task fails every stream on it whose response is not complete, each flagged retryable or not by the rule in 5.4.
+
+**A timeout on a connection which has gone silent has the connection checked** (CS-28, 2026-12-30; finding 2
+of `issues/http2-full-review-2026-12-27-record.md`). The path to a server can die without a close, and a reset
+stream says nothing about that, so the pool used to send request after request into the silence. The request
+task now passes `timed_out` to `cancel()`, which tells a timeout from a caller's own cancel. If nothing at all
+was read since the request went out, or since the last event of its response, the driver sends a `PING` behind
+the reset. From then on it offers no slot, and holds back what it has not sent.
+
+- **Any read ends the check**, and not only the answer: a server which is busy with a large upload is not dead.
+  What was held back goes out then.
+- **If nothing is read by the reply deadline, the connection ends.** Its open requests fail, and the unsent ones
+  may go elsewhere.
+- **One `PING` at a time.** A keepalive's which is out already becomes the check, and neither a second timeout nor
+  a keepalive moves its deadline. Without a reply timeout there is no check.
+- **How the server is asked is the profile's** (6.4): `CountingPing`, `ZeroPing`, or `NoPing`, where the
+  connection is `Draining` at once and closes with its last stream.
+- **A total timeout which cuts a response that is still coming in starts a check as well,** since nothing can
+  have come behind its last event. The next read ends it, and the next request waits for a pass of the pool.
+  Under `NoPing` the connection is replaced, though its server was there: what is open on it still ends, and
+  what was not sent goes elsewhere.
+
+No keepalive is needed for this, and nothing is sent until a request has timed out.
 
 **A request which is cancelled before it was written is never sent.** `Http2ConnectionTaskT` keeps an
 accepted request in its own table, without a stream, until a write is about to take it. A cancel which
 arrives by then removes it: the server hears nothing of it, its place comes back at once, and the layer
-above may send it elsewhere. A request waits while another write runs, and while the server's
-`SETTINGS_MAX_CONCURRENT_STREAMS` is reached.
+above may send it elsewhere. A request waits while another write runs, while the server's
+`SETTINGS_MAX_CONCURRENT_STREAMS` is reached, and while the connection is being checked.
 
 A cancel which comes later resets the stream, and its `RST_STREAM( CANCEL )` must not overtake the
 request (found in S4.2). `Session::produce()` writes the control queue before the header block queue, so
@@ -1667,7 +1689,8 @@ questions and is left out of the first version.
 interpret; the connection `WINDOW_UPDATE` increment; a list of `PRIORITY` frames to send on idle
 streams after `SETTINGS`; optional priority fields on `HEADERS`; pseudo-header order; HPACK encoder
 table size, indexing policy, the fields kept out of its tables (4.2) and cookie crumbling; the
-`WINDOW_UPDATE` threshold.
+`WINDOW_UPDATE` threshold; how a silent connection is checked (5.7), which is also what the octets of a
+`PING` are.
 
 **The RFC 9218 `priority` header value by request kind lives in `httpclient/`, not here.** This
 paragraph originally placed it under `Http2Profile`, which cannot hold: it is keyed by the request
@@ -1997,7 +2020,7 @@ needs commit 3, the connection task of P2 needs commit 1, P5 needs commit 2 and 
 | HTTP/1.1 fallback | yes |
 | Connection reuse; wait-to-multiplex rather than open another | yes, pool policy |
 | Retry on GOAWAY and `REFUSED_STREAM` | yes (D6) |
-| Keepalive `PING` | yes |
+| Keepalive `PING`; a `PING` which checks a connection on which a request timed out in silence | yes (5.7) |
 | Per-request priority | yes; RFC 9218, and RFC 7540 fields where a profile dictates |
 | Connection coalescing | designed, default off (D21) |
 | Cookies; redirects | yes |

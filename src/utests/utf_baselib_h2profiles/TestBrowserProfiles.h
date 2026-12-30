@@ -100,6 +100,7 @@ namespace utest
             std::string hpackEncoderTableSize = "666";
             std::string hpackIndexingPolicy = R"json("WithoutIndexing")json";
             std::string hpackSensitiveFields = R"json("NeverIndexShortCookies")json";
+            std::string livenessCheck = R"json("ZeroPing")json";
 
             bool hasHeaders = true;
             std::string navigation =
@@ -173,6 +174,7 @@ namespace utest
                 append( http2, "hpackIndexingPolicy", hpackIndexingPolicy );
                 append( http2, "hpackSensitiveFields", hpackSensitiveFields );
                 append( http2, "cookieCrumbling", "true" );
+                append( http2, "livenessCheck", livenessCheck );
 
                 http2 += " }";
 
@@ -776,6 +778,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
         UTF_REQUIRE( h2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::WithoutIndexing );
         UTF_REQUIRE( h2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndexShortCookies );
         UTF_REQUIRE_EQUAL( h2.cookieCrumbling.value(), true );
+        UTF_REQUIRE( h2.livenessCheck.value() == http2::LivenessCheck::ZeroPing );
     }
 
     {
@@ -845,6 +848,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
     defaults.hpackIndexingPolicy.clear();
     defaults.hpackSensitiveFields.clear();
+    defaults.livenessCheck.clear();
     defaults.cipherSuitesTls12 = "[]";
     defaults.cipherSuitesTls13 = "[]";
     defaults.groups.clear();
@@ -856,6 +860,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
     UTF_REQUIRE( defaulted.http2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::Incremental );
     UTF_REQUIRE( defaulted.http2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::IndexAsAnyOther );
+    UTF_REQUIRE( defaulted.http2.livenessCheck.value() == http2::LivenessCheck::CountingPing );
     UTF_REQUIRE( defaulted.tls.cipherSuitesTls12.empty() );
     UTF_REQUIRE( defaulted.tls.groups.empty() );
     UTF_REQUIRE( defaulted.http2.pseudoHeaderOrder.empty() );
@@ -1771,6 +1776,16 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests )
             requireLoads( windows ).http2.hpackSensitiveFields.value() ==
                 http2::HpackSensitiveFields::IndexAsAnyOther
             );
+
+        windows = document;
+        windows.livenessCheck = R"json("Ping")json";
+        requireRefused( windows, "http2.livenessCheck is none of CountingPing, ZeroPing and NoPing" );
+
+        windows.livenessCheck = R"json("CountingPing")json";
+        UTF_REQUIRE( requireLoads( windows ).http2.livenessCheck.value() == http2::LivenessCheck::CountingPing );
+
+        windows.livenessCheck = R"json("NoPing")json";
+        UTF_REQUIRE( requireLoads( windows ).http2.livenessCheck.value() == http2::LivenessCheck::NoPing );
     }
 
     /*

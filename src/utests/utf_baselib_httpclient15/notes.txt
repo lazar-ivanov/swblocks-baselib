@@ -4,3 +4,6 @@
 --log_level=test_suite --run_test=HttpClientRequestTask_AWaitingRequestIsWithdrawnTests
 --log_level=test_suite --run_test=HttpClientRequestTask_ARequestWithoutATimeoutSaysSoToThePoolTests
 --log_level=test_suite --run_test=HttpClientRequestTask_OnlyARequestAtFaultSparesTheConnectionTests
+
+# CS-28 of the same plan - why a request gives its stream up
+--log_level=test_suite --run_test=HttpClientRequestTask_ATimeoutNamesItselfTests

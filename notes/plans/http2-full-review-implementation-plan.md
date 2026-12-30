@@ -263,7 +263,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | done 2026-12-29 |
 | CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | done 2026-12-30 |
 | CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | done 2026-12-30 |
-| CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | |
+| CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | done 2026-12-30 |
 | CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | |
 | CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | |
 | CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | |
@@ -1285,6 +1285,28 @@ sent. Nothing changes otherwise, so the CS-23 files stay.
 **Commits:** 1; 2 to 4 with 7, for `CountingPing` alone; 5; 6 with the other two settings and the generated documents.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- The gate is the whole library, for the reason which CS-26 gives: `data/models/HttpClientProfiles.h` has the new property.
+- Three cases more than the table has, each for a step which no other one held: the waiting requests are answered when
+  the connection is given up (`H2Driver_WhatWaitsBehindAStuckWriteGoesBackTests`), no `PING` goes out behind our own
+  `GOAWAY` (`H2Driver_NoPingGoesOutBehindOurGoAwayTests`), and a graceful close retires the `PING`'s deadline
+  (`H2Driver_ALateDeadlineSparesAGracefulCloseTests`).
+- *What P14 costs.* A total timeout which cuts a response that is still coming in starts a check too, since nothing can
+  have come behind its last event. That is one `PING`, and one pass of the pool for the next request. Under `NoPing` a
+  live connection is replaced. It stays: the record's rule, "since the request was sent", would let the next request run
+  into a connection which died within a response, and a request is worth more than a handshake. Reverse for `NoPing`: a
+  program under Safari's profile which lets many downloads run into their timeout.
+- `onPingAcknowledged( )` is gone. Step 4 has it call `endLivenessCheck( )` and find nothing left to do, since the read
+  which brought the answer has called it already.
+- `sendPing( )` asks itself whether the connection is closing, since the reset ahead of it can end the last stream of a
+  connection which is on its way out.
+- A generated document says for Safari that no source tells whether it sends a `PING`: one more of its deviations.
+- `DirectedPeer` closes its acceptor once it has its connection, and takes a port to listen on. So a second peer can
+  stand where the first one has gone silent, which the case in `utf_baselib_httpclient14` needs.
+- `utf_baselib_h2client19` is 37.2 MB at clang debug (a64) and `utf_baselib_httpclient15` 28.5 MB.
+  `utf_baselib_httpclient14` is 42.3 MB with one case, over the target: a session names both drivers, the pool and the
+  request task, and a split would pay for them twice. Its main file says so.
 
 ### CS-29 — which peer a certificate is asked for
 

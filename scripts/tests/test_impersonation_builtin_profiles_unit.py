@@ -244,6 +244,17 @@ def test_the_fields_kept_out_of_the_hpack_tables_are_the_familys():
     assert documents == {"chrome": "IndexAsAnyOther", "firefox": "NeverIndexShortCookies", "safari": "IndexAsAnyOther"}
 
 
+def test_the_check_of_a_silent_connection_is_the_familys():
+    recorded = bp.read_http2(frames(), "test")
+    entry = {"http2_no_priority": True}
+    for liveness, is_listed in (("CountingPing", False), ("ZeroPing", False), ("NoPing", True)):
+        http2, deviations = bp.derive_http2(recorded, entry, "test", liveness=liveness)
+        assert http2["livenessCheck"] == liveness
+        assert any("given up without a PING" in text for text in deviations) == is_listed
+    documents = {family["family"]: family["liveness"] for family in bp.FAMILIES if "liveness" in family}
+    assert documents == {"chrome": "CountingPing", "firefox": "ZeroPing", "safari": "NoPing"}
+
+
 def test_a_later_stream_and_an_early_empty_settings_are_listed():
     recorded = bp.read_http2(frames({"frame_type": "SETTINGS", "settings": [], "stream_id": 0}, stream=15), "test")
     _, deviations = bp.derive_http2(recorded, {"http2_no_priority": True}, "test")

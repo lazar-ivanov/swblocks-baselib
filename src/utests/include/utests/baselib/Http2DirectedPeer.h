@@ -236,6 +236,12 @@ namespace utest
                 bl::cpp::ScalarTypeIniter< std::size_t >                        receiveBufferSize;
 
                 /*
+                 * 0 takes a free port. That of a peer which has its connection already is free again
+                 */
+
+                bl::cpp::ScalarTypeIniter< bl::os::port_t >                     port;
+
+                /*
                  * The first SETTINGS frame: the limit, or none, and any other settings as octets
                  * ( settingOctets( ) )
                  */
@@ -260,7 +266,7 @@ namespace utest
                     ),
                 m_acceptor(
                     m_ioService,
-                    bl::asio::ip::tcp::endpoint( bl::asio::ip::address_v4::loopback(), 0 /* ephemeral */ )
+                    bl::asio::ip::tcp::endpoint( bl::asio::ip::address_v4::loopback(), options.port )
                     ),
                 m_socket( m_ioService ),
                 m_port( m_acceptor.local_endpoint().port() ),
@@ -619,6 +625,12 @@ namespace utest
                 }
 
                 BL_CHK_EC( ec, BL_MSG() << "The directed peer could not accept a connection" );
+
+                /*
+                 * It has the one connection which it takes, so another peer may have the port
+                 */
+
+                m_acceptor.close();
 
                 shrinkReceiveBuffer( m_socket );
 

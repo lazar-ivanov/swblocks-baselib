@@ -1885,7 +1885,12 @@ namespace bl
 
                 cancelAllTimers();
 
-                cancelStream( deferred );
+                cancelStream(
+                    deferred,
+                    EventKind::Expired == event.kind ?
+                        eh::errc::make_error_code( eh::errc::timed_out ) :
+                        asio::error::make_error_code( asio::error::operation_aborted )
+                    );
 
                 if( EventKind::Cancelled == event.kind )
                 {
@@ -2211,7 +2216,18 @@ namespace bl
                     );
             }
 
-            void cancelStream( SAA_inout std::vector< cpp::void_callback_t >& deferred )
+            /**
+             * @brief Gives the stream up, or the place in the pool's queue
+             *
+             * The code is only why this task gives up. The driver puts CANCEL on the wire whatever it is
+             * (design 5.7), and a timeout makes it look whether the server is still there
+             */
+
+            void cancelStream(
+                SAA_inout       std::vector< cpp::void_callback_t >&            deferred,
+                SAA_in_opt      const eh::error_code&                           reason =
+                                    asio::error::make_error_code( asio::error::operation_aborted )
+                )
             {
                 if( ! m_connection )
                 {
@@ -2235,17 +2251,9 @@ namespace bl
                 const auto handle = m_handle.value();
 
                 deferred.push_back(
-                    [ connection, handle ]() -> void
+                    [ connection, handle, reason ]() -> void
                     {
-                        /*
-                         * The driver puts CANCEL on the wire whatever is passed - design 5.7 - and
-                         * the code here is only the reason this task is giving up
-                         */
-
-                        connection -> cancel(
-                            handle,
-                            asio::error::make_error_code( asio::error::operation_aborted )
-                            );
+                        connection -> cancel( handle, reason );
                     }
                     );
             }

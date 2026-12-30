@@ -83,16 +83,19 @@ class ProfileError(Exception):
 # The families, in the header's order (the note's section 1). recording and target name each one's sources; version is
 # how much of the browser's version its id carries; ladder is its accept-language rule (L7-F 3.8): Chromium's nine
 # steps, or the recording's own - which for Safari no decision settled, so it is listed; sensitive says which fields the
-# browser keeps out of the HPACK tables (HpackSensitiveFields, Http2Profile.h), and its source where that is known
+# browser keeps out of the HPACK tables (HpackSensitiveFields, Http2Profile.h), and its source where that is known;
+# liveness says how it checks a connection which has gone silent (LivenessCheck, there): Chromium's PINGs count up and
+# Firefox's are zeros, by their sources, and what Safari does is not known
 FAMILIES = (
     {"family": "chrome", "browser": "Chrome", "recording": "chrome_150.0.7871.127_macOS.yaml", "target": "chrome150",
-     "version": "major", "ladder": "chromium", "sensitive": ("IndexAsAnyOther", None)},
+     "version": "major", "ladder": "chromium", "sensitive": ("IndexAsAnyOther", None), "liveness": "CountingPing"},
     {"family": "edge", "browser": "Edge", "base": "chrome"},
     {"family": "firefox", "browser": "Firefox", "recording": "firefox_144.0.0_linux.yaml", "target": "firefox144",
      "version": "major", "ladder": "recorded",
-     "sensitive": ("NeverIndexShortCookies", "Firefox 144.0's Http2Compression.cpp:1135-1168")},
+     "sensitive": ("NeverIndexShortCookies", "Firefox 144.0's Http2Compression.cpp:1135-1168"),
+     "liveness": "ZeroPing"},
     {"family": "safari", "browser": "Safari", "recording": "safari_26.0.1_macOS.yaml", "target": "safari2601",
-     "version": "full", "ladder": "recorded, listed", "sensitive": ("IndexAsAnyOther", None)},
+     "version": "full", "ladder": "recorded, listed", "sensitive": ("IndexAsAnyOther", None), "liveness": "NoPing"},
 )
 
 # Edge is Chrome below its brand headers (the note's 3.3): its sec-ch-ua names the second brand where Chrome's names the
@@ -780,9 +783,9 @@ def derive_tls(hello, browser, where):
     return tls, deviations
 
 
-def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None)):
+def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None), liveness="CountingPing"):
     """The HTTP/2 layer and its deviations: the recording's opening, and the HEADERS priority and the cookie
-    crumbling from the target table, which the recording does not carry. sensitive is the family's."""
+    crumbling from the target table, which the recording does not carry. sensitive and liveness are the family's."""
     settings = []
     for key, value in recorded["settings"]:
         if key in SETTINGS_CEILINGS and value > SETTINGS_CEILINGS[key]:
@@ -810,6 +813,9 @@ def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None)):
         deviations.append("http2: headersPriority's streamDependency 0 is derived; the target table names none")
     deviations.append(HPACK_SOURCED % sensitive[1] if sensitive[1] else HPACK_UNSOURCED)
     deviations += HTTP2_DEVIATIONS
+    if liveness == "NoPing":
+        deviations.append("http2: a connection which has gone silent is given up without a PING; whether the browser "
+                          "sends one is not sourced")
 
     http2 = {
         "settings": settings,
@@ -822,6 +828,7 @@ def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None)):
         "hpackIndexingPolicy": "Incremental",
         "hpackSensitiveFields": sensitive[0],
         "cookieCrumbling": entry.get("split_cookies") is True,
+        "livenessCheck": liveness,
     }
     return http2, deviations
 
@@ -994,7 +1001,7 @@ def derive_profile(family, recording, entry, citation):
     identifier, version = identity(recording, family, where)
     hello = dict(recording["hello"], permutes=recording["permutes"])
     tls, tls_deviations = derive_tls(hello, family["browser"], where)
-    http2, http2_deviations = derive_http2(recording["http2"], entry, where, family["sensitive"])
+    http2, http2_deviations = derive_http2(recording["http2"], entry, where, family["sensitive"], family["liveness"])
     headers, strings, headers_deviations = derive_headers(recording["http2"], entry, family, where)
     document = {
         "id": identifier,

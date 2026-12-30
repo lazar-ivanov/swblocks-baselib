@@ -1427,6 +1427,7 @@ namespace bl
                         "hpackIndexingPolicy",
                         "hpackSensitiveFields",
                         "cookieCrumbling",
+                        "livenessCheck",
                     };
 
                     for( const auto* const name : names )

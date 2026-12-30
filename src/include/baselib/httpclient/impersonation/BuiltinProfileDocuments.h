@@ -161,7 +161,8 @@ namespace bl
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
                                 "hpackSensitiveFields": "IndexAsAnyOther",
-                                "cookieCrumbling": true
+                                "cookieCrumbling": true,
+                                "livenessCheck": "CountingPing"
                             },
                             "headers": {
                                 "navigation": {
@@ -180,9 +181,9 @@ namespace bl
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
                                         {"name": "sec-fetch-user", "value": "?1"},
-                                        {"name": "sec-fetch-dest", "value": "document"},
-                                        {"name": "accept-encoding", "isComputed": true},)BL_PROFILE"
+                                        {"name": "sec-fetch-dest", "value": "document"},)BL_PROFILE"
                         R"BL_PROFILE(
+                                        {"name": "accept-encoding", "isComputed": true},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
                                         {"name": "priority", "value": "u=0, i"}
                                     ],
@@ -375,7 +376,8 @@ namespace bl
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
                                 "hpackSensitiveFields": "IndexAsAnyOther",
-                                "cookieCrumbling": true
+                                "cookieCrumbling": true,
+                                "livenessCheck": "CountingPing"
                             },
                             "headers": {
                                 "navigation": {
@@ -388,9 +390,9 @@ namespace bl
                                         {"name": "upgrade-insecure-requests", "value": "1"},
                                         {"name": "user-agent"},
                                         {
-                                            "name": "accept",
-                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")BL_PROFILE"
+                                            "name": "accept",)BL_PROFILE"
                         R"BL_PROFILE(
+                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
                                         },
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
@@ -594,7 +596,8 @@ namespace bl
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
                                 "hpackSensitiveFields": "NeverIndexShortCookies",
-                                "cookieCrumbling": true
+                                "cookieCrumbling": true,
+                                "livenessCheck": "ZeroPing"
                             },
                             "headers": {
                                 "navigation": {
@@ -602,9 +605,9 @@ namespace bl
                                         {"name": "host", "isComputed": true},
                                         {"name": "connection", "value": "keep-alive"},
                                         {"name": "user-agent"},
-                                        {
-                                            "name": "accept",)BL_PROFILE"
+                                        {)BL_PROFILE"
                         R"BL_PROFILE(
+                                            "name": "accept",
                                             "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
                                         },
                                         {"name": "accept-language", "value": "en-US,en;q=0.5", "isComputed": true},
@@ -730,6 +733,7 @@ namespace bl
                                 "http2: the recording sends an empty SETTINGS before its first HEADERS; this client sends the request with its preface",
                                 "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; HPACK representation is not sourced",
                                 "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's window is not sourced",
+                                "http2: a connection which has gone silent is given up without a PING; whether the browser sends one is not sourced",
                                 "headers: over HTTP/1.1 the host marker goes first and connection: keep-alive second, derived; the source records HTTP/2 only",
                                 "headers: fetch and subresource follow the navigation's names and order, derived from the Fetch Metadata rules",
                                 "headers: fetch's accept is the Fetch Standard's */*; the subresource kind is an image, with the Fetch Standard's image accept",
@@ -799,7 +803,8 @@ namespace bl
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
                                 "hpackSensitiveFields": "IndexAsAnyOther",
-                                "cookieCrumbling": true
+                                "cookieCrumbling": true,
+                                "livenessCheck": "NoPing"
                             },
                             "headers": {
                                 "navigation": {
@@ -812,10 +817,10 @@ namespace bl
                                             "name": "accept",
                                             "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
                                         },
-                                        {"name": "sec-fetch-site", "value": "none", "isComputed": true},
-                                        {"name": "sec-fetch-mode", "value": "navigate"},
-                                        {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},)BL_PROFILE"
+                                        {"name": "sec-fetch-site", "value": "none", "isComputed": true},)BL_PROFILE"
                         R"BL_PROFILE(
+                                        {"name": "sec-fetch-mode", "value": "navigate"},
+                                        {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
                                         {"name": "priority", "value": "u=0, i"},
                                         {"name": "accept-encoding", "isComputed": true}
                                     ],

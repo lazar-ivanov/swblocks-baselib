@@ -267,6 +267,8 @@ Four details:
 - A deadline which fires late must not close a connection which has just answered. The keepalive has this gap today
   (29).
 
+*Fixed 2026-12-30, CS-28,* along these lines. Design §5.4 says since CS-25 that the interval is the driver's.
+
 ### 3. A large buffered upload over HTTP/2 costs quadratic time
 
 `applySubmit( )` copies the whole body into a string (`http2/Http2ConnectionTask.h:790`), and `pumpBody( )` erases the
@@ -636,8 +638,8 @@ seconds. The PING is off, and so are the two timeouts of the request task which 
 (`httpclient/HttpClientRequestTask.h:122`). *Fix:* check that the deadline still applies at the point where the expiry
 is applied, which in the request task is `applyStopped( )`. Its timer handler is too early for the check, because it
 only queues the expiry behind other events. *The connect, TLS and server timers are fixed: 2026-12-30, CS-27.* So is the
-server's send timer, a fifth one, which over TLS could end the shutdown behind a response that the client has. The PING
-follows with CS-28 and the request task with CS-31.
+server's send timer, a fifth one, which over TLS could end the shutdown behind a response that the client has. The PING's
+deadline, and the keepalive's own timer: 2026-12-30, CS-28. The request task follows with CS-31.
 
 **30. A waiting request stays in the pool past its deadline** (M02). The pool checks the deadline of the first waiter
 only (`httpclient/ConnectionPool.h:1915`). A request behind it which has timed out stays, with its body, until its turn
