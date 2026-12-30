@@ -37,3 +37,4 @@
 #include "TestPeerCloseErrorCodes.h"
 #include "TestTcpResolverPort.h"
 #include "TestTimerArming.h"
+#include "TestTlsPeerNames.h"

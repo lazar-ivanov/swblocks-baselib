@@ -113,6 +113,12 @@ namespace utest
             std::vector< unsigned char >                                        clientHello;
 
             /*
+             * The server name which it carried, or empty
+             */
+
+            std::string                                                         serverName;
+
+            /*
              * What the peer selected - empty when the client offered nothing it prefers
              */
 
@@ -703,10 +709,14 @@ namespace utest
                         std::string() :
                         std::string( reinterpret_cast< const char* >( selected ), selectedLength );
 
+                const auto* const serverName =
+                    ::SSL_get_servername( stream.native_handle(), TLSEXT_NAMETYPE_host_name );
+
                 {
                     BL_MUTEX_GUARD( m_lock );
 
                     m_connections[ index ].alpn = alpn;
+                    m_connections[ index ].serverName = nullptr == serverName ? "" : serverName;
                 }
 
                 if( "h2" == alpn )

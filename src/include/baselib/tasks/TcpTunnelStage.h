@@ -54,8 +54,8 @@ namespace bl
          * the ORIGIN. The whole of that split is one argument:
          * TcpConnectionEstablisherConnector::continueAfterResolved calls
          * createSocket( aioService, m_query.host_name(), m_query.service_name() ), and for the TLS
-         * policy that host name is both the SNI sent (TcpSslBaseTasks.h, SSL_set_tlsext_host_name
-         * in configureClientStream) and the name the peer certificate is verified against
+         * policy that host name decides both the SNI sent (TcpSslBaseTasks.h, SSL_set_tlsext_host_name
+         * in configureClientStream) and what the peer certificate is verified against
          * (AsioSslStreamWrapper.h, TlsPeerVerification::verifyPeerName( ..., m_hostName, ... )).
          * So overriding that one call with the origin name is the entire mechanism, and it is why
          * design 3.6 records only that continueAfterResolved has to be virtual
@@ -622,12 +622,11 @@ namespace bl
              *
              * THE HOST ARRIVES BARE AND MUST STAY BARE EVERYWHERE ELSE. ConnectionKey::fromUri
              * stores uri.host( ), which the parser has already stripped the brackets from, and
-             * that unbracketed form is what the resolver takes, what certificate verification
-             * matches against the iPAddress SAN entries, and what the SNI decision is computed
-             * from - TcpSslBaseTasks tests make_address( hostName ) and omits SNI entirely for a
-             * host which parses as an address (RFC 6066 3 forbids a literal there). A bracketed
-             * host would not parse, so normalising the stored form would send SNI WITH brackets,
-             * which is worse than the defect this fixes. Hence: at render time only, here
+             * that unbracketed form is what the resolver takes, and what certificate verification
+             * matches against the iPAddress SAN entries. A bracketed one is no address for either,
+             * so normalising the stored form would connect to nothing and match nothing, which is
+             * worse than the defect this fixes. ( SNI is omitted for an address, which RFC 6066 3
+             * forbids there - net::isAddressLiteral( ). ) Hence: at render time only, here
              */
 
             static std::string renderAuthority(

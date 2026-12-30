@@ -184,6 +184,7 @@ pushes the rest outward, and the author accepted the result:
 | Location | Namespace | Contents |
 |---|---|---|
 | `core/Uri.h` | `bl::net` | URI parsing, resolution, normalization |
+| `core/HostSpelling.h` | `bl::net` | whether a host is made of numbers alone, and so an IPv4 address in its usual spelling or in another *(since CS-29, 2026-12-30)* |
 | `core/detail/BeastBoostImports.h` | `bl::beast` | the only file which includes Boost.Beast (5.5) |
 | `core/ErrorHandling.h` | `bl::eh` | new `errinfo_*` typedefs and exception declarations (additive) |
 | `tasks/TaskBase.h` | `bl::tasks` | the multi-operation handler macro (3.2) |
@@ -437,6 +438,20 @@ suite; a ClientHello capture hook.
 captures the exact ClientHello bytes we send - the capture hook stays in `tasks/AsioSslStreamWrapper.h`. A parser
 turns them into JA3 and JA4 strings. This is what makes the fidelity report (6.6) honest: it
 states what was *sent*, not what was *requested*.
+
+**The server's name** *(CS-29, 2026-12-30)*. Two questions are asked of the host which a caller wrote, and neither
+answer is the host as it stands:
+
+- *What the certificate has to be for* (`TlsPeerVerification`). One dot at the end is left out, since a certificate
+  never has it. A name with a zero octet in it matches nothing, nor does an IPv4 address in an unusual spelling, such as
+  `127.1` or `010.0.0.1`: the resolver and OpenSSL do not always read the same address there. Nor does a name which
+  begins with a dot, since OpenSSL takes that for a pattern. Whether a host is an address at all is for
+  `core/HostSpelling.h` to say and not for OpenSSL, which up to 1.1.1l takes `10.0.0.1.example.com` for 10.0.0.1.
+- *What the server is told* (`configureClientStream()`). An address is not sent, however it is spelled, and the dot is
+  left out, both as RFC 6066 section 3 asks. Under a browser profile the dot goes out, as Chromium sends it. An empty
+  host is an error: the resolver takes it for this machine.
+
+`Host`, `:authority`, the pool's key and the cookie jar take the host as it was written.
 
 ### 3.4 URI (D7, D16, D24)
 

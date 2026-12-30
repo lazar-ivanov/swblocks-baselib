@@ -118,7 +118,9 @@ namespace bl
              * it (notes/plans/issues/l7-f-wiring-design.md, 3.1). Empty - the default - is the global
              * context, as for every connection before it. Like the ALPN offer it describes the
              * handshake, so a cleartext connection does not consult it. Each stream takes its own
-             * share (AsioSslStreamWrapper.h), so the context lives as long as any stream built on it
+             * share (AsioSslStreamWrapper.h), so the context lives as long as any stream built on it.
+             * With it the server is told the host as it was written, as a browser does, and not
+             * without a dot at the end (TcpSslStrandedStreams.h)
              */
 
             std::shared_ptr< asio::ssl::context >                               clientContext;

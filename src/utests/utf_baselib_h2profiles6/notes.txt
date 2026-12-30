@@ -10,3 +10,6 @@
 --log_level=message --run_test=ProfileShapes_EdgeTests
 --log_level=message --run_test=ProfileShapes_FirefoxTests
 --log_level=message --run_test=ProfileShapes_SafariTests
+
+# CS-29 of the same plan - a host with a dot at the end
+--log_level=message --run_test=ClientSession_ATrailingDotIsServedTests

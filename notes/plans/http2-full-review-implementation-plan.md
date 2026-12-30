@@ -264,7 +264,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | done 2026-12-30 |
 | CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | done 2026-12-30 |
 | CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | done 2026-12-30 |
-| CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | |
+| CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | done 2026-12-30 |
 | CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | |
 | CS-31 | A request's life | 6, 28, 29 (request), 32, N3, N6, N7, N13, N28 (session) | M | | CS-25, CS-27 to CS-30 | |
 | CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | |
@@ -1378,6 +1378,23 @@ and `utf_baselib_http/TestTlsHandshakeVerification.h` were read.
 
 **Windows:** the resolver there reads the same spellings; add `127.1` to the matrix run. **Gate:** the whole suite, for
 each of the two parts.
+
+**What the implementation adds, 2026-12-30.**
+- One commit and one gate, the whole library, in place of the two parts.
+- `127.1` no longer matches a certificate whose DNS name is `127.1`, nor `10.0.0.1.` one whose DNS name is `10.0.0.1`.
+  The second would have become possible with step 2, which leaves the dot out of the comparison. Both are rows of
+  `TlsPeerVerification_NamesWhichMatchNothingTests`. The rule of step 2 for unusual spellings themselves can be red with
+  OpenSSL 3.0 and older only, as the table says: a later one reads none of them.
+- The check decides itself whether a name is an address (`net::isAddressLiteral( )`), in place of step 2's "the address
+  check on the whole name, as today". The review found that OpenSSL up to 1.1.1l takes `10.0.0.1.example.com` for
+  10.0.0.1, so that this host matched the certificate of that address, and its own did not. That is the OpenSSL of
+  devenv2 to devenv5; it was measured with a 1.1.1k, devenv5's version. The server name follows the same rule. So an
+  IPv6 address with a dot behind it is not sent either, and does not match a DNS name of the same text.
+- A name which begins with a dot matches nothing. OpenSSL takes it for a pattern, and `.com` matched the certificate of
+  `www.example.com`.
+- An empty host stays OpenSSL's error. The resolver takes it for this machine, and a connection would go there.
+- `utf_baselib_http2` is 31.0 MB at clang debug (a64) and `utf_baselib_h2profiles6` 50.5 MB, over the target from its
+  first case, for the reason in its main file.
 
 ### CS-30 — what a request says is decided by one rule on both protocols
 

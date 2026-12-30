@@ -30,7 +30,7 @@
  * the 40 MB target from its first case, with the reason recorded here as src/utests/AGENTS.md asks: a
  * translation unit which names the TLS session is 30.09 MB clang debug (a64) before any case
  * (utf_baselib_h2profiles2's measure), and every case here needs the session and the peer, so no split
- * could make it smaller. With its first four cases it is 49.4 MB clang debug (a64)
+ * could make it smaller. With its first five cases it is 50.5 MB clang debug (a64)
  *
  * Sockets: loopback, ephemeral ports, so these cases do not take the machine global test lock.
  *
@@ -56,3 +56,4 @@
  */
 
 #include "TestProfileShapes.h"
+#include "TestSessionTrailingDot.h"

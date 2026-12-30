@@ -4349,6 +4349,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "13ec1c78eb6fb1f0f4f5f891f11e89ee",
+   "doc_sha": "e63d004478674a6319dd53ca8dc3e6b6",
+   "file": "utf_baselib_h2profiles6/TestSessionTrailingDot.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 46,
+   "module": "utf_baselib_h2profiles6",
+   "name": "ClientSession_ATrailingDotIsServedTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "670fc955cf2385630610667fb808d9e2",
    "doc_sha": "2a88d0998bcd049770439edad0b3b3bc",
    "file": "utf_baselib_httpclient4/TestClientSession.h",
@@ -7940,6 +7952,18 @@
    "line": 357,
    "module": "utf_baselib_httpclient",
    "name": "HeaderList_ValueInjectionRejectionTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "c66dd03bbb6b7e3d91ddad6b2a91d760",
+   "doc_sha": "716681bbb740b0403c665318f57d8026",
+   "file": "utf_baselib_http2/TestTlsPeerNames.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 121,
+   "module": "utf_baselib_http2",
+   "name": "HostSpelling_IPv4Tests",
    "namespaces": []
   },
   {
@@ -15301,6 +15325,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "83f9b3ecf77ca006af547fc4680fea5b",
+   "doc_sha": "cf491b99e9291d749c3260f3dd1f86a9",
+   "file": "utf_baselib_http2/TestTlsPeerNames.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 309,
+   "module": "utf_baselib_http2",
+   "name": "TcpSslTask_WhichServerNameIsSentTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "1f9205f12fc2830a201c4a703510bb5f",
    "doc_sha": null,
    "file": "utf_baselib_h2client/TestTcpStrandedStreams.h",
@@ -16706,6 +16742,18 @@
    "line": 207,
    "module": "utf_baselib_http2",
    "name": "TlsPeerVerification_MultiLabelWildcardsDoNotMatch",
+   "namespaces": []
+  },
+  {
+   "body_sha": "1909c0fae4a6a19d845c9c59b8bf7052",
+   "doc_sha": "110a6ef506e5712280ccc4952d3db1d5",
+   "file": "utf_baselib_http2/TestTlsPeerNames.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 215,
+   "module": "utf_baselib_http2",
+   "name": "TlsPeerVerification_NamesWhichMatchNothingTests",
    "namespaces": []
   },
   {
@@ -19048,7 +19096,7 @@
    "line": 79,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "f38f0c8787a806855886b5dda82de3a5"
+   "sha": "7f328527e18a1bdd6aac950b0e77ad2d"
   },
   {
    "conditional_only": false,
@@ -23203,6 +23251,16 @@
    "module": "utf_baselib_http2",
    "ns": "utest",
    "sha": "e27b44d71fdb79f041eb5a3df673103f"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_http2/TestTlsPeerNames.h",
+   "guards": [],
+   "label": "namespace tlspeernames",
+   "line": 47,
+   "module": "utf_baselib_http2",
+   "ns": "utest",
+   "sha": "4f6349a28a15bbc3c1e4544c4a12bb3e"
   },
   {
    "conditional_only": false,
@@ -29633,15 +29691,32 @@
     },
     {
      "includes": [
+      "<baselib/httpclient/ClientSession.h>",
+      "<baselib/httpclient/impersonation/BrowserProfiles.h>",
+      "<baselib/core/Uri.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/HttpClientSessionTlsTestUtils.h>",
+      "<utests/baselib/ProfileVectorTestUtils.h>",
+      "<utests/baselib/TlsWirePeer.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2profiles6/TestSessionTrailingDot.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/http2/PreCompiled.h>",
       "<baselib/httpclient/PreCompiled.h>",
-      "\"TestProfileShapes.h\""
+      "\"TestProfileShapes.h\"",
+      "\"TestSessionTrailingDot.h\""
      ],
      "path": "utf_baselib_h2profiles6/UtfBaselibH2Profiles6Main.cpp"
     }
    ],
    "notes_cases": [
+    "ClientSession_ATrailingDotIsServedTests",
     "ProfileShapes_ChromeTests",
     "ProfileShapes_EdgeTests",
     "ProfileShapes_FirefoxTests",
@@ -29716,18 +29791,40 @@
   "utf_baselib_http2": {
    "data_files": {},
    "data_literals": [
+    "0.0.0.0",
+    "010.0.0.1",
+    "0x.1",
+    "0x7f.0.0.1",
+    "1..2",
+    "1.2.3",
+    "1.2.3.0x",
+    "1.2.3.4.5",
+    "1.2.3.4a",
+    "1.20.200.249",
+    "10.0.0.1",
+    "10.0.0.1.example.com",
+    "10.0.0.1000",
+    "10.08.0.1",
+    "10.1",
     "10.11.12.13",
     "127.0.0.1",
+    "127.1",
     "192.168.1.1",
+    "1e100.net",
+    "255.255.255.255",
+    "256.1.1.1",
+    "99999999999999999999.1.1.1",
     "TLSv1.3",
     "a.b.example.test",
     "a.b.mycompany.com",
     "asio.ssl.stream",
     "cn.example.test",
+    "example.com",
     "example.test",
     "f.example.test",
     "foo.example.test",
     "mycompany.com",
+    "node.1",
     "other.test",
     "san.example.test",
     "unrelated.test",
@@ -29828,6 +29925,23 @@
     },
     {
      "includes": [
+      "<baselib/tasks/TcpSslBaseTasks.h>",
+      "<baselib/crypto/X509Cert.h>",
+      "<baselib/core/HostSpelling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<openssl/ssl.h>",
+      "<string>",
+      "<utility>",
+      "<vector>",
+      "<utests/baselib/Utf.h>",
+      "\"TestTlsPeerVerification.h\""
+     ],
+     "path": "utf_baselib_http2/TestTlsPeerNames.h"
+    },
+    {
+     "includes": [
       "<baselib/crypto/TlsPeerVerification.h>",
       "<baselib/crypto/X509Cert.h>",
       "<baselib/crypto/OpenSSLTypes.h>",
@@ -29873,7 +29987,8 @@
       "\"TestTlsHandshakeRetryClassifier.h\"",
       "\"TestPeerCloseErrorCodes.h\"",
       "\"TestTcpResolverPort.h\"",
-      "\"TestTimerArming.h\""
+      "\"TestTimerArming.h\"",
+      "\"TestTlsPeerNames.h\""
      ],
      "path": "utf_baselib_http2/UtfBaselibHttp2Main.cpp"
     }
@@ -29887,6 +30002,7 @@
     "AsioSslStreamWrapper_FreshStateTests",
     "AsioSslStreamWrapper_NegotiatedParametersAreEmptyBeforeHandshakeTests",
     "AsioSslStreamWrapper_StrandConstructorTests",
+    "HostSpelling_IPv4Tests",
     "PeerCloseErrorCodes_CleanEndOfStreamSetTests",
     "PeerCloseErrorCodes_PeerShutsDownWithUnreadDataTests",
     "PeerCloseErrorCodes_ReaderSendsAfterPeerShutdownTests",
@@ -29896,6 +30012,7 @@
     "TcpPreHandshakeStageTls_StageRunsOncePerAttemptTests",
     "TcpPreHandshakeStageTls_TodaysHandshakeOrderTests",
     "TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests",
+    "TcpSslTask_WhichServerNameIsSentTests",
     "TimerArming_OnlyTheLastOneCountsTests",
     "TlsHandshakeRetryClassifier_RetryableErrorSetTests",
     "TlsHandshakeRetryClassifier_TruncationAgreementTests",
@@ -29907,6 +30024,7 @@
     "TlsPeerVerification_ExistingServerCertificateBehaviourIsUnchanged",
     "TlsPeerVerification_IpAddressLiteralsAreMatched",
     "TlsPeerVerification_MultiLabelWildcardsDoNotMatch",
+    "TlsPeerVerification_NamesWhichMatchNothingTests",
     "TlsPeerVerification_PartialWildcardsDoNotMatch",
     "TlsPeerVerification_UnlistedIpAddressIsRefused",
     "TlsProtocolPolicy_CipherSuitesAreAeadOnly",
@@ -33021,7 +33139,7 @@
    "line": 77,
    "module": "<shared>",
    "name": "utest",
-   "sha": "99512d62001cf11af5742dc2920d212d"
+   "sha": "f8871ad3e15176b8f1ccee280f2dc93c"
   },
   {
    "file": "include/utests/baselib/Utf.h",
@@ -33974,6 +34092,13 @@
    "module": "utf_baselib_http2",
    "name": "utest",
    "sha": "8a75b1bc55f1b07d70e1f4ad5a562b6e"
+  },
+  {
+   "file": "utf_baselib_http2/TestTlsPeerNames.h",
+   "line": 45,
+   "module": "utf_baselib_http2",
+   "name": "utest",
+   "sha": "4ddcaa05dab9edd83ad460cb5eb8513e"
   },
   {
    "file": "utf_baselib_http2/TestTlsPeerVerification.h",

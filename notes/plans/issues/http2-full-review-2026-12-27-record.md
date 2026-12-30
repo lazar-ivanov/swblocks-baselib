@@ -554,7 +554,7 @@ should be refused, as the tunnel is what speaks `CONNECT` here.
 - *A host with a trailing dot,* `https://example.com./`, can never pass the certificate check
   (`crypto/TlsPeerVerification.h:141`), because OpenSSL compares the dot. *Confirmed.* The server name also goes out with
   the dot (`tasks/TcpSslBaseTasks.h:251`), which RFC 6066 §3 forbids. *Read.* Strip the dot for both, but leave the
-  server name as it is under a browser profile (§7).
+  server name as it is under a browser profile (§7). *Fixed 2026-12-30, CS-29.*
 - *A plain `http://` URL through an HTTP proxy* always uses `CONNECT` (`tasks/TcpTunnelStage.h:669`). Squid's default
   configuration refuses `CONNECT` to any port but 443. *Read;* the design does not mention the case. State the limit in
   design §12 until someone needs the absolute form.
@@ -854,7 +854,10 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 
   *Fix:* refuse such a URL where a session takes a request or follows a redirect, together with 32. Refuse only what the
   resolver would read as an address, so that a name like `node.1` goes on working. Refuse such an address and a zero
-  octet in the certificate check as well, since the legacy client uses it too.
+  octet in the certificate check as well, since the legacy client uses it too. *The check and the server name are fixed:
+  2026-12-30, CS-29,* and with them two more ways in which OpenSSL reads a name: up to 1.1.1l it takes
+  `10.0.0.1.example.com` for 10.0.0.1, and it takes `.com` for a pattern. The refusal of the URL follows with
+  CS-31.
 - **N29.** When the system's clock is set back, the one-second count of PING and SETTINGS frames runs on until the clock
   has caught up (`http2/Session.h:2697`), and a healthy connection is closed for sending too many (NEW-05). *Confirmed*
   (`c_engine`), with 10 PINGs a second for 10 seconds. *Fix:* start a new count when the time is before the old one's

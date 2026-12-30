@@ -26,6 +26,8 @@
 
 #include <baselib/tasks/AsioSslStreamWrapper.h>
 
+#include <baselib/core/HostSpelling.h>
+
 namespace bl
 {
     namespace tasks
@@ -264,34 +266,50 @@ namespace bl
                         m_serverContext ? m_serverContext.get() : nullptr
                         )
                     );
-                
-                configureClientStream( hostName );
+
+                configureClientStream( hostName, false /* isNameSentAsWritten */ );
             }
 
-            void configureClientStream( SAA_in const std::string& hostName )
+            /**
+             * @brief Says which server name goes into the ClientHello, if any
+             *
+             * RFC 6066 section 3 wants the name without the dot at the end of one which is written in full.
+             * A browser may send it as it was written all the same, so the connection which copies one does
+             */
+
+            void configureClientStream(
+                SAA_in          const std::string&                                  hostName,
+                SAA_in          const bool                                          isNameSentAsWritten
+                )
             {
                 if( ! m_serverContext )
                 {
                     /*
                      * The server name indication is sent for a DNS name only. RFC 6066 section 3
                      * forbids an address literal in the extension; OpenSSL does not check that,
-                     * and a strict peer may abort the handshake, so a host which parses as an
-                     * address gets no SNI (verification of the peer name is unaffected: it uses
-                     * the iPAddress SAN entries, see TlsPeerVerification)
+                     * and a strict peer may abort the handshake, so an address gets no SNI, in
+                     * whatever way it is spelled (which addresses the certificate is good for is
+                     * asked separately, see TlsPeerVerification). Nor does a lone dot, which leaves
+                     * no name
                      */
 
-                    eh::error_code ec;
-
-#if BOOST_VERSION >= 106600
-                    ( void ) asio::ip::make_address( hostName, ec );
-#else
-                    ( void ) asio::ip::address::from_string( hostName, ec );
-#endif
-
-                    if( ec )
+                    if( ! net::isAddressLiteral( hostName ) && "." != hostName )
                     {
+                        const auto name =
+                            ! hostName.empty() && '.' == hostName.back() ?
+                                hostName.substr( 0U, hostName.size() - 1U ) :
+                                hostName;
+
+                        /*
+                         * An empty name is OpenSSL's error. The resolver takes it for this machine, and
+                         * that is not whom the caller meant
+                         */
+
                         BL_CHK_CRYPTO_API_NM(
-                            ::SSL_set_tlsext_host_name( m_sslStream -> getStream().native_handle(), hostName.c_str() )
+                            ::SSL_set_tlsext_host_name(
+                                m_sslStream -> getStream().native_handle(),
+                                ( isNameSentAsWritten ? hostName : name ).c_str()
+                                )
                             );
                     }
                 }

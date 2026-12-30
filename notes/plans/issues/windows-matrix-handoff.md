@@ -1493,3 +1493,24 @@ driver implements, and the request task, which tells the pool when it gives up.
   `H2Pool_ACancelWhichMeetsTheDispatchTests` rests on two threads which start together: its message says how many
   requests were served and how many cancelled, and neither should be 0.
 - **AB3. The sizes** of `utf_baselib_h2client17` and `utf_baselib_httpclient15` on both x86 debug flavors.
+
+### CS-27 and CS-28, 2026-12-30 — late timers, and a silent connection
+
+Neither changes how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AC1. The sizes** of `utf_baselib_http4`, `utf_baselib_h2client19` and `utf_baselib_httpclient14` on both x86 debug
+  flavors. The last one is 42.3 MB at clang debug (a64) with one case, and later change-sets add to it.
+
+### CS-29, 2026-12-30 — which host a certificate is asked for
+
+**What it changed:** the certificate check (`crypto/TlsPeerVerification.h`) and the server name (`tasks/TcpSslBaseTasks.h`)
+judge the spelling of an IPv4 address by a rule of this library, `core/HostSpelling.h`, and no longer by a parser's.
+
+**What Linux cannot settle:**
+- **AD1. How the resolver there reads such a spelling.** One `getaddrinfo` for each of `127.1`, `0x7f000001`,
+  `010.0.0.1`, `16909060`, `1.2.3`, `10.08.0.1`, `127.0.0.1.` and `256.1.1.1`, and what it answers. The rule treats all
+  eight alike, so no answer makes it wrong. One which reads a spelling that the rule calls a name would: try `1..2`,
+  `0x` and `1.2.3.4a` as well, which have to fail.
+- **AD2. `HostSpelling_IPv4Tests`, `TlsPeerVerification_NamesWhichMatchNothingTests` and
+  `TcpSslTask_WhichServerNameIsSentTests`** (`utf_baselib_http2`), and `ClientSession_ATrailingDotIsServedTests`
+  (`utf_baselib_h2profiles6`). The last one asks the resolver for `localhost.` first and is skipped, with a message, where
+  that is not known.
