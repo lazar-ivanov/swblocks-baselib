@@ -20,6 +20,7 @@
 #include <baselib/httpclient/impersonation/TlsProfileContext.h>
 #include <baselib/httpclient/impersonation/FidelityReport.h>
 #include <baselib/httpclient/impersonation/BrowserProfile.h>
+#include <baselib/httpclient/impersonation/ChromiumHeaderOrder.h>
 #include <baselib/httpclient/ConnectionPool.h>
 #include <baselib/httpclient/HttpClientRequestTask.h>
 #include <baselib/httpclient/Http1ConnectionTask.h>
@@ -192,7 +193,8 @@ namespace bl
              *
              * The task runs once: a second run fails with an UnexpectedException, whatever became of the first
              *
-             * @throw ArgumentException when the URL is not an absolute http or https URL
+             * @throw ArgumentException when the URL is not an absolute http or https URL, or when a
+             * request with a streamed body has more than one Content-Length
              * @throw NotSupportedException when the URL's scheme is not the one this session's
              * transport speaks, when no connection would go where the URL says (SessionHeaders::
              * isHostSupported( )), or when the request cannot be carried at all - see the
@@ -497,6 +499,9 @@ namespace bl
              * An empty value means "nothing to compute from", and then the profile's literal is
              * sent - except for host, which has no literal: a host marker with no value computed
              * is left out, and the driver writes the hop's own
+             *
+             * 'bodyLength' is the length of the request's body, or empty where there is no body or nobody knows its
+             * length. 'isEmptyBodyLengthDue' says that there is none and that a browser says so, with a zero
              */
 
             struct ComputedValues
@@ -504,6 +509,8 @@ namespace bl
                 std::string                                                     host;
                 std::string                                                     acceptLanguage;
                 std::string                                                     secFetchSite;
+                std::string                                                     bodyLength;
+                cpp::ScalarTypeIniter< bool >                                   isEmptyBodyLengthDue;
             };
 
             /**
@@ -843,6 +850,20 @@ namespace bl
              * caller value does - so a caller's Host routes a profiled session as it routes any
              * other - except accept-encoding, which is always the session's
              *
+             * THE MARKS ( ProfileHeaderPlace ). A mark for origin or referer is where the caller's own one goes, all of
+             * them if there are several, and nothing goes out without one. A mark for cookie is where the one Cookie
+             * field goes, which is last without a mark. The marks for content-length take the computed length and the
+             * computed zero, and with either of them in the list the caller's own content-length goes nowhere: the
+             * session knows the length, or has taken it from there
+             *
+             * CHROMIUM'S TABLE ( CallerHeaderPlacement::ChromiumMap ). What the list places nowhere is mixed with the
+             * defaults of the kind's headerMap, in the order which ChromiumHeaderOrder gives. The caller's value for
+             * one of them goes out in its place, and several values of one name go out as one field, joined with ", ",
+             * because the table has each name once. So has the caller's own accept and accept-language: Chromium puts
+             * its defaults for these two behind the table, and only if they are missing. It treats priority the same,
+             * but the caller's own stays where the list has it: a page hardly gives one, and a program has it from a
+             * browser's request, where it is last
+             *
              * THE CASING (the L7-F note, 3.5). Every name is rendered through the kind's
              * http1CaseMap as it is appended, so the HTTP/1.1 driver sends the profile's casing;
              * HTTP/2 lowercases every name it writes, and http::HeaderList compares names without
@@ -859,8 +880,6 @@ namespace bl
                 SAA_in_opt      const ComputedValues&                           computed = ComputedValues()
                 )
             {
-                http::HeaderList result;
-
                 std::string callerCookieValue;
 
                 for( const auto& value : callerHeaders.getAll( g_headerCookie ) )
@@ -868,107 +887,33 @@ namespace bl
                     appendCookiePair( callerCookieValue, value );
                 }
 
+                const auto cookieValue = mergeCookieValues( callerCookieValue, jarCookieValue );
+
                 /*
-                 * The profile's defaults first, in the profile's own order, with accept-encoding and
-                 * the marked names computed rather than copied and a default the caller also names
-                 * taking the caller's value IN THE PROFILE'S POSITION - placement is part of the
-                 * fingerprint (design 6.5), so a caller header which the browser also sends belongs
-                 * where the browser sends it. A caller who gave several gets all of them there, in
-                 * their order, one field each. No profile names a field twice ( HeaderProfileRules )
+                 * What the profile places anywhere, with the caller's value for it IN THE PROFILE'S POSITION -
+                 * placement is part of the fingerprint (design 6.5), so a caller header which the browser also
+                 * sends belongs where the browser sends it. The rest of the caller's goes where the profile puts
+                 * what it does not know, in the caller's order
+                 *
+                 * accept-encoding is always the session's where the profile names it (the L7-F note's R1-9; CS-15),
+                 * so a caller's own one never goes out - not beside the session's value, and not in place of its
+                 * choice to send none. An absent field does not stop a server coding the body (RFC 9110 12.5.3, and
+                 * the note of ContentDecoderRegistryT): one this session cannot decode is handed back as it
+                 * arrived, labelled
                  */
 
                 std::vector< std::string > placed;
 
                 if( kindProfile )
                 {
-                    for( std::size_t i = 0U; i < kindProfile -> defaultHeaders.size(); ++i )
+                    for( const auto& header : kindProfile -> defaultHeaders )
                     {
-                        const auto& header = kindProfile -> defaultHeaders[ i ];
-
-                        if( isIgnoredCallerHeader( header.name ) )
+                        if( ! isInTheTable( header.name, kindProfile, callerHeaders ) )
                         {
-                            continue;
-                        }
-
-                        if( equalsIgnoreCase( header.name, g_headerAcceptEncoding ) )
-                        {
-                            const auto value = acceptEncodingValue(
-                                profileCodings,
-                                registeredCodings,
-                                isStrict
-                                );
-
-                            if( ! value.empty() )
-                            {
-                                result.append( renderedName( header.name, kindProfile ), cpp::copy( value ) );
-                            }
-
-                            /*
-                             * Placed whatever its value: accept-encoding is always the session's
-                             * (the L7-F note's R1-9; CS-15), so a caller's own one never goes out -
-                             * not beside the session's value, and not in place of its choice to
-                             * send none. An absent field does not stop a server coding the body
-                             * (RFC 9110 12.5.3, and the note of ContentDecoderRegistryT): one this
-                             * session cannot decode is handed back as it arrived, labelled
-                             */
-
                             placed.push_back( str::ascii::to_lower_copy( header.name ) );
-
-                            continue;
                         }
-
-                        const auto callerValues = callerHeaders.getAll( header.name );
-
-                        if( ! callerValues.empty() )
-                        {
-                            for( const auto& callerValue : callerValues )
-                            {
-                                result.append( renderedName( header.name, kindProfile ), cpp::copy( callerValue ) );
-                            }
-
-                            placed.push_back( str::ascii::to_lower_copy( header.name ) );
-
-                            continue;
-                        }
-
-                        std::string value;
-
-                        if( header.isComputed )
-                        {
-                            value = computedValueOf( header, computed );
-
-                            if( value.empty() )
-                            {
-                                /*
-                                 * A marker with nothing computed and no literal - host always,
-                                 * accept-language and sec-fetch-site only in a profile built in
-                                 * code - is left out, and for host the driver writes the hop's
-                                 * own Host where it writes it
-                                 */
-
-                                continue;
-                            }
-                        }
-                        else
-                        {
-                            value = header.value;
-                        }
-
-                        result.append( renderedName( header.name, kindProfile ), std::move( value ) );
-
-                        placed.push_back( str::ascii::to_lower_copy( header.name ) );
                     }
                 }
-
-                /*
-                 * Then the caller's own, in the caller's order, wherever the profile says they go
-                 */
-
-                const auto placement = kindProfile
-                    ? kindProfile -> callerHeaderPlacement.value()
-                    : CallerHeaderPlacement::Appended;
-
-                const auto anchor = kindProfile ? kindProfile -> callerHeaderAnchor : std::string();
 
                 http::HeaderList callerRemaining;
 
@@ -976,12 +921,7 @@ namespace bl
                 {
                     const auto& header = callerHeaders.at( i );
 
-                    if( isIgnoredCallerHeader( header.name() ) )
-                    {
-                        continue;
-                    }
-
-                    if( contains( placed, str::ascii::to_lower_copy( header.name() ) ) )
+                    if( isIgnoredCallerHeader( header.name() ) || contains( placed, header.name() ) )
                     {
                         continue;
                     }
@@ -989,21 +929,142 @@ namespace bl
                     callerRemaining.append( renderedName( header.name(), kindProfile ), cpp::copy( header.value() ) );
                 }
 
-                auto merged = spliceCallerHeaders( result, callerRemaining, placement, anchor );
-
-                /*
-                 * And exactly one Cookie field, last, so that a caller reading the wire sees it
-                 * where a browser puts it - after the request's own headers
-                 */
-
-                const auto cookieValue = mergeCookieValues( callerCookieValue, jarCookieValue );
-
-                if( ! cookieValue.empty() )
+                if( ! kindProfile )
                 {
-                    merged.append( renderedName( g_headerCookie, kindProfile ), cpp::copy( cookieValue ) );
+                    if( ! cookieValue.empty() )
+                    {
+                        callerRemaining.append( cpp::copy( g_headerCookie ), cpp::copy( cookieValue ) );
+                    }
+
+                    return callerRemaining;
                 }
 
-                return merged;
+                /*
+                 * One walk over the profile's list, in the profile's own order
+                 */
+
+                const auto placement = kindProfile -> callerHeaderPlacement.value();
+
+                http::HeaderList result;
+
+                bool isCookiePlaced = false;
+                bool isRemainderPlaced = false;
+
+                const auto placeTheRemainder = [ & ]() -> void
+                {
+                    if( isRemainderPlaced )
+                    {
+                        return;
+                    }
+
+                    isRemainderPlaced = true;
+
+                    if( CallerHeaderPlacement::ChromiumMap == placement )
+                    {
+                        appendTheTable( result, callerRemaining, *kindProfile, computed );
+                    }
+                    else
+                    {
+                        appendAll( result, callerRemaining );
+                    }
+                };
+
+                if( CallerHeaderPlacement::Prepended == placement )
+                {
+                    placeTheRemainder();
+                }
+
+                for( const auto& header : kindProfile -> defaultHeaders )
+                {
+                    if( isInTheTable( header.name, kindProfile, callerHeaders ) )
+                    {
+                        if( contains( kindProfile -> headerMap, header.name ) )
+                        {
+                            placeTheRemainder();
+                        }
+
+                        continue;
+                    }
+
+                    if(
+                        CallerHeaderPlacement::BeforeAnchor == placement &&
+                        equalsIgnoreCase( header.name, kindProfile -> callerHeaderAnchor )
+                        )
+                    {
+                        placeTheRemainder();
+                    }
+
+                    const auto append = [ & ]( SAA_in const std::string& value ) -> void
+                    {
+                        result.append( renderedName( header.name, kindProfile ), cpp::copy( value ) );
+                    };
+
+                    if( equalsIgnoreCase( header.name, g_headerCookie ) )
+                    {
+                        isCookiePlaced = true;
+
+                        if( ! cookieValue.empty() )
+                        {
+                            append( cookieValue );
+                        }
+                    }
+                    else if( isIgnoredCallerHeader( header.name ) )
+                    {
+                        continue;
+                    }
+                    else if( ProfileHeaderPlace::Body == header.place )
+                    {
+                        if( ! computed.bodyLength.empty() )
+                        {
+                            append( computed.bodyLength );
+                        }
+                    }
+                    else if( ProfileHeaderPlace::EmptyBody == header.place )
+                    {
+                        if( computed.isEmptyBodyLengthDue )
+                        {
+                            append( "0" );
+                        }
+                    }
+                    else if( equalsIgnoreCase( header.name, g_headerAcceptEncoding ) )
+                    {
+                        const auto value = acceptEncodingValue( profileCodings, registeredCodings, isStrict );
+
+                        if( ! value.empty() )
+                        {
+                            append( value );
+                        }
+                    }
+                    else if( nullptr != callerHeaders.tryGet( header.name ) )
+                    {
+                        /*
+                         * A caller who gave several gets all of them there, in their order, one field each. No
+                         * profile names a field twice ( HeaderProfileRules )
+                         */
+
+                        for( const auto& callerValue : callerHeaders.getAll( header.name ) )
+                        {
+                            append( callerValue );
+                        }
+                    }
+                    else if( ProfileHeaderPlace::None == header.place )
+                    {
+                        appendDefault( result, header, *kindProfile, computed );
+                    }
+                }
+
+                /*
+                 * Last, when nothing above was the place for it
+                 */
+
+                placeTheRemainder();
+
+                if( ! isCookiePlaced && ! cookieValue.empty() )
+                {
+                    result.append( renderedName( g_headerCookie, kindProfile ), cpp::copy( cookieValue ) );
+                }
+
+                return result;
             }
 
             /**
@@ -1065,6 +1126,20 @@ namespace bl
                     for( std::size_t i = 0U; i < kindProfile -> defaultHeaders.size(); ++i )
                     {
                         const auto& header = kindProfile -> defaultHeaders[ i ];
+
+                        if( ProfileHeaderPlace::None != header.place )
+                        {
+                            /*
+                             * A mark: what goes there is the request's own, and no default of the profile's
+                             */
+
+                            if( ProfileHeaderPlace::Body == header.place )
+                            {
+                                facts.isContentLengthPlaced = true;
+                            }
+
+                            continue;
+                        }
 
                         if( equalsIgnoreCase( header.name, g_headerAcceptEncoding ) )
                         {
@@ -1274,53 +1349,118 @@ namespace bl
                 return header.value;
             }
 
-            static http::HeaderList spliceCallerHeaders(
-                SAA_in          const http::HeaderList&                         profileHeaders,
-                SAA_in          const http::HeaderList&                         callerHeaders,
-                SAA_in          const CallerHeaderPlacement                     placement,
-                SAA_in          const std::string&                              anchor
+            /**
+             * @brief Whether a name of the profile's list goes into Chromium's table for this request: a member of
+             * the kind's headerMap always, and accept and accept-language when the caller gives them
+             */
+
+            static bool isInTheTable(
+                SAA_in          const std::string&                              name,
+                SAA_in          const HeaderProfileForKind*                     kindProfile,
+                SAA_in          const http::HeaderList&                         callerHeaders
                 )
             {
-                http::HeaderList result;
+                return
+                    CallerHeaderPlacement::ChromiumMap == kindProfile -> callerHeaderPlacement &&
+                    (
+                        contains( kindProfile -> headerMap, name ) ||
+                        (
+                            (
+                                equalsIgnoreCase( name, g_headerAccept ) ||
+                                equalsIgnoreCase( name, g_headerAcceptLanguage )
+                            ) &&
+                            nullptr != callerHeaders.tryGet( name )
+                        )
+                    );
+            }
 
-                if( CallerHeaderPlacement::Prepended == placement )
+            /**
+             * @brief Appends a default of the profile's with its value, or nothing for a marker with nothing
+             * computed and no literal - host always, accept-language and sec-fetch-site only in a profile built in
+             * code. For host the driver writes the hop's own Host where it writes it
+             */
+
+            static void appendDefault(
+                SAA_inout       http::HeaderList&                               target,
+                SAA_in          const ProfileHeader&                            header,
+                SAA_in          const HeaderProfileForKind&                     kindProfile,
+                SAA_in          const ComputedValues&                           computed
+                )
+            {
+                auto value = header.isComputed ? computedValueOf( header, computed ) : header.value;
+
+                if( header.isComputed && value.empty() )
                 {
-                    appendAll( result, callerHeaders );
-                    appendAll( result, profileHeaders );
-
-                    return result;
+                    return;
                 }
 
-                if( CallerHeaderPlacement::BeforeAnchor == placement && ! anchor.empty() )
+                target.append( renderedName( header.name, &kindProfile ), std::move( value ) );
+            }
+
+            /**
+             * @brief Appends what Chromium holds in its hash table: the caller's fields, one for each name, and the
+             * defaults of the kind's headerMap which the caller does not give
+             */
+
+            static void appendTheTable(
+                SAA_inout       http::HeaderList&                               target,
+                SAA_in          const http::HeaderList&                         callerHeaders,
+                SAA_in          const HeaderProfileForKind&                     kindProfile,
+                SAA_in          const ComputedValues&                           computed
+                )
+            {
+                std::vector< std::string > callerNames;
+
+                for( std::size_t i = 0U; i < callerHeaders.size(); ++i )
                 {
-                    bool isPlaced = false;
-
-                    for( std::size_t i = 0U; i < profileHeaders.size(); ++i )
+                    if( ! contains( callerNames, callerHeaders.at( i ).name() ) )
                     {
-                        const auto& header = profileHeaders.at( i );
+                        callerNames.push_back( callerHeaders.at( i ).name() );
+                    }
+                }
 
-                        if( ! isPlaced && equalsIgnoreCase( header.name(), anchor ) )
+                const auto names = impersonation::ChromiumHeaderOrder::order( callerNames, kindProfile.headerMap );
+
+                for( const auto& name : names )
+                {
+                    const auto values = callerHeaders.getAll( name );
+
+                    if( ! values.empty() )
+                    {
+                        /*
+                         * An empty value leaves its comma, and no space at the end, as in Chromium
+                         */
+
+                        std::string joined = values.front();
+
+                        for( std::size_t i = 1U; i < values.size(); ++i )
                         {
-                            appendAll( result, callerHeaders );
-
-                            isPlaced = true;
+                            joined += ", " + values[ i ];
                         }
 
-                        result.append( cpp::copy( header.name() ), cpp::copy( header.value() ) );
+                        joined = str::ascii::trim_ws_copy( joined );
+
+                        for( const auto& callerName : callerNames )
+                        {
+                            if( equalsIgnoreCase( callerName, name ) )
+                            {
+                                target.append( cpp::copy( callerName ), std::move( joined ) );
+
+                                break;
+                            }
+                        }
+
+                        continue;
                     }
 
-                    if( ! isPlaced )
+                    for( const auto& header : kindProfile.defaultHeaders )
                     {
-                        appendAll( result, callerHeaders );
+                        if( equalsIgnoreCase( header.name, name ) )
+                        {
+                            appendDefault( target, header, kindProfile, computed );
+                        }
                     }
-
-                    return result;
                 }
-
-                appendAll( result, profileHeaders );
-                appendAll( result, callerHeaders );
-
-                return result;
             }
 
             static void appendAll(
@@ -1340,6 +1480,7 @@ namespace bl
             static const std::string                                            g_headerAcceptEncoding;
             static const std::string                                            g_headerProxyAuthorization;
             static const std::string                                            g_headerHost;
+            static const std::string                                            g_headerAccept;
             static const std::string                                            g_headerAcceptLanguage;
             static const std::string                                            g_headerSecFetchSite;
             static const std::string                                            g_fetchSiteSameOrigin;
@@ -1352,6 +1493,7 @@ namespace bl
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptEncoding )    = "accept-encoding";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerProxyAuthorization ) = "proxy-authorization";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerHost )              = "host";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAccept )            = "accept";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptLanguage )    = "accept-language";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerSecFetchSite )      = "sec-fetch-site";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_fetchSiteSameOrigin )     = "same-origin";
@@ -1648,6 +1790,9 @@ namespace bl
                     m_plan.headerProfile.acceptLanguageQValues
                     );
                 computed.secFetchSite = m_fetchSite;
+                computed.bodyLength = bodyLengthOf( next );
+                computed.isEmptyBodyLengthDue =
+                    ! next.hasBody() && ( "POST" == next.method() || "PUT" == next.method() );
 
                 auto headers = SessionHeaders::buildRequestHeaders(
                     next.headers(),
@@ -1682,7 +1827,59 @@ namespace bl
 
                 request.headers( std::move( headers ) );
 
+                if( kindProfile )
+                {
+                    request.http2HeadersWeight( kindProfile -> http2HeadersWeight );
+
+                    if( kindProfile -> isEmptyBodySentAsData && computed.isEmptyBodyLengthDue )
+                    {
+                        /*
+                         * A body which is empty and not missing: over HTTP/2 it is an empty DATA frame which ends
+                         * the stream, and over HTTP/1.1 nothing
+                         */
+
+                        auto empty = data::DataBlock::createInstance( 1U /* capacity */ );
+
+                        empty -> setSize( 0U );
+
+                        request.body( om::ObjPtrCopyable< data::DataBlock >( empty ) );
+                    }
+                }
+
                 return request;
+            }
+
+            /**
+             * @brief The length of a request's body as its Content-Length says it, or empty where it has none
+             *
+             * @throw ArgumentException if the caller gives two for a streamed body. The drivers refuse that too, but
+             * under a profile which has a place for the length they see one
+             */
+
+            static std::string bodyLengthOf( SAA_in const ClientRequest& request )
+            {
+                if( const auto& body = request.body() )
+                {
+                    return std::to_string( body -> size() - body -> offset1() );
+                }
+
+                if( ! request.hasBody() )
+                {
+                    return std::string();
+                }
+
+                auto headers = request.headers();
+
+                http::RequestFields::setContentFields(
+                    request.method(),
+                    http::RequestContent::Streamed,
+                    0U /* bufferedSize */,
+                    headers
+                    );
+
+                const auto* const length = headers.tryGet( "content-length" );
+
+                return length ? *length : std::string();
             }
 
             /**
@@ -2745,6 +2942,11 @@ namespace bl
                     text,
                     "hpackSensitiveFields",
                     static_cast< unsigned >( profile.hpackSensitiveFields.value() )
+                    );
+                appendNumber(
+                    text,
+                    "hpackPseudoHeaders",
+                    static_cast< unsigned >( profile.hpackPseudoHeaders.value() )
                     );
                 appendNumber( text, "cookieCrumbling", profile.cookieCrumbling ? 1U : 0U );
                 appendNumber( text, "livenessCheck", static_cast< unsigned >( profile.livenessCheck.value() ) );

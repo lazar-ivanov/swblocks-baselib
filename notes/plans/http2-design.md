@@ -217,7 +217,8 @@ rest of `httpclient/` depends on it. The session will (5.8), from above, and no 
 includes one that includes it back (`issues/tls-impersonation-isolation-design.md` §5.1).
 *Since then* the fidelity report depends on `httpclient/ClientConnection.h` and `httpclient/ClientTypes.h` as well
 (L7-G), and the loader on `httpclient/HeaderProfileRules.h` (CS-34, 2026-12-30), which depends only on
-`httpclient/HeaderProfile.h` and `http/HeaderList.h`.
+`httpclient/HeaderProfile.h` and `http/HeaderList.h`. *Since CS-35 (2026-12-30)* these rules and the session depend on
+`impersonation/ChromiumHeaderOrder.h`, the order of Chromium's table (6.5), which depends on `core/` alone.
 
 **`http2/Http2ConnectionTask.h` is the one exception, and it was always going to be** (recorded in
 S4.2, when it landed). It is the HTTP/2 driver, so it has to derive from the establishment base and
@@ -1689,9 +1690,10 @@ injection); priority fields in range; every list bounded in length.
 `issues/http2-full-review-2026-12-27-record.md`). Until then only a document was. A session holds every profile it is
 given, with its configuration or later, to the rules which keep a credential where it belongs and a request
 acceptable: `HeaderProfileRules` for the header layer (names and values, no field which the session or a driver owns, no
-name twice, a case map which spells its own names) and `http2::Session::chkClientProfile()` for the HTTP/2 layer. A
-refusal comes before anything changes. The loader asks the same two on its result, and refuses more by itself: its other
-rules catch a slip in a document, or are bounds on untrusted input. The notes of the two list them.
+name twice, a case map which spells its own names, and since CS-35 the marks and Chromium's table of 6.5) and
+`http2::Session::chkClientProfile()` for the HTTP/2 layer. A refusal comes before anything changes. The loader asks the
+same two on its result, and refuses more by itself: its other rules catch a slip in a document, or are bounds on
+untrusted input. The notes of the two list them.
 
 ### 6.3 The TLS layer on OpenSSL
 
@@ -1779,8 +1781,8 @@ questions and is left out of the first version.
 `Http2Profile`: an ordered list of `( id, value )` settings, allowing ids the library does not itself
 interpret; the connection `WINDOW_UPDATE` increment; a list of `PRIORITY` frames to send on idle
 streams after `SETTINGS`; optional priority fields on `HEADERS`; pseudo-header order; HPACK encoder
-table size, indexing policy, the fields kept out of its tables (4.2) and cookie crumbling; the
-`WINDOW_UPDATE` threshold; how a silent connection is checked (5.7), which is also what the octets of a
+table size, indexing policy, the fields kept out of its tables (4.2), how the pseudo-headers are written, and cookie
+crumbling; the `WINDOW_UPDATE` threshold; how a silent connection is checked (5.7), which is also what the octets of a
 `PING` are.
 
 **The RFC 9218 `priority` header value by request kind lives in `httpclient/`, not here.** This
@@ -1815,6 +1817,19 @@ protocols: a request carries at most one `Host`, naming the URL's authority, or 
 drops it for `:authority`, and HTTP/1.1 sends the URL's authority in its place (`http/RequestFields.h`).* *Since CS-30
 (2026-12-30) a field which the caller gives more than once, and which the profile places, goes to that place with every
 value, one field each and in the caller's order; only `Cookie` fields are joined into one.*
+
+**What only some requests have** (CS-35, 2026-12-30; findings 43 and 44 of
+`issues/http2-full-review-2026-12-27-record.md`). A browser has a place for these too, and it is not the end. So a
+kind's list can hold *marks* beside its defaults, which have a name and no value (`ProfileHeaderPlace`): for the one
+`cookie` field, for the caller's `origin` and `referer`, for the length of a body, and for the zero of a `POST` or a
+`PUT` without one, which Firefox puts elsewhere. A mark without its field sends nothing. A kind can also have a weight
+of its own for the priority of its `HEADERS` frame, which says the same as its `priority` field, and can end the stream
+of a request without a body with an empty `DATA` frame.
+
+Chromium holds the first fields of a fetch in a hash table, the caller's own among them, and sends them in the order of
+its buckets. `CallerHeaderPlacement::ChromiumMap` does the same with the same hash
+(`impersonation/ChromiumHeaderOrder.h`), for each request anew, since another field of the caller's can change the order
+of all of them. A name which the caller repeats is one field there, joined with a comma.
 
 **`accept-encoding` and the decoder seam.** A browser profile dictates
 `gzip, deflate, br, zstd`. The value actually sent is that list **intersected with the registered
@@ -1864,7 +1879,9 @@ memory or from another tool's tables.
 - **The capture endpoint stays, as a diagnostic.** It is used for a profile that misbehaves against a real
   site.
 - **Headers per request kind** that the source lacks are derived from the Fetch Metadata rules, and
-  listed.
+  listed. *Since CS-35 (2026-12-30) that is so for Safari only. For Chrome, Edge and Firefox they come from the
+  browser's own source at the release which the profile names (decision D of
+  `issues/http2-full-review-2026-12-27-record.md`).*
 
 **Test vectors, per profile.** Exact opening bytes from `http2::Session`; the HTTP/2 fingerprint
 string; header order for each request kind; and the *effective* JA3 and JA4 pinned against OpenSSL

@@ -117,6 +117,10 @@ namespace bl
              *     transfer-encoding, the framing; keep-alive, proxy-connection and upgrade, which
              *     RFC 9113 8.2.2 forbids and no browser sends by default; and expect, which announces
              *     a body
+             *   - a mark (ProfileHeaderPlace), which is an entry with a place and no value, for cookie,
+             *     content-length, origin and referer alone; and a headerMap with ChromiumMap alone, whose
+             *     names are defaults of the kind, side by side in the order in which Chromium's table
+             *     gives them back (HeaderProfileRules has the rules for both)
              *   - every list and every string bounded - the MAX_ constants below, each but the two
              *     MAX_ADVERTISED_ ones and the three name sizes, which follow OpenSSL's own limits, a
              *     generous multiple of what a browser sends, because the point is a finite ceiling
@@ -1259,6 +1263,28 @@ namespace bl
                             );
                     }
 
+                    const auto& pseudoHeaders = model.hpackPseudoHeaders();
+
+                    if( pseudoHeaders.empty() || "IndexAsAnyOther" == pseudoHeaders )
+                    {
+                        result.hpackPseudoHeaders = http2::HpackPseudoHeaders::IndexAsAnyOther;
+                    }
+                    else if( "OnlyAuthority" == pseudoHeaders )
+                    {
+                        result.hpackPseudoHeaders = http2::HpackPseudoHeaders::OnlyAuthority;
+                    }
+                    else if( "PathIsLiteral" == pseudoHeaders )
+                    {
+                        result.hpackPseudoHeaders = http2::HpackPseudoHeaders::PathIsLiteral;
+                    }
+                    else
+                    {
+                        refuse(
+                            "http2.hpackPseudoHeaders",
+                            "is none of OnlyAuthority, PathIsLiteral and IndexAsAnyOther"
+                            );
+                    }
+
                     result.cookieCrumbling = model.cookieCrumbling();
 
                     const auto& liveness = model.livenessCheck();
@@ -1364,14 +1390,45 @@ namespace bl
                             );
                     }
 
+                    result.name = name;
+                    result.value = model.value();
+                    result.isComputed = model.isComputed();
+
+                    const auto& place = model.place();
+
+                    if( ! place.empty() )
+                    {
+                        if( "field" == place )
+                        {
+                            result.place = ProfileHeaderPlace::Field;
+                        }
+                        else if( "body" == place )
+                        {
+                            result.place = ProfileHeaderPlace::Body;
+                        }
+                        else if( "empty-body" == place )
+                        {
+                            result.place = ProfileHeaderPlace::EmptyBody;
+                        }
+                        else
+                        {
+                            refuse( path + ".place", "is none of field, body and empty-body" );
+                        }
+
+                        const auto fault = HeaderProfileRules::faultOfMark( result );
+
+                        if( ! fault.empty() )
+                        {
+                            refuse( path, "is " + fault );
+                        }
+
+                        return;
+                    }
+
                     if( HeaderProfileRules::isOwnedByTheSessionOrTransport( name ) )
                     {
                         refuse( path, "is " + name + ", which the session or the transport owns" );
                     }
-
-                    result.name = name;
-                    result.value = model.value();
-                    result.isComputed = model.isComputed();
 
                     const char* source = nullptr;
 
@@ -1494,7 +1551,7 @@ namespace bl
 
                         for( std::size_t j = 0U; j < result.defaultHeaders.size(); ++j )
                         {
-                            if( result.defaultHeaders[ j ].name == header.name )
+                            if( HeaderProfileRules::isSameEntry( result.defaultHeaders[ j ], header ) )
                             {
                                 refuse( at( path + ".defaultHeaders", i ) + ".name", "repeats an earlier header" );
                             }
@@ -1517,11 +1574,15 @@ namespace bl
                     {
                         result.callerHeaderPlacement = CallerHeaderPlacement::BeforeAnchor;
                     }
+                    else if( "ChromiumMap" == placement )
+                    {
+                        result.callerHeaderPlacement = CallerHeaderPlacement::ChromiumMap;
+                    }
                     else
                     {
                         refuse(
                             path + ".callerHeaderPlacement",
-                            "is none of Appended, Prepended and BeforeAnchor"
+                            "is none of Appended, Prepended, BeforeAnchor and ChromiumMap"
                             );
                     }
 
@@ -1547,6 +1608,40 @@ namespace bl
                     }
 
                     result.callerHeaderAnchor = anchor;
+
+                    const auto& headerMap = model -> headerMap();
+
+                    chkBound( path + ".headerMap", headerMap.size(), MAX_DEFAULT_HEADERS );
+
+                    for( std::size_t i = 0U; i < headerMap.size(); ++i )
+                    {
+                        chkSize( at( path + ".headerMap", i ), headerMap[ i ], MAX_HEADER_NAME_SIZE );
+
+                        if( ! isLowerCaseToken( headerMap[ i ] ) )
+                        {
+                            refuse( at( path + ".headerMap", i ), "is not a lower-case token" );
+                        }
+                    }
+
+                    result.headerMap = headerMap;
+
+                    const auto mapFault = HeaderProfileRules::faultOfHeaderMap( result );
+
+                    if( ! mapFault.empty() )
+                    {
+                        refuse( path, "has " + mapFault );
+                    }
+
+                    if(
+                        model -> http2HeadersWeight() < 0 ||
+                        static_cast< std::uint64_t >( model -> http2HeadersWeight() ) > MAX_PRIORITY_WEIGHT
+                        )
+                    {
+                        refuse( path + ".http2HeadersWeight", "is outside 0 to 255" );
+                    }
+
+                    result.http2HeadersWeight = static_cast< std::uint8_t >( model -> http2HeadersWeight() );
+                    result.isEmptyBodySentAsData = model -> isEmptyBodySentAsData();
 
                     /*
                      * The case map renders a name's CASE over HTTP/1.1 and nothing else: a value which

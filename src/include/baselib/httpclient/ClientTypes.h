@@ -382,6 +382,7 @@ namespace bl
 
             cpp::ScalarTypeIniter< HttpRequestKind >                            m_kind;
             RequestPriority                                                     m_priority;
+            cpp::ScalarTypeIniter< std::uint8_t >                               m_http2HeadersWeight;
 
             time::time_duration                                                 m_totalTimeout;
             time::time_duration                                                 m_responseHeadersTimeout;
@@ -492,6 +493,24 @@ namespace bl
             void priority( SAA_in const RequestPriority& priority ) NOEXCEPT
             {
                 m_priority = priority;
+            }
+
+            /**
+             * @brief The octet of the weight in the priority of this request's HEADERS frame, or 0 for the one of
+             * the connection's HTTP/2 profile
+             *
+             * A session sets it from the header profile, for the kind of the request. It has no effect on a
+             * connection whose profile sends no priority with a HEADERS frame, and none over HTTP/1.1
+             */
+
+            std::uint8_t http2HeadersWeight() const NOEXCEPT
+            {
+                return m_http2HeadersWeight;
+            }
+
+            void http2HeadersWeight( SAA_in const std::uint8_t http2HeadersWeight ) NOEXCEPT
+            {
+                m_http2HeadersWeight = http2HeadersWeight;
             }
 
             /**

@@ -153,9 +153,11 @@ check's specification (§3.8): each row names what the check proves.
 | Safari's empty SETTINGS before its HEADERS | - | the frame order (§3.7) |
 | `headers.navigation.defaultHeaders` | the host marker first and `connection: keep-alive` second, both derived (§3.5), then the recording's HEADERS: names in order, each literal as recorded, but for the computed names | the two derived entries |
 | the computed names | `accept-language` (the ladder, §3.6) and `sec-fetch-site` with the recorded literal; `accept-encoding` a marker, its recorded list becoming `acceptEncoding`; `host` a marker (§3.5) | - |
-| `headers.fetch`, `headers.subresource` | §3.4 and §9's Q3 | each derived value |
-| `callerHeaderPlacement`, `callerHeaderAnchor` | `Appended`, every kind | where a browser puts `origin` and `referer` is not sourced |
-| the Cookie field | last, the session's | its position is not sourced |
+| `headers.fetch`, `headers.subresource` | §3.4 and §9's Q3; *since 2026-12-30, CS-35,* from the browser's own source for Chrome, Edge and Firefox (`ENGINES` in the script) | each derived value; that the values are not recorded |
+| `callerHeaderPlacement`, `callerHeaderAnchor` | `Appended`, every kind; *since CS-35* the browser's place for those three | where a browser puts `origin` and `referer` is not sourced: Safari's only |
+| the Cookie field | last, the session's; *since CS-35* the browser's place for those three | its position is not sourced: Safari's only |
+| `http2.hpackPseudoHeaders` | *added 2026-12-30, CS-35:* `OnlyAuthority` for Chrome and Edge, `PathIsLiteral` for Firefox, from their sources; `IndexAsAnyOther` for Safari | the entry on the defaults |
+| `http2HeadersWeight`, `isEmptyBodySentAsData` | *added 2026-12-30, CS-35:* the weight of a fetch and of an image, and Firefox's empty `DATA` frame, from their sources; none for Safari | - |
 | `http1CaseMap` | §3.5 | the names the table does not spell; Safari's whole map |
 | `headers.acceptLanguageQValues` | §3.6 | Safari's |
 | `userAgent`, `secChUaBrands`, `platform` | the recording's; Edge's derived (§3.3) | Edge's |
@@ -458,6 +460,9 @@ sources the default kind.
   header set and order every recording's browser sends, with its value the one thing wrong, rather than a name
   missing from the kind every request takes. It reverses to (b) if the default kind's fidelity is worth a second
   source, and to (a) if a wrong urgency is judged worse than a missing name.
+- *Reversed to (b) 2026-12-28 by the maintainer* (decision D of `http2-full-review-2026-12-27-record.md`), and *built
+  2026-12-30, CS-35 of `../http2-full-review-implementation-plan.md`,* for Chrome, Edge and Firefox. Safari stays at
+  (e). Its Appendix B names the places in each browser's source.
 
 **Q4. How the match check reads the YAML (§3.8).**
 - **What it is.** The stored sources are YAML, which nothing in the repo reads.

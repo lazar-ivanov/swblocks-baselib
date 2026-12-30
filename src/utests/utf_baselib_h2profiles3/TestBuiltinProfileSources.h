@@ -852,6 +852,238 @@ namespace utest
         };
 
         /**
+         * @brief The names of a kind's list in its order, a mark with what it is for behind a colon
+         */
+
+        inline auto namesOf( SAA_in const bl::httpclient::HeaderProfileForKind& kind ) -> std::string
+        {
+            using bl::httpclient::ProfileHeaderPlace;
+
+            std::string names;
+
+            for( const auto& header : kind.defaultHeaders )
+            {
+                names += names.empty() ? "" : " ";
+                names += header.name;
+
+                names +=
+                    ProfileHeaderPlace::Field == header.place ? ":field" :
+                    ProfileHeaderPlace::Body == header.place ? ":body" :
+                    ProfileHeaderPlace::EmptyBody == header.place ? ":empty-body" : "";
+            }
+
+            return names;
+        }
+
+        inline auto valueOf(
+            SAA_in          const bl::httpclient::HeaderProfileForKind&         kind,
+            SAA_in          const std::string&                                  name
+            )
+            -> std::string
+        {
+            for( const auto& header : kind.defaultHeaders )
+            {
+                if( header.name == name )
+                {
+                    return header.value;
+                }
+            }
+
+            UTF_REQUIRE_EQUAL( name, "a name the kind carries" );
+
+            return std::string();
+        }
+
+        /**
+         * @brief Safari's three kinds, of which only the page load has a source: the other two follow it, with
+         * the values of the Fetch standard
+         *
+         * @param recorded the recording's fields
+         * @param requireNamed says that a deviation has to name something
+         */
+
+        template
+        <
+            typename REQUIRENAMED
+        >
+        inline void requireKindsAreDerived(
+            SAA_in          const bl::httpclient::impersonation::BrowserProfile& profile,
+            SAA_in          const std::map< std::string, std::string >&         recorded,
+            SAA_in          const REQUIRENAMED&                                 requireNamed
+            )
+        {
+            using bl::httpclient::HttpRequestKind;
+
+            /*
+             * What no source supplies, each named
+             */
+
+            requireNamed( "headers: ", "fetch and subresource follow the navigation's names and order" );
+            requireNamed( "headers: ", "fetch's accept is the Fetch Standard's */*" );
+            requireNamed( "headers: ", "the subresource kind is an image, with the Fetch Standard's image accept" );
+            requireNamed( "headers: ", "sec-fetch-site's literal for fetch and subresource is same-origin" );
+            requireNamed( "headers: ", "caller headers are appended in every kind" );
+            requireNamed( "headers: ", "Cookie field goes last" );
+
+            /*
+             * And the profile holds the values those deviations name
+             */
+
+            const auto& kinds = profile.headers.byRequestKind;
+
+            UTF_REQUIRE_EQUAL( valueOf( kinds.at( HttpRequestKind::Fetch ), "accept" ), "*/*" );
+            UTF_REQUIRE_EQUAL(
+                valueOf( kinds.at( HttpRequestKind::Subresource ), "accept" ),
+                "image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"
+                );
+
+            for( const auto& kind : kinds )
+            {
+                UTF_REQUIRE(
+                    bl::httpclient::CallerHeaderPlacement::Appended == kind.second.callerHeaderPlacement.value()
+                    );
+
+                UTF_REQUIRE_EQUAL( 0U, static_cast< unsigned >( kind.second.http2HeadersWeight.value() ) );
+                UTF_REQUIRE( ! kind.second.isEmptyBodySentAsData.value() );
+
+                if( HttpRequestKind::Navigation != kind.first )
+                {
+                    UTF_REQUIRE_EQUAL( valueOf( kind.second, "sec-fetch-site" ), "same-origin" );
+
+                    if( recorded.count( "priority" ) != 0U )
+                    {
+                        UTF_REQUIRE_EQUAL( valueOf( kind.second, "priority" ), recorded.at( "priority" ) );
+                    }
+                }
+            }
+
+            if( recorded.count( "priority" ) != 0U )
+            {
+                requireNamed( "headers: ", "priority is the navigation's " + recorded.at( "priority" ) );
+                requireNamed( "headers: ", "priority goes out over HTTP/1.1" );
+            }
+
+            if( recorded.count( "te" ) != 0U )
+            {
+                requireNamed( "headers: ", "te: " + recorded.at( "te" ) );
+            }
+        }
+
+        /**
+         * @brief The three kinds of Chrome, Edge and Firefox against what their sources say, which is written out
+         * here - Appendix B of notes/plans/http2-full-review-implementation-plan.md, and the section "What the
+         * browsers send" of its CS-35
+         */
+
+        template
+        <
+            typename REQUIRENAMED
+        >
+        inline void requireKindsAreTheBrowsers(
+            SAA_in          const bl::httpclient::impersonation::BrowserProfile& profile,
+            SAA_in          const REQUIRENAMED&                                 requireNamed
+            )
+        {
+            using bl::httpclient::CallerHeaderPlacement;
+            using bl::httpclient::HttpRequestKind;
+
+            const bool isFirefox = "firefox" == profile.family;
+
+            const auto& navigation = profile.headers.byRequestKind.at( HttpRequestKind::Navigation );
+            const auto& fetch = profile.headers.byRequestKind.at( HttpRequestKind::Fetch );
+            const auto& image = profile.headers.byRequestKind.at( HttpRequestKind::Subresource );
+
+            UTF_REQUIRE_EQUAL(
+                namesOf( navigation ),
+                isFirefox ?
+                    "host user-agent accept accept-language accept-encoding referer:field content-length:body "
+                    "origin:field connection cookie:field upgrade-insecure-requests sec-fetch-dest sec-fetch-mode "
+                    "sec-fetch-site sec-fetch-user priority content-length:empty-body te" :
+                    "host connection content-length:body content-length:empty-body sec-ch-ua sec-ch-ua-mobile "
+                    "sec-ch-ua-platform upgrade-insecure-requests user-agent accept sec-fetch-site sec-fetch-mode "
+                    "sec-fetch-user sec-fetch-dest referer:field accept-encoding accept-language cookie:field priority"
+                );
+
+            UTF_REQUIRE_EQUAL(
+                namesOf( fetch ),
+                isFirefox ?
+                    "host user-agent accept accept-language accept-encoding referer:field content-length:body "
+                    "origin:field connection cookie:field sec-fetch-dest sec-fetch-mode sec-fetch-site priority "
+                    "content-length:empty-body te" :
+                    "host connection content-length:body content-length:empty-body sec-ch-ua-platform user-agent "
+                    "sec-ch-ua sec-ch-ua-mobile accept origin:field sec-fetch-site sec-fetch-mode sec-fetch-dest "
+                    "referer:field accept-encoding accept-language cookie:field priority"
+                );
+
+            UTF_REQUIRE_EQUAL( namesOf( image ), namesOf( fetch ) );
+
+            UTF_REQUIRE_EQUAL( valueOf( fetch, "accept" ), "*/*" );
+            UTF_REQUIRE_EQUAL( valueOf( fetch, "sec-fetch-site" ), "same-origin" );
+            UTF_REQUIRE_EQUAL( valueOf( fetch, "sec-fetch-mode" ), "cors" );
+            UTF_REQUIRE_EQUAL( valueOf( fetch, "sec-fetch-dest" ), "empty" );
+            UTF_REQUIRE_EQUAL( valueOf( fetch, "priority" ), isFirefox ? "u=4" : "u=1, i" );
+
+            UTF_REQUIRE_EQUAL(
+                valueOf( image, "accept" ),
+                isFirefox ?
+                    "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5" :
+                    "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+                );
+            UTF_REQUIRE_EQUAL( valueOf( image, "sec-fetch-site" ), "same-origin" );
+            UTF_REQUIRE_EQUAL( valueOf( image, "sec-fetch-mode" ), "no-cors" );
+            UTF_REQUIRE_EQUAL( valueOf( image, "sec-fetch-dest" ), "image" );
+            UTF_REQUIRE_EQUAL( valueOf( image, "priority" ), isFirefox ? "u=5, i" : "i" );
+
+            /*
+             * The weight as the octet on the wire; a page load's is the HTTP/2 layer's
+             */
+
+            UTF_REQUIRE_EQUAL( 0U, static_cast< unsigned >( navigation.http2HeadersWeight.value() ) );
+            UTF_REQUIRE_EQUAL( isFirefox ? 21U : 219U, static_cast< unsigned >( fetch.http2HeadersWeight.value() ) );
+            UTF_REQUIRE_EQUAL( isFirefox ? 11U : 146U, static_cast< unsigned >( image.http2HeadersWeight.value() ) );
+
+            for( const auto& kind : profile.headers.byRequestKind )
+            {
+                const bool isNavigation = HttpRequestKind::Navigation == kind.first;
+
+                UTF_REQUIRE(
+                    kind.second.callerHeaderPlacement.value() == (
+                        isFirefox ? CallerHeaderPlacement::BeforeAnchor :
+                        isNavigation ? CallerHeaderPlacement::Appended : CallerHeaderPlacement::ChromiumMap
+                        )
+                    );
+
+                UTF_REQUIRE_EQUAL( kind.second.callerHeaderAnchor, isFirefox ? "content-length" : "" );
+                UTF_REQUIRE_EQUAL( kind.second.isEmptyBodySentAsData.value(), isFirefox );
+
+                UTF_REQUIRE_EQUAL(
+                    joined( kind.second.headerMap, " " ),
+                    isFirefox || isNavigation ? "" : "sec-ch-ua sec-ch-ua-mobile sec-ch-ua-platform user-agent"
+                    );
+            }
+
+            requireNamed( "headers: ", "not from a recording" );
+            requireNamed( "headers: ", "a request's own priority" );
+            requireNamed( "headers: ", "the subresource kind is an image" );
+            requireNamed( "headers: ", "sec-fetch-site's literal for fetch and subresource is same-origin" );
+
+            if( isFirefox )
+            {
+                requireNamed( "http2: ", "opens stream 3 first" );
+                requireNamed( "http2: ", ":path by 4" );
+                requireNamed( "http2: ", "more than half the HPACK table" );
+                requireNamed( "headers: ", "a field which a request repeats" );
+            }
+            else
+            {
+                requireNamed( "http2: ", "the parent of a new one" );
+                requireNamed( "headers: ", "a navigation's own origin and content-type" );
+                requireNamed( "headers: ", "sec-fetch-storage-access" );
+                requireNamed( "headers: ", "priority goes out over HTTP/1.1" );
+            }
+        }
+
+        /**
          * @brief The match check for one family: the note's 3.2 table, row by row
          */
 
@@ -859,6 +1091,8 @@ namespace utest
         {
             using namespace bl;
             using bl::httpclient::HttpRequestKind;
+            using bl::httpclient::ProfileHeader;
+            using bl::httpclient::ProfileHeaderPlace;
 
             const auto provenance = readProvenance();
             const FlatYaml recording( utest::TestUtils::loadDataFile( *family.recording, true /* normalizeLineBreaks */ ) );
@@ -1242,11 +1476,13 @@ namespace utest
             UTF_REQUIRE( profile.http2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::Incremental );
 
             /*
-             * Firefox alone keeps credentials out of the HPACK tables, by its own source; the entry on the
-             * defaults says so
+             * What enters the HPACK tables is read from the source of Chromium and of Firefox, and the entry
+             * on the defaults says so. Firefox alone keeps credentials out of them. Chromium puts no
+             * pseudo-header but :authority in, and Firefox no :path
              */
 
             const bool isFirefox = "firefox" == profile.family;
+            const bool isSafari = "safari" == profile.family;
 
             UTF_REQUIRE(
                 profile.http2.hpackSensitiveFields.value() == (
@@ -1256,16 +1492,23 @@ namespace utest
                     )
                 );
 
+            UTF_REQUIRE(
+                profile.http2.hpackPseudoHeaders.value() == (
+                    isFirefox ? http2::HpackPseudoHeaders::PathIsLiteral :
+                    isSafari ? http2::HpackPseudoHeaders::IndexAsAnyOther : http2::HpackPseudoHeaders::OnlyAuthority
+                    )
+                );
+
             requireNamed(
                 "http2: ",
-                isFirefox ? "hpackSensitiveFields is sourced" : "HPACK representation is not sourced"
+                isSafari ?
+                    "HPACK representation is not sourced" :
+                    "hpackSensitiveFields and hpackPseudoHeaders are sourced"
                 );
 
             /*
              * Chromium's PINGs count up and Firefox's are zeros. Safari's are not known, so it sends none
              */
-
-            const bool isSafari = "safari" == profile.family;
 
             UTF_REQUIRE(
                 profile.http2.livenessCheck.value() == (
@@ -1299,22 +1542,52 @@ namespace utest
             }
 
             const auto& navigation = profile.headers.byRequestKind.at( HttpRequestKind::Navigation );
-            const auto& headers = navigation.defaultHeaders;
 
-            UTF_REQUIRE_EQUAL( headers.size(), fields.size() + 2U );
-            UTF_REQUIRE_EQUAL( headers[ 0U ].name, "host" );
-            UTF_REQUIRE( headers[ 0U ].isComputed.value() && headers[ 0U ].value.empty() );
-            UTF_REQUIRE_EQUAL( headers[ 1U ].name, "connection" );
-            UTF_REQUIRE_EQUAL( headers[ 1U ].value, "keep-alive" );
-            UTF_REQUIRE( ! headers[ 1U ].isComputed.value() );
+            /*
+             * The recording is of a page load over HTTP/2, without a body, a cookie or a referrer. So it has
+             * neither the two names which only HTTP/1.1 sends nor anything for the marks, which are looked at
+             * below
+             */
 
-            requireNamed( "headers: ", "host marker goes first" );
+            std::vector< ProfileHeader > headers;
+
+            for( const auto& header : navigation.defaultHeaders )
+            {
+                if( ProfileHeaderPlace::None != header.place )
+                {
+                    UTF_REQUIRE( ! isSafari );
+
+                    continue;
+                }
+
+                if( "host" == header.name )
+                {
+                    UTF_REQUIRE_EQUAL( header.name, navigation.defaultHeaders[ 0U ].name );
+                    UTF_REQUIRE( header.isComputed.value() && header.value.empty() );
+                }
+                else if( "connection" == header.name )
+                {
+                    UTF_REQUIRE_EQUAL( header.value, "keep-alive" );
+                    UTF_REQUIRE( ! header.isComputed.value() );
+                }
+                else
+                {
+                    headers.push_back( header );
+                }
+            }
+
+            UTF_REQUIRE_EQUAL( headers.size(), fields.size() );
+
+            if( isSafari )
+            {
+                requireNamed( "headers: ", "host marker goes first" );
+            }
 
             std::map< std::string, std::string > recorded;
 
             for( std::size_t i = 0U; i < fields.size(); ++i )
             {
-                const auto& header = headers[ i + 2U ];
+                const auto& header = headers[ i ];
                 const auto& name = fields[ i ].first;
                 const auto& value = fields[ i ].second;
 
@@ -1395,7 +1668,9 @@ namespace utest
 
             requireNamed(
                 "headers: ",
-                isSpelled ? "spelling of host, connection and cookie is derived" : "whole HTTP/1.1 case map is derived"
+                isSpelled ?
+                    "spelling of host, connection, content-length, origin, referer and cookie is derived" :
+                    "whole HTTP/1.1 case map is derived"
                 );
 
             /*
@@ -1441,65 +1716,16 @@ namespace utest
             }
 
             /*
-             * What no source supplies for the header layer, each named
+             * The kinds which the recording does not have, and where a request's own fields go
              */
 
-            requireNamed( "headers: ", "fetch and subresource follow the navigation's names and order" );
-            requireNamed( "headers: ", "fetch's accept is the Fetch Standard's */*" );
-            requireNamed( "headers: ", "the subresource kind is an image, with the Fetch Standard's image accept" );
-            requireNamed( "headers: ", "sec-fetch-site's literal for fetch and subresource is same-origin" );
-            requireNamed( "headers: ", "caller headers are appended in every kind" );
-            requireNamed( "headers: ", "Cookie field goes last" );
-
-            /*
-             * And the profile holds the values those deviations name
-             */
-
-            const auto valueIn = [ & ]( SAA_in const HttpRequestKind kind, SAA_in const std::string& name ) -> std::string
+            if( isSafari )
             {
-                for( const auto& header : profile.headers.byRequestKind.at( kind ).defaultHeaders )
-                {
-                    if( header.name == name )
-                    {
-                        return header.value;
-                    }
-                }
-
-                UTF_REQUIRE_EQUAL( name, "a name the kind carries" );
-
-                return std::string();
-            };
-
-            UTF_REQUIRE_EQUAL( valueIn( HttpRequestKind::Fetch, "accept" ), "*/*" );
-            UTF_REQUIRE_EQUAL( valueIn( HttpRequestKind::Subresource, "accept" ), "image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5" );
-
-            for( const auto kind : { HttpRequestKind::Navigation, HttpRequestKind::Fetch, HttpRequestKind::Subresource } )
-            {
-                UTF_REQUIRE(
-                    profile.headers.byRequestKind.at( kind ).callerHeaderPlacement.value() ==
-                    httpclient::CallerHeaderPlacement::Appended
-                    );
-
-                if( kind != HttpRequestKind::Navigation )
-                {
-                    UTF_REQUIRE_EQUAL( valueIn( kind, "sec-fetch-site" ), "same-origin" );
-
-                    if( recorded.count( "priority" ) != 0U )
-                    {
-                        UTF_REQUIRE_EQUAL( valueIn( kind, "priority" ), recorded.at( "priority" ) );
-                    }
-                }
+                requireKindsAreDerived( profile, recorded, requireNamed );
             }
-
-            if( recorded.count( "priority" ) != 0U )
+            else
             {
-                requireNamed( "headers: ", "priority is the navigation's " + recorded.at( "priority" ) );
-                requireNamed( "headers: ", "priority goes out over HTTP/1.1" );
-            }
-
-            if( recorded.count( "te" ) != 0U )
-            {
-                requireNamed( "headers: ", "te: " + recorded.at( "te" ) );
+                requireKindsAreTheBrowsers( profile, requireNamed );
             }
 
             UTF_REQUIRE_EQUAL( unnamed, "" );

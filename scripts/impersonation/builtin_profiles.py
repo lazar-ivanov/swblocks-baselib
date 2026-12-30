@@ -83,19 +83,22 @@ class ProfileError(Exception):
 # The families, in the header's order (the note's section 1). recording and target name each one's sources; version is
 # how much of the browser's version its id carries; ladder is its accept-language rule (L7-F 3.8): Chromium's nine
 # steps, or the recording's own - which for Safari no decision settled, so it is listed; sensitive says which fields the
-# browser keeps out of the HPACK tables (HpackSensitiveFields, Http2Profile.h), and its source where that is known;
-# liveness says how it checks a connection which has gone silent (LivenessCheck, there): Chromium's PINGs count up and
-# Firefox's are zeros, by their sources, and what Safari does is not known
+# browser keeps out of the HPACK tables (HpackSensitiveFields, Http2Profile.h), and pseudo how it writes a request's
+# pseudo-headers (HpackPseudoHeaders, there); hpack is the source of both, where it is known; liveness says how it
+# checks a connection which has gone silent (LivenessCheck, there): Chromium's PINGs count up and Firefox's are zeros,
+# by their sources, and what Safari does is not known; engine names what is known of its headers (ENGINES, below)
 FAMILIES = (
     {"family": "chrome", "browser": "Chrome", "recording": "chrome_150.0.7871.127_macOS.yaml", "target": "chrome150",
-     "version": "major", "ladder": "chromium", "sensitive": ("IndexAsAnyOther", None), "liveness": "CountingPing"},
+     "version": "major", "ladder": "chromium", "sensitive": "IndexAsAnyOther", "pseudo": "OnlyAuthority",
+     "hpack": "QUICHE's hpack_encoder.cc:72 at Chromium 150.0.7871.127", "liveness": "CountingPing",
+     "engine": "chromium"},
     {"family": "edge", "browser": "Edge", "base": "chrome"},
     {"family": "firefox", "browser": "Firefox", "recording": "firefox_144.0.0_linux.yaml", "target": "firefox144",
-     "version": "major", "ladder": "recorded",
-     "sensitive": ("NeverIndexShortCookies", "Firefox 144.0's Http2Compression.cpp:1135-1168"),
-     "liveness": "ZeroPing"},
+     "version": "major", "ladder": "recorded", "sensitive": "NeverIndexShortCookies", "pseudo": "PathIsLiteral",
+     "hpack": "Firefox 144.0's Http2Compression.cpp:1055-1168", "liveness": "ZeroPing", "engine": "gecko"},
     {"family": "safari", "browser": "Safari", "recording": "safari_26.0.1_macOS.yaml", "target": "safari2601",
-     "version": "full", "ladder": "recorded, listed", "sensitive": ("IndexAsAnyOther", None), "liveness": "NoPing"},
+     "version": "full", "ladder": "recorded, listed", "sensitive": "IndexAsAnyOther", "pseudo": "IndexAsAnyOther",
+     "hpack": None, "liveness": "NoPing", "engine": None},
 )
 
 # Edge is Chrome below its brand headers (the note's 3.3): its sec-ch-ua names the second brand where Chrome's names the
@@ -253,7 +256,8 @@ SETTINGS_CEILINGS = {0x1: 65536, 0x6: 262144}
 
 HPACK_DEFAULTS = "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; "
 HPACK_UNSOURCED = HPACK_DEFAULTS + "HPACK representation is not sourced"
-HPACK_SOURCED = HPACK_DEFAULTS + "of the HPACK representation only hpackSensitiveFields is sourced, from %s"
+HPACK_SOURCED = (HPACK_DEFAULTS + "of the HPACK representation hpackSensitiveFields and hpackPseudoHeaders are "
+                 "sourced, from %s")
 
 HTTP2_DEVIATIONS = (
     "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's "
@@ -264,9 +268,9 @@ HTTP2_DEVIATIONS = (
 COMPUTED = ("host", "accept-encoding", "accept-language", "sec-fetch-site")
 VERSION_HEADERS = ("user-agent", "sec-ch-ua", "sec-ch-ua-platform")
 
-# The fetch and subresource kinds (the note's 3.4 and 9's Q3): the navigation's names and order, less the two the
-# Fetch Metadata rules give a navigation only, with these values - the subresource an image - and sec-fetch-site's
-# literal a page's request of its own origin
+# The fetch and subresource kinds of a family without an engine below (the note's 3.4 and 9's Q3): the navigation's
+# names and order, less the two the Fetch Metadata rules give a navigation only, with these values - the subresource an
+# image - and sec-fetch-site's literal a page's request of its own origin
 NAVIGATION_ONLY = ("upgrade-insecure-requests", "sec-fetch-user")
 FETCH = {"accept": "*/*", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty"}
 SUBRESOURCE = {"accept": "image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5", "sec-fetch-mode": "no-cors",
@@ -274,17 +278,119 @@ SUBRESOURCE = {"accept": "image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5", "sec
 SAME_ORIGIN = "same-origin"
 PLACEMENT = "Appended"
 
+# What the browsers' own sources say of the headers, for the families whose engine is named above. The recordings are
+# page loads without a body, a cookie or a referrer, so they show neither the other kinds nor where such a field goes.
+# The files and lines are in Appendix B of notes/plans/http2-full-review-implementation-plan.md, and
+# scripts/impersonation/refreshing-the-builtin-profiles.md says which of them to read again at a refresh
+#
+# order names every field of the kind in the browser's order. One with a colon is a mark, for a field which only some
+# requests have (ProfileHeaderPlace, HeaderProfile.h). A navigation's order without its marks has to be the recording's.
+# values are the kind's own, where the navigation has another value or none. weight is the octet of the weight in the
+# priority of the HEADERS frame, where it is not the navigation's. firstStream is the one which the browser opens first,
+# where that is not 1
+CHROMIUM_START = ("host", "connection", "content-length:body", "content-length:empty-body")
+
+# The order which comes out of Chromium's hash table when the page has no field of its own, and behind it what follows
+# the table. headerMap is the order in which the browser's own go in: the client hints, then the user agent
+CHROMIUM_TABLE = ("sec-ch-ua-platform", "user-agent", "sec-ch-ua", "sec-ch-ua-mobile")
+CHROMIUM_LOAD = CHROMIUM_START + CHROMIUM_TABLE + (
+    "accept", "origin:field", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "referer:field", "accept-encoding",
+    "accept-language", "cookie:field", "priority")
+CHROMIUM_MAP = {"callerHeaderPlacement": "ChromiumMap",
+                "headerMap": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "user-agent"]}
+
+# Firefox has one order for every kind, and the page's own fields go in front of the length
+GECKO_START = ("host", "user-agent", "accept", "accept-language", "accept-encoding", "referer:field",
+               "content-length:body", "origin:field", "connection", "cookie:field")
+GECKO_LOAD = GECKO_START + ("sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "priority",
+                            "content-length:empty-body", "te")
+GECKO_CALLER = {"callerHeaderPlacement": "BeforeAnchor", "callerHeaderAnchor": "content-length"}
+
+OWN_PRIORITY = ("headers: a request's own priority goes to the place of the default one, where the browser leaves it "
+                "among the request's other fields")
+
+ENGINES = {
+    "chromium": {
+        "source": "Chromium 150.0.7871.127",
+        "kinds": {
+            "navigation": {
+                "order": CHROMIUM_START + (
+                    "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent",
+                    "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-user", "sec-fetch-dest", "referer:field",
+                    "accept-encoding", "accept-language", "cookie:field", "priority"),
+                "caller": {"callerHeaderPlacement": "Appended"},
+            },
+            "fetch": {
+                "order": CHROMIUM_LOAD, "caller": CHROMIUM_MAP, "weight": 219,
+                "values": {"accept": "*/*", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty", "priority": "u=1, i"},
+            },
+            "subresource": {
+                "order": CHROMIUM_LOAD, "caller": CHROMIUM_MAP, "weight": 146,
+                "values": {"accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+                           "sec-fetch-mode": "no-cors", "sec-fetch-dest": "image", "priority": "i"},
+            },
+        },
+        "http2": ("http2: every request depends on stream 0, where the browser names an earlier open request as the "
+                  "parent of a new one",),
+        "headers": ("headers: a navigation's own origin and content-type, which a form sends, go last, with the "
+                    "caller's other fields",
+                    "headers: priority goes out over HTTP/1.1 as well, where the browser sends none",
+                    "headers: a cross-site request with credentials, such as an image's, has no "
+                    "sec-fetch-storage-access, which the browser sends behind sec-fetch-dest", OWN_PRIORITY),
+    },
+    "gecko": {
+        "source": "Firefox 144.0",
+        "firstStream": 3,
+        "isEmptyBodySentAsData": True,
+        "kinds": {
+            "navigation": {
+                "order": GECKO_START + (
+                    "upgrade-insecure-requests", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user",
+                    "priority", "content-length:empty-body", "te"),
+                "caller": GECKO_CALLER,
+            },
+            "fetch": {
+                "order": GECKO_LOAD, "caller": GECKO_CALLER, "weight": 21,
+                "values": {"accept": "*/*", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty", "priority": "u=4"},
+            },
+            "subresource": {
+                "order": GECKO_LOAD, "caller": GECKO_CALLER, "weight": 11,
+                "values": {"accept": "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+                           "sec-fetch-mode": "no-cors", "sec-fetch-dest": "image", "priority": "u=5, i"},
+            },
+        },
+        "http2": ("http2: a literal names its field by the first HPACK entry of that name (:path by 4), where the "
+                  "browser takes the last one (5)",
+                  "http2: a field of more than half the HPACK table goes into it, where the browser sends a literal "
+                  "without indexing"),
+        "headers": ("headers: a field which a request repeats goes out as often, where the browser joins the values "
+                    "with a comma", OWN_PRIORITY),
+    },
+}
+
 CHROMIUM_LADDER = ["0.9", "0.8", "0.7", "0.6", "0.5", "0.4", "0.3", "0.2", "0.1"]
 
 # Over HTTP/1.1, the two names the list carries first (the note's 3.5), and the session's Cookie field, which no table
 # spells
 FIRST = ({"name": "host", "isComputed": True}, {"name": "connection", "value": "keep-alive"})
-DERIVED_SPELLINGS = (("host", "Host"), ("connection", "Connection"))
+DERIVED_SPELLINGS = (("host", "Host"), ("connection", "Connection"), ("content-length", "Content-Length"),
+                     ("origin", "Origin"), ("referer", "Referer"))
 COOKIE_SPELLING = ("cookie", "Cookie")
 
 
+def engine_header_deviations(engine):
+    """What the header layer of a family with an engine derives, in a fixed order."""
+    return [
+        "headers: the values and the order of fetch and subresource, and where a request's own fields go, are from the "
+        "source of %s, not from a recording" % engine["source"],
+        "headers: the subresource kind is an image; a browser can give one another priority by its place on the page",
+        "headers: sec-fetch-site's literal for fetch and subresource is same-origin, derived",
+    ] + list(engine["headers"])
+
+
 def common_header_deviations(priority):
-    """What every family's header layer derives, in a fixed order; priority is the navigation's, or None."""
+    """What the header layer of a family without an engine derives, in a fixed order; priority is the navigation's, or
+    None."""
     deviations = [
         "headers: over HTTP/1.1 the host marker goes first and connection: keep-alive second, derived; the source "
         "records HTTP/2 only",
@@ -783,9 +889,9 @@ def derive_tls(hello, browser, where):
     return tls, deviations
 
 
-def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None), liveness="CountingPing"):
+def derive_http2(recorded, entry, where, family):
     """The HTTP/2 layer and its deviations: the recording's opening, and the HEADERS priority and the cookie
-    crumbling from the target table, which the recording does not carry. sensitive and liveness are the family's."""
+    crumbling from the target table, which the recording does not carry. The rest is the family's."""
     settings = []
     for key, value in recorded["settings"]:
         if key in SETTINGS_CEILINGS and value > SETTINGS_CEILINGS[key]:
@@ -796,8 +902,10 @@ def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None), li
 
     deviations = []
     if recorded["headers"]["stream"] != 1:
-        deviations.append("http2: the first request goes on stream 1; the recording's is on stream %d, which the "
-                          "source cannot show was the connection's first" % recorded["headers"]["stream"])
+        first = ENGINES[family["engine"]].get("firstStream") if family["engine"] else None
+        deviations.append("http2: the first request goes on stream 1; the recording's is on stream %d, %s" % (
+            recorded["headers"]["stream"], "and the browser opens stream %d first" % first if first else
+            "which the source cannot show was the connection's first"))
     if recorded["emptySettingsFirst"]:
         deviations.append("http2: the recording sends an empty SETTINGS before its first HEADERS; this client sends "
                           "the request with its preface")
@@ -811,9 +919,11 @@ def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None), li
         # The model holds the octet on the wire, the weight less one (BrowserProfiles.h)
         priority = {"isSet": True, "streamDependency": 0, "weight": weight - 1, "exclusive": exclusive == 1}
         deviations.append("http2: headersPriority's streamDependency 0 is derived; the target table names none")
-    deviations.append(HPACK_SOURCED % sensitive[1] if sensitive[1] else HPACK_UNSOURCED)
+    deviations.append(HPACK_SOURCED % family["hpack"] if family["hpack"] else HPACK_UNSOURCED)
     deviations += HTTP2_DEVIATIONS
-    if liveness == "NoPing":
+    if family["engine"]:
+        deviations += ENGINES[family["engine"]]["http2"]
+    if family["liveness"] == "NoPing":
         deviations.append("http2: a connection which has gone silent is given up without a PING; whether the browser "
                           "sends one is not sourced")
 
@@ -826,9 +936,10 @@ def derive_http2(recorded, entry, where, sensitive=("IndexAsAnyOther", None), li
         "pseudoHeaderOrder": recorded["headers"]["pseudo"],
         "hpackEncoderTableSize": 0,
         "hpackIndexingPolicy": "Incremental",
-        "hpackSensitiveFields": sensitive[0],
+        "hpackSensitiveFields": family["sensitive"],
+        "hpackPseudoHeaders": family["pseudo"],
         "cookieCrumbling": entry.get("split_cookies") is True,
-        "livenessCheck": liveness,
+        "livenessCheck": family["liveness"],
     }
     return http2, deviations
 
@@ -888,10 +999,44 @@ def ladder_of(value, where):
     return steps
 
 
+def engine_kind(engine, name, navigation, where):
+    """One kind of a family with an engine: its list in the browser's order, with the marks, and where the caller's
+    fields go. navigation is the recording's, with the two HTTP/1.1 names."""
+    spec = engine["kinds"][name]
+    recorded = dict((item["name"], item) for item in navigation)
+    headers = []
+    for entry in spec["order"]:
+        field, _, place = entry.partition(":")
+        if place:
+            headers.append({"name": field, "place": place})
+            continue
+        if field not in recorded:
+            raise ProfileError("%s: no recorded %s, which %s sends" % (where, field, engine["source"]))
+        item = dict(recorded[field])
+        if name != "navigation" and field == "sec-fetch-site":
+            item["value"] = SAME_ORIGIN
+        if field in spec.get("values", {}):
+            item["value"] = spec["values"][field]
+        headers.append(item)
+    if name == "navigation":
+        # the two HTTP/1.1 names are not the recording's, which is of HTTP/2
+        ours = [item["name"] for item in headers if "place" not in item and item["name"] not in ("host", "connection")]
+        theirs = [item["name"] for item in navigation if item["name"] not in ("host", "connection")]
+        if ours != theirs:
+            raise ProfileError("%s: the recorded navigation is not in the order of %s" % (where, engine["source"]))
+    result = {"defaultHeaders": headers}
+    result.update(copy.deepcopy(spec["caller"]))
+    if "weight" in spec:
+        result["http2HeadersWeight"] = spec["weight"]
+    if engine.get("isEmptyBodySentAsData"):
+        result["isEmptyBodySentAsData"] = True
+    return result
+
+
 def derive_headers(recorded, entry, family, where):
-    """The header layer, its version strings and their deviations: the recording's navigation, with the two
-    HTTP/1.1 names first and the computed names marked; the other kinds derived from it; the HTTP/1.1 spellings from
-    the table."""
+    """The header layer, its version strings and their deviations: the recording's navigation, with the two HTTP/1.1
+    names and the computed names marked; the other kinds, from the browser's source where the family has an engine and
+    otherwise derived from the navigation; the HTTP/1.1 spellings from the table."""
     navigation = [dict(item) for item in FIRST]
     versions, values = {}, {}
     for name, value in recorded["headers"]["fields"]:
@@ -929,17 +1074,29 @@ def derive_headers(recorded, entry, family, where):
     if [name.lower() for name, _ in table] != [name for name, _ in recorded["headers"]["fields"]]:
         raise ProfileError("%s: the table's headers are not the recording's" % where)
     spelled = dict((name.lower(), name) for name, _ in table if name != name.lower())
-    deviations = common_header_deviations(values.get("priority"))
-    if "te" in values:
-        deviations.append("headers: te: %s is kept off HTTP/1.1 by the driver's TE rule (CS-14); that %s sends it over "
-                          "HTTP/2 only is inferred" % (values["te"], family["browser"]))
-    names = [item["name"] for item in navigation] + [COOKIE_SPELLING[0]]
+    if family["engine"]:
+        engine = ENGINES[family["engine"]]
+        deviations = engine_header_deviations(engine)
+        kinds = dict((name, engine_kind(engine, name, navigation, where)) for name in engine["kinds"])
+    else:
+        deviations = common_header_deviations(values.get("priority"))
+        kinds = dict((name, {"defaultHeaders": headers, "callerHeaderPlacement": PLACEMENT}) for name, headers in (
+            ("navigation", navigation), ("fetch", derived(FETCH)), ("subresource", derived(SUBRESOURCE))))
+        if "te" in values:
+            deviations.append("headers: te: %s is kept off HTTP/1.1 by the driver's TE rule (CS-14); that %s sends it "
+                              "over HTTP/2 only is inferred" % (values["te"], family["browser"]))
+    names = []
+    for kind in kinds.values():
+        names += [item["name"] for item in kind["defaultHeaders"] if item["name"] not in names]
+    if COOKIE_SPELLING[0] not in names:
+        names.append(COOKIE_SPELLING[0])
     if spelled:
         spellings = dict(DERIVED_SPELLINGS + (COOKIE_SPELLING,))
         spellings.update(spelled)
         case_map = dict((name, spellings[name]) for name in names if name in spellings)
-        deviations.append("headers: the HTTP/1.1 spelling of host, connection and cookie is derived; the target table "
-                          "spells the rest")
+        deviations.append("headers: the HTTP/1.1 spelling of %s is derived; the target table spells the rest" % joined(
+            sorted((name for name in case_map if name not in spelled), key=[
+                name for name, _ in DERIVED_SPELLINGS + (COOKIE_SPELLING,)].index)))
     else:
         case_map = dict((name, capitalised(name)) for name in names)
         deviations.append("headers: the whole HTTP/1.1 case map is derived: the target table spells %s's names in "
@@ -957,13 +1114,12 @@ def derive_headers(recorded, entry, family, where):
             deviations.append("headers: the accept-language ladder is the recording's %s, derived" %
                               ("one step, " + ladder[0] if len(ladder) == 1 else "steps, " + joined(ladder)))
 
-    def kind(headers):
-        return {"defaultHeaders": headers, "callerHeaderPlacement": PLACEMENT, "http1CaseMap": case_map}
-
+    for kind in kinds.values():
+        kind["http1CaseMap"] = case_map
     headers = {
-        "navigation": kind(navigation),
-        "fetch": kind(derived(FETCH)),
-        "subresource": kind(derived(SUBRESOURCE)),
+        "navigation": kinds["navigation"],
+        "fetch": kinds["fetch"],
+        "subresource": kinds["subresource"],
         "acceptEncoding": values["accept-encoding"].split(", "),
         "acceptLanguageQValues": ladder,
     }
@@ -1001,7 +1157,7 @@ def derive_profile(family, recording, entry, citation):
     identifier, version = identity(recording, family, where)
     hello = dict(recording["hello"], permutes=recording["permutes"])
     tls, tls_deviations = derive_tls(hello, family["browser"], where)
-    http2, http2_deviations = derive_http2(recording["http2"], entry, where, family["sensitive"], family["liveness"])
+    http2, http2_deviations = derive_http2(recording["http2"], entry, where, family)
     headers, strings, headers_deviations = derive_headers(recording["http2"], entry, family, where)
     document = {
         "id": identifier,

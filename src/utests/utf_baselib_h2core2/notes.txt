@@ -53,3 +53,7 @@
 
 # CS-34 of the same plan - what every HTTP/2 profile is held to
 --log_level=test_suite --run_test=Session_AClientProfileIsCheckedWholeTests
+
+# CS-35 of notes/plans/http2-full-review-implementation-plan.md - a request's weight, and how its pseudo-headers go out
+--log_level=test_suite --run_test=HpackEncoder_PseudoHeadersTests
+--log_level=test_suite --run_test=Session_TheWeightFollowsTheRequestTests

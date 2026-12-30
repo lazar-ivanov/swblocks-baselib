@@ -103,6 +103,7 @@ namespace
         "        \"hpackEncoderTableSize\": 555,"
         "        \"hpackIndexingPolicy\": \"Incremental\","
         "        \"hpackSensitiveFields\": \"NeverIndexShortCookies\","
+        "        \"hpackPseudoHeaders\": \"OnlyAuthority\","
         "        \"cookieCrumbling\": true,"
         "        \"livenessCheck\": \"ZeroPing\""
         "    },"
@@ -121,9 +122,16 @@ namespace
         "        },"
         "        \"fetch\":"
         "        {"
-        "            \"defaultHeaders\": [ { \"name\": \"test-third\", \"value\": \"three\" } ],"
+        "            \"defaultHeaders\":"
+        "            ["
+        "                { \"name\": \"test-third\", \"value\": \"three\" },"
+        "                { \"name\": \"test-mark\", \"place\": \"field\" }"
+        "            ],"
         "            \"callerHeaderPlacement\": \"Appended\","
         "            \"callerHeaderAnchor\": \"\","
+        "            \"headerMap\": [ \"test-second\", \"test-first\" ],"
+        "            \"http2HeadersWeight\": 77,"
+        "            \"isEmptyBodySentAsData\": true,"
         "            \"http1CaseMap\": {}"
         "        },"
         "        \"subresource\":"
@@ -385,6 +393,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
 
         UTF_REQUIRE_EQUAL( h2 -> hpackIndexingPolicy(), "Incremental" );
         UTF_REQUIRE_EQUAL( h2 -> hpackSensitiveFields(), "NeverIndexShortCookies" );
+        UTF_REQUIRE_EQUAL( h2 -> hpackPseudoHeaders(), "OnlyAuthority" );
         UTF_REQUIRE_EQUAL( h2 -> cookieCrumbling(), true );
         UTF_REQUIRE_EQUAL( h2 -> livenessCheck(), "ZeroPing" );
     }
@@ -407,6 +416,19 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
 
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().size(), 1U );
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().at( "test-first" ), "Test-First" );
+
+        const auto& fetch = headers -> fetch();
+
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders().size(), 2U );
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders()[ 0 ] -> place(), "" );
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders()[ 1 ] -> place(), "field" );
+        UTF_REQUIRE_EQUAL( fetch -> headerMap().size(), 2U );
+        UTF_REQUIRE_EQUAL( fetch -> headerMap()[ 0 ], "test-second" );
+        UTF_REQUIRE_EQUAL( fetch -> http2HeadersWeight(), 77 );
+        UTF_REQUIRE_EQUAL( fetch -> isEmptyBodySentAsData(), true );
+
+        UTF_REQUIRE_EQUAL( navigation -> http2HeadersWeight(), 0 );
+        UTF_REQUIRE_EQUAL( navigation -> isEmptyBodySentAsData(), false );
 
         UTF_REQUIRE_EQUAL( headers -> acceptEncoding().size(), 2U );
 

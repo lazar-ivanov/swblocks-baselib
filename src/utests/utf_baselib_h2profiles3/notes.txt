@@ -11,3 +11,7 @@
 # CS-34 of notes/plans/http2-full-review-implementation-plan.md - what every header profile is held to
 --log_level=test_suite --run_test=HeaderProfileRules_EveryRuleTests
 --log_level=test_suite --run_test=HeaderProfileRules_WhatIsTheLoadersAloneTests
+
+# CS-35 of notes/plans/http2-full-review-implementation-plan.md - the order of Chromium's table, and the rules on marks
+--log_level=test_suite --run_test=ChromiumHeaderOrder_VectorsTests
+--log_level=test_suite --run_test=HeaderProfileRules_MarksAndTheTableTests

@@ -482,6 +482,14 @@ namespace bl
 
             cpp::ScalarTypeIniter< Http2Opening >                               http2State;
             std::vector< std::uint8_t >                                         http2Opening;
+
+            /*
+             * What the first request asked for as the weight of its HEADERS frame - ClientRequest::
+             * http2HeadersWeight( ), with 0 for the profile's own. A later request on the connection can
+             * have asked for another one, so only this says what the opening was meant to carry
+             */
+
+            cpp::ScalarTypeIniter< std::uint8_t >                               askedHeadersWeight;
         };
 
         /**

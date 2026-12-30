@@ -720,6 +720,12 @@ namespace bl
             std::shared_ptr< httpclient::ConnectionOpening >                    m_openingUnderway;
 
             /*
+             * Whether a request has been opened yet. The first one's HEADERS belong to the opening
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isAnyStreamOpened;
+
+            /*
              * The command mailbox and its leaf lock - design 5.2 rules L3 and L4
              */
 
@@ -1159,6 +1165,13 @@ namespace bl
                     }
 
                     const auto streamId = m_session -> submitRequest( state.request );
+
+                    if( m_openingUnderway && ! m_isAnyStreamOpened )
+                    {
+                        m_openingUnderway -> askedHeadersWeight = state.request.headersWeight;
+                    }
+
+                    m_isAnyStreamOpened = true;
 
                     m_waiting.pop_front();
 
@@ -4439,6 +4452,7 @@ namespace bl
 
                 result.priority.urgency = request.priority().urgency;
                 result.priority.incremental = request.priority().isIncremental;
+                result.headersWeight = request.http2HeadersWeight();
 
                 return result;
             }

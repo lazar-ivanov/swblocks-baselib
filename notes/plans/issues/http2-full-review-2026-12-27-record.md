@@ -449,6 +449,9 @@ fidelity report lists it. For HTTP/2 neither says anything (`httpclient/imperson
 Alone this does not make a request look right, so it goes with 44 (decided: D, §6). Until then the report should list
 the gap for HTTP/2 too.
 
+*Fixed 2026-12-30, CS-35,* for Chrome, Edge and Firefox over both protocols, the zero of a request without a body
+included. Safari's place is not known, so its profile has none, and the report says so over both.
+
 ### 44. Under a browser profile a fetch or an image has a page load's priority and field order (Medium)
 
 The recordings which our profiles come from hold only page loads. So each profile makes its other two kinds of request,
@@ -487,6 +490,9 @@ Every profile lists these gaps, except for the weight. On 2026-12-23 the maintai
 together with `priority`: they say the same thing twice, and neither browser makes a request in which they disagree. For
 an image take the first value in the table. Safari stays as it is, because its network code is not public. Decided: D,
 §6.
+
+*Fixed 2026-12-30, CS-35,* for Chrome, Edge and Firefox: every row of the table, and Firefox's empty `DATA` frame. What
+is left is among each profile's deviations.
 
 ## 3. Low
 
@@ -528,7 +534,7 @@ where the method gives a body a meaning, and some servers answer 411 without it.
 (`wire_h1`, `record_probe`). The facade is the same, since it passes an empty content on as no body. An empty block
 which is not null does send the zero. *Fix:* send it, but under a browser profile only where that browser does: for
 `POST` and `PUT`, not for `PATCH`, and in that browser's place among the fields (§7). *Fixed for a session without a
-profile: 2026-12-30, CS-30.* The browsers' part follows with CS-35.
+profile: 2026-12-30, CS-30, and as each browser does it: 2026-12-30, CS-35.*
 
 **11. A redirect which becomes a `GET` keeps the content fields.** After a 303, or a 301 or 302 to a `POST`, the body is
 dropped (`httpclient/ClientSession.h:2050`) but `Content-Type`, `Content-Language` and the other content fields stay.

@@ -17,3 +17,9 @@
 # CS-34 of the same plan - a program's profile is checked as well, and two more deviations are reported
 --log_level=test_suite --run_test=ClientSession_ACodeBuiltBrowserProfileIsCheckedTests
 --log_level=test_suite --run_test=ProfileFidelity_ReplacedDefaultsAreNamedTests
+
+# CS-35 of notes/plans/http2-full-review-implementation-plan.md - what a profile sends, against the browsers' source
+--log_level=test_suite --run_test=ProfileShapes_FetchMatchesChromeTests
+--log_level=test_suite --run_test=ProfileShapes_FetchMatchesFirefoxTests
+--log_level=test_suite --run_test=ProfileShapes_AStreamedBodysLengthTests
+--log_level=test_suite --run_test=ProfileFidelity_TheOpeningsWeightIsTheAskedOneTests

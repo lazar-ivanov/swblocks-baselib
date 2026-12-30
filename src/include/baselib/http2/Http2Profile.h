@@ -137,6 +137,33 @@ namespace bl
         };
 
         /**
+         * @brief How the HPACK encoder represents the pseudo-headers of a request. HpackSensitiveFields says
+         * nothing of them, so this is asked behind it and ahead of HpackIndexingPolicy
+         */
+
+        enum class HpackPseudoHeaders : std::uint8_t
+        {
+            /*
+             * As every other field
+             */
+
+            IndexAsAnyOther,
+
+            /*
+             * Only :authority enters the dynamic table, as in Chromium. One of the others goes out by its index
+             * where a table has it whole, and otherwise as a literal without indexing
+             */
+
+            OnlyAuthority,
+
+            /*
+             * :path is always a literal without indexing, as in Firefox, also where a table has it whole
+             */
+
+            PathIsLiteral,
+        };
+
+        /**
          * @brief What a connection does once a request has timed out on it and nothing at all has come from
          * the server since that request last heard of it
          */
@@ -190,6 +217,7 @@ namespace bl
             cpp::ScalarTypeIniter< std::uint32_t >                              hpackEncoderTableSize;
             cpp::ScalarTypeIniter< HpackIndexingPolicy >                        hpackIndexingPolicy;
             cpp::ScalarTypeIniter< HpackSensitiveFields >                       hpackSensitiveFields;
+            cpp::ScalarTypeIniter< HpackPseudoHeaders >                         hpackPseudoHeaders;
 
             /*
              * Whether a cookie header is split into one field per crumb (RFC 9113 section 8.2.3)

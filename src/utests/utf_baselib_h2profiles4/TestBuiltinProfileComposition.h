@@ -189,6 +189,16 @@ namespace utest
                 const auto& name = header.name;
 
                 /*
+                 * The requests of this module have no body and no field of their own, so nothing goes to a
+                 * mark ( ProfileHeaderPlace )
+                 */
+
+                if( bl::httpclient::ProfileHeaderPlace::None != header.place )
+                {
+                    continue;
+                }
+
+                /*
                  * Over HTTP/2 the driver removes Connection, and a Host which agrees with :authority
                  * (RFC 9113 8.2.2 and 8.3.1); over HTTP/1.1 it drops a TE that no Connection field
                  * names (CS-14)
@@ -559,7 +569,18 @@ namespace utest
                     {
                         UTF_REQUIRE_EQUAL( seen[ i ].isExclusive, priority.exclusive.value() );
                         UTF_REQUIRE_EQUAL( seen[ i ].dependency, priority.streamDependency.value() );
-                        UTF_REQUIRE_EQUAL( seen[ i ].weight, static_cast< std::uint32_t >( priority.weight.value() ) );
+
+                        /*
+                         * The weight is the kind's, where the kind has one of its own
+                         */
+
+                        const std::uint8_t ofTheKind =
+                            profile.headers.byRequestKind.at( requests[ i ].kind ).http2HeadersWeight;
+
+                        UTF_REQUIRE_EQUAL(
+                            seen[ i ].weight,
+                            static_cast< std::uint32_t >( 0U != ofTheKind ? ofTheKind : priority.weight.value() )
+                            );
                     }
 
                     UTF_REQUIRE_EQUAL( joined( seen[ i ].pseudoHeaders ), joined( pseudoHeaders ) );

@@ -264,13 +264,19 @@ namespace bl
                 cpp::ScalarTypeIniter< std::size_t >                            ladderSteps;
 
                 /*
-                 * What the HTTP/1.1 driver places itself (the L7-F note, 3.5, its Q8): a request
-                 * with a body gets a Content-Length, and a request with no host field gets a Host,
-                 * put first. Read only for a response over HTTP/1.1
+                 * What a driver places itself (the L7-F note, 3.5, its Q8): a request with a body
+                 * gets a Content-Length, and over HTTP/1.1 one with no host field gets a Host, put
+                 * first
                  */
 
                 cpp::ScalarTypeIniter< bool >                                   hasBody;
                 cpp::ScalarTypeIniter< bool >                                   isHostPutByTheDriver;
+
+                /*
+                 * Whether the kind has a place for the length of a body ( ProfileHeaderPlace::Body )
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isContentLengthPlaced;
 
                 /*
                  * Whether the sec-fetch-site sent was the one the session computes from the
@@ -490,7 +496,13 @@ namespace bl
                         {
                             parts.http2Fingerprint = http2::Http2Fingerprint::render( sent );
 
-                            readBackHttp2( profile.http2, sent, parts.knobs, connectionDeviations );
+                            readBackHttp2(
+                                profile.http2,
+                                opening -> askedHeadersWeight,
+                                sent,
+                                parts.knobs,
+                                connectionDeviations
+                                );
                         }
                     }
 
@@ -1384,10 +1396,14 @@ namespace bl
                 /**
                  * @brief The HTTP/2 knobs the opening carries, read back from the reader's parts
                  * (the note's 3.4)
+                 *
+                 * @param askedHeadersWeight the weight which the first request asked for, or 0 for the
+                 * profile's - ConnectionOpening
                  */
 
                 static void readBackHttp2(
                     SAA_in          const http2::Http2Profile&                  profile,
+                    SAA_in          const std::uint8_t                          askedHeadersWeight,
                     SAA_in          const http2::Http2FingerprintParts&         sent,
                     SAA_inout       std::vector< FidelityKnob >&                knobs,
                     SAA_inout       std::vector< std::string >&                 deviations
@@ -1429,10 +1445,15 @@ namespace bl
                     knobs.push_back( http2Knob( "connectionWindowUpdateIncrement", askedFields[ 1 ], sentFields[ 1 ] ) );
                     knobs.push_back( http2Knob( "idleStreamPriorities", askedFields[ 2 ], sentFields[ 2 ] ) );
 
+                    if( asked.headersPriority.isSet && 0U != askedHeadersWeight )
+                    {
+                        asked.headersPriority.weight = askedHeadersWeight;
+                    }
+
                     knobs.push_back(
                         http2Knob(
                             "headersPriority",
-                            headersPriorityText( profile.headersPriority ),
+                            headersPriorityText( asked.headersPriority ),
                             headersPriorityText( sent.headersPriority )
                             )
                         );
@@ -1453,6 +1474,7 @@ namespace bl
                         "hpackEncoderTableSize",
                         "hpackIndexingPolicy",
                         "hpackSensitiveFields",
+                        "hpackPseudoHeaders",
                         "cookieCrumbling",
                         "livenessCheck",
                     };
@@ -1562,24 +1584,20 @@ namespace bl
                             );
                     }
 
-                    if( HttpProtocol::Http11 == inputs.protocol.value() )
+                    if( facts.hasBody.value() && ! facts.isContentLengthPlaced.value() )
                     {
-                        if( facts.hasBody.value() )
-                        {
-                            deviations.push_back(
-                                "headers: over HTTP/1.1, Content-Length goes where the driver sets it - in the "
-                                    "caller's own field, or last - since a profile does not place it (the L7-F "
-                                    "note's Q8)"
-                                );
-                        }
+                        deviations.push_back(
+                            "headers: content-length goes where the driver sets it - in the caller's own field, or "
+                                "last - since the header layer does not place it (the L7-F note's Q8)"
+                            );
+                    }
 
-                        if( facts.isHostPutByTheDriver.value() )
-                        {
-                            deviations.push_back(
-                                "headers: over HTTP/1.1, Host goes first, where the driver puts it, since the header "
-                                    "layer has no host marker (the L7-F note, 3.5)"
-                                );
-                        }
+                    if( HttpProtocol::Http11 == inputs.protocol.value() && facts.isHostPutByTheDriver.value() )
+                    {
+                        deviations.push_back(
+                            "headers: over HTTP/1.1, Host goes first, where the driver puts it, since the header "
+                                "layer has no host marker (the L7-F note, 3.5)"
+                            );
                     }
 
                     std::vector< std::string > replaced;

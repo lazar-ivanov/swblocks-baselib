@@ -23,8 +23,11 @@
 #include <baselib/core/ErrorHandling.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstddef>
 #include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <utests/baselib/Utf.h>
 
@@ -46,6 +49,7 @@ namespace utest
         using bl::httpclient::HeaderProfileRules;
         using bl::httpclient::HttpRequestKind;
         using bl::httpclient::ProfileHeader;
+        using bl::httpclient::ProfileHeaderPlace;
 
         inline auto header(
             SAA_in          const std::string&                                  name,
@@ -59,6 +63,20 @@ namespace utest
             result.name = name;
             result.value = value;
             result.isComputed = isComputed;
+
+            return result;
+        }
+
+        inline auto mark(
+            SAA_in          const std::string&                                  name,
+            SAA_in          const ProfileHeaderPlace                            place
+            )
+            -> ProfileHeader
+        {
+            ProfileHeader result;
+
+            result.name = name;
+            result.place = place;
 
             return result;
         }
@@ -251,6 +269,206 @@ UTF_AUTO_TEST_CASE( HeaderProfileRules_EveryRuleTests )
     others.byRequestKind[ HttpRequestKind::Navigation ].defaultHeaders = { header( "cookie", "a=b" ) };
 
     UTF_CHECK( std::string::npos != refusalOf( others ).find( "'navigation'" ) );
+}
+
+/**
+ * @brief The marks of a list, which have a name only, and the defaults which share Chromium's table with the caller's
+ * fields
+ */
+
+UTF_AUTO_TEST_CASE( HeaderProfileRules_MarksAndTheTableTests )
+{
+    using namespace bl;
+    using namespace utest::headerprofilerules;
+    using bl::httpclient::CallerHeaderPlacement;
+
+    const std::string fetch = " for the request kind 'fetch'";
+
+    const auto withMarks = []( SAA_in const std::vector< ProfileHeader >& marks ) -> HeaderProfile
+    {
+        return changed(
+            [ &marks ]( SAA_inout HeaderProfile&, SAA_inout HeaderProfileForKind& kind ) -> void
+            {
+                kind.defaultHeaders.insert( kind.defaultHeaders.end(), marks.begin(), marks.end() );
+            }
+            );
+    };
+
+    UTF_CHECK_EQUAL(
+        refusalOf(
+            withMarks(
+                {
+                    mark( "Cookie", ProfileHeaderPlace::Field ),
+                    mark( "origin", ProfileHeaderPlace::Field ),
+                    mark( "referer", ProfileHeaderPlace::Field ),
+                    mark( "content-length", ProfileHeaderPlace::Body ),
+                    mark( "Content-Length", ProfileHeaderPlace::EmptyBody ),
+                }
+                )
+            ),
+        std::string()
+        );
+
+    /*
+     * Each place is for some names only
+     */
+
+    for( const std::string name : { "accept", "x-own", "host", "authorization", "content-length" } )
+    {
+        UTF_CHECK_EQUAL(
+            refusalOf( withMarks( { mark( name, ProfileHeaderPlace::Field ) } ) ),
+            "A header profile has a mark for '" + name + "' which this field cannot have" + fetch
+            );
+    }
+
+    for( const auto place : { ProfileHeaderPlace::Body, ProfileHeaderPlace::EmptyBody } )
+    {
+        for( const std::string name : { "origin", "cookie", "x-own" } )
+        {
+            UTF_CHECK_EQUAL(
+                refusalOf( withMarks( { mark( name, place ) } ) ),
+                "A header profile has a mark for '" + name + "' which this field cannot have" + fetch
+                );
+        }
+    }
+
+    /*
+     * A mark has no value, which is not shown, and is there once - beside a default of its name neither
+     */
+
+    auto withValue = mark( "cookie", ProfileHeaderPlace::Field );
+    auto withComputed = mark( "origin", ProfileHeaderPlace::Field );
+
+    withValue.value = "a-secret";
+    withComputed.isComputed = true;
+
+    UTF_CHECK_EQUAL(
+        refusalOf( withMarks( { withValue } ) ),
+        "A header profile has a mark for 'cookie' with a value of its own" + fetch
+        );
+
+    UTF_CHECK_EQUAL(
+        refusalOf( withMarks( { withComputed } ) ),
+        "A header profile has a mark for 'origin' with a value of its own" + fetch
+        );
+
+    UTF_CHECK_EQUAL(
+        refusalOf(
+            withMarks( { mark( "origin", ProfileHeaderPlace::Field ), mark( "Origin", ProfileHeaderPlace::Field ) } )
+            ),
+        "A header profile has the default 'Origin' twice" + fetch
+        );
+
+    UTF_CHECK_EQUAL(
+        refusalOf( withMarks( { header( "origin", "null" ), mark( "origin", ProfileHeaderPlace::Field ) } ) ),
+        "A header profile has the default 'origin' twice" + fetch
+        );
+
+    for( const auto place : { ProfileHeaderPlace::Body, ProfileHeaderPlace::EmptyBody } )
+    {
+        UTF_CHECK_EQUAL(
+            refusalOf( withMarks( { mark( "content-length", place ), mark( "content-length", place ) } ) ),
+            "A header profile has the default 'content-length' twice" + fetch
+            );
+    }
+
+    /*
+     * The table: the four of Chromium come out of it in this order when nothing else is in it
+     */
+
+    const std::vector< std::string > map = { "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "user-agent" };
+
+    const std::vector< ProfileHeader > inOrder =
+    {
+        header( "accept", "*/*" ),
+        header( "sec-ch-ua-platform", "\"a\"" ),
+        header( "user-agent", "a program" ),
+        header( "sec-ch-ua", "\"b\"" ),
+        header( "sec-ch-ua-mobile", "?0" ),
+        mark( "cookie", ProfileHeaderPlace::Field ),
+    };
+
+    const auto withPlacement = [](
+        SAA_in          const std::vector< ProfileHeader >&         headers,
+        SAA_in          const std::vector< std::string >&           names,
+        SAA_in          const CallerHeaderPlacement                 placement
+        )
+        -> HeaderProfile
+    {
+        return changed(
+            [ & ]( SAA_inout HeaderProfile&, SAA_inout HeaderProfileForKind& kind ) -> void
+            {
+                kind.defaultHeaders = headers;
+                kind.headerMap = names;
+                kind.callerHeaderPlacement = placement;
+            }
+            );
+    };
+
+    const auto withTable = [ & ](
+        SAA_in          const std::vector< ProfileHeader >&         headers,
+        SAA_in          const std::vector< std::string >&           names
+        )
+        -> HeaderProfile
+    {
+        return withPlacement( headers, names, CallerHeaderPlacement::ChromiumMap );
+    };
+
+    const auto refusedOrder =
+        "A header profile has a headerMap whose names are not defaults with a value, side by side and in the table's "
+        "order" + fetch;
+
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, map ) ), std::string() );
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, { "Accept" } ) ), std::string() );
+
+    for( const auto placement :
+        { CallerHeaderPlacement::Appended, CallerHeaderPlacement::Prepended, CallerHeaderPlacement::BeforeAnchor } )
+    {
+        UTF_CHECK_EQUAL(
+            refusalOf( withPlacement( inOrder, map, placement ) ),
+            "A header profile has a headerMap without the placement ChromiumMap" + fetch
+            );
+    }
+
+    UTF_CHECK_EQUAL(
+        refusalOf( withTable( inOrder, std::vector< std::string >() ) ),
+        "A header profile has the placement ChromiumMap without a headerMap" + fetch
+        );
+
+    /*
+     * Not in the table's order, not side by side, one without a value, one which is a mark, one which is not there,
+     * one named twice, an empty name by itself and behind another one, and the last one cut off
+     */
+
+    for( std::size_t i = 1U; i < 4U; ++i )
+    {
+        auto headers = inOrder;
+
+        std::swap( headers[ i ], headers[ i + 1U ] );
+
+        UTF_CHECK_EQUAL( refusalOf( withTable( headers, map ) ), refusedOrder );
+
+        headers = inOrder;
+        headers.insert( headers.begin() + static_cast< std::ptrdiff_t >( i + 1U ), header( "x-between", "1" ) );
+
+        UTF_CHECK_EQUAL( refusalOf( withTable( headers, map ) ), refusedOrder );
+
+        headers = inOrder;
+        headers[ i ].value.clear();
+
+        UTF_CHECK_EQUAL( refusalOf( withTable( headers, map ) ), refusedOrder );
+    }
+
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, { "cookie" } ) ), refusedOrder );
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, { "x-not-there" } ) ), refusedOrder );
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, { "user-agent", "User-Agent" } ) ), refusedOrder );
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, std::vector< std::string >( 1U ) ) ), refusedOrder );
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, { "user-agent", "" } ) ), refusedOrder );
+
+    UTF_CHECK_EQUAL(
+        refusalOf( withTable( std::vector< ProfileHeader >( inOrder.begin(), inOrder.begin() + 4 ), map ) ),
+        refusedOrder
+        );
 }
 
 /**

@@ -100,6 +100,7 @@ namespace utest
             std::string hpackEncoderTableSize = "666";
             std::string hpackIndexingPolicy = R"json("WithoutIndexing")json";
             std::string hpackSensitiveFields = R"json("NeverIndexShortCookies")json";
+            std::string hpackPseudoHeaders = R"json("PathIsLiteral")json";
             std::string livenessCheck = R"json("ZeroPing")json";
 
             bool hasHeaders = true;
@@ -173,6 +174,7 @@ namespace utest
                 append( http2, "hpackEncoderTableSize", hpackEncoderTableSize );
                 append( http2, "hpackIndexingPolicy", hpackIndexingPolicy );
                 append( http2, "hpackSensitiveFields", hpackSensitiveFields );
+                append( http2, "hpackPseudoHeaders", hpackPseudoHeaders );
                 append( http2, "cookieCrumbling", "true" );
                 append( http2, "livenessCheck", livenessCheck );
 
@@ -777,6 +779,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
         UTF_REQUIRE_EQUAL( h2.hpackEncoderTableSize.value(), 666U );
         UTF_REQUIRE( h2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::WithoutIndexing );
         UTF_REQUIRE( h2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndexShortCookies );
+        UTF_REQUIRE( h2.hpackPseudoHeaders.value() == http2::HpackPseudoHeaders::PathIsLiteral );
         UTF_REQUIRE_EQUAL( h2.cookieCrumbling.value(), true );
         UTF_REQUIRE( h2.livenessCheck.value() == http2::LivenessCheck::ZeroPing );
     }
@@ -848,6 +851,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
     defaults.hpackIndexingPolicy.clear();
     defaults.hpackSensitiveFields.clear();
+    defaults.hpackPseudoHeaders.clear();
     defaults.livenessCheck.clear();
     defaults.cipherSuitesTls12 = "[]";
     defaults.cipherSuitesTls13 = "[]";
@@ -860,6 +864,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_ValidProfileLoadsFieldByFieldTests )
 
     UTF_REQUIRE( defaulted.http2.hpackIndexingPolicy.value() == http2::HpackIndexingPolicy::Incremental );
     UTF_REQUIRE( defaulted.http2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::IndexAsAnyOther );
+    UTF_REQUIRE( defaulted.http2.hpackPseudoHeaders.value() == http2::HpackPseudoHeaders::IndexAsAnyOther );
     UTF_REQUIRE( defaulted.http2.livenessCheck.value() == http2::LivenessCheck::CountingPing );
     UTF_REQUIRE( defaulted.tls.cipherSuitesTls12.empty() );
     UTF_REQUIRE( defaulted.tls.groups.empty() );
@@ -1778,6 +1783,23 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_Http2PrioritiesAndWindowsAreValidatedTests )
             );
 
         windows = document;
+        windows.hpackPseudoHeaders = R"json("Never")json";
+        requireRefused(
+            windows,
+            "http2.hpackPseudoHeaders is none of OnlyAuthority, PathIsLiteral and IndexAsAnyOther"
+            );
+
+        windows.hpackPseudoHeaders = R"json("OnlyAuthority")json";
+        UTF_REQUIRE(
+            requireLoads( windows ).http2.hpackPseudoHeaders.value() == http2::HpackPseudoHeaders::OnlyAuthority
+            );
+
+        windows.hpackPseudoHeaders = R"json("IndexAsAnyOther")json";
+        UTF_REQUIRE(
+            requireLoads( windows ).http2.hpackPseudoHeaders.value() == http2::HpackPseudoHeaders::IndexAsAnyOther
+            );
+
+        windows = document;
         windows.livenessCheck = R"json("Ping")json";
         requireRefused( windows, "http2.livenessCheck is none of CountingPing, ZeroPing and NoPing" );
 
@@ -2353,7 +2375,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests 
         placement.fetch = replaced( document.fetch, R"json("Appended")json", R"json("Before")json" );
         requireRefused(
             placement,
-            "headers.fetch.callerHeaderPlacement is none of Appended, Prepended and BeforeAnchor"
+            "headers.fetch.callerHeaderPlacement is none of Appended, Prepended, BeforeAnchor and ChromiumMap"
             );
 
         placement.fetch = replaced(
@@ -2391,6 +2413,147 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_PlacementCaseMapAndCodingsAreValidatedTests 
             ""
             );
         requireRefused( placement, "headers.navigation.callerHeaderAnchor names no header of defaultHeaders" );
+    }
+
+    /*
+     * The marks, which keep the place of a field that only some requests have. The rules on them are
+     * HeaderProfileRules', whose own cases are in utf_baselib_h2profiles3
+     */
+
+    {
+        const auto withFetch = [ &document ](
+            SAA_in      const std::string&                                      headers,
+            SAA_in      const std::string&                                      rest
+            )
+            -> ProfileDocument
+        {
+            auto result = document;
+
+            result.fetch =
+                R"json({ "defaultHeaders": [)json" + headers + R"json( ], "http1CaseMap": {})json" + rest + " }";
+
+            return result;
+        };
+
+        const std::string fields(
+            R"json( { "name": "accept", "value": "*/*" }, { "name": "referer", "place": "field" },)json"
+            R"json( { "name": "content-length", "place": "body" },)json"
+            R"json( { "name": "content-length", "place": "empty-body" }, { "name": "cookie", "place": "field" })json"
+            );
+
+        const auto loaded = requireLoads(
+            withFetch(
+                fields,
+                R"json(, "callerHeaderPlacement": "BeforeAnchor", "callerHeaderAnchor": "content-length",)json"
+                R"json( "http2HeadersWeight": 219, "isEmptyBodySentAsData": true)json"
+                )
+            );
+
+        const auto& kind = kindOf( loaded, httpclient::HttpRequestKind::Fetch );
+
+        UTF_REQUIRE_EQUAL( kind.defaultHeaders.size(), 5U );
+        UTF_REQUIRE( httpclient::ProfileHeaderPlace::None == kind.defaultHeaders[ 0 ].place );
+        UTF_REQUIRE( httpclient::ProfileHeaderPlace::Field == kind.defaultHeaders[ 1 ].place );
+        UTF_REQUIRE( httpclient::ProfileHeaderPlace::Body == kind.defaultHeaders[ 2 ].place );
+        UTF_REQUIRE( httpclient::ProfileHeaderPlace::EmptyBody == kind.defaultHeaders[ 3 ].place );
+        UTF_REQUIRE_EQUAL( kind.defaultHeaders[ 4 ].name, "cookie" );
+        UTF_REQUIRE_EQUAL( kind.callerHeaderAnchor, "content-length" );
+        UTF_REQUIRE_EQUAL( 219U, static_cast< unsigned >( kind.http2HeadersWeight.value() ) );
+        UTF_REQUIRE( kind.isEmptyBodySentAsData.value() );
+
+        /*
+         * A document which does not say has none of it
+         */
+
+        const auto unchanged = requireLoads( document );
+        const auto& plain = kindOf( unchanged, httpclient::HttpRequestKind::Fetch );
+
+        UTF_REQUIRE_EQUAL( 0U, static_cast< unsigned >( plain.http2HeadersWeight.value() ) );
+        UTF_REQUIRE( ! plain.isEmptyBodySentAsData.value() );
+        UTF_REQUIRE( plain.headerMap.empty() );
+
+        requireRefused(
+            withFetch( R"json( { "name": "cookie", "place": "last" })json", "" ),
+            "headers.fetch.defaultHeaders[0].place is none of field, body and empty-body"
+            );
+
+        requireRefused(
+            withFetch( R"json( { "name": "cookie", "place": "body" })json", "" ),
+            "headers.fetch.defaultHeaders[0] is a mark for 'cookie' which this field cannot have"
+            );
+
+        requireRefused(
+            withFetch( R"json( { "name": "cookie", "place": "field", "value": "a=b" })json", "" ),
+            "headers.fetch.defaultHeaders[0] is a mark for 'cookie' with a value of its own"
+            );
+
+        requireRefused(
+            withFetch( fields + R"json(, { "name": "referer", "place": "field" })json", "" ),
+            "headers.fetch.defaultHeaders[5].name repeats an earlier header"
+            );
+
+        for( const std::string weight : { "256", "-1" } )
+        {
+            requireRefused(
+                withFetch( fields, R"json(, "http2HeadersWeight": )json" + weight ),
+                "headers.fetch.http2HeadersWeight is outside 0 to 255"
+                );
+        }
+
+        /*
+         * Chromium's table. The values of the version strings count, which the loader puts in
+         */
+
+        const std::string table(
+            R"json( { "name": "sec-ch-ua-platform" }, { "name": "user-agent" }, { "name": "sec-ch-ua" },)json"
+            R"json( { "name": "sec-ch-ua-mobile", "value": "?0" }, { "name": "accept", "value": "*/*" })json"
+            );
+
+        const std::string placement( R"json(, "callerHeaderPlacement": "ChromiumMap")json" );
+        const std::string map(
+            R"json(, "headerMap": [ "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "user-agent" ])json"
+            );
+
+        const auto mapped = requireLoads( withFetch( table, placement + map ) );
+
+        UTF_REQUIRE(
+            httpclient::CallerHeaderPlacement::ChromiumMap ==
+            kindOf( mapped, httpclient::HttpRequestKind::Fetch ).callerHeaderPlacement
+            );
+        UTF_REQUIRE_EQUAL( kindOf( mapped, httpclient::HttpRequestKind::Fetch ).headerMap.size(), 4U );
+
+        requireRefused(
+            withFetch( table, placement ),
+            "headers.fetch has the placement ChromiumMap without a headerMap"
+            );
+
+        requireRefused( withFetch( table, map ), "headers.fetch has a headerMap without the placement ChromiumMap" );
+
+        /*
+         * Its names are held to the rules for names, before anything is worked out from them
+         */
+
+        const std::pair< std::string, std::string > badNames[] =
+        {
+            { "", "is not a lower-case token" },
+            { "User-Agent", "is not a lower-case token" },
+            { "user agent", "is not a lower-case token" },
+            { std::string( 129U, 'a' ), "is longer than 128 bytes" },
+        };
+
+        for( const auto& bad : badNames )
+        {
+            requireRefused(
+                withFetch( table, placement + R"json(, "headerMap": [ ")json" + bad.first + R"json(" ])json" ),
+                "headers.fetch.headerMap[0] " + bad.second
+                );
+        }
+
+        requireRefused(
+            withFetch( table, placement + R"json(, "headerMap": [ "sec-ch-ua", "accept" ])json" ),
+            "headers.fetch has a headerMap whose names are not defaults with a value, side by side and in the table's "
+            "order"
+            );
     }
 
     /*

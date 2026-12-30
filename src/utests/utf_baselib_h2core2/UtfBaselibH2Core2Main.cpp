@@ -65,3 +65,4 @@
 #include "TestSessionEngineRules.h"
 #include "TestSessionCloseReasons.h"
 #include "TestHttp2ClientProfileRules.h"
+#include "TestSessionRequestShape.h"

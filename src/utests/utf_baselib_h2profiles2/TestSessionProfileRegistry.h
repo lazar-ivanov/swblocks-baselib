@@ -275,7 +275,7 @@ UTF_AUTO_TEST_CASE( SessionProfileRegistry_EveryLayerFieldMakesANewEntryTests )
 
     UTF_REQUIRE( ( hasExactlyFields< tls_profile_t, 10U >() ) );
     UTF_REQUIRE( ( hasExactlyFields< httpclient::impersonation::TlsGroup, 2U >() ) );
-    UTF_REQUIRE( ( hasExactlyFields< http2_profile_t, 11U >() ) );
+    UTF_REQUIRE( ( hasExactlyFields< http2_profile_t, 12U >() ) );
     UTF_REQUIRE( ( hasExactlyFields< http2::Http2Setting, 2U >() ) );
     UTF_REQUIRE( ( hasExactlyFields< http2::Http2PriorityFrame, 4U >() ) );
     UTF_REQUIRE( ( hasExactlyFields< http2::Http2HeadersPriority, 4U >() ) );
@@ -367,6 +367,8 @@ UTF_AUTO_TEST_CASE( SessionProfileRegistry_EveryLayerFieldMakesANewEntryTests )
     h2 = http2_profile_t(); h2.hpackEncoderTableSize = 1U; http2Variations.push_back( h2 );
     h2 = http2_profile_t(); h2.hpackIndexingPolicy = http2::HpackIndexingPolicy::NeverIndexed; http2Variations.push_back( h2 );
     h2 = http2_profile_t(); h2.hpackSensitiveFields = http2::HpackSensitiveFields::IndexAsAnyOther; http2Variations.push_back( h2 );
+    h2 = http2_profile_t(); h2.hpackPseudoHeaders = http2::HpackPseudoHeaders::OnlyAuthority; http2Variations.push_back( h2 );
+    h2 = http2_profile_t(); h2.hpackPseudoHeaders = http2::HpackPseudoHeaders::PathIsLiteral; http2Variations.push_back( h2 );
     h2 = http2_profile_t(); h2.cookieCrumbling = true; http2Variations.push_back( h2 );
     h2 = http2_profile_t(); h2.livenessCheck = http2::LivenessCheck::NoPing; http2Variations.push_back( h2 );
 

@@ -101,8 +101,8 @@ namespace utest
         inline auto contentLengthDeviation() -> std::string
         {
             return
-                "headers: over HTTP/1.1, Content-Length goes where the driver sets it - in the caller's own field, "
-                "or last - since a profile does not place it (the L7-F note's Q8)";
+                "headers: content-length goes where the driver sets it - in the caller's own field, or last - since "
+                "the header layer does not place it (the L7-F note's Q8)";
         }
 
         inline auto hostDeviation() -> std::string
@@ -371,6 +371,7 @@ namespace utest
                 "http2.hpackEncoderTableSize: Honored, by rule\n"
                 "http2.hpackIndexingPolicy: Honored, by rule\n"
                 "http2.hpackSensitiveFields: Honored, by rule\n"
+                "http2.hpackPseudoHeaders: Honored, by rule\n"
                 "http2.cookieCrumbling: Honored, by rule\n"
                 "http2.livenessCheck: Honored, by rule\n";
         }
@@ -965,8 +966,8 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
     const auto profile = httpclient::impersonation::BrowserProfiles::get( "chrome" );
 
     /*
-     * A profile whose navigation kind has no host marker, so that over HTTP/1.1 the driver adds
-     * Host itself, last
+     * A profile whose navigation kind has no host marker and no place for the length of a body, so that
+     * over HTTP/1.1 the driver puts both where it does without a profile
      */
 
     auto unmarked = suppliedProfile( "chrome", "fidelity-report-no-host-marker" );
@@ -982,13 +983,13 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
                 defaults.end(),
                 []( SAA_in const httpclient::ProfileHeader& header ) -> bool
                 {
-                    return "host" == header.name;
+                    return "host" == header.name || "content-length" == header.name;
                 }
                 ),
             defaults.end()
             );
 
-        UTF_REQUIRE_EQUAL( defaults.size() + 1U, before );
+        UTF_REQUIRE_EQUAL( defaults.size() + 3U, before );
     }
 
     httpclient::ClientSessionConfig config;
@@ -1078,12 +1079,9 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
     }
 
     /*
-     * A body, and so a Content-Length, at the driver's position
+     * A body, and so a Content-Length: at the driver's position where the profile has no place for it, and
+     * at the browser's where it has one, which is no deviation
      */
-
-    session -> profile( profile );
-
-    auto post = utest::sessiontls::makeRequest( peer.port(), "/post", "POST" );
 
     const auto block = data::DataBlock::createInstance( 5U );
 
@@ -1091,19 +1089,36 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
 
     block -> setSize( 5U );
 
-    post.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
-
-    const auto posted = utest::sessiontls::runRequest( session, post );
-
+    const auto deviationsOfAPost = [ & ]( SAA_in const httpclient::HttpRequestKind kind ) -> std::string
     {
-        const auto& parts = requireReportOf( posted ) -> parts();
+        auto post = utest::sessiontls::makeRequest( peer.port(), "/post", "POST" );
 
+        post.kind( kind );
+        post.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
+
+        const auto posted = utest::sessiontls::runRequest( session, post );
+
+        return joined( requireReportOf( posted ) -> parts().deviations, "\n" );
+    };
+
+    UTF_REQUIRE_EQUAL(
+        deviationsOfAPost( httpclient::HttpRequestKind::Navigation ),
+        joined(
+            withAppended(
+                unmarked.deviations,
+                std::vector< std::string >{ fallbackDeviation(), contentLengthDeviation(), hostDeviation() }
+                ),
+            "\n"
+            )
+        );
+
+    session -> profile( profile );
+
+    for( const auto kind : { httpclient::HttpRequestKind::Navigation, httpclient::HttpRequestKind::Fetch } )
+    {
         UTF_REQUIRE_EQUAL(
-            joined( parts.deviations, "\n" ),
-            joined(
-                withAppended( profile.deviations, std::vector< std::string >{ fallbackDeviation(), contentLengthDeviation() } ),
-                "\n"
-                )
+            deviationsOfAPost( kind ),
+            joined( withAppended( profile.deviations, std::vector< std::string >{ fallbackDeviation() } ), "\n" )
             );
     }
 
@@ -1146,6 +1161,13 @@ UTF_AUTO_TEST_CASE( FidelityReport_ARefusedOpeningReadsNotAvailableTests )
      */
 
     auto request = utest::sessiontls::makeRequest( peer.port(), "/refused" );
+
+    /*
+     * A page load, whose list keeps repeated fields apart. A fetch joins them, as Chromium does, and then
+     * the block would take more than one frame
+     */
+
+    request.kind( httpclient::HttpRequestKind::Navigation );
 
     const std::string filler( 3000U, 'a' );
 
@@ -1888,6 +1910,48 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
             joined( requireReportOf( second ) -> parts().deviations, "\n" ),
             joined( withAppended( chrome.deviations, std::vector< std::string >{ fetchSiteDeviation() } ), "\n" )
             );
+    }
+
+    /*
+     * Where Safari puts the length of a body is not known, so the driver puts it where it does without a
+     * profile, over HTTP/2 as well. Chrome's place is known
+     */
+
+    for( const std::string family : { "safari", "chrome" } )
+    {
+        const auto profile = httpclient::impersonation::BrowserProfiles::get( family );
+
+        const auto session = utest::sessiontls::makeSession( config );
+
+        BL_SCOPE_EXIT_WARN_ON_FAILURE(
+            {
+                session -> dispose();
+            },
+            "FidelityReport_TheRequestsRulesAreReportedTests"
+            );
+
+        session -> profile( profile );
+
+        const auto block = data::DataBlock::createInstance( 5U );
+
+        std::memcpy( block -> pv(), "fives", 5U );
+
+        block -> setSize( 5U );
+
+        auto post = utest::sessiontls::makeRequest( peer.port(), "/post", "POST" );
+
+        post.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
+
+        const auto posted = utest::sessiontls::runRequest( session, post );
+
+        auto expected = profile.deviations;
+
+        if( "safari" == family )
+        {
+            expected.push_back( contentLengthDeviation() );
+        }
+
+        UTF_REQUIRE_EQUAL( joined( requireReportOf( posted ) -> parts().deviations, "\n" ), joined( expected, "\n" ) );
     }
 
     UTF_REQUIRE_EQUAL( peer.failure(), std::string() );

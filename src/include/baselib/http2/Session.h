@@ -226,6 +226,13 @@ namespace bl
             http::HeaderList                                                    headers;
             StreamPriority                                                      priority;
             cpp::ScalarTypeIniter< bool >                                       hasBody;
+
+            /*
+             * The octet of the weight in the priority of the HEADERS frame, or 0 for the profile's. A profile
+             * without a priority there has none for any request
+             */
+
+            cpp::ScalarTypeIniter< std::uint8_t >                               headersWeight;
         };
 
         /**
@@ -610,6 +617,7 @@ namespace bl
 
                 policy.indexingPolicy = profile.hpackIndexingPolicy;
                 policy.sensitiveFields = profile.hpackSensitiveFields;
+                policy.pseudoHeaders = profile.hpackPseudoHeaders;
                 policy.crumbleCookies = profile.cookieCrumbling;
 
                 m_encoder.setPolicy( policy );
@@ -1147,11 +1155,18 @@ namespace bl
                 context.priority = request.priority;
                 context.expectsNoContent = isHeadMethod( request.method );
 
+                auto headersPriority = m_profile.headersPriority;
+
+                if( headersPriority.isSet && 0U != request.headersWeight )
+                {
+                    headersPriority.weight = request.headersWeight;
+                }
+
                 queueHeaderBlock(
                     streamId,
                     fields,
                     ! request.hasBody /* endStream */,
-                    m_profile.headersPriority
+                    headersPriority
                     );
 
                 return streamId;

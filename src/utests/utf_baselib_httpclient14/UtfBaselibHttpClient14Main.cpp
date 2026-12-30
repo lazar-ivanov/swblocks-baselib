@@ -53,3 +53,4 @@
 #include "TestClientSessionRequestLife.h"
 #include "TestSessionHeadersLocale.h"
 #include "TestClientSessionProfileRules.h"
+#include "TestSessionHeaderPlaces.h"

@@ -55,3 +55,4 @@
 
 #include "TestBuiltinProfileSources.h"
 #include "TestHeaderProfileRules.h"
+#include "TestChromiumHeaderOrder.h"

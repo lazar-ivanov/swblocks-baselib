@@ -270,7 +270,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-32 | HTTP/1.1 | 45, 16 (status line), N5, N8, N14, N19 | M | | CS-23, CS-26, CS-42a | done 2026-12-30 |
 | CS-33 | Why a request failed | 9, 16 (spaces), 41 (the server's text) | M | | CS-24, CS-26, CS-31, CS-32 | done 2026-12-30 |
 | CS-34 | One set of rules for profiles | 31, N22 | M | | CS-23, CS-31 | done 2026-12-30 |
-| CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | |
+| CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | done 2026-12-30 |
 | CS-36 | The cookie jar | 15, 33, N32 | M | | – | |
 | CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | |
 | CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | |
@@ -2299,6 +2299,45 @@ refresh, and the order's vectors.
 
 **Windows:** not owed beyond the ordinary matrix.
 
+**What the implementation adds, 2026-12-30.**
+- *The trap to look up is looked up:* Firefox 144.0 writes a field whose name, value and 32 octets come to more than
+  half its table as a literal without indexing, and puts nothing into a table of less than 128 octets
+  (`Http2Compression.cpp:1392`). Appendix B has the line. It is listed as a deviation and not built: it takes a cookie
+  piece of about 2,000 octets to show, and a rule of its own in the encoder. Reverse: a server which is seen to look.
+- The caller's own fields in a page load: last for Chrome and Edge, as decided. For Firefox they go ahead of the
+  length, as in its other kinds, since its source has one order for all of them.
+- Step 3 is one walk over the profile's list, and what goes where is decided by one question, whether a name is in the
+  table (`isInTheTable( )`). `fidelityFacts( )` passes over the marks, and tells the report of the length's place.
+  - An empty value among those which the table joins leaves its comma, as in Chromium.
+  - The caller's own `priority` stays where the list has it, though Chromium and Firefox leave a page's own among its
+    fields, and add theirs only if it is missing: a page hardly gives one, and a program has it from a browser's
+    request, where it is last. Listed. Reverse: a page which is seen to give one.
+  - An anchor counts where the list has it, also when its default does not go out, since there is nothing to compute it
+    from. The caller's fields were last then, so this is a change for a program's profile without the new members.
+- Step 4: `POST` and `PUT` have a due zero, never `PATCH`. The length of a streamed body goes through
+  `RequestFields::setContentFields( )`, which refuses a second one as the drivers do.
+- Step 6: the rules on marks and on the `headerMap` are three functions of `HeaderProfileRules`, which the loader asks
+  as well, so each rule is written once. Two marks for `content-length` are the only entries which may share a name.
+  The loader holds the names of a `headerMap` to its rules for names first.
+- Step 7: `ENGINES` in `builtin_profiles.py` has the browsers' orders whole, marks included. A page load's order without
+  its marks is held to the recording, so a refresh whose recording disagrees with the source stops the script.
+- Two deviations of Firefox's go beside those which step 7 lists: `te` is no longer one, since the source shows that
+  Firefox adds it for HTTP/2 alone, and the place of `connection` is the browser's.
+- Three deviations come which step 7 does not list, read in the same sources (Appendix B has the places): the one on
+  `priority`; that Chromium sends `sec-fetch-storage-access` with a cross-site request which has credentials, an image
+  for example; and that Firefox joins a field which the page repeats.
+- Step 8: the note on the length's place is given over HTTP/2 as well, since the driver does the same there and
+  Safari's profile has no place for it. It says "the header layer" now, and not "a profile".
+- `ProfileShapes_FetchMatchesTheBrowserTests` is two cases, `…MatchesChromeTests` and `…MatchesFirefoxTests`, each with
+  a body and without one and over both protocols, and `ProfileShapes_AStreamedBodysLengthTests` stands beside them.
+  `SessionHeaders_PlacesAreFilledTests` has the marks and the anchor, and
+  `SessionHeaders_ChromiumsTableTakesTheCallersFieldsTests` the table. The weight in the record of an opening has a row
+  in `utf_baselib_h2client13`.
+- `FidelityReport_ARefusedOpeningReadsNotAvailableTests` (h2profiles5) asks for a page load now: a fetch joins the
+  repeated fields it is made of, and the block would take more than one frame.
+- At clang debug (a64) `utf_baselib_h2core2` is 25.3 MB, `utf_baselib_h2profiles3` 25.2 MB, `utf_baselib_h2profiles6`
+  51.6 MB, `utf_baselib_httpclient14` 45.0 MB and `utf_baselib_h2profiles` 28.6 MB.
+
 ### CS-36 — the cookie jar keeps what a browser keeps
 
 **Items:** 15, 33, N32. **Size:** M. **Shared core:** no. **Depends on:** nothing.
@@ -3106,6 +3145,8 @@ refreshed.
 | `priority`, last, over HTTP/2 only, and only if missing | `net/spdy/spdy_http_utils.cc`, `CreateSpdyHeadersFromHttpRequest( )` |
 | of the pseudo-headers only `:authority` enters the HPACK table; a whole match is written by its index first | `quiche/http2/hpack/hpack_encoder.cc:72` |
 | a name which the page repeats is joined with `, `, whatever field it is | `fetch_manager.cc:1128-1131`, `HTTPHeaderMap::Add( )` |
+| *added 2026-12-30:* `sec-fetch-storage-access` behind `sec-fetch-dest`, for a cross-site request with credentials, an image for example. Listed, and not sent | `services/network/sec_header_helpers.cc:195-219` |
+| *added 2026-12-30:* with the features `ReduceAcceptLanguage` or `ReduceAcceptLanguageHTTP` `accept-language` goes into the table behind the client hints. They are off in the source, and on in the configuration which tests the field trials (`testing/variations/`) | `blink/core/loader/frame_fetch_context.cc:923-950` |
 
 **Firefox**, in the order in which one request passes through them
 
@@ -3120,7 +3161,9 @@ refreshed.
 | the zero for `POST` and `PUT` without a body | `nsHttp.cpp:499-516` |
 | such a request's end of stream goes into a `DATA` frame | `Http2Stream.cpp:121-133` |
 | `:path` always a literal without indexing, also where the static table holds it; a name is given by the last table entry which has it | `Http2Compression.cpp:1055-1058`, `ProcessHeader( )` at `:1360-1405` |
+| *added 2026-12-30:* a field of more than half the table goes out as a literal without indexing, and so does every field when the table has less than 128 octets | `Http2Compression.cpp:1392` |
 | `te: trailers`, last; `authorization` and a cookie piece under 20 octets never-indexed | `Http2Compression.cpp:1135-1168` |
+| *added 2026-12-30:* a field which the page repeats is joined with `, `. The page's own `priority` stays among its fields | `dom/fetch/FetchDriver.cpp:1868-1880`, `nsHttpHeaderArray.h:248-290`; `nsHttpChannel.cpp:764-770` |
 
 ### B.1 The order of Chromium's table
 

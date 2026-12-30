@@ -747,3 +747,7 @@ holds. Q3 to Q8 are shapes inside L7-F. Each was assessed by review Round 1 befo
 - **The undecided part:** whether the deviation is accepted.
 - **Recommendation: accept the deviation, and do not add the marker.** It reverses if the position is wanted exact.
 - **Taken 2026-12-22 by the maintainer: accept the deviation, as recommended.**
+- *Reversed 2026-12-28 by the maintainer* (decision D of `http2-full-review-2026-12-27-record.md`), and *built
+  2026-12-30, CS-35 of `../http2-full-review-implementation-plan.md`:* P-5's marker, as `ProfileHeaderPlace`. There are
+  two for the length, because Firefox puts the zero of a request without a body elsewhere, and one more for `cookie`,
+  `origin` and `referer`.

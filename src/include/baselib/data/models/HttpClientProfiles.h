@@ -190,6 +190,7 @@ namespace bl
                 BL_DM_DECLARE_UINT64_PROPERTY( hpackEncoderTableSize )
                 BL_DM_DECLARE_STRING_PROPERTY( hpackIndexingPolicy )
                 BL_DM_DECLARE_STRING_PROPERTY( hpackSensitiveFields )
+                BL_DM_DECLARE_STRING_PROPERTY( hpackPseudoHeaders )
                 BL_DM_DECLARE_BOOL_PROPERTY( cookieCrumbling )
                 BL_DM_DECLARE_STRING_PROPERTY( livenessCheck )
 
@@ -203,6 +204,7 @@ namespace bl
                     BL_DM_IMPL_PROPERTY( hpackEncoderTableSize )
                     BL_DM_IMPL_PROPERTY( hpackIndexingPolicy )
                     BL_DM_IMPL_PROPERTY( hpackSensitiveFields )
+                    BL_DM_IMPL_PROPERTY( hpackPseudoHeaders )
                     BL_DM_IMPL_PROPERTY( cookieCrumbling )
                     BL_DM_IMPL_PROPERTY( livenessCheck )
                 BL_DM_PROPERTIES_IMPL_END()
@@ -218,6 +220,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackEncoderTableSize )
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackIndexingPolicy )
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackSensitiveFields )
+            BL_DM_DEFINE_PROPERTY( Http2Profile, hpackPseudoHeaders )
             BL_DM_DEFINE_PROPERTY( Http2Profile, cookieCrumbling )
             BL_DM_DEFINE_PROPERTY( Http2Profile, livenessCheck )
 
@@ -230,11 +233,13 @@ namespace bl
                 BL_DM_DECLARE_STRING_REQUIRED_PROPERTY( name )
                 BL_DM_DECLARE_STRING_PROPERTY( value )
                 BL_DM_DECLARE_BOOL_PROPERTY( isComputed )
+                BL_DM_DECLARE_STRING_PROPERTY( place )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( name )
                     BL_DM_IMPL_PROPERTY( value )
                     BL_DM_IMPL_PROPERTY( isComputed )
+                    BL_DM_IMPL_PROPERTY( place )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( ProfileHeader )
@@ -242,6 +247,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( ProfileHeader, name )
             BL_DM_DEFINE_PROPERTY( ProfileHeader, value )
             BL_DM_DEFINE_PROPERTY( ProfileHeader, isComputed )
+            BL_DM_DEFINE_PROPERTY( ProfileHeader, place )
 
             /**
              * @brief Class HeaderProfileForKind - httpclient::HeaderProfileForKind
@@ -252,12 +258,18 @@ namespace bl
                 BL_DM_DECLARE_COMPLEX_VECTOR_PROPERTY( defaultHeaders, bl::dm::httpclient::ProfileHeader )
                 BL_DM_DECLARE_STRING_PROPERTY( callerHeaderPlacement )
                 BL_DM_DECLARE_STRING_PROPERTY( callerHeaderAnchor )
+                BL_DM_DECLARE_SIMPLE_VECTOR_PROPERTY( headerMap, std::string, get_string )
+                BL_DM_DECLARE_INT_PROPERTY( http2HeadersWeight )
+                BL_DM_DECLARE_BOOL_PROPERTY( isEmptyBodySentAsData )
                 BL_DM_DECLARE_MAP_PROPERTY( http1CaseMap, std::string )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( defaultHeaders )
                     BL_DM_IMPL_PROPERTY( callerHeaderPlacement )
                     BL_DM_IMPL_PROPERTY( callerHeaderAnchor )
+                    BL_DM_IMPL_PROPERTY( headerMap )
+                    BL_DM_IMPL_PROPERTY( http2HeadersWeight )
+                    BL_DM_IMPL_PROPERTY( isEmptyBodySentAsData )
                     BL_DM_IMPL_PROPERTY( http1CaseMap )
                 BL_DM_PROPERTIES_IMPL_END()
 
@@ -266,6 +278,9 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, defaultHeaders )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, callerHeaderPlacement )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, callerHeaderAnchor )
+            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, headerMap )
+            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, http2HeadersWeight )
+            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, isEmptyBodySentAsData )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, http1CaseMap )
 
             /**

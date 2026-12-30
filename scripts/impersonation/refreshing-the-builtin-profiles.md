@@ -99,13 +99,27 @@ The import reads the clone's files and its `.git` directory's text, and runs not
 ### Step 3. Point the generator at the new files
 
 Edit `scripts/impersonation/builtin_profiles.py`:
-- **`FAMILIES`**: each family's `recording` (the YAML file's name) and `target` (the target-table entry's name). For
-  Firefox also `sensitive`, the fields which it keeps out of the HPACK tables. That comes from Firefox's own source and
-  not from the fork: read `netwerk/protocol/http/Http2Compression.cpp`, `EncodeHeaderBlock( )`, at the new release, and
-  correct the release and the lines which the entry cites. `liveness` is how the browser checks a connection which has
-  gone silent, and says what the octets of its `PING` are. It comes from the browsers' sources too: Chromium's
-  `net/spdy/spdy_session.cc`, `WritePingFrame( )`, and Firefox's `netwerk/protocol/http/Http2Session.cpp`,
-  `GeneratePing( )`. Safari's is not known.
+- **`FAMILIES`**: each family's `recording` (the YAML file's name) and `target` (the target-table entry's name).
+  `sensitive` and `pseudo` say what the browser keeps out of the HPACK tables, and `hpack` cites its source. That comes
+  from the browsers' own source and not from the fork: read `netwerk/protocol/http/Http2Compression.cpp`,
+  `EncodeHeaderBlock( )` and `ProcessHeader( )`, and QUICHE's `quiche/http2/hpack/hpack_encoder.cc`, `DefaultPolicy( )`,
+  at the new releases, and correct the release and the lines which the entry cites. `liveness` is how the browser
+  checks a connection which has gone silent, and says what the octets of its `PING` are. It comes from the browsers'
+  sources too: Chromium's `net/spdy/spdy_session.cc`, `WritePingFrame( )`, and Firefox's
+  `netwerk/protocol/http/Http2Session.cpp`, `GeneratePing( )`. Safari's is not known.
+- **`ENGINES`**: what the sources of Chromium and Firefox say of the headers, which no recording shows: the order of
+  each kind's fields with the marks among them, the values and the weight of a fetch and an image, the stream which is
+  opened first where that is not 1, what this client does otherwise, and the `source` release. Appendix B of
+  `notes/plans/http2-full-review-implementation-plan.md` names each file and its lines. Read these again at the new
+  releases, and correct what changed:
+  - *Chromium:* `request_conversion.cc`, `network_utils.cc`, `http_network_transaction.cc`, `url_request_http_job.cc`,
+    `spdy_http_utils.cc` and `sec_header_helpers.cc`; and for the table `http_header_map.h`, `fetch_manager.cc`,
+    `frame_fetch_context.cc`, `resource_request_utils.cc` and `third_party/rapidhash/rapidhash.h`. If the hash, its
+    secrets or the table's growth changed, `impersonation/ChromiumHeaderOrder.h` changes, and the vectors of
+    `ChromiumHeaderOrder_VectorsTests` with it. That is a profile change (§6.1);
+  - *Firefox:* `nsHttpHandler.cpp`, `HttpChannelParent.cpp`, `FetchDriver.cpp`, `HttpBaseChannel.cpp`,
+    `nsHttpHeaderArray.h`, `nsHttpChannel.cpp`, `nsHttp.cpp` and `Http2Stream.cpp`.
+  `generate` stops when a page load's order here is not the recording's.
 - **`EDGE`**: only if the fork now records a newer Edge and Chrome pair, as `evidence`.
 
 Leave everything else alone for now: step 5 tells you if more is needed.
@@ -157,6 +171,10 @@ Then run `generate` again.
   - the four ids in `builtIns[]`, which carry the browsers' versions, such as `chrome-151-macos`;
   - the citation's prefix, `"source: lexiforest/curl-impersonate <tag> <short commit> tests/signatures/"`, in the same
     case.
+- **If `ENGINES` changed,** the lists which are written by hand: `requireKindsAreTheBrowsers( )` in
+  `src/utests/utf_baselib_h2profiles3/TestBuiltinProfileSources.h`, and
+  `src/utests/utf_baselib_h2profiles6/TestProfileBrowserOrder.h`. Write them from the browser's source, never from what
+  the client sends.
 - **`src/utests/utf_baselib_h2profiles3/TestBuiltinProfileSources.h`:** `g_chrome`, `g_firefox` and `g_safari`; the
   file names `storedFiles( )` lists, Edge's pair included; and the target each of the four
   `BuiltinProfiles_*MatchesItsSourcesTests` names, such as `"chrome151"` (Edge's case names Chrome's).
@@ -206,7 +224,8 @@ must pass.
 - `utf_baselib_h2profiles4` puts each profile through a session;
 - `utf_baselib_h2profiles5` holds each profile's fidelity report to the wire, and its four `ProfileVectors_*` cases hold
   what is sent to the committed vectors;
-- `utf_baselib_h2profiles6`'s four `ProfileShapes_*` cases do the same for ordinary requests.
+- `utf_baselib_h2profiles6`'s four `ProfileShapes_*` cases with a data file do the same for ordinary requests, and its
+  `ProfileShapes_FetchMatches…` cases hold them to lists written by hand from the browsers' source.
 
 The `ProfileVectors_*` and the `ProfileShapes_*` cases fail now, printing each section which moved, ours and the
 committed one side by side.

@@ -24,3 +24,7 @@
 
 # CS-34 of the same plan - a program's profile is checked as well
 --log_level=test_suite --run_test=ClientSession_ACodeBuiltHeaderProfileIsCheckedTests
+
+# CS-35 of notes/plans/http2-full-review-implementation-plan.md - where a profile puts what only some requests have
+--log_level=test_suite --run_test=SessionHeaders_PlacesAreFilledTests
+--log_level=test_suite --run_test=SessionHeaders_ChromiumsTableTakesTheCallersFieldsTests
