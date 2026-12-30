@@ -50,3 +50,4 @@
 #include "TestHttp2DriverEndings.h"
 #include "TestHttp2UploadQueue.h"
 #include "TestConnectionPoolUnderTheLimit.h"
+#include "TestHttp2ConnectTimer.h"

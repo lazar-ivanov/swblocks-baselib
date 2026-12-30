@@ -45,3 +45,6 @@
 --log_level=message --run_test=PeerCloseErrorCodes_CleanEndOfStreamSetTests
 
 --log_level=message --run_test=TcpBaseTasks_TheResolverGetsAPlainPortTests
+
+--log_level=message --run_test=TimerArming_OnlyTheLastOneCountsTests
+--log_level=message --run_test=TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests

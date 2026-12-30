@@ -36,3 +36,4 @@
 #include "TestTlsHandshakeRetryClassifier.h"
 #include "TestPeerCloseErrorCodes.h"
 #include "TestTcpResolverPort.h"
+#include "TestTimerArming.h"

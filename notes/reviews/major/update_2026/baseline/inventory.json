@@ -6679,6 +6679,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "266d84b9d3a7ab2a8c6a736605074ad5",
+   "doc_sha": "42202bf43d9bdaf42edcce629b175862",
+   "file": "utf_baselib_h2client17/TestHttp2ConnectTimer.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 143,
+   "module": "utf_baselib_h2client17",
+   "name": "H2Driver_ALateConnectExpiryIsIgnoredTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "7df49711e7ec567a2374d27e033d2e4a",
    "doc_sha": "59aaa3da4f6e69daa6be9956b9066315",
    "file": "utf_baselib_h2client16/TestHttp2DriverWaitingRequests.h",
@@ -9656,6 +9668,30 @@
    "line": 426,
    "module": "utf_baselib_http3",
    "name": "HttpServerTimers_TheResponseTimerIssuesALostCancelAgainTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "b43c4fb6162840d35751cdac39bd417b",
+   "doc_sha": "e211831c38ab8e98f6d10adc7ba4c2a0",
+   "file": "utf_baselib_http4/TestHttpServerReceiveTimer.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 215,
+   "module": "utf_baselib_http4",
+   "name": "HttpServer_ALateReceiveExpiryIsIgnoredTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "63da5a1cb90c5fa580b0d126c324956f",
+   "doc_sha": "ef224fc4f254d6ac0d9651d20e197856",
+   "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 232,
+   "module": "utf_baselib_http4",
+   "name": "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests",
    "namespaces": []
   },
   {
@@ -15073,6 +15109,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "f164c34b543e35b4382f06a574324aca",
+   "doc_sha": "dfcf80eb6451110fa6cd5084ff8a81d0",
+   "file": "utf_baselib_http2/TestTimerArming.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 184,
+   "module": "utf_baselib_http2",
+   "name": "TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "1f9205f12fc2830a201c4a703510bb5f",
    "doc_sha": null,
    "file": "utf_baselib_h2client/TestTcpStrandedStreams.h",
@@ -15948,6 +15996,18 @@
    "line": 549,
    "module": "utf_baselib_messaging2",
    "name": "Test_BlobServerFatalBackendErrorBlastRadius",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7f073228e1da2dc96580ce49034107a8",
+   "doc_sha": "d53b5a6764757d5109b736c7c90126a2",
+   "file": "utf_baselib_http2/TestTimerArming.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 150,
+   "module": "utf_baselib_http2",
+   "name": "TimerArming_OnlyTheLastOneCountsTests",
    "namespaces": []
   },
   {
@@ -22034,6 +22094,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_h2client17/TestHttp2ConnectTimer.h",
+   "guards": [],
+   "label": "namespace h2connecttimer",
+   "line": 42,
+   "module": "utf_baselib_h2client17",
+   "ns": "utest",
+   "sha": "1c0723e782c7241c05dbdf7e4526fb63"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_h2client17/TestHttp2DriverEndings.h",
    "guards": [],
    "label": "namespace h2endings",
@@ -22926,6 +22996,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_http2/TestTimerArming.h",
+   "guards": [],
+   "label": "namespace timerarming",
+   "line": 46,
+   "module": "utf_baselib_http2",
+   "ns": "utest",
+   "sha": "b5cbf6bff8252530a35ea6a2a77f44d8"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_http2/TestTlsHandshakeRetryClassifier.h",
    "guards": [],
    "label": "namespace tlsretry",
@@ -22997,6 +23077,26 @@
    "module": "utf_baselib_http3",
    "ns": "utest",
    "sha": "c1c867e2e6c4b6d8c698c2dd2c857930"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_http4/TestHttpServerReceiveTimer.h",
+   "guards": [],
+   "label": "namespace httpreceivetimer",
+   "line": 52,
+   "module": "utf_baselib_http4",
+   "ns": "utest",
+   "sha": "018261040044be54df85a690e2f5a1ed"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
+   "guards": [],
+   "label": "namespace httpsendtimer",
+   "line": 57,
+   "module": "utf_baselib_http4",
+   "ns": "utest",
+   "sha": "ecd1d41a9f68cdcfbe16b7b41d76b208"
   },
   {
    "conditional_only": false,
@@ -27697,6 +27797,20 @@
     {
      "includes": [
       "<baselib/http2/Http2ConnectionTask.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TimerArming.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<utests/baselib/Http2DirectedPeer.h>",
+      "<utests/baselib/Http2DriverTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2client17/TestHttp2ConnectTimer.h"
+    },
+    {
+     "includes": [
+      "<baselib/http2/Http2ConnectionTask.h>",
       "<baselib/http2/Globals.h>",
       "<baselib/tasks/Task.h>",
       "<baselib/core/ObjModel.h>",
@@ -27732,7 +27846,8 @@
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestHttp2DriverEndings.h\"",
       "\"TestHttp2UploadQueue.h\"",
-      "\"TestConnectionPoolUnderTheLimit.h\""
+      "\"TestConnectionPoolUnderTheLimit.h\"",
+      "\"TestHttp2ConnectTimer.h\""
      ],
      "path": "utf_baselib_h2client17/UtfBaselibH2Client17Main.cpp"
     }
@@ -27741,6 +27856,7 @@
     "H2Driver_ACancelWhichFoundNoReadEndsTheTaskTests",
     "H2Driver_ACompleteResponseSurvivesThePeersCloseTests",
     "H2Driver_ACutResponseStaysAFailureTests",
+    "H2Driver_ALateConnectExpiryIsIgnoredTests",
     "H2Driver_ARequestBehindTheLastStreamGoesBackTests",
     "H2Driver_NothingIsOpenedBehindAWriteThePeerEndedTests",
     "H2Driver_UploadQueueNeverCopiesTests",
@@ -29415,6 +29531,22 @@
     },
     {
      "includes": [
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TaskBase.h>",
+      "<baselib/tasks/TcpSslBaseTasks.h>",
+      "<baselib/tasks/TimerArming.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<memory>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_http2/TestTimerArming.h"
+    },
+    {
+     "includes": [
       "<baselib/tasks/TcpBaseTasks.h>",
       "<baselib/tasks/TcpSslBaseTasks.h>",
       "<baselib/core/AsioSSL.h>",
@@ -29474,7 +29606,8 @@
       "\"TestTcpPreHandshakeStageTls.h\"",
       "\"TestTlsHandshakeRetryClassifier.h\"",
       "\"TestPeerCloseErrorCodes.h\"",
-      "\"TestTcpResolverPort.h\""
+      "\"TestTcpResolverPort.h\"",
+      "\"TestTimerArming.h\""
      ],
      "path": "utf_baselib_http2/UtfBaselibHttp2Main.cpp"
     }
@@ -29496,6 +29629,8 @@
     "TcpPreHandshakeStageTls_StageRunsBeforeHandshakeTests",
     "TcpPreHandshakeStageTls_StageRunsOncePerAttemptTests",
     "TcpPreHandshakeStageTls_TodaysHandshakeOrderTests",
+    "TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests",
+    "TimerArming_OnlyTheLastOneCountsTests",
     "TlsHandshakeRetryClassifier_RetryableErrorSetTests",
     "TlsHandshakeRetryClassifier_TruncationAgreementTests",
     "TlsPeerVerification_AddressLiteralIsNotMatchedAgainstDnsNames",
@@ -29591,6 +29726,72 @@
     "SimpleHttpTls_OneDeadlineHoldsAcrossAHandshakeRetryTests",
     "SimpleHttpTls_TheDeadlineHoldsDuringARetrysResolveTests",
     "SimpleHttp_ACleartextRequestStillTimesOutTests"
+   ],
+   "notes_index": true
+  },
+  "utf_baselib_http4": {
+   "data_files": {},
+   "data_literals": [],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/httpserver/HttpServer.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TcpBaseTasks.h>",
+      "<baselib/tasks/TimerArming.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<memory>",
+      "<string>",
+      "<utility>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_http4/TestHttpServerReceiveTimer.h"
+    },
+    {
+     "includes": [
+      "<baselib/httpserver/HttpServer.h>",
+      "<baselib/httpserver/Response.h>",
+      "<baselib/http/Globals.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TcpSslBaseTasks.h>",
+      "<baselib/tasks/TimerArming.h>",
+      "<baselib/crypto/CryptoBase.h>",
+      "<baselib/core/AsioSSL.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<memory>",
+      "<string>",
+      "<utility>",
+      "<utests/baselib/UtfCrypto.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_http4/TestHttpServerSendTimer.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestHttpServerReceiveTimer.h\"",
+      "\"TestHttpServerSendTimer.h\""
+     ],
+     "path": "utf_baselib_http4/UtfBaselibHttp4Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "HttpServer_ALateReceiveExpiryIsIgnoredTests",
+    "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests"
    ],
    "notes_index": true
   },
@@ -33054,6 +33255,13 @@
    "sha": "0301d53c76ee106cf146f2cc13817635"
   },
   {
+   "file": "utf_baselib_h2client17/TestHttp2ConnectTimer.h",
+   "line": 40,
+   "module": "utf_baselib_h2client17",
+   "name": "utest",
+   "sha": "f3c5acedd1daaeefda206d24fec40169"
+  },
+  {
    "file": "utf_baselib_h2client17/TestHttp2DriverEndings.h",
    "line": 45,
    "module": "utf_baselib_h2client17",
@@ -33425,6 +33633,13 @@
    "sha": "59ec799aa9e1dc0f67fea5a4c0d12084"
   },
   {
+   "file": "utf_baselib_http2/TestTimerArming.h",
+   "line": 44,
+   "module": "utf_baselib_http2",
+   "name": "utest",
+   "sha": "100afd25043208e1a03e5ecb419b01ac"
+  },
+  {
    "file": "utf_baselib_http2/TestTlsHandshakeRetryClassifier.h",
    "line": 48,
    "module": "utf_baselib_http2",
@@ -33472,6 +33687,20 @@
    "module": "utf_baselib_http3",
    "name": "utest",
    "sha": "af132801268067cf7ce46df3a7eb5eca"
+  },
+  {
+   "file": "utf_baselib_http4/TestHttpServerReceiveTimer.h",
+   "line": 50,
+   "module": "utf_baselib_http4",
+   "name": "utest",
+   "sha": "91362a369469bb84561cbf212556ddb0"
+  },
+  {
+   "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
+   "line": 55,
+   "module": "utf_baselib_http4",
+   "name": "utest",
+   "sha": "355dd6b2698de5bbd33cc2abd3c38193"
   },
   {
    "file": "utf_baselib_httpclient/TestClientContracts.h",

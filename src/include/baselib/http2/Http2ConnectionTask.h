@@ -3390,7 +3390,7 @@ namespace bl
                  * the first moment the preface really is away
                  *
                  * If that write never completes, the deadline is what ends the task; if it fails,
-                 * the handler completes the task and the base disarms from onTaskStoppedNothrow( )
+                 * the handler completes the task and the base disarms it, as at every attempt's end
                  */
 
                 m_isPrefaceWritePending = true;

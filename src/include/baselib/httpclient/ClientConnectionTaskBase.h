@@ -24,6 +24,7 @@
 #include <baselib/tasks/TcpTunnelStage.h>
 #include <baselib/tasks/TcpBaseTasks.h>
 #include <baselib/tasks/TaskBase.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/crypto/CryptoBase.h>
@@ -457,7 +458,12 @@ namespace bl
 
             om::ObjPtr< httpclient::ClientConnection >                          m_connection;
 
+            /*
+             * Both under the task lock, wherever they are used
+             */
+
             cpp::SafeUniquePtr< asio::deadline_timer >                          m_connectTimer;
+            TimerArming                                                         m_connectTimerArming;
 
             /*
              * The reason for a cancel which is about to be made - the pool's, when it gives one
@@ -557,6 +563,7 @@ namespace bl
                     cpp::bind(
                         &this_type::onConnectDeadline,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        m_connectTimerArming.arm(),
                         asio::placeholders::error
                         )
                     );
@@ -564,11 +571,15 @@ namespace bl
 
             /**
              * @brief Disarms the deadline; a derived driver calls it once the preface is away
+             *
+             * A handler which is already due still runs, and finds that its number is over
              */
 
             void cancelConnectDeadline() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                m_connectTimerArming.retire();
 
                 if( m_connectTimer )
                 {
@@ -592,13 +603,28 @@ namespace bl
              * which reaches the stranded cancelTask() and is posted to the strand from there
              */
 
-            void onConnectDeadline( SAA_in const eh::error_code& ec ) NOEXCEPT
+            void onConnectDeadline(
+                SAA_in              const TimerArming::number_t                 number,
+                SAA_in              const eh::error_code&                       ec
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( TaskBase::m_lock );
 
-                if( ! ec && Task::Running == TaskBase::m_state )
+                if( asio::error::operation_aborted == ec || ! m_connectTimerArming.isCurrent( number ) )
+                {
+                    /*
+                     * The deadline was disarmed, before it expired or after: the connection is up, or
+                     * the attempt which it bounded is over
+                     */
+
+                    return;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "The connect timer of a client connection failed" );
+
+                if( Task::Running == TaskBase::m_state )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -616,10 +642,9 @@ namespace bl
                      * under the task lock, which a requestCancel( ) takes too. A deadline which fires
                      * on a task someone else has already cancelled does not claim that cancel: it
                      * gives no reason below, and only issues it again - cancelTask( ) once more.
-                     * That is another cancel still on its way - this deadline came due first, and
-                     * cancelConnectDeadline( ) cannot recall a handler already due - where a second
-                     * cancelTask( ) is harmless; or one which was requested and then lost between two
-                     * steps of the handshake, CS-6's D-L3-1, which only the second one ends
+                     * That is another cancel still on its way, whose attempt has not ended yet, where a
+                     * second cancelTask( ) is harmless; or one which was requested and then lost between
+                     * two steps of the handshake, CS-6's D-L3-1, which only the second one ends
                      */
 
                     const bool isDeadlineCancel = ! TaskBase::isCanceled();
@@ -829,11 +854,10 @@ namespace bl
              * it is answered, is told both. A failure which already carries a nested cause keeps
              * that one; a task which ended by itself before the cancel came was never cancelled
              *
-             * WITH ONE EXCEPTION: a task which failed by itself after its TLS handshake, and
-             * before its preface was away, still shuts its TLS session down with the connect
-             * deadline armed. A deadline which fires during that shutdown cancels it and gives its
-             * reason, and the reason then goes onto the task's own failure, where it reads as
-             * context and not as the cause
+             * WITH ONE EXCEPTION: a task which failed by itself after its TLS handshake still shuts its
+             * TLS session down. The pool's bound can come during that shutdown: it gives its reason and
+             * cancels, and the reason then goes onto the task's own failure, where it reads as context
+             * and not as the cause. The connect deadline cannot, since it ends before the shutdown begins
              *
              * IN PLACE IS WHAT REACHES THE RECORDED EXCEPTION, on every platform: where
              * std::rethrow_exception( ) hands the catch a copy ( MSVC ), the copy shares
@@ -863,7 +887,27 @@ namespace bl
                 }
                 catch( std::exception& )
                 {
+                    /*
+                     * A failure which carries no error info, so there is nothing to chain the reason to.
+                     * The task still holds the failure and records it as it is
+                     */
                 }
+            }
+
+            /**
+             * @brief The end of an attempt, or of the task: the connect deadline ends with it
+             *
+             * An attempt whose handshake failed may be started over from the resolve, and that attempt
+             * arms a deadline of its own; until it does, the deadline of the one before must not end it.
+             * And where the task ends with a TLS shutdown, that has the protocol timer of
+             * TcpSslBaseTasks.h
+             */
+
+            virtual bool scheduleTaskFinishContinuation( SAA_in_opt const std::exception_ptr& eptrIn = nullptr ) OVERRIDE
+            {
+                cancelConnectDeadline();
+
+                return base_type::scheduleTaskFinishContinuation( eptrIn );
             }
 
             virtual auto onTaskStoppedNothrow(
@@ -875,11 +919,8 @@ namespace bl
                 BL_NOEXCEPT_BEGIN()
 
                 /*
-                 * The deadline holds a reference to this task for as long as it is armed, so it is
-                 * cancelled here rather than where the connection was established - the TLS
-                 * shutdown runs as the finish continuation of the task, while the task is still
-                 * Running, which is the same reason TcpSslBaseTasks.h cancels its protocol timer
-                 * here
+                 * The deadline holds a reference to this task for as long as it is armed. An attempt's
+                 * end has disarmed it already, except where a task ends without its finish continuation
                  */
 
                 cancelConnectDeadline();

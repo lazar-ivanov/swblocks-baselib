@@ -21,6 +21,7 @@
 #include <baselib/tasks/ExecutionQueue.h>
 #include <baselib/tasks/ExecutionQueueNotifyBase.h>
 #include <baselib/tasks/ExecutionQueueImpl.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/tasks/AsioSslStreamWrapper.h>
@@ -102,9 +103,13 @@ namespace bl
              * The deadline for the TLS handshake and for the TLS shutdown; a peer which
              * never sends its ClientHello (or never answers with close_notify) would
              * otherwise hold the connection task forever
+             *
+             * One timer for both, armed again for the shutdown, so an expiry of the handshake's
+             * deadline can come when the shutdown runs already - the arming tells the two apart
              */
 
             cpp::SafeUniquePtr< asio::deadline_timer >                                  m_protocolTimer;
+            TimerArming                                                                 m_protocolTimerArming;
             time::time_duration                                                         m_protocolTimeout;
 
             TcpSslSocketAsyncBaseT( SAA_in_opt std::string&& taskName = std::string() )
@@ -143,18 +148,33 @@ namespace bl
                     cpp::bind(
                         &this_type::onProtocolTimer,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        m_protocolTimerArming.arm(),
                         asio::placeholders::error
                         )
                     );
             }
 
-            void onProtocolTimer( SAA_in const eh::error_code& ec ) NOEXCEPT
+            void onProtocolTimer(
+                SAA_in                  const TimerArming::number_t                 number,
+                SAA_in                  const eh::error_code&                       ec
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( base_type::m_lock );
 
-                if( ! ec && Task::Running == base_type::m_state )
+                if( asio::error::operation_aborted == ec || ! m_protocolTimerArming.isCurrent( number ) )
+                {
+                    /*
+                     * The timer was cancelled or armed again, before it expired or after
+                     */
+
+                    return;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "The timer of a TLS handshake or shutdown failed" );
+
+                if( Task::Running == base_type::m_state )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -354,7 +374,8 @@ namespace bl
                 catch( std::exception& )
                 {
                     /*
-                     * Ignore other exceptions
+                     * A failure which is no system error does not say that the peer went away, so it is
+                     * not retried. The caller still holds it
                      */
                 }
 
@@ -614,6 +635,8 @@ namespace bl
                      * operation completes - the shutdown runs as the finish continuation of
                      * the task, i.e. while the task is still Running
                      */
+
+                    m_protocolTimerArming.retire();
 
                     m_protocolTimer -> cancel();
                 }

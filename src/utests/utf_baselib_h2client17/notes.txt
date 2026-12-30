@@ -11,3 +11,6 @@
 
 # CS-25 of the same plan - the pool over a real driver and a server which allows few streams
 --log_level=test_suite --run_test=H2Pool_ABusyClientStaysUnderTheLimitTests
+
+# CS-27 of the same plan - a late expiry of the connect timer
+--log_level=test_suite --run_test=H2Driver_ALateConnectExpiryIsIgnoredTests

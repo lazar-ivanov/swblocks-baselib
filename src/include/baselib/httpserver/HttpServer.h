@@ -19,6 +19,7 @@
 
 #include <baselib/tasks/TcpBaseTasks.h>
 #include <baselib/tasks/TcpSslBaseTasks.h>
+#include <baselib/tasks/TimerArming.h>
 
 #include <baselib/httpserver/Parser.h>
 #include <baselib/httpserver/Response.h>
@@ -65,6 +66,7 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                                       m_isStreamTruncationError;
 
             cpp::SafeUniquePtr< asio::deadline_timer >                                          m_timer;
+            tasks::TimerArming                                                                  m_timerArming;
             time::time_duration                                                                 m_timeout;
 
         protected:
@@ -86,7 +88,8 @@ namespace bl
              * @brief Arms the inactivity deadline of the connection
              *
              * The timer is re-armed before every read, so a client which keeps sending data
-             * is never interrupted while a client which stops sending is cancelled
+             * is never interrupted while a client which stops sending is cancelled. An expiry
+             * which comes when the next read has begun already is told by its number
              */
 
             void scheduleTimer()
@@ -111,18 +114,33 @@ namespace bl
                     cpp::bind(
                         &this_type::onTimer,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        m_timerArming.arm(),
                         asio::placeholders::error
                         )
                     );
             }
 
-            void onTimer( SAA_in const eh::error_code& ec ) NOEXCEPT
+            void onTimer(
+                SAA_in      const tasks::TimerArming::number_t                                  number,
+                SAA_in      const eh::error_code&                                               ec
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( tasks::TaskBase::m_lock );
 
-                if( ! ec && tasks::Task::Running == tasks::TaskBase::m_state )
+                if( asio::error::operation_aborted == ec || ! m_timerArming.isCurrent( number ) )
+                {
+                    /*
+                     * The timer was cancelled or armed again, before it expired or after
+                     */
+
+                    return;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "The timer of an HTTP server's read failed" );
+
+                if( tasks::Task::Running == tasks::TaskBase::m_state )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -152,6 +170,8 @@ namespace bl
 
                 if( m_timer )
                 {
+                    m_timerArming.retire();
+
                     m_timer -> cancel();
                 }
 
@@ -299,6 +319,7 @@ namespace bl
             const om::ObjPtr< Response >                                                        m_response;
 
             cpp::SafeUniquePtr< asio::deadline_timer >                                          m_timer;
+            tasks::TimerArming                                                                  m_timerArming;
             time::time_duration                                                                 m_timeout;
 
         protected:
@@ -342,18 +363,53 @@ namespace bl
                     cpp::bind(
                         &this_type::onTimer,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        m_timerArming.arm(),
                         asio::placeholders::error
                         )
                     );
             }
 
-            void onTimer( SAA_in const eh::error_code& ec ) NOEXCEPT
+            /**
+             * @brief Disarms the deadline
+             *
+             * A handler which is already due still runs, and finds that its number is over
+             */
+
+            void cancelTimer() NOEXCEPT
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                m_timerArming.retire();
+
+                if( m_timer )
+                {
+                    m_timer -> cancel();
+                }
+
+                BL_NOEXCEPT_END()
+            }
+
+            void onTimer(
+                SAA_in      const tasks::TimerArming::number_t                                  number,
+                SAA_in      const eh::error_code&                                               ec
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( tasks::TaskBase::m_lock );
 
-                if( ! ec && tasks::Task::Running == tasks::TaskBase::m_state )
+                if( asio::error::operation_aborted == ec || ! m_timerArming.isCurrent( number ) )
+                {
+                    /*
+                     * The write is over, and the timer was cancelled, before it expired or after
+                     */
+
+                    return;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "The timer of an HTTP server's write failed" );
+
+                if( tasks::Task::Running == tasks::TaskBase::m_state )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -373,6 +429,22 @@ namespace bl
                 BL_NOEXCEPT_END()
             }
 
+            /**
+             * @brief The end of the write, whichever way it ended: its deadline ends with it
+             *
+             * Over TLS the stream's shutdown follows while the task is still Running, and that has the
+             * protocol timer of TcpSslBaseTasks.h. Both are 60 seconds by default, so the send timer, which
+             * was armed first, would come first, and say that the client did not accept a response which it
+             * has
+             */
+
+            virtual bool scheduleTaskFinishContinuation( SAA_in_opt const std::exception_ptr& eptrIn = nullptr ) OVERRIDE
+            {
+                cancelTimer();
+
+                return base_type::scheduleTaskFinishContinuation( eptrIn );
+            }
+
             virtual auto onTaskStoppedNothrow(
                 SAA_in_opt              const std::exception_ptr&                               eptrIn = nullptr,
                 SAA_inout_opt           bool*                                                   isExpectedException = nullptr
@@ -381,10 +453,11 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
-                if( m_timer )
-                {
-                    m_timer -> cancel();
-                }
+                /*
+                 * Disarmed already, except where a task ends without its finish continuation
+                 */
+
+                cancelTimer();
 
                 BL_NOEXCEPT_END()
 

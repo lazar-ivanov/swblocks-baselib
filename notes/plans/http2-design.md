@@ -191,6 +191,7 @@ pushes the rest outward, and the author accepted the result:
 | `tasks/TcpStrandedStreams.h` | `bl::tasks` | stranded plain stream policy (3.1) |
 | `tasks/TcpSslStrandedStreams.h` | `bl::tasks` | stranded TLS stream policy (3.1) - needs OpenSSL |
 | `tasks/TcpTunnelStage.h` | `bl::tasks` | `CONNECT` and SOCKS5 tunnel stage (3.6) |
+| `tasks/TimerArming.h` | `bl::tasks` | tells the expiry of a timer as it is armed now from a late one (5.7) *(since CS-27, 2026-12-30)* |
 | `crypto/CryptoBase.h` | `bl::crypto` | shaped client contexts, floor check (3.3) *(since the TLS isolation, 2026-12-22)* |
 | `httpclient/impersonation/*.h` | `bl::httpclient::impersonation` | TLS client profiles, their name rules and contexts; ClientHello parsing, JA3 and JA4; browser profiles and their loader (3.3, 6.2) *(moved from `crypto/` and `httpclient/` by the TLS isolation, 2026-12-22, `issues/tls-impersonation-isolation-design.md`)* |
 | `http/HeaderList.h` | `bl::http` | ordered multi-value header list (3.5) |
@@ -1377,7 +1378,9 @@ it.** Both ends were corrected there, one in the code and one here.
 The back end was the code's: the h2 driver disarmed the deadline as the first statement of
 `onProtocolNegotiated()`, so in cleartext with no proxy it was armed and cancelled inside one
 synchronous chain and covered nothing at all. It is now disarmed when the opening write completes,
-which is the first moment the preface really is away, so "through preface" is true as written.
+which is the first moment the preface really is away, so "through preface" is true as written. It also
+ends with its attempt, and an expiry which was queued before the deadline was disarmed does nothing, as
+with the TLS row's timer (`tasks/TimerArming.h`; CS-27, 2026-12-30).
 
 The front end is this row's. The deadline is armed inside the TCP connect completion handler, so
 the resolve and the connector's connect loop are outside it and the row may not claim them. What

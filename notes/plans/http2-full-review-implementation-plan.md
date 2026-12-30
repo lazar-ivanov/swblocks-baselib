@@ -262,7 +262,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-24 | The HTTP/2 driver | **22**, 3, 4, 12, 25, 21 (strand), N5, N21 | L | | CS-23 | done 2026-12-29 |
 | CS-25 | The pool | **21**, 1, 5, 30, 42, N18, N25 (§5.4), N26, N33 | L | | CS-24 | done 2026-12-29 |
 | CS-26 | The HTTP/2 engine | 13, 17, 26, 27, 16 (PING), N8, N9, N10, N11, N25 (first), N29 | M | | CS-23 | done 2026-12-30 |
-| CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | |
+| CS-27 | Late timers | 29 (connect, TLS, server) | S | yes | – | done 2026-12-30 |
 | CS-28 | A silent connection | 2, 29 (PING) | M | | CS-24 to CS-27 | |
 | CS-29 | The name a certificate is asked for | 16 (dot), N28 (check) | S | yes | CS-23 | |
 | CS-30 | A request's fields | 7 (client), 10, 11, 14, 18, 24, N1 | M | | CS-23, CS-24, CS-42a | |
@@ -1113,8 +1113,9 @@ met.
 does not ask the clock: these timers run on the wall clock, and if it is set back between the expiry and its handler,
 the deadline looks ahead although it has passed, and the timer is lost. Reverse: nothing foreseen.
 
-**Not in it:** the server's send timer is armed once and its task is over when the write ends; both drivers' idle timers
-check that the connection is idle; the pool's timer only looks again.
+**Not in it:** both drivers' idle timers check that the connection is idle; the pool's timer only looks again. *Corrected
+2026-12-30:* the server's send timer was named here too, as one whose task is over when the write ends. That is so over
+cleartext only (see below).
 
 **Browser profiles:** nothing is sent differently, except that a `close_notify` which such a timer cut off now goes out.
 
@@ -1136,6 +1137,22 @@ check that the connection is idle; the pool's timer only looks again.
 **Windows:** not owed beyond the ordinary matrix. **Gate:** three parts, each gated by itself: 1 with the TLS timer, the
 whole suite, since 52 modules include `TcpSslBaseTasks.h`; the connect timer, the modules of the driver; the server's
 timer, those of `HttpServer.h`.
+
+**What the implementation adds, 2026-12-30.**
+- One commit and one gate, the whole library, as for every change-set since the work started.
+- By the rules on error handling (§1), the handlers of the three timers, and that of the server's send timer beside
+  them, name `operation_aborted` as the end they expect and throw on any other code, as the pool's timer does. They
+  took every code for a cancel before.
+- `chainCancelReason( )` says why its last handler is empty. The exception which its comment makes, a cancel during the
+  TLS shutdown of a task which failed by itself, is gone for the connect deadline with step 3. The pool's bound can
+  still come there.
+- *The server's send timer has the gap over TLS,* found in the review. The send task goes on with the stream's shutdown
+  while it is still running, and the timer of the write stayed armed, though the client had the response. With the
+  defaults, 60 seconds for both, it came before the shutdown's own, ended the task as cancelled, and the log said that
+  the client had not accepted the response. It ends with the write now, as the connect deadline does with its attempt:
+  `HttpServer_TheResponsesDeadlineEndsWithTheWriteTests` (http4).
+- `utf_baselib_http4` has no `devenv7_only`: nothing in it needs one. It is 27.3 MB, `utf_baselib_http2` 30.8 MB and
+  `utf_baselib_h2client17` 38.1 MB, all at clang debug (a64).
 
 ### CS-28 — a connection which has gone silent is checked, and not used meanwhile
 

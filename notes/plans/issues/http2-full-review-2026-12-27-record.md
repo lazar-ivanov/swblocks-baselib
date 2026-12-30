@@ -635,7 +635,9 @@ milliseconds, but a busy pool can be far behind (21). The connect, TLS and serve
 seconds. The PING is off, and so are the two timeouts of the request task which this concerns
 (`httpclient/HttpClientRequestTask.h:122`). *Fix:* check that the deadline still applies at the point where the expiry
 is applied, which in the request task is `applyStopped( )`. Its timer handler is too early for the check, because it
-only queues the expiry behind other events.
+only queues the expiry behind other events. *The connect, TLS and server timers are fixed: 2026-12-30, CS-27.* So is the
+server's send timer, a fifth one, which over TLS could end the shutdown behind a response that the client has. The PING
+follows with CS-28 and the request task with CS-31.
 
 **30. A waiting request stays in the pool past its deadline** (M02). The pool checks the deadline of the first waiter
 only (`httpclient/ConnectionPool.h:1915`). A request behind it which has timed out stays, with its body, until its turn

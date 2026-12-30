@@ -1,0 +1,7 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-27 of notes/plans/http2-full-review-implementation-plan.md - a late expiry of the receive timer
+--log_level=message --run_test=HttpServer_ALateReceiveExpiryIsIgnoredTests
+
+# CS-27 as well - the deadline of the response, which ends with the write
+--log_level=message --run_test=HttpServer_TheResponsesDeadlineEndsWithTheWriteTests
