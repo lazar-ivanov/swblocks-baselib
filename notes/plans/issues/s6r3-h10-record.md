@@ -102,6 +102,12 @@ reach any of this**: `dropQueuedHeaderBlocks( )` matches an exact stream id, whi
 `closeStreamsAbove( )` and `closeEveryStream( )` both iterate `m_streams`, whose keys are opened
 stream identifiers.
 
+*2026-12-31, CS-43:* the fourth property has changed since CS-24 (2026-12-29), and into a stronger one. The driver
+encodes a request only in a handler whose own write takes it (`openWaitingStreams( )`), so no request's header block
+waits from one handler to the next, and a cancel, a reset or a GOAWAY finds none to drop. `onHeaderBlocksProduced( )` is
+gone. If the encoding itself fails halfway, the connection fails with it and sends nothing further. The engine is as it
+was.
+
 ## 6. The cases, and what each is worth
 
 Three cases in `utf_baselib_h2core`, `TestSession.h`. **Three and not one block**, so that neither

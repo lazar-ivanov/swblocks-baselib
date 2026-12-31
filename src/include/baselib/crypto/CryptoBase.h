@@ -920,8 +920,8 @@ namespace bl
                  * PEER. Design 5.5's fallback needs "the peer completed the handshake and chose
                  * nothing" to be a representable outcome on the CLIENT side - it is what
                  * NegotiatedProtocol::withoutAlpn exists to describe - and a peer which answers
-                 * with the alert cannot produce it. The only caller today is the TLS test peer of
-                 * utf_baselib_h2client3, and that is the case it has to be able to drive
+                 * with the alert cannot produce it. The only callers today are the TLS peers of the
+                 * tests, and that is the case they have to be able to drive
                  */
 
                 static void freeAlpnPreference(

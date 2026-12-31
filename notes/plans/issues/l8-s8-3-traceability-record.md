@@ -15,6 +15,8 @@ and the whole suite on Linux a64 in four cells. Every command's output is logged
   is left carrying bl-tool's own lines before the body (§10).
 - *Amended 2026-12-25 by CS-20's commit:* §7's last bullet, §9's CS-20 line, and the opening's sentence on T1 and T2.
 - *Amended 2026-12-27 by the fingerprint run's records:* §3's 8 row and §9's fingerprint item.
+- *Amended 2026-12-31 by CS-43 of `../http2-full-review-implementation-plan.md`:* §4's row on truncation and §5's on
+  priority.
 
 **What it finds, in short.** Every row of §13 is evidenced, or its departure from the design's words recorded with
 the record of the departure. Five depart: D2, D3, D7, D14 and D21. The invariants hold where the plan's rules put
@@ -114,7 +116,7 @@ record. "Owed" is the plans' own owed state, by host.
 | Profiles are untrusted input, and a cipher string is a policy-injection vector | `BrowserProfiles_MalformedDocumentsAreRefusedTests`, `_StringsAreBoundedTests`, `_TlsShapeIsValidatedTests` and the other validation cases (`h2profiles`); the name rule's `TlsNameRules_PlainNameRuleIsTheBuildersRuleTests` and `_AnonymousAndNullSuitesAreRefusedTests` (`h2profiles`) |
 | All peer-controlled sizes are bounded | `Http1Codec_LimitsTests`, `_InterimResponsesAreBoundedTests` (`httpclient`); `Session_LimitsTests` (design 4.6's table), `Session_DecodedHeaderListBoundTests`, `Hpack_DecodedSizeLimitTests`, `FrameCodec_OversizeAndLengthRejectionTests` and `Session_InterimResponsesAreBoundedTests` (`h2core`); `h2core2`'s HPACK block bounds; `HttpClientRequestTask_ResponseBodyCapResetsTheStreamTests` (`httpclient`), the buffered body's cap; `ClientSession_AStalledSinkIsFailedAtTheOutstandingCapTests` (`httpclient9`), CS-2's cap |
 | Decoders are a decompression-bomb surface | `ContentDecoder_BombCapsTripTests`, `_NoDecompressorShipsTests` (`httpclient`); P2 and P3 fixed in CS-2, P1 deferred (`issues/http-content-decoders-deferral.md`) |
-| Truncation completes no body, and the HTTP/1.1 start is one strand handler (R01, R03) | R01's `Http1DriverTls_TruncatedCloseDelimitedResponseFailsTheRequestTests` and `_CloseNotifyCompletesACloseDelimitedResponseTests` (`httpclient8`); R03's `Http1Driver_NoWriteStartsBeforeTheFirstReadStartReturnsTests` and `_CancelBeforeStartEndsTheConnectionTests` (`httpclient11`), and their `Http1DriverTls_` twins (`httpclient12`), all four `4780ba2`'s. Owed: their Windows runs (`issues/windows-matrix-handoff.md` A1, A3) |
+| Truncation completes no body, and the HTTP/1.1 start is one strand handler (R01, R03) | R01's `Http1DriverTls_TruncatedCloseDelimitedResponseFailsTheRequestTests` and `_CloseNotifyCompletesACloseDelimitedResponseTests` (`httpclient8`); R03's `Http1Driver_NoWriteStartsBeforeTheFirstReadStartReturnsTests` and `_CancelBeforeStartEndsTheConnectionTests` (`httpclient11`), and their `Http1DriverTls_` twins (`httpclient12`), all four `4780ba2`'s. Their Windows runs (`issues/windows-matrix-handoff.md` A1, A3) were made on 2026-09-29 and passed: `issues/astra-second-review-decisions.md` §10 (corrected 2026-12-31: this said "Owed") |
 | Carried risks | each recorded where its decision lives (`http2-l0-l6-remediation-review-2026-09-26.md`) |
 | Redirects drop credentials across origins and refuse downgrades | `ClientSession_CrossOriginRedirectDropsCredentialsTests`, `_CrossSchemeRedirectIsRefusedTests` (`httpclient4`) |
 | Cookies without a public suffix list | the documented residual risk (design §5.6); `CookieJar_DomainAttributeRejectionTests`, `_SingleLabelDomainAttributeTests`, `_AddressDomainAttributeTests` (`httpclient`) |
@@ -145,7 +147,7 @@ record. "Owed" is the plans' own owed state, by host.
 | Reuse; wait to multiplex | yes | `h2client4`'s pool cases |
 | Retry on GOAWAY and `REFUSED_STREAM` | yes | D6's cases |
 | Keepalive `PING` | yes | `H2Driver_KeepAlivePingDeadlineTests` (`h2client2`) |
-| Priority | yes | RFC 9218's scheduling in `Session_WriteSchedulingTests` (`h2core`); the RFC 7540 fields and the `priority` header a profile dictates in `ProfileVectors_*Tests` (`h2profiles5`) |
+| Priority | in part (corrected 2026-12-31: this said "yes") | The order of this client's own uploads by RFC 9218's parameters in `Session_WriteSchedulingTests` (`h2core`), which is not sent; the RFC 7540 fields and the `priority` header a profile dictates in `ProfileVectors_*Tests` (`h2profiles5`) |
 | Connection coalescing | designed, off | D21's row |
 | Cookies; redirects | yes | D5's cases |
 | Content decoding | seam only | D9's row |

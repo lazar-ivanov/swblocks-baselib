@@ -771,8 +771,8 @@ namespace bl
          * THE PATH IS KEPT, deliberately: it is what tells one timed-out request from another, and
          * the message shape these callers already recognise - SimpleHttpTask::createTimeoutMessage(
          * )'s - has always carried it. The legacy task redacts the path too, but only under its own
-         * isSecureMode, and this client has no such flag yet; L8's compatibility facade is where
-         * one arrives, and this renderer is the seam it will need.
+         * isSecureMode, and this client has no such flag. The compatibility facade has one, and
+         * writes the message of a timeout itself (SimpleHttp2Task.h).
          *
          * Additive, and no part of the frozen contract this file's note governs - nothing above is
          * changed by it and no consumer has to know it exists

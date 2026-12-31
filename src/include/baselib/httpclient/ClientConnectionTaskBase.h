@@ -71,8 +71,8 @@ namespace bl
             enum : long
             {
                 /**
-                 * Design 5.7's "connect: resolve through preface" deadline. It is the only thing
-                 * which bounds a proxy that accepts the TCP connection and then never answers -
+                 * Design 5.7's "TCP connected through preface" deadline. It is the only thing in this
+                 * task which bounds a proxy that accepts the TCP connection and then never answers -
                  * the tunnel stage owns no timer of its own, deliberately (TcpTunnelStage.h, the
                  * three obligations), and the establisher has no connect deadline either
                  */

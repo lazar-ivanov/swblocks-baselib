@@ -39,9 +39,9 @@ namespace bl
          * Five of them are shared with the compatibility facade (notes/plans/issues/l8-s8-1-
          * compatibility-facade-design.md 3.3.4, 3.5 and 3.8) - contentCharset( ), decodeContent( ),
          * foldField( ), foldCookies( ) and redirectUrlOfBody( ) - so that the facade's getters keep
-         * the old task's meaning by the same code rather than a copy of it. splitFieldLine( ) and
-         * tryParseContentLength( ) are the old task's alone: they sit here because the locale fix
-         * rewrote them, so that its cases test them directly
+         * the old task's meaning by the same code rather than a copy of it. splitFieldLine( ) is the
+         * old task's alone, and the HTTP server's parser asks tryParseContentLength( ) as well: the
+         * two sit here because the locale fix rewrote them, so that its cases test them directly
          *
          * NONE OF THEM READS std::locale( ). Text a protocol defines folds and trims as a property
          * of the text and not of a global an embedder may install

@@ -338,7 +338,7 @@ namespace bl
                 ) = 0;
 
             /**
-             * @brief Cancels one stream; the connection itself stays up (design 5.7)
+             * @brief Cancels one stream; the connection itself stays up, but for an HTTP/1.1 one (design 5.7)
              *
              * The code says why, and only one is more than that: with eh::errc::timed_out the caller has
              * waited in vain, so the server may be gone. A connection which has heard nothing since looks

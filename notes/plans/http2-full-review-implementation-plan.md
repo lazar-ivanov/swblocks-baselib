@@ -2,8 +2,10 @@
 
 **Status:** PLAN, 2026-12-28, revised after each of Astra's four reviews of it, once on the same day and three times on
 2026-12-29, and on that day after a review of Carbon's as well. The last two times brought short corrections only
-(Appendix C.5 and C.6). The maintainer gave the word to start on 2026-12-29, for all of it (§5). §3's status column says
-what has landed.
+(Appendix C.5 and C.6). The maintainer gave the word to start on 2026-12-29, for all of it (§5). **All of it has landed,
+from 2026-12-29 to 31;** §3's status column has the days, and the record's §1 the commits. What is open is the Windows
+matrix. Its list is in `issues/windows-matrix-handoff.md`, "The full review of 2026-12-27", and has more than §7
+foresaw.
 **Input:** `issues/http2-full-review-2026-12-27-record.md`, "the record" below: 46 findings, 34 nits and four decisions;
 and Astra's reviews of this plan, `http2-full-review-implementation-plan-review-by-astra-2026-12-28.md`,
 `http2-full-review-implementation-plan-second-review-by-astra-2026-12-28.md`, which has a follow-up as well, and
@@ -279,7 +281,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | done 2026-12-30 |
 | CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | done 2026-12-31 |
 | CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | done 2026-12-31 |
-| CS-43 | The texts, and the sweep | 8, 16 (proxy), N25 (rest) | S | | all | |
+| CS-43 | The texts, and the sweep | 8, 16 (proxy), N25 (rest) | S | | all | done 2026-12-31 |
 
 Bold: the two High findings. *Core:* the change is in code which most modules build, so the whole suite is its gate.
 *Size:* S touches one or two places, M a few files with about ten tests, L more than that. *Needs* names code and
@@ -3207,6 +3209,41 @@ either says what landed and in which commit, or is dated history. Then:
 
 **Commits:** one for the texts, one for the sweep.
 
+**What the implementation adds, 2026-12-31.** What the sweep found beyond the table:
+- Every finding and nit of the record had its dated line already, but for N4 and N17, which only point to a finding. The
+  statuses of the record and of this plan are new, and `http2-implementation-plan.md` names this plan now.
+- Design §5.4 still said that nobody counts the attempts of a request which was dispatched, with the correction only in
+  the paragraph behind it. Both are one text now, which also names the case that holds it: the control which it named
+  asserts the opposite since 2026-09-24. §5.7's rule on a cancel is that of HTTP/2 alone, and says so. §7 has a bullet
+  on what this plan changed.
+- Design §7 and `issues/l8-s8-3-traceability-record.md` still called the Windows runs of R01 and R03 owed, and
+  `http2-implementation-plan.md` those of L0 to L6. They were made on 2026-09-29.
+- `issues/astra-remediation-owed-work.md` calls nothing open which this plan has done. Two of its rows leaned on code
+  which this plan changed, and have a dated note: 9, since CS-24 encodes a request only when a write takes it, and 11,
+  whose header four change-sets have touched.
+- The Windows list named the changed cases for tier 3, and not all the new ones. They were found by comparing the
+  inventory of `4c7aea0` with today's, and the number of checks of every case in the modules which changed with the
+  committed passes. AL1 has them, and AL2 those which came between the capture of the passes and `4c7aea0`.
+- Comments in seven headers said what is no longer so, and are corrected: `ClientConnection.h`,
+  `ClientConnectionTaskBase.h`, `ClientTypes.h` and `ConnectionPool.h` under `httpclient/`, `HeaderList.h` and
+  `SimpleHttpResponseRules.h` under `http/`, and `crypto/CryptoBase.h`. No line of code changes. Three of them are core
+  headers, so the gate is the whole library.
+- `getStatusLine( )` (`http/Globals.h`) writes a status which has no phrase of its own through the locale. A status has
+  three digits, and one locale of glibc 2.39 groups fewer, `unm_US`: a program which installs it answers `4 13` for 413.
+- ThreadSanitizer had 578 reports on the order of locks in one run of three cases of `utf_baselib_rest`, with a real
+  server and broker (CS-40's review). In 491 of them one lock is that of a task which a queue is just starting, and in
+  79 that of a task whose block has just been sent. Neither task waits for anything then, so these cannot close, like
+  those of `issues/async-executor-tsan-inversion-record.md`.
+- **The other 8 are a real deadlock,** in core and as old as the repository. An acceptor which starts, or which ends by
+  itself, holds its own lock and waits for its control token's (`scheduleTask( )` and `continueAfterStoppedAccepting( )`
+  of `TcpServerBase`), while the cancel of the token holds that one and waits for the acceptor's
+  (`tasks/SimpleTaskControlToken.h`). If the end and the cancel begin within about 0.1 ms, as may happen when a gateway
+  is told to stop just as its broker goes away, the server never stops. A probe which stops one server after the other
+  hung in 12 of 12 runs, at the 48th server at the latest.
+- Put to the maintainer: the deadlock and `getStatusLine( )` as a small core change-set of their own, or as items for
+  `issues/README.md`. A patch with a case for each is ready (`http2-l0-state/logs/cs43/review2`). And for that list, the
+  interface change of the owed list's row 11.
+
 ## 7. What this plan owes Windows
 
 The rule of the project: a change to how a transport ends is not proved by a Linux run (`AGENTS.md`, "Networking Error
@@ -3236,7 +3273,7 @@ lands.
 | 5 | CS-25 | 28 | CS-31 |
 | 6 | CS-31 | 29 | CS-27, CS-28 (PING), CS-31 (request) |
 | 7 | CS-42a (the resolver), CS-30 (both drivers), CS-37, CS-38, CS-39, CS-41 | 30 | CS-25, by P13 |
-| 8 | CS-43, by decision A | 31 | CS-34 |
+| 8 | CS-31 (the type's comment), CS-43, by decision A | 31 | CS-34 |
 | 9 | CS-33 | 32 | CS-31 |
 | 10 | CS-30, CS-35 | 33 | CS-36 |
 | 11 | CS-30 | 34 | CS-37 |

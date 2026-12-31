@@ -1,11 +1,13 @@
 # Full review of the HTTP design and implementation: record
 
-**Date:** 2026-12-27, written up 2026-12-28. Revisions 2 to 4, all of 2026-12-28, take in Astra's review and Astra's
-two replies to this record. Revision 5, of the same day, adds findings 43 and 44 and decision D. Revisions 6 to 8 take
-in Carbon's review and Carbon's two replies. **Status:** RECORD of a read-only review of `3be8e36`, the tip of `lazari2`
-and of `origin/lazari2`. The maintainer took all four of its decisions on 2026-12-28 (§6). The fixes are made by
-`../http2-full-review-implementation-plan.md` since 2026-12-29. An item which has landed has a dated line of its own,
-which names the change-set.
+**Date:** 2026-12-27, written up 2026-12-28. Revisions 2 to 4, all of 2026-12-28, take in Astra's review and Astra's two
+replies to this record. Revision 5, of the same day, adds findings 43 and 44 and decision D. Revisions 6 to 8 take in
+Carbon's review and Carbon's two replies. **Status:** RECORD of a read-only review of `3be8e36`, the tip of `lazari2`
+and of `origin/lazari2`. The maintainer took all four of its decisions on 2026-12-28 (§6). **Closed 2026-12-31:** every
+fix which it asks for was made by `../http2-full-review-implementation-plan.md`, CS-23 to CS-43. Each item has a dated
+line of its own, which names the change-set, and §1 has the commits. Open are only the runs on Windows
+(`windows-matrix-handoff.md`), and what waits for the first content decoder: M27, M28 and the second half of NEW-16
+(`http-content-decoders-deferral.md`).
 
 **What was asked.** One complete pass over the committed HTTP design and implementation which reports everything it
 finds at once, so that later reviews find only residuals and regressions.
@@ -70,54 +72,57 @@ three. Each point was checked at the source before it was taken in.
 
 ## 1. The findings at a glance
 
-| # | Severity | Finding | Basis |
-|---|---|---|---|
-| 21 | High | A busy client opens more streams than the server allows | Confirmed |
-| 22 | High | A request which has timed out is still sent, body and all | Confirmed |
-| 1 | Medium | Idle connections hold the pool's total cap, and nothing closes one to make room | Confirmed |
-| 2 | Medium | A silent HTTP/2 connection keeps being reused | Confirmed |
-| 3 | Medium | A large buffered upload over HTTP/2 costs quadratic time | Measured |
-| 4 | Medium | A complete HTTP/2 response is lost when the connection ends during the upload | Confirmed |
-| 5 | Medium | One waiting HTTP/1.1 request opens every connection its host may have | Confirmed |
-| 6 | Medium | The total timeout starts when the task is created, not when it runs | Confirmed |
-| 7 | Medium | `Content-Length` is written through the global C++ locale | Confirmed |
-| 23 | Medium | The HTTP server lets a backend's content type add headers | Confirmed |
-| 24 | Medium | A caller's repeated header field is cut to its first value | Confirmed |
-| 31 | Medium | A profile built in code skips the checks the JSON loader makes | Confirmed (credentials), read (the rest) |
-| 41 | Medium | In secure mode an exception still shows where a redirect goes | Confirmed |
-| 43 | Medium | Over HTTP/2 a browser profile sends `content-length` in the wrong place | Confirmed |
-| 44 | Medium | Under a browser profile a fetch or an image has a page load's priority and field order | Confirmed |
-| 8 | Low | Request priority never reaches the server | Confirmed |
-| 9 | Low | A failed request does not say why | Confirmed |
-| 10 | Low | A bodiless `POST`, `PUT` or `PATCH` sends no `Content-Length` | Confirmed |
-| 11 | Low | A redirect which becomes a `GET` keeps the content fields | Confirmed |
-| 12 | Low | Some requests which were never written are not retried | Confirmed (one route), read (the other) |
-| 13 | Low | `Authorization` and `Cookie` are stored in the HPACK tables | Confirmed |
-| 14 | Low | The method `CONNECT` is accepted and sent as an ordinary request | Confirmed |
-| 15 | Low | Cookies have no size limit, and the `__Host-` and `__Secure-` rules are not enforced | Confirmed |
-| 16 | Low | The client is stricter than curl and browsers in five places | Mixed, see §3 |
-| 17 | Low | A hostile server can keep a CPU core busy with little traffic | Measured |
-| 18 | Low | An explicit default port stays in `Host` and `:authority` | Confirmed |
-| 19 | Low | The legacy `SimpleHttpTask` does not check what it writes | Confirmed |
-| 20 | Low | The HTTP server parses header names and lengths through the global locale | Confirmed (lengths), read (names) |
-| 25 | Low | Requests behind a failing command are never answered | Confirmed |
-| 26 | Low | A download can stall when the receive window is small | Confirmed |
-| 27 | Low | A small HPACK table is not announced, and the server closes the connection | Confirmed |
-| 28 | Low | Running a finished request task again never ends | Confirmed |
-| 29 | Low | A timer can fail a request whose answer has just arrived | Read |
-| 30 | Low | A waiting request stays in the pool past its deadline | Confirmed |
-| 32 | Low | Two kinds of host are taken for one | Confirmed |
-| 33 | Low | Four small defects in the cookie jar | Confirmed (three), read (one) |
-| 34 | Low | `bl-tool` puts its own headers over the caller's | Confirmed |
-| 35 | Low | The HTTP server sends a body where HTTP allows none | Confirmed |
-| 36 | Low | A bad reply from a backend closes the connection without an answer | Confirmed |
-| 37 | Low | The gateway accepts bodies it cannot forward | Read (the gateway), confirmed (the answer) |
-| 38 | Low | The REST backend ignores which content type it is told to require | Read |
-| 39 | Low | The HTTP server accepts HTTP/1.1 without `Host` | Confirmed |
-| 40 | Low | The legacy client judges some responses wrongly | Confirmed |
-| 42 | Low | The pool calls an application's method under its own lock | Read |
-| 45 | Low | Cancelling on the HTTP/1.1 driver alone leaves the connection open | Confirmed |
-| 46 | Low | The HTTP server refuses any header field which is sent twice | Confirmed |
+| # | Severity | Finding | Basis | Closed by |
+|---|---|---|---|---|
+| 21 | High | A busy client opens more streams than the server allows | Confirmed | CS-24 `a6b3f10`, CS-25 `1d58de4` |
+| 22 | High | A request which has timed out is still sent, body and all | Confirmed | CS-24 `a6b3f10` |
+| 1 | Medium | Idle connections hold the pool's total cap, and nothing closes one to make room | Confirmed | CS-25 `1d58de4`, CS-37 `0d779bb` |
+| 2 | Medium | A silent HTTP/2 connection keeps being reused | Confirmed | CS-28 `ec0edac` |
+| 3 | Medium | A large buffered upload over HTTP/2 costs quadratic time | Measured | CS-24 `a6b3f10` |
+| 4 | Medium | A complete HTTP/2 response is lost when the connection ends during the upload | Confirmed | CS-24 `a6b3f10` |
+| 5 | Medium | One waiting HTTP/1.1 request opens every connection its host may have | Confirmed | CS-25 `1d58de4` |
+| 6 | Medium | The total timeout starts when the task is created, not when it runs | Confirmed | CS-31 `ffd0569` |
+| 7 | Medium | `Content-Length` is written through the global C++ locale | Confirmed | CS-30 `81f9c04`, CS-37 `0d779bb`, CS-38 `9913c87`, CS-39 `264700e`, CS-41 `e0ed707`, CS-42a `eb1219e` |
+| 23 | Medium | The HTTP server lets a backend's content type add headers | Confirmed | CS-39 `264700e`, CS-40 `43d16f2` |
+| 24 | Medium | A caller's repeated header field is cut to its first value | Confirmed | CS-30 `81f9c04` |
+| 31 | Medium | A profile built in code skips the checks the JSON loader makes | Confirmed (credentials), read (the rest) | CS-34 `96bad92` |
+| 41 | Medium | In secure mode an exception still shows where a redirect goes | Confirmed | CS-33 `b389e34`, CS-37 `0d779bb`, CS-38 `9913c87` |
+| 43 | Medium | Over HTTP/2 a browser profile sends `content-length` in the wrong place | Confirmed | CS-35 `33c123d` |
+| 44 | Medium | Under a browser profile a fetch or an image has a page load's priority and field order | Confirmed | CS-35 `33c123d` |
+| 8 | Low | Request priority never reaches the server | Confirmed | CS-31 `ffd0569`, CS-43 |
+| 9 | Low | A failed request does not say why | Confirmed | CS-33 `b389e34` |
+| 10 | Low | A bodiless `POST`, `PUT` or `PATCH` sends no `Content-Length` | Confirmed | CS-30 `81f9c04`, CS-35 `33c123d` |
+| 11 | Low | A redirect which becomes a `GET` keeps the content fields | Confirmed | CS-30 `81f9c04` |
+| 12 | Low | Some requests which were never written are not retried | Confirmed (one route), read (the other) | CS-24 `a6b3f10` |
+| 13 | Low | `Authorization` and `Cookie` are stored in the HPACK tables | Confirmed | CS-26 `aaef4ac` |
+| 14 | Low | The method `CONNECT` is accepted and sent as an ordinary request | Confirmed | CS-30 `81f9c04` |
+| 15 | Low | Cookies have no size limit, and the `__Host-` and `__Secure-` rules are not enforced | Confirmed | CS-36 `76f932e` |
+| 16 | Low | The client is stricter than curl and browsers in five places | Mixed, see §3 | CS-26 `aaef4ac`, CS-29 `e40554f`, CS-32 `c87189a`, CS-33 `b389e34`, CS-43 |
+| 17 | Low | A hostile server can keep a CPU core busy with little traffic | Measured | CS-26 `aaef4ac` |
+| 18 | Low | An explicit default port stays in `Host` and `:authority` | Confirmed | CS-30 `81f9c04` |
+| 19 | Low | The legacy `SimpleHttpTask` does not check what it writes | Confirmed | CS-38 `9913c87` |
+| 20 | Low | The HTTP server parses header names and lengths through the global locale | Confirmed (lengths), read (names) | CS-39 `264700e` |
+| 25 | Low | Requests behind a failing command are never answered | Confirmed | CS-24 `a6b3f10` |
+| 26 | Low | A download can stall when the receive window is small | Confirmed | CS-26 `aaef4ac` |
+| 27 | Low | A small HPACK table is not announced, and the server closes the connection | Confirmed | CS-26 `aaef4ac` |
+| 28 | Low | Running a finished request task again never ends | Confirmed | CS-31 `ffd0569` |
+| 29 | Low | A timer can fail a request whose answer has just arrived | Read | CS-27 `e963af2`, CS-28 `ec0edac`, CS-31 `ffd0569` |
+| 30 | Low | A waiting request stays in the pool past its deadline | Confirmed | CS-25 `1d58de4` |
+| 32 | Low | Two kinds of host are taken for one | Confirmed | CS-31 `ffd0569` |
+| 33 | Low | Four small defects in the cookie jar | Confirmed (three), read (one) | CS-36 `76f932e` |
+| 34 | Low | `bl-tool` puts its own headers over the caller's | Confirmed | CS-37 `0d779bb` |
+| 35 | Low | The HTTP server sends a body where HTTP allows none | Confirmed | CS-39 `264700e` |
+| 36 | Low | A bad reply from a backend closes the connection without an answer | Confirmed | CS-39 `264700e` |
+| 37 | Low | The gateway accepts bodies it cannot forward | Read (the gateway), confirmed (the answer) | CS-40 `43d16f2` |
+| 38 | Low | The REST backend ignores which content type it is told to require | Read | CS-40 `43d16f2` |
+| 39 | Low | The HTTP server accepts HTTP/1.1 without `Host` | Confirmed | CS-39 `264700e` |
+| 40 | Low | The legacy client judges some responses wrongly | Confirmed | CS-38 `9913c87` |
+| 42 | Low | The pool calls an application's method under its own lock | Read | CS-25 `1d58de4` |
+| 45 | Low | Cancelling on the HTTP/1.1 driver alone leaves the connection open | Confirmed | CS-32 `c87189a` |
+| 46 | Low | The HTTP server refuses any header field which is sent twice | Confirmed | CS-39 `264700e` |
+
+The commits are those of the branch `http2`. CS-43 is the one which brought this column. The nits in §3 name their
+change-sets as well, and two of these closed nits alone: CS-23 `361f709`, and CS-42b and c `e6a0d8e`.
 
 ## 2. High and Medium
 
@@ -513,7 +518,7 @@ neither that frame nor a field made from the request's priority. *Confirmed* (`s
 send a `priority` field, but it is always the profile's own `u=0, i`, whatever the request says
 (`httpclient/impersonation/BuiltinProfileDocuments.h:186`). The Priority row of `l8-s8-3-traceability-record.md` rests
 on the upload scheduling. Decided: nothing is sent, and the texts are corrected (A, §6). *The type's comment is
-corrected: 2026-12-30, CS-31.* The two documents follow with CS-43.
+corrected: 2026-12-30, CS-31, and the two documents: 2026-12-31, CS-43.*
 
 **9. A failed request does not say why.** *Confirmed* (`session_probe2`): a GOAWAY which said
 `too_many_requests_from_your_address` reached the caller as "Software caused connection abort".
@@ -596,7 +601,7 @@ should be refused, as the tunnel is what speaks `CONNECT` here. *Fixed 2026-12-3
   server name as it is under a browser profile (§7). *Fixed 2026-12-30, CS-29.*
 - *A plain `http://` URL through an HTTP proxy* always uses `CONNECT` (`tasks/TcpTunnelStage.h:669`). Squid's default
   configuration refuses `CONNECT` to any port but 443. *Read;* the design does not mention the case. State the limit in
-  design §12 until someone needs the absolute form.
+  design §12 until someone needs the absolute form. *Stated there: 2026-12-31, CS-43.*
 - *More than 100 PING and SETTINGS frames in a second* is a connection error (`http2/Session.h:2695`), acknowledgements
   included. *Confirmed* (`engine_probe`). A gRPC server which measures bandwidth on a fast local network can pass that
   during an upload. Once 17 makes SETTINGS cheap, give PING a higher limit of its own. *Fixed 2026-12-30, CS-26:*
@@ -902,11 +907,11 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   - §4.7: `ORIGIN` frames "are parsed and recorded". Nothing handles them. A comment says the same
     (`httpclient/ConnectionPool.h:348`; D04). *Corrected 2026-12-29, CS-25.*
   - §5.3: a connection does not always hold less than its window, because a finished stream's credit goes back while its
-    data may still wait in the request's queue (D02).
+    data may still wait in the request's queue (D02). *Corrected 2026-12-31, CS-43.*
   - §5.4: "never over-dispatch" (21, D01); a retry goes to "another connection", although a healthy one is used again
     (M29); and it counts three attempts where four are made (D05). *Corrected 2026-12-29, CS-25.*
   - §5.7: the pool's bound is said to cover the preface. It ends at `Ready`, which is published before the preface is
-    written (M11).
+    written (M11). *Corrected 2026-12-31, CS-43.*
 - **N26.** The pool trusts its connection factory in two places (`httpclient/ConnectionPool.h`). When a slow one
   returns, the pool does not check that the connection is still wanted, which costs one unused connection (`:2195`;
   M05). And one which throws costs every waiting request a retry, even when a working connection is left to serve them

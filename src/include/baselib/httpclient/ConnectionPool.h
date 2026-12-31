@@ -489,7 +489,7 @@ namespace bl
          * comes back through releaseStream( ) and a fresh acquire( ), and the frozen S2.6 contract
          * gives the pool no identity to count those against - acquire( ) takes a ClientRequest by
          * reference and releaseStream( ) names a handle the pool never issued - so that half is
-         * the request task's, which has per-request state by construction and applies the rule whole
+         * the session's: SessionRequestTaskT counts the attempts of each hop, and applies the rule whole
          *
          * Both limbs must hold ( design 5.4 ): the failure must prove the request was unprocessed,
          * and the request must be replayable. A request whose body source cannot rewind is not,
@@ -600,9 +600,9 @@ namespace bl
          * connection" is actually known.
          *
          * The bound is armed when the placeholder is inserted and is satisfied the first time the
-         * connection reads Ready - so it covers resolve, connect, tunnel, handshake, floor, ALPN
-         * and the preface, across the establisher's handshake retry, which is exactly the set
-         * nothing else covers. On expiry the task is cancelled, the entry is retired and the
+         * connection reads Ready - so it covers resolve, connect, tunnel, handshake, floor and
+         * ALPN, across the establisher's handshake retry. It ends ahead of the preface, which the
+         * connect deadline covers. On expiry the task is cancelled, the entry is retired and the
          * waiters behind it are retried on a fresh connection or failed with a TimeoutException.
          *
          * 120 SECONDS, AND THE NUMBER IT HAS TO BE ARGUED AGAINST IS 134, NOT 2 x 60. The earlier

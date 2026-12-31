@@ -40,8 +40,8 @@ namespace bl
          *  - the ORDER of the fields, because the map is unordered
          *  - REPEATED names, because a map holds exactly one value per key
          *  - the ORIGINAL CASE, in the sense that two spellings of one name ( "Accept" and
-         *    "accept" ) are two unrelated keys, while a lookup which compensates with
-         *    str::iequals - the way Response.h and Parser.h do - will find only one of them
+         *    "accept" ) are two unrelated keys, while a lookup which goes through the map and
+         *    compares without case will find only one of them
          *
          * All three matter. HTTP/2 header compression is stateful, so the bytes which go on
          * the wire depend on the order the fields are emitted in, and the browser

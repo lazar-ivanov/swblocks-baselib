@@ -23,6 +23,8 @@ third, with W18 fixed, every module exited clean and one case of `utf_baselib_ta
 reproduced. Every result is in `astra-remediation-owed-work.md`'s rows W10 to W20, which is where to
 read them; sections A to D below are kept as the instructions they were.
 
+**OPEN, as of 2026-12-31:** every section from "L7-D, 2026-09-30" to the end of this file. None has a result yet.
+
 Everything here was found on Linux and **cannot be settled there**. Two of the items are things a
 Linux run *provably* cannot reach — not "has not yet", but cannot. The rest are measurements this
 host has no way to take.
@@ -1438,8 +1440,8 @@ Every other case of `utf_baselib_blobtransfer` and `utf_baselib_blobtransfer2` m
 ## The full review of 2026-12-27 — what its change-sets owe Windows
 
 **Run only from a tip the maintainer has pushed** that contains the change-set in question, and record the tip in the
-result. The change-sets are those of `../http2-full-review-implementation-plan.md`, which lists in its §7 what is still to
-come. Each one adds its part here when it lands.
+result. The change-sets are those of `../http2-full-review-implementation-plan.md`. All of them have landed. Each one
+which owes something has its part here, and where a part and that plan's §7 differ, the part counts.
 
 ### CS-23, 2026-12-29 — what each built-in profile sends for ordinary requests
 
@@ -1524,7 +1526,8 @@ force (`httpclient/Http1ConnectionTask.h`), so that the read which waits for the
 - **AE1. What that read ends with there.** `Http1Driver_ACancelAfterTheStartEndsTheConnectionTests`,
   `Http1Driver_ACancelInTheMiddleOfTheContentTests` and `Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests`
   (`utf_baselib_httpclient16`), 50 times each. On Linux it is asio's `operation_aborted`, which the driver excuses while
-  it closes, as it does a peer's close. Any other code makes a failure of the connection, and the cases print it.
+  it closes, as it does a peer's close. Any other code makes a failure of the connection, and the cases print it. And
+  `utf_baselib_httpclient12`, whole: a cancel ahead of the driver's start still ends with a `close_notify`.
 - **AE2. The size** of `utf_baselib_httpclient16` on both x86 debug flavors.
 
 ### CS-33, 2026-12-30 — why a request failed
@@ -1600,3 +1603,41 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
 Neither changes how a transport ends, so nothing is owed beyond the matrix, but for:
 - **AK1. Tier 3 reports one case more.** In `utf_baselib2` it reports the new `Uri_APathWhichLooksLikeAnAuthorityTests`
   as added. That is expected until the baseline is captured again.
+
+### CS-43, 2026-12-31 — what tier 3 reports against the committed passes, for all of them together
+
+`utf_inventory.py` compared the tree of `4c7aea0` with this one, for the 28 modules which the committed passes cover.
+The changed cases which count otherwise are in the parts above (AG3, AH3, AJ1). Four more have changed text and count
+what they did, 9, 47, 22 and 4: `BaseLib_HttpServerBackendFailureStatusTest`,
+`Client_SimpleHttpSecureModeRedactionTests` and `Client_SimpleHttpTimeoutTests` (`utf_baselib_http`), and
+`RestServiceGatewayShutsDownWhenBackendDisconnectedTests` (`utf_baselib_rest`).
+
+- **AL1. These cases are new since `4c7aea0`,** and tier 3 reports them as added until the baseline is captured again:
+  - `utf_baselib_http2`: `HostSpelling_IPv4Tests`, `TcpBaseTasks_TheResolverGetsAPlainPortTests`,
+    `TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests`, `TcpSslTask_WhichServerNameIsSentTests`,
+    `TimerArming_OnlyTheLastOneCountsTests` and `TlsPeerVerification_NamesWhichMatchNothingTests`;
+  - `utf_baselib_utils`: `HttpCommandHelpers_HeadersTests`;
+  - `utf_baselib2`: `Uri_APathWhichLooksLikeAnAuthorityTests`;
+  - `utf_baselib_tasks2`: `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests`.
+- **AL2. And these came between the capture of the passes** (`cbbc2bb`, 2026-09-25) **and `4c7aea0`.** Tier 3 reports
+  them as added too. The parts above count them, and name six of the twenty:
+  - `utf_baselib_http2`, by the TLS isolation: `TlsShapedClientContext_MovableOptionBitsAreAcceptedTests`,
+    `TlsShapedClientContext_ShaperIsHandedTheLibraryPolicyTests`,
+    `TlsShapedClientContext_ShaperThatLeavesNoTls12SuiteIsRefusedTests`,
+    `TlsShapedClientContext_ShaperThatMovesTheFloorIsRefusedTests` and
+    `TlsShapedClientContext_UnshapedContextKeepsTheLibraryPolicyTests`;
+  - `utf_baselib_utils`, by the ASCII fold: `StringUtilsAscii_FoldAndTrimTests` and
+    `StringUtilsAscii_LocaleIndependenceTests`;
+  - `utf_baselib_utils`, by CS-18: `ProcessDisposables_ProcessRegistryTests`, `ProcessDisposables_RulesTests`,
+    `SimpleHttpResponseRules_CharsetAndDecodeTests`, `SimpleHttpResponseRules_ContentLengthTests`,
+    `SimpleHttpResponseRules_FieldTests`, `SimpleHttpResponseRules_LocaleIndependenceTests` and
+    `SimpleHttpResponseRules_RedirectUrlTests`;
+  - `utf_baselib_utils`, by CS-20: `BaseLib_LoggingAnEmptyLineLoggerDropsTheLineTests`,
+    `BaseLib_LoggingLineLoggerSwapWhileLoggingTests`, `UtfDebugLineLoggerFromOtherThreadsTests`,
+    `UtfOtherThreadsLinesStayOutOfBoostTestTests`, `UtfOtherThreadsWarningFailsTheCaseTests` and
+    `UtfOtherThreadsWarningChildTests`, which is skipped, so that the set of the skipped cases changes as well.
+
+  `Client_SimpleHttpContentLengthValidationTests` (`utf_baselib_http`), which CS-18 changed, makes 55 checks, where the
+  committed passes hold 37.
+
+A line of tier 3 which names a case that neither of these two lists nor an earlier part of this file has is a finding.
