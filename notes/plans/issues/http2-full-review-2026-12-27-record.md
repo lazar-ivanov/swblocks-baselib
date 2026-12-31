@@ -374,11 +374,12 @@ pattern is left in these places (`stream_probe` shows the first and the fourth):
 **Fix.** Render them with `std::to_string`. The last three are shared core code, see §7.
 
 *The port given to the resolver is fixed: 2026-12-29, CS-42a, both drivers' lengths: 2026-12-30, CS-30,
-the URL of the facade and of `bl-tool`: 2026-12-30, CS-37, the legacy client's length: 2026-12-30, CS-38, and the
-server's length: 2026-12-30, CS-39.* The tunnel's port follows with CS-41. *CS-38 found two which are not on the list,
-and fixed them.* The legacy client read the status code through the locale: where digits are grouped by a space, as in a
+the URL of the facade and of `bl-tool`: 2026-12-30, CS-37, the legacy client's length: 2026-12-30, CS-38, the server's
+length: 2026-12-30, CS-39, and the tunnel's port: 2026-12-31, CS-41.* *CS-38 found two which are not on the list, and
+fixed them.* The legacy client read the status code through the locale: where digits are grouped by a space, as in a
 French one, it refused every response with a reason phrase. And `net::formatEndpointId( )` (`core/NetUtils.h`) wrote a
-port through it, for the log and for the client's `getRemoteEndpointId( )`.
+port through it, for the log and for the client's `getRemoteEndpointId( )`. *CS-41 found one more, and fixed it:* the
+identity of a proxy (`tasks::ProxyConfig::proxyId( )`), by which the pool tells connections apart.
 
 ### 23. The HTTP server lets a backend's content type add headers (Medium, Astra's H07)
 
@@ -852,7 +853,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N11.** After our own graceful GOAWAY, the code of a later connection error is never sent (`http2/Session.h:1779`).
   *Fixed 2026-12-30, CS-26.*
 - **N12.** A proxy's refusal text goes into the exception unfiltered, control characters included
-  (`tasks/TcpTunnelStage.h:851`).
+  (`tasks/TcpTunnelStage.h:851`). *Fixed 2026-12-31, CS-41.*
 - **N13.** The URL a task reports after a redirect loses the original fragment, which RFC 9110 §10.2.2 keeps. *Fixed
   2026-12-30, CS-31.*
 - **N14.** `Http1RequestSerializer::orderHeaders( )` is used only by its own tests (`httpclient/Http1Codec.h:1254`).
@@ -866,6 +867,8 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   (`tasks/TcpTunnelStage.h:580`). That was a deliberate choice, and a test holds it
   (`src/utests/utf_baselib_httpclient2/TestTcpTunnelStage.h:1015`), so that nobody has to guess where such an answer
   ends. But RFC 9110 §15.2 says where, at the end of its header section, and requires a client to read it.
+  *Both fixed 2026-12-31, CS-41:* no read asks for an octet behind the head, and up to eight interim answers are read
+  past.
 - **N17.** Now finding 42.
 - **N18.** A request which is told to have no timeout still gets the pool's 30 minutes while it waits for a connection
   (`httpclient/ConnectionPool.h:2581`; L13). *Fixed 2026-12-29, CS-25.*

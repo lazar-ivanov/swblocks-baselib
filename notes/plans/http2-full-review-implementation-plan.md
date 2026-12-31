@@ -277,7 +277,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | done 2026-12-30 |
 | CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | done 2026-12-30 |
 | CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | done 2026-12-30 |
-| CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | |
+| CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | done 2026-12-31 |
 | CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | |
 | CS-43 | The texts, and the sweep | 8, 16 (proxy), N25 (rest) | S | | all | |
 
@@ -3077,6 +3077,24 @@ answers and the block on the limit, which asks only that `length( )` does not ex
 **Commits:** 1 with 2 and 5; 3; 4.
 
 **Windows:** owed: the reads change size.
+
+**What the implementation adds, 2026-12-31.**
+- Step 1: the text of the refusal of octets behind the head names nobody any more. It said that the proxy had sent
+  them, and now only a caller which hands over more than it was asked for can meet it.
+- Step 2: the check of octets behind the head comes ahead of the count of the interim responses, for both kinds of
+  response, so there is one such check.
+- The five cases are in a file of their own, `TestTcpTunnelStageReads.h`. The pure ones feed the negotiation as the
+  task does, with what it asks for and never more, and check how much of the answer was read. The probe of the module's
+  other cases can read from the tunnel now.
+- `TcpTunnelStage_NoLocaleReachesTheConnectTests` runs a tunnel, because the port which goes to `createSocket( )` is not
+  seen in a pure case.
+- Step 4: `ProxyConfig::proxyId( )` wrote the proxy's port through the locale as well. It is the identity by which the
+  pool tells connections apart, so once the global locale had changed the same proxy was another one to it. The same
+  case holds it. The two lines for the log which name the origin's port write its digits alone too.
+- The record's own case was run by hand: HTTP/2 without TLS through a `CONNECT` proxy which sends the origin's SETTINGS
+  in one piece with its 200. Before, the request failed each time, and now it is served. The review's probe is not on
+  the host of this work, so it was written again.
+- At clang debug (a64) `utf_baselib_httpclient2` is 27.2 MB.
 
 ### CS-42 — three small corrections in shared code
 

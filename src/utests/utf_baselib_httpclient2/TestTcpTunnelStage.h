@@ -25,6 +25,7 @@
 #include <baselib/tasks/Task.h>
 #include <baselib/tasks/TaskBase.h>
 
+#include <baselib/core/NetUtils.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
 #include <baselib/core/TimeUtils.h>
@@ -438,6 +439,9 @@ namespace utest
             bl::cpp::ScalarTypeIniter< std::size_t >                            m_retriesTaken;
             bl::cpp::ScalarTypeIniter< bool >                                   m_wasExpectedExceptionAtStop;
 
+            bl::cpp::ScalarTypeIniter< std::size_t >                            m_tunnelOctetsWanted;
+            std::string                                                         m_tunnelOctets;
+
             TunnelProbeT(
                 SAA_in                  std::string                             originHost,
                 SAA_in                  const bl::os::port_t                    originPort,
@@ -480,6 +484,30 @@ namespace utest
             virtual bool continueAfterConnected() OVERRIDE
             {
                 record( "handshakePathReached" );
+
+                if( m_tunnelOctetsWanted )
+                {
+                    m_tunnelOctets.resize( m_tunnelOctetsWanted );
+
+                    bl::eh::error_code ec;
+
+                    m_tunnelOctets.resize(
+                        bl::asio::read(
+                            base_type::getStream(),
+                            bl::asio::buffer( &m_tunnelOctets[ 0U ], m_tunnelOctets.size() ),
+                            ec
+                            )
+                        );
+
+                    /*
+                     * The end of the stream is one of the two things it waits for
+                     */
+
+                    if( ec && ! bl::net::isPeerClosedErrorCode( ec ) )
+                    {
+                        BL_CHK_EC_NM( ec );
+                    }
+                }
 
                 return false;
             }
@@ -568,6 +596,21 @@ namespace utest
             void allowRetries( SAA_in const std::size_t count ) NOEXCEPT
             {
                 m_retriesAllowed = count;
+            }
+
+            /**
+             * @brief Lets the probe read what comes through the tunnel, where a handshake would begin. It waits for
+             * that many octets, or for the end of the stream
+             */
+
+            void readFromTunnel( SAA_in const std::size_t count ) NOEXCEPT
+            {
+                m_tunnelOctetsWanted = count;
+            }
+
+            auto tunnelOctets() const -> const std::string&
+            {
+                return m_tunnelOctets;
             }
 
             bool wasExpectedExceptionAtStop() const NOEXCEPT
@@ -1022,9 +1065,8 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     }
 
     /*
-     * A 1xx is a failure and not an interim response to wait past: a CONNECT has no body to be
-     * continued, and guessing what a proxy meant by one is how a reader ends up disagreeing with
-     * its peer about where the response ended
+     * A 1xx is an interim response, and the final one is still to come -
+     * TcpTunnelStage_InterimAnswersTests
      */
 
     {
@@ -1038,9 +1080,9 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
 
         const std::string response( "HTTP/1.1 100 Continue\r\n\r\n" );
 
-        UTF_REQUIRE_THROW(
-            ( void ) negotiation.onDataRead( response.c_str(), response.size() ),
-            HttpException
+        UTF_REQUIRE(
+            TunnelStep::Action::ReadSome ==
+                negotiation.onDataRead( response.c_str(), response.size() ).action()
             );
     }
 
@@ -1071,7 +1113,8 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     /*
      * Everything past CRLF CRLF on an established tunnel belongs to the ORIGIN, and those bytes
      * are already off the socket with nowhere to be put back for the handshake about to read them.
-     * They also cannot be legitimate, since the client has said nothing to the origin yet
+     * The negotiation never asks for one - TcpTunnelStage_TheReadsAreExactTests - so whoever hands it
+     * some is at fault, and is told
      */
 
     {
@@ -1092,13 +1135,10 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     }
 
     /*
-     * ...but that refusal is for a 2xx only. A proxy which says no is entitled to a body, and
-     * because the reader asks for at most READ_CHUNK_SIZE octets at a time the read which
-     * completes the header section normally carries the first bytes of that HTML explanation with
-     * it. None of the reasoning above applies: no tunnel was established, nothing is about to
-     * handshake. So what must come out is the HttpException carrying 407 - the thing which lets a
-     * caller ask for credentials - and not the framing error the trailing body would otherwise
-     * produce
+     * ...but that refusal is for a 2xx only. A proxy which says no is entitled to a body, and none
+     * of the reasoning above applies: no tunnel was established, nothing is about to handshake. So
+     * what must come out is the HttpException carrying 407 - the thing which lets a caller ask for
+     * credentials - and not a framing error, however much of the body is there
      */
 
     {
@@ -1175,9 +1215,8 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     }
 
     /*
-     * The 64KB bound of design 3.6, and the read length shrinking as the budget is consumed, so a
-     * proxy which never terminates its header section cannot make the client allocate without
-     * limit
+     * The 64KB bound of design 3.6, and no read for more than is left of it, so a proxy which never
+     * terminates its header section cannot make the client allocate without limit
      */
 
     {

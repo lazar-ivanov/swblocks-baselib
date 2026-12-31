@@ -1585,3 +1585,12 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   27 (as since CS-39), 25, 6 and 34. In `utf_baselib_tasks2` it reports the new
   `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests` as added.
 - **AJ2. The size** of `utf_baselib_rest2` on both x86 debug flavors, with the cases which it has now.
+
+### CS-41, 2026-12-31 — a proxy's answer is read to its end and no further
+
+**What it changed:** the answer to a `CONNECT` is read in pieces of one to four octets (`tasks/TcpTunnelStage.h`).
+
+**What Linux cannot settle:**
+- **AI1. That the small reads end as they do here.** Run `utf_baselib_httpclient2`, and
+  `TcpTunnelStage_ReadsNoOctetOfTheOriginTests` 50 times: the ten octets behind the answer have to come out of the
+  tunnel, however the reads before them ended.

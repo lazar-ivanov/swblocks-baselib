@@ -59,3 +59,4 @@
 
 #include "TestTcpTunnelStage.h"
 #include "TestCookieJarBrowserRules.h"
+#include "TestTcpTunnelStageReads.h"

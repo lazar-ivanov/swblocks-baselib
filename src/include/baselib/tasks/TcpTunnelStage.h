@@ -25,8 +25,10 @@
 #include <baselib/core/ErrorHandling.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/PeerText.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -404,10 +406,15 @@ namespace bl
                         << "@";
                 }
 
+                /*
+                 * The port does not go through the stream, which would group its digits under some locales. The
+                 * same proxy would have another identity once the global locale has changed
+                 */
+
                 os
                     << m_host
                     << ":"
-                    << m_port.value();
+                    << std::to_string( m_port.value() );
 
                 return os.str();
             }
@@ -514,8 +521,8 @@ namespace bl
             {
                 /*
                  * The largest read either protocol ever asks for: a SOCKS5 reply whose BND.ADDR is
-                 * a 255-byte domain name, plus the two bytes of BND.PORT. The HTTP tunnel reads in
-                 * chunks of at most this, so one buffer of this size serves both
+                 * a 255-byte domain name, plus the two bytes of BND.PORT. The HTTP tunnel never asks
+                 * for more than four, so one buffer of this size serves both
                  */
 
                 MAX_READ_SIZE = 257U,
@@ -577,9 +584,15 @@ namespace bl
          * WHAT IS ACCEPTED is strict on purpose. The header section ends at CRLF CRLF and at
          * nothing else - a bare LF is not accepted, because a reader which accepts both is a
          * reader two peers can disagree with about where the response ended, which is the shape of
-         * every request smuggling defect. Success is 2xx, per RFC 9110; a 1xx is a failure here
-         * rather than an interim response to wait past, since a CONNECT has no body to be
-         * continued and a proxy sending one is not doing something this client should guess about
+         * every request smuggling defect. Success is 2xx, per RFC 9110. An interim response comes
+         * ahead of the final one and says nothing of it (RFC 9110 15.2), so it is read past, up to a
+         * limit. 101 is none here: it would switch the connection to a protocol nobody asked for
+         *
+         * NOTHING IS READ PAST THE HEADER SECTION of the final response. What stands behind it is the
+         * origin's: HTTP/2 has the server speak too, without waiting for the client, so its first
+         * frames can come in one piece with the proxy's 200. An octet which was read here could not be
+         * put back for the handshake. So each read asks for no more octets than the end of the header
+         * section still needs at least, which makes ten to fifty small reads for each tunnel
          */
 
         template
@@ -593,17 +606,23 @@ namespace bl
             enum : std::size_t
             {
                 /*
-                 * Design 3.6: the status line and headers are bounded to 64KB. A proxy which has
-                 * not finished its header section by then is not going to
+                 * Design 3.6: the status line and headers are bounded to 64KB, those of the interim
+                 * responses included. A proxy which has not finished its header section by then is
+                 * not going to
                  */
 
                 MAX_RESPONSE_SIZE = 64U * 1024U,
 
-                READ_CHUNK_SIZE = TunnelNegotiation::MAX_READ_SIZE,
+                /*
+                 * The most interim responses which are read past
+                 */
+
+                MAX_INTERIM_RESPONSES = 8U,
 
                 /*
                  * A reason phrase is echoed into the exception so a failure says why, and it is
-                 * the proxy's text rather than ours, so it is bounded before it is used
+                 * the proxy's text rather than ours, so it is bounded and made printable before it is
+                 * used
                  */
 
                 MAX_REASON_PHRASE_SIZE = 128U,
@@ -613,8 +632,15 @@ namespace bl
 
             typedef TunnelNegotiation                                           base_type;
 
+            /*
+             * What has come of the response which is being read. The interim ones ahead of it are gone, and only
+             * counted
+             */
+
             std::string                                                         m_response;
             std::size_t                                                         m_searchFrom;
+            std::size_t                                                         m_interimResponses;
+            std::size_t                                                         m_interimSize;
 
             /**
              * @brief The authority these bytes carry - an IPv6 literal in the brackets RFC 3986
@@ -645,7 +671,11 @@ namespace bl
                     os << host;
                 }
 
-                os << ":" << port;
+                /*
+                 * Not through the stream, which would group the digits under some locales
+                 */
+
+                os << ":" << std::to_string( port );
 
                 return os.str();
             }
@@ -658,7 +688,9 @@ namespace bl
                 SAA_in                  const os::port_t                        originPort
                 )
                 :
-                m_searchFrom( 0U )
+                m_searchFrom( 0U ),
+                m_interimResponses( 0U ),
+                m_interimSize( 0U )
             {
                 const auto authority = renderAuthority( originHost, originPort );
 
@@ -734,29 +766,24 @@ namespace bl
                 const auto endOfHeaders = terminator + 4U;
 
                 /*
-                 * THE STATUS IS JUDGED FIRST, so the trailing-bytes check below only ever runs on
-                 * a 2xx. A refusal is entitled to a body - a 407 asking for credentials or a 403
-                 * refusing them normally explains itself in HTML, and since the reader asks for at
-                 * most READ_CHUNK_SIZE octets at a time the read which completes the header
-                 * section usually carries the first bytes of that body with it. None of the
-                 * reasoning below applies to a refusal: no tunnel was established, nothing is
-                 * about to handshake, and the connection is finished. What the failure has to
-                 * carry is the status, and judging the trailing bytes first would replace it with
-                 * a framing error
+                 * THE STATUS IS JUDGED FIRST, so the check for further octets below never runs on a
+                 * refusal, which is entitled to a body: a 407 asking for credentials normally explains
+                 * itself in HTML. What the failure has to carry is the status
                  */
 
-                chkStatusIsSuccess();
+                const auto statusCode = parseStatusCode();
+
+                const bool isInterim = 100 <= statusCode && statusCode < 200 && 101 != statusCode;
+
+                if( ! isInterim )
+                {
+                    chkStatusIsSuccess( statusCode );
+                }
 
                 /*
-                 * THE PROXY MUST NOT HAVE SENT ANYTHING PAST THE HEADER SECTION, and this is the
-                 * one place that can be noticed. Everything after CRLF CRLF on an established
-                 * tunnel belongs to the ORIGIN, and the bytes are already consumed from the socket
-                 * - there is nowhere to put them back for the handshake which is about to read.
-                 * They also cannot be legitimate: the client has sent nothing to the origin yet,
-                 * and neither TLS nor HTTP/1.1 has the server speak first, so a proxy with origin
-                 * bytes to forward has invented them. Refusing is therefore both the safe answer
-                 * and the correct one, where silently dropping them would corrupt the handshake in
-                 * a way that surfaces much later as an unexplained TLS failure
+                 * nextRead( ) never asks for an octet behind the header section, since it would belong
+                 * to the origin, or to the next response, and could not be put back. So this is a check
+                 * on whoever feeds this class
                  */
 
                 BL_CHK_T(
@@ -764,19 +791,46 @@ namespace bl
                     endOfHeaders == m_response.size(),
                     InvalidDataFormatException(),
                     BL_MSG()
-                        << "The proxy sent data past the end of the CONNECT response headers"
+                        << "There is data past the end of the CONNECT response headers"
                     );
 
-                return TunnelStep::done();
+                if( ! isInterim )
+                {
+                    return TunnelStep::done();
+                }
+
+                ++m_interimResponses;
+
+                BL_CHK_T(
+                    true,
+                    m_interimResponses > static_cast< std::size_t >( MAX_INTERIM_RESPONSES ),
+                    InvalidDataFormatException(),
+                    BL_MSG()
+                        << "The proxy sent more than "
+                        << static_cast< std::size_t >( MAX_INTERIM_RESPONSES )
+                        << " interim responses to a CONNECT request"
+                    );
+
+                m_interimSize += m_response.size();
+                m_response.clear();
+                m_searchFrom = 0U;
+
+                return nextRead();
             }
 
         private:
 
+            /**
+             * @brief Asks for as many octets as the end of the header section still needs at least
+             */
+
             auto nextRead() const -> TunnelStep
             {
+                const auto size = m_interimSize + m_response.size();
+
                 BL_CHK_T(
                     true,
-                    m_response.size() >= MAX_RESPONSE_SIZE,
+                    size >= MAX_RESPONSE_SIZE,
                     InvalidDataFormatException(),
                     BL_MSG()
                         << "The CONNECT response headers exceed the "
@@ -784,32 +838,37 @@ namespace bl
                         << " byte limit"
                     );
 
-                const auto remaining = MAX_RESPONSE_SIZE - m_response.size();
+                const std::string terminator( "\r\n\r\n" );
+
+                /*
+                 * How much of the terminator is there already, at the end of what has come
+                 */
+
+                auto matched = std::min< std::size_t >( terminator.size() - 1U, m_response.size() );
+
+                while( 0 != m_response.compare( m_response.size() - matched, matched, terminator, 0U, matched ) )
+                {
+                    --matched;
+                }
 
                 return TunnelStep::readSome(
-                    remaining < static_cast< std::size_t >( READ_CHUNK_SIZE ) ?
-                        remaining : static_cast< std::size_t >( READ_CHUNK_SIZE )
+                    std::min< std::size_t >( terminator.size() - matched, MAX_RESPONSE_SIZE - size )
                     );
             }
 
             /**
-             * @brief Parses the status line and throws unless it is a 2xx
+             * @brief Parses the status line
              *
              * Digits are compared against '0' and '9' rather than classified, because the C
              * classification functions are locale sensitive and this has to answer the same thing
              * in every locale the library is embedded in
              *
-             * @throw HttpException with eh::errinfo_http_status_code when the proxy refuses;
-             * InvalidDataFormatException when the status line is not one
+             * @throw InvalidDataFormatException when the status line is not one
              */
 
-            void chkStatusIsSuccess() const
+            int parseStatusCode() const
             {
-                const auto eol = m_response.find( "\r\n" );
-
-                BL_ASSERT( std::string::npos != eol );
-
-                const auto line = m_response.substr( 0U, eol );
+                const auto line = statusLine();
 
                 bool isWellFormed =
                     line.size() >= 12U &&
@@ -839,20 +898,25 @@ namespace bl
                         << "The proxy did not answer a CONNECT request with an HTTP status line"
                     );
 
-                const int statusCode =
-                    100 * ( line[ 9U ] - '0' ) + 10 * ( line[ 10U ] - '0' ) + ( line[ 11U ] - '0' );
+                return 100 * ( line[ 9U ] - '0' ) + 10 * ( line[ 10U ] - '0' ) + ( line[ 11U ] - '0' );
+            }
 
+            /**
+             * @brief Throws unless the status is a 2xx
+             *
+             * @throw HttpException with eh::errinfo_http_status_code when the proxy refuses
+             */
+
+            void chkStatusIsSuccess( SAA_in const int statusCode ) const
+            {
                 if( 200 <= statusCode && statusCode < 300 )
                 {
                     return;
                 }
 
-                auto reason = 12U < line.size() ? line.substr( 13U ) : std::string();
+                const auto line = statusLine();
 
-                if( reason.size() > static_cast< std::size_t >( MAX_REASON_PHRASE_SIZE ) )
-                {
-                    reason.resize( static_cast< std::size_t >( MAX_REASON_PHRASE_SIZE ) );
-                }
+                const auto reason = 12U < line.size() ? line.substr( 13U ) : std::string();
 
                 BL_THROW(
                     HttpException() << eh::errinfo_http_status_code( statusCode ),
@@ -860,9 +924,22 @@ namespace bl
                         << "The proxy refused a CONNECT request with status "
                         << statusCode
                         << " '"
-                        << reason
+                        << PeerText::printable( reason, MAX_REASON_PHRASE_SIZE )
                         << "'"
                     );
+            }
+
+            /**
+             * @brief The first line of the response, whose header section is complete
+             */
+
+            std::string statusLine() const
+            {
+                const auto eol = m_response.find( "\r\n" );
+
+                BL_ASSERT( std::string::npos != eol );
+
+                return m_response.substr( 0U, eol );
             }
         };
 
@@ -1559,7 +1636,7 @@ namespace bl
                 m_proxyConfig( BL_PARAM_FWD( proxyConfig ) ),
                 m_originHost( BL_PARAM_FWD( originHost ) ),
                 m_originPort( originPort ),
-                m_originService( utils::lexical_cast< std::string >( originPort ) )
+                m_originService( std::to_string( originPort ) )
             {
                 /*
                  * The origin is validated here and not at the first read, so a caller which cannot
@@ -1632,7 +1709,7 @@ namespace bl
                         << "Negotiating a tunnel to '"
                         << m_originHost
                         << ":"
-                        << m_originPort
+                        << m_originService
                         << "' through proxy '"
                         << m_proxyConfig.proxyId()
                         << "'"
@@ -1792,7 +1869,7 @@ namespace bl
                             << "The tunnel to '"
                             << m_originHost
                             << ":"
-                            << m_originPort
+                            << m_originService
                             << "' is established"
                         );
 

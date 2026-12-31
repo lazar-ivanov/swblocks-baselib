@@ -500,7 +500,10 @@ encoder additionally lowercases and the HTTP/1.1 serializer keeps the case given
 on the lowest layer of the stream. Two implementations:
 
 - **HTTP `CONNECT`**: `CONNECT host:port HTTP/1.1`, optional `Proxy-Authorization: Basic`, a minimal
-  status-line-and-headers reader bounded to 64 KB, success on 2xx.
+  status-line-and-headers reader bounded to 64 KB, success on 2xx. *Since CS-41 (2026-12-31):* the reader takes no
+  octet from behind the answer's head, because over HTTP/2 the origin's first frames may already be there. So each read
+  asks for as many octets as the end of the head still needs at least, which makes ten to fifty small reads for each
+  tunnel. Up to eight interim responses are read past, but for a 101. The proxy's reason is made printable.
 - **SOCKS5** (RFC 1928, RFC 1929): no-auth and username/password, `DOMAINNAME` addressing so the proxy
   resolves, bounded replies.
 

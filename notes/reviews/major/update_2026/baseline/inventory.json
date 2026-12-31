@@ -16759,19 +16759,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1776,
+   "line": 1815,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_CancelDuringTunnelTests",
    "namespaces": []
   },
   {
-   "body_sha": "8398c37d0f7327607b3f61627bb22e17",
+   "body_sha": "4a3c8317619d7dfe47b93fbdc1bd644b",
    "doc_sha": null,
    "file": "utf_baselib_httpclient2/TestTcpTunnelStage.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 850,
+   "line": 893,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_HttpConnectNegotiationTests",
    "namespaces": []
@@ -16783,9 +16783,33 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1554,
+   "line": 1593,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_HttpConnectTunnelTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "11cadab594519306e8328147cf1acb4f",
+   "doc_sha": "763ce6b891895ac9ba9e8589adabc943",
+   "file": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 194,
+   "module": "utf_baselib_httpclient2",
+   "name": "TcpTunnelStage_InterimAnswersTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "18fd0f191ce1795b0eb28f4b57998727",
+   "doc_sha": "31c71bfb4902664ea24ee967a4700dd9",
+   "file": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 423,
+   "module": "utf_baselib_httpclient2",
+   "name": "TcpTunnelStage_NoLocaleReachesTheConnectTests",
    "namespaces": []
   },
   {
@@ -16795,7 +16819,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1852,
+   "line": 1891,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_OriginAndProxyStaySeparateTests",
    "namespaces": []
@@ -16807,9 +16831,21 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 748,
+   "line": 791,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_ProxyConfigurationTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "698b7e06c0fd1086495e24c07e829e12",
+   "doc_sha": "4222e2abe4048042eb407a96f9e06841",
+   "file": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 146,
+   "module": "utf_baselib_httpclient2",
+   "name": "TcpTunnelStage_ReadsNoOctetOfTheOriginTests",
    "namespaces": []
   },
   {
@@ -16819,7 +16855,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1220,
+   "line": 1259,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_Socks5NegotiationTests",
    "namespaces": []
@@ -16831,7 +16867,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1627,
+   "line": 1666,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_Socks5TunnelTests",
    "namespaces": []
@@ -16843,9 +16879,33 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1953,
+   "line": 1992,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_StageRunsOncePerAttemptTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "07fb2a0e88d5ae701ae4180373812839",
+   "doc_sha": "26a8254d6be8dbb6e61e9195f509f476",
+   "file": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 309,
+   "module": "utf_baselib_httpclient2",
+   "name": "TcpTunnelStage_TheReadsAreExactTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "216e95add29d52b5349856ab32895781",
+   "doc_sha": "1e203c93e1c7ac344e4132c07d5e3072",
+   "file": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 385,
+   "module": "utf_baselib_httpclient2",
+   "name": "TcpTunnelStage_TheRefusalIsPrintableTests",
    "namespaces": []
   },
   {
@@ -16855,7 +16915,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1694,
+   "line": 1733,
    "module": "utf_baselib_httpclient2",
    "name": "TcpTunnelStage_TunnelRefusedTests",
    "namespaces": []
@@ -25193,10 +25253,20 @@
    "file": "utf_baselib_httpclient2/TestTcpTunnelStage.h",
    "guards": [],
    "label": "namespace tunnel",
-   "line": 57,
+   "line": 58,
    "module": "utf_baselib_httpclient2",
    "ns": "utest",
-   "sha": "612c549b8f5f540015455678fa51660a"
+   "sha": "2b15d0079748c767f576761c0926d536"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h",
+   "guards": [],
+   "label": "namespace tunnel",
+   "line": 45,
+   "module": "utf_baselib_httpclient2",
+   "ns": "utest",
+   "sha": "5cf00f7ab75b3c8b867be103beb6e9de"
   },
   {
    "conditional_only": false,
@@ -33206,6 +33276,7 @@
       "<baselib/tasks/ExecutionQueueImpl.h>",
       "<baselib/tasks/Task.h>",
       "<baselib/tasks/TaskBase.h>",
+      "<baselib/core/NetUtils.h>",
       "<baselib/core/ObjModel.h>",
       "<baselib/core/OS.h>",
       "<baselib/core/TimeUtils.h>",
@@ -33221,10 +33292,28 @@
     },
     {
      "includes": [
+      "<baselib/tasks/TcpTunnelStage.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<algorithm>",
+      "<cstddef>",
+      "<string>",
+      "<utests/baselib/LocaleTestUtils.h>",
+      "<utests/baselib/Utf.h>",
+      "\"TestTcpTunnelStage.h\""
+     ],
+     "path": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestTcpTunnelStage.h\"",
-      "\"TestCookieJarBrowserRules.h\""
+      "\"TestCookieJarBrowserRules.h\"",
+      "\"TestTcpTunnelStageReads.h\""
      ],
      "path": "utf_baselib_httpclient2/UtfBaselibHttpClient2Main.cpp"
     }
@@ -33241,11 +33330,16 @@
     "TcpTunnelStage_CancelDuringTunnelTests",
     "TcpTunnelStage_HttpConnectNegotiationTests",
     "TcpTunnelStage_HttpConnectTunnelTests",
+    "TcpTunnelStage_InterimAnswersTests",
+    "TcpTunnelStage_NoLocaleReachesTheConnectTests",
     "TcpTunnelStage_OriginAndProxyStaySeparateTests",
     "TcpTunnelStage_ProxyConfigurationTests",
+    "TcpTunnelStage_ReadsNoOctetOfTheOriginTests",
     "TcpTunnelStage_Socks5NegotiationTests",
     "TcpTunnelStage_Socks5TunnelTests",
     "TcpTunnelStage_StageRunsOncePerAttemptTests",
+    "TcpTunnelStage_TheReadsAreExactTests",
+    "TcpTunnelStage_TheRefusalIsPrintableTests",
     "TcpTunnelStage_TunnelRefusedTests"
    ],
    "notes_index": true
@@ -37043,10 +37137,17 @@
   },
   {
    "file": "utf_baselib_httpclient2/TestTcpTunnelStage.h",
-   "line": 55,
+   "line": 56,
    "module": "utf_baselib_httpclient2",
    "name": "utest",
-   "sha": "fdfd493ef9dba2cfaa455fcedbcca851"
+   "sha": "b8e31f1bf457200f6f30798b66c8288f"
+  },
+  {
+   "file": "utf_baselib_httpclient2/TestTcpTunnelStageReads.h",
+   "line": 43,
+   "module": "utf_baselib_httpclient2",
+   "name": "utest",
+   "sha": "b59c55ba1dab71dc4978c8cc79a82e34"
   },
   {
    "file": "utf_baselib_httpclient3/TestHttp1ConnectionTask.h",
