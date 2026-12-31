@@ -1574,3 +1574,14 @@ there, however the stream ends behind it, and checks a request before it is sent
   makes 31 checks, where the committed passes hold 29, and `BaseLib_HttpServerBackendResponseHeadersTest` 9 in place of
   8. In `utf_baselib_rest` `RestServiceSslGatewayResponseMetadataTests` makes 27 in place of 28. That is expected until
   the baseline is captured again. `BaseLib_ResponseHeaderValidationTest` has other rows and still counts 10.
+
+### CS-40, 2026-12-30 — the gateway, the REST backend and the echo example
+
+It does not change how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AJ1. Tier 3 reports one case more.** `RestServiceSslBackendAssortedTests` (`utf_baselib_rest`) makes 247 checks,
+  where the committed passes hold 245. That is expected until the baseline is captured again.
+  `RestServiceSslGatewayResponseMetadataTests`, `RestServiceSslRequestSizeEnvelopeTests`,
+  `EchoServerContentTypeHeaderLookupTests` and `RestUtils_HttpStatusMappingTests` have other rows or comments, and count
+  27 (as since CS-39), 25, 6 and 34. In `utf_baselib_tasks2` it reports the new
+  `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests` as added.
+- **AJ2. The size** of `utf_baselib_rest2` on both x86 debug flavors, with the cases which it has now.

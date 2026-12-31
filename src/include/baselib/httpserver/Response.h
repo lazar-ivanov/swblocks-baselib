@@ -88,7 +88,7 @@ namespace bl
 
                     BL_CHK(
                         false,
-                        httpserver::detail::ParserHelpers::isValidValue( contentType ),
+                        isValidContentType( contentType ),
                         BL_MSG()
                             << "Invalid characters in the content type of a response"
                         );
@@ -117,6 +117,47 @@ namespace bl
 
                 return headers;
             }
+
+        public:
+
+            /**
+             * @brief Whether a response takes this as its content type
+             */
+
+            static bool isValidContentType( SAA_in const std::string& contentType ) NOEXCEPT
+            {
+                return httpserver::detail::ParserHelpers::isValidValue( contentType );
+            }
+
+            /**
+             * @brief Whether the response writes the header of this name itself, in any case
+             */
+
+            static bool isGeneratedHeader( SAA_in const std::string& name ) NOEXCEPT
+            {
+                return
+                    http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentType )      ||
+                    http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentLength )    ||
+                    http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_transferEncoding ) ||
+                    http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_connection );
+            }
+
+            /**
+             * @brief Whether a response takes this as a custom header
+             */
+
+            static bool isValidCustomHeader(
+                SAA_in      const std::string&                                  name,
+                SAA_in      const std::string&                                  value
+                ) NOEXCEPT
+            {
+                return
+                    httpserver::detail::ParserHelpers::isValidName( name ) &&
+                    httpserver::detail::ParserHelpers::isValidValue( value ) &&
+                    ! isGeneratedHeader( name );
+            }
+
+        private:
 
             /**
              * @brief Validates a caller / backend supplied response header
@@ -152,12 +193,7 @@ namespace bl
 
                 BL_CHK(
                     true,
-                    (
-                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentType )      ||
-                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentLength )    ||
-                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_transferEncoding ) ||
-                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_connection )
-                    ),
+                    isGeneratedHeader( name ),
                     BL_MSG()
                         << "Custom response header '"
                         << name

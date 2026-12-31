@@ -276,7 +276,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | done 2026-12-30 |
 | CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | done 2026-12-30 |
 | CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | done 2026-12-30 |
-| CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | |
+| CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | done 2026-12-30 |
 | CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | |
 | CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | |
 | CS-43 | The texts, and the sweep | 8, 16 (proxy), N25 (rest) | S | | all | |
@@ -2972,6 +2972,47 @@ request which is too large (step 2).
 **Commits:** 1; 2; 3 with 4; 5; 6; 7; 8.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+**What the implementation adds, 2026-12-30.**
+- Step 1: the `try` catches `JsonException` and `UserMessageException` alone. The other two types cannot come there:
+  `processIncomingMessage( )` has read the same block with the same function before the reply gets into the table, so
+  its offset and its broker protocol are good. What is left to go wrong is the reply's metadata.
+- Step 1: a header which only the server may set is refused by the same predicate of `Response`,
+  `isValidCustomHeader( )`, and the check of `Response` itself uses it as well.
+- Steps 2 and 5: what has to fit is more than the sender writes. The broker puts the ids of both peers into the protocol
+  part before it hands a message on, which takes 108 octets, and who the sender is in place of its token.
+  `RestUtils::fitsBlock( )` leaves 1 KB of the block for that, on both sides. Without it, measured with a broker, a
+  request which left 109 octets or less got a 500, and a reply like that was refused by the broker, so that the client
+  waited until the timeout. A message which leaves between that and 1 KB is refused now although it would get through.
+- Step 5: what a processor returns is checked within the `try` around it, so a reply which cannot be sent is a failure
+  like any other. That covers two more ways in which the client was left to wait: metadata without a status or a content
+  type, which the model does not write, and a header which is not UTF-8, which the broker does not read. A failure whose
+  own text does not fit gets a document which says so, and keeps its status. `RestServer_AFailureWhichDoesNotFitTests`
+  and `RestServer_AReplyWhichCannotBeSentTests` hold both.
+- Step 7: the 400 of the example goes through the switch for redacted errors, like its other failures. Until now no
+  client of the gateway could see it, and it had the whole dump.
+- Step 8: a message without the metadata of its request stays a 400. The server's own check of it threw an
+  `UnexpectedException` (`RestServer_ARequestWithoutItsMetadataTests`).
+- The task of a request sets its next step under its lock, as the connection's task does. Without it, whoever asked the
+  task itself for its state on another thread, as the cases here do, or cancelled it, could end the process
+  (`RestBridge_ARequestCanBeAskedAtAnyTimeTests`). An execution queue does both under a lock of its own, so the gateway
+  was safe. The broker's own dispatching task had the same gap (`messaging/BrokerDispatchingBackendProcessing.h`), and
+  takes its lock too (`Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests`, in `utf_baselib_tasks2`, since the messaging
+  modules are over the size target).
+- Step 7: what the example logs of a request, unless it is quiet, no longer has the client's credentials: `Cookie`,
+  `Authorization`, `Proxy-Authorization` and the token (`EchoServer_NoCredentialReachesTheLogTests`).
+- Steps 3 and 4: `completeRequestInternal( )` is gone. `completeRequest( )` and `closeRequest( )` have nothing left in
+  common but the lock and the look-up, and the order which step 4 asks for follows from that. `Info::swap( )` names
+  `isCompleted`, although no entry moves today which has it set: an expired one is not completed, and a map which is
+  swapped keeps its nodes.
+- Step 7: the pretty print of a body goes through `json::` directly. The message model would also throw an
+  `InvalidDataFormatException` for a body which is JSON and no message.
+- `RestBridge_AnEarlyReplyIsKeptTests` has a reply more: one which is there and was not fetched yet when the timer
+  comes. The timer must not take it.
+- The cases on the table use a state without a bridge around it, `RestBridgeTestUtils.h`. A send of its backend does
+  what the case says.
+- At clang debug (a64) `utf_baselib_rest2` is 32.9 MB. `utf_baselib_rest` has come to 39.8 MB, just under the target,
+  and takes no new case.
 
 ### CS-41 — a proxy's answer is read to its end and no further
 

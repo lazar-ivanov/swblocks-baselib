@@ -190,6 +190,12 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
 
                     testOutOfRange( "/status/-1" );
                     testOutOfRange( "/status/99" );
+
+                    /*
+                     * An interim status is no final answer
+                     */
+
+                    testOutOfRange( "/status/100" );
                     testOutOfRange( "/status/600" );
                     testOutOfRange( "/status/1000" );
 
@@ -213,7 +219,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
                     }
 
                     /*
-                     * The clamp is inclusive at both ends, and an in range code which has no
+                     * The clamp includes its upper end, and an in range code which has no
                      * StatusStrings entry of its own still produces a well formed response
                      * through the generic reason phrase
                      */
@@ -230,14 +236,12 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
                         UTF_REQUIRE_EQUAL( taskImpl -> getHttpStatus(), expectedStatus );
                     };
 
-                    testForwardedVerbatim( "/status/100", 100U );
                     testForwardedVerbatim( "/status/418", 418U );
                     testForwardedVerbatim( "/status/599", 599U );
 
                     /*
                      * A Content-Type header which disagrees with the metadata's content type
-                     * makes the whole getResponse() call throw from inside the PROCESS arm of
-                     * HttpServerConnection::continuationTask(), and the client gets a 500
+                     * is a reply which the gateway cannot use
                      */
 
                     {
@@ -259,7 +263,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
 
                         UTF_REQUIRE_EQUAL(
                             taskImpl -> getHttpStatus(),
-                            http::Parameters::HTTP_SERVER_ERROR_INTERNAL
+                            http::Parameters::HTTP_SERVER_ERROR_BAD_GATEWAY
                             );
                     }
 
@@ -330,7 +334,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
  * the URL path and every single request header - so the largest body it can carry is that
  * capacity minus a JSON document whose size the caller controls through its own headers.
  * The HTTP parser advertises a g_maxContentSize ceiling and says nothing about this, and
- * the diagnostic a client receives when the block overflows is a bare 500
+ * a client whose request does not fit receives a 413
  *
  * Nothing else in the suite sends a large but legal body - the only bodies the REST fixture
  * has ever sent are async_rpc_request.json and empty strings - so both the success path at
@@ -362,18 +366,23 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
                     const os::port_t httpPort =
                         utest::TestRestUtils::getHttpPort( test::UtfArgsParser::port() );
 
-                    http::StatusesList expectedInternalError;
-                    expectedInternalError.insert( http::Parameters::HTTP_SERVER_ERROR_INTERNAL );
-
                     /*
-                     * The load bearing part of the two rejection assertions is the
-                     * exception type - it names which of the three bounds fired, so a
-                     * future change which moved the rejection to the broker
-                     * (ProtocolValidationFailed, i.e. bl::ServerErrorException) or to the
-                     * HTTP parser (a 400) is caught rather than absorbed by the shared 500
+                     * It has no name in http/Globals.h
                      */
 
-                    const auto requireGatewayBufferOverflow = [ & ](
+                    const unsigned int contentTooLarge = 413U;
+
+                    http::StatusesList expectedContentTooLarge;
+                    expectedContentTooLarge.insert( contentTooLarge );
+
+                    /*
+                     * Together the status and the exception type name which of the three bounds
+                     * fired, so a future change which moved the rejection to the broker
+                     * (ProtocolValidationFailed, i.e. bl::ServerErrorException) or to the
+                     * HTTP parser (a 400) is caught
+                     */
+
+                    const auto requireRefusedByTheGateway = [ & ](
                         SAA_in          const bool                          isFailed,
                         SAA_in          const unsigned int                  httpStatus,
                         SAA_in          const std::string&                  response
@@ -382,7 +391,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
                     {
                         UTF_REQUIRE( isFailed );
 
-                        UTF_REQUIRE_EQUAL( httpStatus, http::Parameters::HTTP_SERVER_ERROR_INTERNAL );
+                        UTF_REQUIRE_EQUAL( httpStatus, contentTooLarge );
 
                         const auto errorJson =
                             dm::DataModelUtils::loadFromJsonText< dm::ServerErrorJson >( response );
@@ -392,7 +401,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
 
                         UTF_REQUIRE_EQUAL(
                             errorJson -> result() -> exceptionType(),
-                            std::string( "bl::BufferTooSmallException" )
+                            std::string( "bl::HttpServerException" )
                             );
                     };
 
@@ -444,10 +453,10 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
                             "/foo/bar"                                      /* urlPath */,
                             "PUT"                                           /* action */,
                             utest::TestRestUtils::defaultToken()            /* tokenData */,
-                            expectedInternalError                           /* expectedHttpStatuses */
+                            expectedContentTooLarge                         /* expectedHttpStatuses */
                             );
 
-                        requireGatewayBufferOverflow(
+                        requireRefusedByTheGateway(
                             taskImpl -> isFailed(),
                             taskImpl -> getHttpStatus(),
                             taskImpl -> getResponse()
@@ -504,14 +513,14 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
                             std::move( headers )                            /* requestHeaders */
                             );
 
-                        taskImpl -> addExpectedHttpStatuses( expectedInternalError );
+                        taskImpl -> addExpectedHttpStatuses( expectedContentTooLarge );
 
                         const auto task = om::qi< Task >( taskImpl );
 
                         eq -> push_back( task );
                         eq -> wait( task );
 
-                        requireGatewayBufferOverflow(
+                        requireRefusedByTheGateway(
                             taskImpl -> isFailed(),
                             taskImpl -> getHttpStatus(),
                             taskImpl -> getResponse()
@@ -555,14 +564,14 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
                             );
 
                         /*
-                         * An internal server error here is the gateway refusing the request
-                         * before any messaging, so the backend must not have seen it;
-                         * anything else means the request did travel all the way through
+                         * A 413 here is the gateway refusing the request before any messaging, so
+                         * the backend must not have seen it; anything else means the request did
+                         * travel all the way through, a 500 for a reply which did not fit included
                          */
 
                         UTF_REQUIRE_EQUAL(
                             messagesProcessed() - messagesProcessedBefore,
-                            http::Parameters::HTTP_SERVER_ERROR_INTERNAL == httpStatus ? 0U : 1U
+                            contentTooLarge == httpStatus ? 0U : 1U
                             );
 
                         return httpStatus;
@@ -581,7 +590,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
                     UTF_REQUIRE(
                         ! (
                             http::Parameters::HTTP_SUCCESS_OK == statusAt1024 &&
-                            http::Parameters::HTTP_SERVER_ERROR_INTERNAL == statusAt4096
+                            http::Parameters::HTTP_SUCCESS_OK != statusAt4096
                             )
                         );
                 }
@@ -606,11 +615,9 @@ UTF_AUTO_TEST_CASE( RestServiceSslRequestSizeEnvelopeTests )
             utest::TestRestUtils::defaultToken()                            /* tokenData */,
 
             /*
-             * This case deliberately probes the edge of the block capacity, and a request
-             * which the gateway accepts but whose response cannot fit in the same block
-             * leaves the conversation in flight - so the request timeout is shortened from
-             * the two minute default to keep the worst case bounded. Every request here
-             * completes in well under a second
+             * This case deliberately probes the edge of the block capacity. Every request here
+             * completes in well under a second, and the request timeout is shortened from the two
+             * minute default so that one which got no reply would keep the worst case bounded
              */
 
             time::seconds( 30L )                                            /* requestTimeout */,
@@ -1202,17 +1209,10 @@ UTF_AUTO_TEST_CASE( EchoServerContentTypeHeaderLookupTests )
     using namespace bl::messaging;
 
     /*
-     * The other half of the finding which RestServiceSslBackendAssortedTests pins at the
-     * gateway level: the exact key find() in EchoServerProcessingContext *can* succeed, but
-     * only for a producer which is not the HTTP gateway, because the gateway lower cases every
-     * request header name
-     *
-     * The contrast between the two blocks below is the finding - the same request, spelled
-     * two ways, takes two different paths and yields two different HTTP statuses
-     *
-     * Note that both blocks depend on isQuietMode == false: the whole block is nested inside
-     * 'if( ! m_isQuietMode )', so moving the context to quiet mode would turn the first one
-     * into a 200 as well - a logging flag deciding an HTTP status
+     * The other half of what RestServiceSslBackendAssortedTests holds at the gateway level: the
+     * gateway lower cases every request header name, and another producer spells it as it likes.
+     * The echo server refuses a content type without a content in both spellings. The quiet mode
+     * and more of it are in EchoServer_ContentTypeWithoutContentTests (utf_baselib_rest2)
      */
 
     const auto dataBlocksPool = data::datablocks_pool_type::createInstance();
@@ -1285,22 +1285,13 @@ UTF_AUTO_TEST_CASE( EchoServerContentTypeHeaderLookupTests )
         return responseMetadata -> httpStatusCode();
     };
 
-    /*
-     * The exact, non normalised key - which only a non gateway producer can create. This is
-     * the dormant arm being executed for the first time
-     */
-
     UTF_REQUIRE_EQUAL(
         processWithContentTypeKey( http::HttpHeader::g_contentType ),
         static_cast< int >( http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST )
         );
 
-    /*
-     * ... and the shape the gateway actually produces takes the other path
-     */
-
     UTF_REQUIRE_EQUAL(
         processWithContentTypeKey( "content-type" ),
-        static_cast< int >( http::Parameters::HTTP_SUCCESS_OK )
+        static_cast< int >( http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST )
         );
 }

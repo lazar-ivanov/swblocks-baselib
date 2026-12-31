@@ -33,7 +33,8 @@ UTF_AUTO_TEST_CASE( RestUtils_HttpStatusMappingTests )
     using namespace bl::rest;
 
     /*
-     * This mirrors the catch( std::exception& ) in BaseRestServerProcessingContext::processingImpl
+     * The error codes alone. What a REST server answers for the other exceptions is RestUtils's
+     * httpStatusFromException( ), which utf_baselib_rest2 tests
      */
 
     const auto mapStatus = [](
@@ -501,32 +502,42 @@ UTF_AUTO_TEST_CASE( RestServiceSslBackendAssortedTests )
                     }
 
                     /*
-                     * The same request, but carrying a Content-Type header and no body at all
-                     *
-                     * The HTTP server normalises every request header name to lower case in
-                     * ParserHelpers.h ( str::to_lower( name ) - a request smuggling and duplicate
-                     * Content-Length defence ) and prepareMessageDataBlock copies
-                     * request -> headers() verbatim into the request metadata, whereas
-                     * EchoServerProcessingContext.h looks the header up by the exact key
-                     * http::HttpHeader::g_contentType ( "Content-Type" ) - so through the gateway
-                     * that find() never succeeds and the whole block it guards, including the arm
-                     * which turns 'a content type but no content' into a 400, is unreachable
-                     *
-                     * This request is therefore a 200 and NOT a 400 - do not 'fix' the assertion
-                     * below. Whether the echo server ought to do a case insensitive lookup is a
-                     * product decision; pinning today's behaviour is what makes that decision
-                     * visible rather than accidental, and what makes a future change to the
-                     * server side normalisation fail loudly here instead of silently activating
-                     * a dormant 400
+                     * The same request, but carrying a Content-Type header and no body at all, which the
+                     * echo server refuses. The gateway gives it the name in lower case
                      */
 
                     {
-                        auto taskImpl = utest::TestRestUtils::executeHttpRequest(
+                        const auto taskImpl = utest::TestRestUtils::executeHttpRequest(
+                            eq,
+                            httpPort,
+                            true                                        /* allowFailure */,
+                            http::HttpHeader::g_contentTypeJsonUtf8     /* contentType */,
+                            std::string()                               /* content */,
+                            "/requestMetadata"                          /* urlPath */,
+                            "GET"                                       /* action */
+                            );
+
+                        UTF_REQUIRE( taskImpl -> isFailed() );
+
+                        UTF_REQUIRE_EQUAL(
+                            taskImpl -> getHttpStatus(),
+                            http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST
+                            );
+                    }
+
+                    /*
+                     * With a body it is served, and its metadata shows what the HTTP server makes of the
+                     * names: lower case, a request smuggling and duplicate Content-Length defence
+                     * ( ParserHelpers::parseHeader( ) ), which prepareMessageDataBlock( ) copies
+                     */
+
+                    {
+                        const auto taskImpl = utest::TestRestUtils::executeHttpRequest(
                             eq,
                             httpPort,
                             false                                       /* allowFailure */,
                             http::HttpHeader::g_contentTypeJsonUtf8     /* contentType */,
-                            std::string()                               /* content */,
+                            std::string( "{}" )                         /* content */,
                             "/requestMetadata"                          /* urlPath */,
                             "GET"                                       /* action */
                             );
@@ -557,10 +568,6 @@ UTF_AUTO_TEST_CASE( RestServiceSslBackendAssortedTests )
 
                         const auto& requestMetadata = payload -> httpRequestMetadata();
                         UTF_REQUIRE( requestMetadata );
-
-                        /*
-                         * The direct, positive statement of the normalisation contract
-                         */
 
                         UTF_REQUIRE_EQUAL( requestMetadata -> headers().count( "content-type" ), 1U );
 

@@ -83,23 +83,24 @@ namespace bl
                 TIMEOUT_CANCEL_REQUESTS_TIMER_IN_MILLISECONDS = 200L,
             };
 
-            enum : long
-            {
-                /*
-                 * How long an entry created by an inbound message alone (i.e. one no wait
-                 * task has registered for) is held before it is pruned
-                 */
-
-                TIMEOUT_UNREGISTERED_REQUEST_IN_SECONDS = 30L,
-            };
-
             enum : std::size_t
             {
                 /*
-                 * The maximum number of requests which can be tracked at once
+                 * The maximum number of requests which can be in progress at once. One more is
+                 * answered with a 503
                  */
 
                 MAX_REQUESTS_IN_FLIGHT = 16384U,
+            };
+
+            enum : int
+            {
+                /*
+                 * The status of a request which is too large (RFC 9110 15.5.14). It has no name in
+                 * http/Globals.h
+                 */
+
+                HTTP_CLIENT_ERROR_CONTENT_TOO_LARGE = 413,
             };
 
             static const std::string                                            g_healthCheckUri;
@@ -124,13 +125,18 @@ namespace bl
                     time::ptime                                                 utcRegisteredAt;
 
                     /*
-                     * Set when a wait task has registered for this conversation id; an entry
-                     * which was created by an inbound message alone (a message for a
-                     * conversation which is not in flight, or a late response to a request
-                     * which has timed out already) is only held for a short grace period
+                     * Set when the wait task has registered for this conversation id. Until then
+                     * the entry only holds the place which the request got before it was sent
                      */
 
                     cpp::ScalarTypeIniter< bool >                               isRegistered;
+
+                    /*
+                     * Set by the first reply, or by a cancel if that comes first. What comes behind
+                     * it is ignored
+                     */
+
+                    cpp::ScalarTypeIniter< bool >                               isCompleted;
 
                     Info( SAA_inout Info&& other ) NOEXCEPT
                     {
@@ -150,6 +156,7 @@ namespace bl
                         response.swap( other.response );
                         std::swap( utcRegisteredAt, other.utcRegisteredAt );
                         std::swap( isRegistered.lvalue(), other.isRegistered.lvalue() );
+                        std::swap( isCompleted.lvalue(), other.isCompleted.lvalue() );
                     }
 
                 };
@@ -233,6 +240,12 @@ namespace bl
 
                         const auto eptr = exception();
 
+                        /*
+                         * A cancel can come on another thread at any time, and it reads the wrapped task
+                         */
+
+                        BL_MUTEX_GUARD( m_lock );
+
                         if( eptr || om::areEqual( m_wrappedTask, m_waitingResponse ) )
                         {
                             return nullptr;
@@ -275,6 +288,12 @@ namespace bl
                 const bool                                                      m_logUnauthorizedMessages;
 
                 std::vector< uuid_t /* conversationId */ >                      m_scheduledForCancel;
+
+                /*
+                 * The gateway's own requests, each from before it is sent until its task is gone, or
+                 * until it has timed out, and nothing else
+                 */
+
                 requests_map_t                                                  m_requestsInFlight;
                 os::mutex                                                       m_lock;
                 /*
@@ -356,23 +375,18 @@ namespace bl
 
                     BL_MUTEX_GUARD( m_lock );
 
-                    const auto unregisteredTimeout = time::seconds( TIMEOUT_UNREGISTERED_REQUEST_IN_SECONDS );
+                    const auto now = time::microsec_clock::universal_time();
 
                     for( auto& pair : m_requestsInFlight )
                     {
-                        const auto elapsed = time::microsec_clock::universal_time() - pair.second.utcRegisteredAt;
-
                         /*
-                         * An entry which no wait task has registered for was created by an
-                         * inbound message alone; holding it for the full request timeout lets
-                         * any peer grow the map by one data block per message, so it is only
-                         * given a short grace period for the wait task to show up
+                         * A request which has its answer already, or is not sent yet, waits for nothing.
+                         * Its task gives the place back
                          */
 
-                        const auto& timeout =
-                            pair.second.isRegistered ? m_requestTimeout : unregisteredTimeout;
+                        const auto& info = pair.second;
 
-                        if( elapsed > timeout )
+                        if( info.isRegistered && ! info.isCompleted && now - info.utcRegisteredAt > m_requestTimeout )
                         {
                             expiredRequests.emplace( pair.first, std::move( pair.second ) );
                         }
@@ -389,91 +403,20 @@ namespace bl
                     return expiredRequests;
                 }
 
-                auto completeRequestInternal(
-                    SAA_in              const bool                                              discardInfo,
-                    SAA_in              const uuid_t&                                           conversationId,
-                    SAA_in_opt          const data_ptr_t&                                       dataBlock,
-                    SAA_in_opt          const std::exception_ptr&                               eptr,
-                    SAA_in_opt          const bool                                              ignoreIfDisposed = false
+                /**
+                 * @brief Refuses a request with an answer of the gateway's own
+                 */
+
+                static void refuseRequest(
+                    SAA_in              const int                                               httpStatusCode,
+                    SAA_in              const MessageBuffer&                                    message
                     )
-                    -> om::ObjPtr< data::DataBlock >
                 {
-                    om::ObjPtr< data::DataBlock > result;
-                    tasks::CompletionCallback onReady;
-
-                    {
-                        BL_MUTEX_GUARD( m_lock );
-
-                        if( m_isDisposed && ignoreIfDisposed )
-                        {
-                            return result;
-                        }
-
-                        chkIfDisposed();
-
-                        if(
-                            m_requestsInFlight.size() >= MAX_REQUESTS_IN_FLIGHT &&
-                            m_requestsInFlight.find( conversationId ) == m_requestsInFlight.end()
-                            )
-                        {
-                            /*
-                             * The map is at its cap and this message would create a new entry -
-                             * an unknown conversation id can't be allowed to displace the
-                             * requests which are actually in flight
-                             */
-
-                            BL_LOG(
-                                Logging::debug(),
-                                BL_MSG()
-                                    << "Discarding a message for conversation id "
-                                    << conversationId
-                                    << " - the maximum number of tracked requests ("
-                                    << static_cast< std::size_t >( MAX_REQUESTS_IN_FLIGHT )
-                                    << ") has been reached"
-                                );
-
-                            return result;
-                        }
-
-                        auto pair = m_requestsInFlight.emplace( conversationId, Info() );
-
-                        auto& info = pair.first -> second;
-
-                        if( pair.second /* bool=true if inserted */ )
-                        {
-                            /*
-                             * The info was inserted successfully and that means the data
-                             * has arrived before the wait task had a chance to register
-                             * for waiting
-                             *
-                             * In this case we simply update info.utcRegisteredAt and
-                             * save the data, but we won't invoke the completion callback
-                             * as none would be available
-                             *
-                             * In this case the registerRequest method below would return
-                             * false to make the wait task to complete immediately /
-                             * synchronously
-                             */
-
-                            info.utcRegisteredAt = time::microsec_clock::universal_time();
-                        }
-
-                        result = std::move( info.response );
-                        info.response = om::copy( dataBlock );
-                        onReady = std::move( info.callback );
-
-                        if( discardInfo )
-                        {
-                            m_requestsInFlight.erase( pair.first /* pos */ );
-                        }
-                    }
-
-                    if( onReady )
-                    {
-                        onReady( eptr );
-                    }
-
-                    return result;
+                    BL_THROW(
+                        BL_MAKE_USER_FRIENDLY( HttpServerException() )
+                            << eh::errinfo_http_status_code( httpStatusCode ),
+                        message
+                        );
                 }
 
                 SharedStateT(
@@ -563,13 +506,13 @@ namespace bl
                     /*
                      * m_lock must NOT be held across the backend dispose below; it blocks until
                      * the messaging client's execution queue drains, and tasks in that queue
-                     * complete requests via closeRequest() -> completeRequestInternal(), which
-                     * acquires m_lock. Holding it here deadlocks: the queue cannot drain until
-                     * the lock is released, and the lock is not released until the queue drains.
+                     * complete requests via closeRequest() and completeRequest(), which acquire
+                     * m_lock. Holding it here deadlocks: the queue cannot drain until the lock
+                     * is released, and the lock is not released until the queue drains.
                      *
                      * The map swap above is what makes releasing the lock safe -- it sets
-                     * m_isDisposed, so those completions now take the ignoreIfDisposed path and
-                     * unwind immediately instead of mutating state we have already taken over.
+                     * m_isDisposed and leaves the table empty, so those completions find nothing
+                     * to do and unwind immediately.
                      */
 
                     m_messagingBackend -> dispose();
@@ -577,6 +520,33 @@ namespace bl
                     cancelRequestsNoThrow( std::move( requestsInFlight ) );
 
                     BL_NOEXCEPT_END()
+                }
+
+                /**
+                 * @brief Takes a place in the table, before the request is sent. So the limit is exact, and a
+                 * request which is refused never reaches a backend
+                 */
+
+                void reserveRequest( SAA_in const uuid_t& conversationId )
+                {
+                    BL_MUTEX_GUARD( m_lock );
+
+                    /*
+                     * Under the lock, so that nothing comes into the table of a state which was disposed
+                     */
+
+                    chkIfDisposed();
+
+                    if( m_requestsInFlight.size() >= MAX_REQUESTS_IN_FLIGHT )
+                    {
+                        refuseRequest(
+                            http::Parameters::HTTP_SERVER_ERROR_SERVICE_UNAVAILABLE,
+                            BL_MSG()
+                                << "The server has too many requests in progress"
+                            );
+                    }
+
+                    m_requestsInFlight.emplace( conversationId, Info() );
                 }
 
                 bool registerRequest(
@@ -588,9 +558,18 @@ namespace bl
 
                     chkIfDisposed();
 
-                    auto pair = m_requestsInFlight.emplace( conversationId, Info() );
+                    const auto pos = m_requestsInFlight.find( conversationId );
 
-                    if( ! pair.second )
+                    BL_CHK(
+                        true,
+                        pos == m_requestsInFlight.end(),
+                        BL_MSG()
+                            << "A request waits for its reply and has no place in the table"
+                        );
+
+                    auto& info = pos -> second;
+
+                    if( info.isCompleted )
                     {
                         /*
                          * The data was already received and completeRequest has been
@@ -602,8 +581,6 @@ namespace bl
                         return false;
                     }
 
-                    auto& info = pair.first -> second;
-
                     info.callback = onReady;
                     info.utcRegisteredAt = time::microsec_clock::universal_time();
                     info.isRegistered = true;
@@ -611,26 +588,61 @@ namespace bl
                     return true;
                 }
 
+                /**
+                 * @brief The reply to a request, or its cancel. The first one counts, and one for a request which is
+                 * not in the table is dropped: it is late, or it is not for this gateway
+                 *
+                 * A reply can come before the request has registered itself. It is kept for that
+                 *
+                 * And one can come while dispose( ) is draining the messaging backend (see the note there), after the
+                 * table has been taken over. It must unwind quietly, as closeRequest( ) does, rather than fail the
+                 * dispatch task with an exception
+                 */
+
                 void completeRequest(
                     SAA_in              const uuid_t&                           conversationId,
                     SAA_in_opt          const data_ptr_t&                       dataBlock,
                     SAA_in_opt          const std::exception_ptr&               eptr
                     )
                 {
-                    /*
-                     * ignoreIfDisposed: a response can arrive while dispose() is draining the
-                     * messaging backend (see the note there), after the requests map has been
-                     * taken over; such a completion must unwind quietly, as closeRequest() does,
-                     * rather than fail the dispatch task with an exception
-                     */
+                    tasks::CompletionCallback onReady;
 
-                    ( void ) completeRequestInternal(
-                        false /* discardInfo */,
-                        conversationId,
-                        dataBlock,
-                        eptr,
-                        true /* ignoreIfDisposed */
-                        );
+                    {
+                        BL_MUTEX_GUARD( m_lock );
+
+                        if( m_isDisposed )
+                        {
+                            return;
+                        }
+
+                        const auto pos = m_requestsInFlight.find( conversationId );
+
+                        if( pos == m_requestsInFlight.end() || pos -> second.isCompleted )
+                        {
+                            BL_LOG(
+                                Logging::debug(),
+                                BL_MSG()
+                                    << "Dropping what came for conversation id "
+                                    << conversationId
+                                    << ", which "
+                                    << ( pos == m_requestsInFlight.end() ? "is not in progress" : "has its reply" )
+                                );
+
+                            return;
+                        }
+
+                        auto& info = pos -> second;
+
+                        info.response = om::copy( dataBlock );
+                        info.isCompleted = true;
+
+                        onReady = std::move( info.callback );
+                    }
+
+                    if( onReady )
+                    {
+                        onReady( eptr );
+                    }
                 }
 
                 void scheduleForCancel( SAA_in const uuid_t& conversationId ) NOEXCEPT
@@ -644,20 +656,42 @@ namespace bl
                     BL_NOEXCEPT_END()
                 }
 
+                /**
+                 * @brief Takes a request out of the table, with its reply if there is one
+                 */
+
                 auto closeRequest( SAA_in const uuid_t& conversationId ) NOEXCEPT
                     -> om::ObjPtr< data::DataBlock >
                 {
+                    /*
+                     * The task of a request whose reply was fetched calls it once more, and then there is
+                     * nothing left to do
+                     */
+
                     om::ObjPtr< data::DataBlock > result;
 
                     BL_NOEXCEPT_BEGIN()
 
-                    result = completeRequestInternal(
-                        true                        /* discardInfo */,
-                        conversationId,
-                        nullptr                     /* dataBlock */,
-                        makeCancelFailure(),
-                        true /* ignoreIfDisposed */
-                        );
+                    tasks::CompletionCallback onReady;
+
+                    {
+                        BL_MUTEX_GUARD( m_lock );
+
+                        const auto pos = m_requestsInFlight.find( conversationId );
+
+                        if( pos != m_requestsInFlight.end() )
+                        {
+                            result = std::move( pos -> second.response );
+                            onReady = std::move( pos -> second.callback );
+
+                            m_requestsInFlight.erase( pos );
+                        }
+                    }
+
+                    if( onReady )
+                    {
+                        onReady( makeCancelFailure() );
+                    }
 
                     BL_NOEXCEPT_END()
 
@@ -779,65 +813,6 @@ namespace bl
                     completeRequest( conversationId, data, std::exception_ptr() );
                 }
 
-                /**
-                 * @brief Whether a text is valid UTF-8 (RFC 3629 4): whole sequences, none longer than it has to
-                 * be, no surrogate and nothing above U+10FFFF
-                 */
-
-                static bool isUtf8( SAA_in const std::string& text ) NOEXCEPT
-                {
-                    const auto octetAt = [ &text ]( SAA_in const std::size_t pos ) -> unsigned
-                    {
-                        return pos < text.size() ? static_cast< unsigned char >( text[ pos ] ) : 0U;
-                    };
-
-                    for( std::size_t pos = 0U; pos < text.size(); )
-                    {
-                        const auto lead = octetAt( pos );
-
-                        if( lead < 0x80U )
-                        {
-                            ++pos;
-
-                            continue;
-                        }
-
-                        const std::size_t size =
-                            lead >= 0xC2U && lead <= 0xDFU ? 2U :
-                            lead >= 0xE0U && lead <= 0xEFU ? 3U :
-                            lead >= 0xF0U && lead <= 0xF4U ? 4U : 0U;
-
-                        /*
-                         * What the second octet may be depends on the first one
-                         */
-
-                        const auto second = octetAt( pos + 1U );
-
-                        if(
-                            0U == size ||
-                            second < ( 0xE0U == lead ? 0xA0U : 0xF0U == lead ? 0x90U : 0x80U ) ||
-                            second > ( 0xEDU == lead ? 0x9FU : 0xF4U == lead ? 0x8FU : 0xBFU )
-                            )
-                        {
-                            return false;
-                        }
-
-                        for( std::size_t i = 2U; i < size; ++i )
-                        {
-                            const auto next = octetAt( pos + i );
-
-                            if( next < 0x80U || next > 0xBFU )
-                            {
-                                return false;
-                            }
-                        }
-
-                        pos += size;
-                    }
-
-                    return true;
-                }
-
                 void prepareMessageDataBlock(
                     SAA_in              const uuid_t&                                           conversationId,
                     SAA_in              const data_ptr_t&                                       dataBlock,
@@ -847,15 +822,7 @@ namespace bl
                     using namespace bl::messaging;
                     using namespace bl::tasks;
 
-                    chkIfDisposed();
-
-                    const auto& requestBody = request -> body();
-
-                    if( requestBody.size() )
-                    {
-                        dataBlock -> write( requestBody.c_str(), requestBody.size() );
-                        dataBlock -> setOffset1( dataBlock -> size() );
-                    }
+                    reserveRequest( conversationId );
 
                     std::string tokenData;
 
@@ -962,18 +929,16 @@ namespace bl
                          * above 127, and a backend refuses the whole document for one which is not
                          */
 
-                        BL_CHK_T(
-                            false,
-                            isUtf8( header.second ),
-                            BL_MAKE_USER_FRIENDLY( HttpServerException() )
-                                << eh::errinfo_http_status_code(
-                                    static_cast< int >( http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST )
-                                    ),
-                            BL_MSG()
-                                << "The value of header '"
-                                << header.first
-                                << "' is not valid UTF-8"
-                            );
+                        if( ! RestUtils::isUtf8( header.second ) )
+                        {
+                            refuseRequest(
+                                http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST,
+                                BL_MSG()
+                                    << "The value of header '"
+                                    << header.first
+                                    << "' is not valid UTF-8"
+                                );
+                        }
 
                         requestMetadata -> headersLvalue().emplace(
                             header.first        /* name */,
@@ -992,6 +957,27 @@ namespace bl
 
                     const auto protocolDataString =
                         dm::DataModelUtils::getDocAsPackedJsonString( brokerProtocol );
+
+                    /*
+                     * The body goes first, and what describes the request behind it. Both have to fit
+                     */
+
+                    const auto& requestBody = request -> body();
+
+                    if( ! RestUtils::fitsBlock( dataBlock, requestBody.size(), protocolDataString ) )
+                    {
+                        refuseRequest(
+                            HTTP_CLIENT_ERROR_CONTENT_TOO_LARGE,
+                            BL_MSG()
+                                << "The request is too large"
+                            );
+                    }
+
+                    if( requestBody.size() )
+                    {
+                        dataBlock -> write( requestBody.c_str(), requestBody.size() );
+                        dataBlock -> setOffset1( dataBlock -> size() );
+                    }
 
                     dataBlock -> write( protocolDataString.c_str(), protocolDataString.size() );
                 }
@@ -1065,6 +1051,64 @@ namespace bl
                         );
                 }
 
+            static bool isContentType( SAA_in const std::string& name ) NOEXCEPT
+            {
+                return http::HeaderList::equalsIgnoreCase( name, http::HttpHeader::g_contentType );
+            }
+
+            /**
+             * @brief What is wrong with the metadata of a reply, or an empty text. It comes from a remote peer
+             */
+
+            static std::string faultOf( SAA_in const om::ObjPtr< dm::http::HttpResponseMetadata >& metadata )
+            {
+                /*
+                 * Zero says that the peer has set none. One below 200 is no final answer
+                 */
+
+                const auto status = metadata -> httpStatusCode();
+
+                if( 0 != status && ( status < 200 || status > 599 ) )
+                {
+                    return resolveMessage(
+                        BL_MSG()
+                            << "Its status is "
+                            << status
+                        );
+                }
+
+                if( ! httpserver::Response::isValidContentType( metadata -> contentType() ) )
+                {
+                    return "Its content type has a character which may not be sent";
+                }
+
+                for( const auto& header : metadata -> headers() )
+                {
+                    if( isContentType( header.first /* name */ ) )
+                    {
+                        if( header.second /* value */ != metadata -> contentType() )
+                        {
+                            return "It has two content types";
+                        }
+                    }
+                    else if(
+                        ! httpserver::Response::isValidCustomHeader(
+                            header.first                                    /* name */,
+                            header.second                                   /* value */
+                            )
+                        )
+                    {
+                        return resolveMessage(
+                            BL_MSG()
+                                << "It has a header which may not be sent: "
+                                << str::quoteString( header.first /* name */ )
+                            );
+                    }
+                }
+
+                return std::string();
+            }
+
             auto getHttpResponse( SAA_in const om::ObjPtr< Task >& task )
                 -> om::ObjPtr< httpserver::Response >
             {
@@ -1090,6 +1134,62 @@ namespace bl
                         << "HttpServerBackendMessagingBridgeT::SharedStateT::getResponse(): data block not available"
                     );
 
+                om::ObjPtr< dm::http::HttpResponseMetadata > responseMetadata;
+                std::string fault;
+
+                try
+                {
+                    /*
+                     * Check to parse and consume the HTTP response metadata if provided by the server
+                     */
+
+                    const auto pair = messaging::MessagingUtils::deserializeBlockToObjects(
+                        dataBlock,
+                        true /* brokerProtocolOnly */
+                        );
+
+                    const auto& passThroughUserData = pair.first /* brokerProtocol */ -> passThroughUserData();
+
+                    if( passThroughUserData )
+                    {
+                        responseMetadata = om::copy(
+                            dm::DataModelUtils::castTo< dm::http::HttpResponseMetadataPayload >( passThroughUserData )
+                                -> httpResponseMetadata()
+                            );
+                    }
+                }
+                catch( JsonException& e )
+                {
+                    fault = eh::diagnostic_information( e );
+                }
+                catch( UserMessageException& e )
+                {
+                    /*
+                     * A required property is missing
+                     */
+
+                    fault = eh::diagnostic_information( e );
+                }
+
+                if( fault.empty() && responseMetadata )
+                {
+                    fault = faultOf( responseMetadata );
+                }
+
+                if( ! fault.empty() )
+                {
+                    BL_LOG_MULTILINE(
+                        Logging::debug(),
+                        BL_MSG()
+                            << "The reply for conversation id "
+                            << taskImpl -> conversationId()
+                            << " cannot be used:\n"
+                            << fault
+                        );
+
+                    return httpserver::Response::createInstance( http::Parameters::HTTP_SERVER_ERROR_BAD_GATEWAY );
+                }
+
                 std::string contentResponse(
                     dataBlock -> begin(),
                     dataBlock -> begin() + dataBlock -> offset1()
@@ -1099,75 +1199,24 @@ namespace bl
                 std::string contentType = bl::http::HttpHeader::g_contentTypeDefault;
                 http::HeadersMap responseHeaders;
 
-                /*
-                 * Check to parse and consume the HTTP response metadata if provided by the server
-                 */
-
-                const auto pair =
-                    messaging::MessagingUtils::deserializeBlockToObjects( dataBlock, true /* brokerProtocolOnly */ );
-
-                const auto& brokerProtocol = pair.first;
-                const auto& passThroughUserData = brokerProtocol -> passThroughUserData();
-
-                if( passThroughUserData )
+                if( responseMetadata )
                 {
-                    const auto responseMetadataPayload =
-                        dm::DataModelUtils::castTo< dm::http::HttpResponseMetadataPayload >( passThroughUserData );
-
-                    const auto& responseMetadata = responseMetadataPayload -> httpResponseMetadata();
-
-                    if( responseMetadata )
+                    if( responseMetadata -> httpStatusCode() )
                     {
-                        if( responseMetadata -> httpStatusCode() )
+                        httpStatusCode = static_cast< HttpStatusCode >( responseMetadata -> httpStatusCode() );
+                    }
+
+                    contentType = responseMetadata -> contentType();
+
+                    for( const auto& header : responseMetadata -> headers() )
+                    {
+                        /*
+                         * The content type is not a custom header, and says the same as the one above
+                         */
+
+                        if( ! isContentType( header.first /* name */ ) )
                         {
-                            const auto remoteStatusCode = responseMetadata -> httpStatusCode();
-
-                            /*
-                             * The status code comes from a remote peer, so a value which is
-                             * not a valid HTTP status code must not be forwarded verbatim -
-                             * it is reported as a bad gateway instead
-                             */
-
-                            if( remoteStatusCode < 100 || remoteStatusCode > 599 )
-                            {
-                                BL_LOG(
-                                    Logging::debug(),
-                                    BL_MSG()
-                                        << "The remote peer returned an invalid HTTP status code "
-                                        << remoteStatusCode
-                                    );
-
-                                httpStatusCode = http::Parameters::HTTP_SERVER_ERROR_BAD_GATEWAY;
-                            }
-                            else
-                            {
-                                httpStatusCode = static_cast< HttpStatusCode >( remoteStatusCode );
-                            }
-                        }
-
-                        contentType = responseMetadata -> contentType();
-
-                        for( const auto& headerInfo : responseMetadata -> headers() )
-                        {
-                            if( str::iequals( headerInfo.first /* name */, bl::http::HttpHeader::g_contentType ) )
-                            {
-                                BL_CHK(
-                                    false,
-                                    headerInfo.second == contentType,
-                                    BL_MSG()
-                                        << "The content type returned from the server should match "
-                                        << "the value in the headers"
-                                    );
-
-                                /*
-                                 * Skip this as content type is not expected to be passed as
-                                 * a custom header
-                                 */
-
-                                continue;
-                            }
-
-                            responseHeaders.emplace( headerInfo.first /* name */, headerInfo.second /* value */ );
+                            responseHeaders.emplace( header.first /* name */, header.second /* value */ );
                         }
                     }
                 }

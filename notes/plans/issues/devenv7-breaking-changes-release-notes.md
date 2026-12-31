@@ -518,9 +518,11 @@ exactly one element, so a document that used the scalar form round-trips unchang
   while the JSON body and `Response::status()` carried the real value — status line, response
   status and body could disagree.
 - **Backend failures no longer all report 400.** A processing failure now maps to 500, and a
-  timeout to 504.
+  timeout to 504. (This is the HTTP server's own backend. The REST server behind the gateway follows in
+  section 18.)
 - **A status a remote backend supplies is validated** to 100..599 and replaced with 502 otherwise,
-  instead of being `static_cast` through.
+  instead of being `static_cast` through. (Since section 18: to 200..599, and the 502 has nothing of the
+  backend's in it.)
 - **HTTP error bodies are redacted.** `getRedactedServerErrorAsJson` blanks
   `exceptionFullDump`, `fileName`, `fileOpenMode`, `functionName`, `taskInfo`, `hostName`,
   `serviceName`, `endpointAddress`, `httpUrl`, `httpRedirectUrl`, `externalCommandOutput` and
@@ -819,3 +821,43 @@ broker's and the gateway's endpoints, takes a port of digits alone. Before, `hos
 
 **Who is affected:** a client which speaks HTTP/1.1 by hand and leaves `Host` out, and a backend which reads a header
 that may now hold several values or octets above 127.
+
+---
+
+## 18. A REST server and the gateway say whose fault a failure is (2026-12-30)
+
+**Presents as:** a wire change on error responses.
+
+`rest/BaseRestServerProcessingContext.h`, `rest/RestUtils.h`, `rest/HttpServerBackendMessagingBridge.h`,
+`examples/echoserver/EchoServerProcessingContext.h`
+
+| What went wrong | Before | Now |
+|---|---|---|
+| A processor of a REST server throws, and nothing says that the request is at fault | 400 | **500** |
+| A processor throws an `HttpServerException` with an `errinfo_http_status_code` from 400 to 599 | 400 | **that status** |
+| A request is too large for the gateway to hand on: its body, its fields and what the gateway adds have to leave 1 KB of a data block (1 MB) for what the broker adds | 500 | **413** |
+| The gateway has as many requests in progress as it takes (16,384) | the request was sent, and its reply could be lost | **503**, and the request is not sent |
+| A REST server's reply does not leave that much of its data block, or cannot be sent because it has no status, no content type or a header which is not UTF-8 | no reply, so a timeout | **500** |
+| What describes a failure of a REST server is too large for a data block | no reply, so a timeout | **its status**, and a document which says so |
+| A backend's reply has metadata which cannot be read or may not be sent, or a status below 200 | 500, or passed on | **502** |
+
+A message which leaves less than that 1 KB is refused also where it would just have got through before.
+
+**What stays a 400:** a processor which throws a `JsonException`, a `UserMessageException` or a type derived
+from it, an `InvalidDataFormatException`, an `ArgumentException` or a `utils::bad_lexical_cast`. These are what
+the library throws when it reads or checks input. The seven error codes which had a status of their own keep it,
+such as 404 for `no_such_file_or_directory`.
+
+**The content type which a REST server requires** is the one it was configured with, compared without its
+parameters and without regard to case. Before, it was always JSON, compared by its beginning: a server
+configured with another type refuses JSON now, and `application/json-patch+json` is no longer taken for JSON.
+
+**The first reply to a request counts.** Before, a second one replaced it until the request was closed.
+
+**The echo server refuses a content type without a content with a 400,** through the gateway and in quiet mode too.
+Before, it did so only when it was not quiet, and only for a client which spells the name `Content-Type`. The gateway
+gives it in lower case.
+
+**Who is affected:** a client which takes every failure of a REST server for its own mistake, or which retries
+on a 5xx and not on a 400. A processor which means a 400 and throws a type which is not in the list above has to
+say so: `HttpServerException() << eh::errinfo_http_status_code( 400 )`.

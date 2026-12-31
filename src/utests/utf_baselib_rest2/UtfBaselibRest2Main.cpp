@@ -38,3 +38,5 @@
  */
 
 #include "TestRestBridgeRequests.h"
+#include "TestRestBridgeTable.h"
+#include "TestRestServerReplies.h"

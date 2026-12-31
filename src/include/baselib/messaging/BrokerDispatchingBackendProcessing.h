@@ -122,6 +122,12 @@ namespace bl
                         return nullptr;
                     }
 
+                    /*
+                     * A cancel can come on another thread at any time, and it reads the wrapped task
+                     */
+
+                    BL_MUTEX_GUARD( m_lock );
+
                     if( om::areEqual( m_wrappedTask, m_sendBlockTask ) )
                     {
                         return nullptr;

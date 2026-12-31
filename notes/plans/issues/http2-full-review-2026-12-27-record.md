@@ -392,7 +392,8 @@ would split the response (`httpserver/Response.h:180`). The content type comes f
 **Fix.** Check it as the others are checked. The gateway should answer a bad one with a 502, as it does for a bad status
 code (`rest/HttpServerBackendMessagingBridge.h:1041`).
 
-*Fixed 2026-12-30, CS-39:* the response refuses it, and the client gets a 500. The gateway's 502 follows with CS-40.
+*Fixed 2026-12-30, CS-39:* the response refuses it, and the client gets a 500. *And CS-40, the same
+day:* the gateway answers it with a 502.
 
 ### 24. A caller's repeated header field is cut to its first value (Medium, Astra's M22)
 
@@ -746,12 +747,16 @@ client gets a 500, because the block is written inside the processing task (`:93
 an answer (`httpserver/HttpServer.h:625`). *Confirmed* for a task which overfills its block (`server37`). The REST
 backend's reply has the same limit (`rest/BaseRestServerProcessingContext.h:386`). *Fix:* answer 413 when the two do not
 fit.
+*Fixed 2026-12-30, CS-40.* A backend's reply which does not fit becomes a 500 which says so, and so does one which
+cannot be sent for another reason. Nothing was sent before. Both sides leave 1 KB of the block to the broker, which adds
+to a message as well.
 
 **38. The REST backend ignores which content type it is told to require** (M48). It checks that one is configured, and
 then asks for JSON (`rest/BaseRestServerProcessingContext.h:249`, `:273`). *Read.* It does not check for JSON well
 either: it compares by prefix and with regard to case, so it refuses `Application/JSON` and accepts
 `application/json-patch+json`. In this repository only tests configure a type, and theirs is JSON. *Fix:* compare the
 media type with the configured one, without its parameters and without regard to case (RFC 9110 §8.3.1).
+*Fixed 2026-12-30, CS-40.*
 
 **39. The server accepts HTTP/1.1 without `Host`** (M39), and a tab in the request target
 (`httpserver/detail/ParserHelpers.h:264`, `:274`). *Confirmed* (`server`). RFC 9112 §3.2 requires a 400 for the first.
@@ -879,9 +884,12 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   - its limit of 16,384 is not applied to the gateway's own requests (`:575`; M45);
   - a second reply replaces the first one until the request is closed (`:445`; M46);
   - a 1xx status is passed on as the final one (`:1041`; L14).
+
+  *Fixed 2026-12-30, CS-40.* A place in the table is taken before the request is sent, and a message for any other id
+  is dropped.
 - **N24.** The echo example looks for `Content-Type` in that spelling, while the server has lower-cased the name, and it
   refuses a missing body only when it is not in quiet mode (`examples/echoserver/EchoServerProcessingContext.h:157`,
-  `:165`; M49).
+  `:165`; M49). *Fixed 2026-12-30, CS-40.*
 - **N25.** `http2-design.md` and the code differ in five places. In the first the code should change, and in the others
   the text:
   - §4.2 and §4.6: the limit on a decoded header list is the larger of our own limit and the one we advertise. The
@@ -1252,7 +1260,7 @@ The H numbers in this table are those of the review of 2026-12-28. H09, H11 and 
 | M43 | Medium | 36, Low | It takes a bad backend |
 | M44 | Medium | 37, Low | It takes a body close to 1 MiB |
 | M45, M46 | Medium | N23 | They take 16,384 open connections, or a backend which answers twice |
-| M47 | Medium | Real, not planned | That an early reply is kept for 30 seconds only is recorded (`rest/HttpServerBackendMessagingBridge.h:350`). The other half cannot happen today, as the reply agrees: a request is cancelled only once it is registered (`tasks/TaskBase.h:1697`) |
+| M47 | Medium | Real, not planned | An early reply was kept for 30 seconds only, which was recorded (`rest/HttpServerBackendMessagingBridge.h:350`). *Since 2026-12-30, CS-40,* it is kept for as long as its request is there. The other half cannot happen today, as the reply agrees: a request is cancelled only once it is registered (`tasks/TaskBase.h:1697`) |
 | M48 | Medium | 38, Low | In this repository only tests configure a type |
 | M49 | Medium | N24 | An example |
 | L01 | Low | Real, not planned | No real length has more than 18 digits |

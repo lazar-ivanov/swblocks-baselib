@@ -11,3 +11,4 @@
 --log_level=message --run_test=Tasks_MultiOperationTaskMultiThreadedTests
 --log_level=message --run_test=Tasks_MultiOperationTaskIsClosingTests
 --log_level=message --run_test=Tasks_MultiOperationTaskOverConnectionEstablisherTests
+--log_level=message --run_test=Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests

@@ -25,6 +25,7 @@
 #include <baselib/data/models/Http.h>
 #include <baselib/data/DataModelObject.h>
 
+#include <baselib/http/HeaderList.h>
 #include <baselib/http/Globals.h>
 
 #include <baselib/tasks/Algorithms.h>
@@ -191,7 +192,7 @@ namespace bl
             {
                 using HttpHeader = http::HttpHeader;
 
-                BL_CHK(
+                BL_CHK_USER(
                     nullptr,
                     brokerProtocol -> passThroughUserData(),
                     BL_MSG()
@@ -206,7 +207,7 @@ namespace bl
 
                 const auto& metadata = payload -> httpRequestMetadata();
 
-                BL_CHK(
+                BL_CHK_USER(
                     nullptr,
                     metadata,
                     BL_MSG()
@@ -253,7 +254,7 @@ namespace bl
                         metadata -> headers().end(),
                         []( SAA_in const std::pair<std::string, std::string>& pair ) -> bool
                         {
-                            return str::iequals( pair.first, HttpHeader::g_contentType );
+                            return http::HeaderList::equalsIgnoreCase( pair.first, HttpHeader::g_contentType );
                         }
                         );
 
@@ -270,14 +271,14 @@ namespace bl
 
                     BL_CHK_USER(
                         false,
-                        str::starts_with( contentType, HttpHeader::g_contentTypeJson ),
+                        RestUtils::isSameMediaType( contentType, m_requiredContentType ),
                         BL_MSG()
                             << "Unsupported  "
                             << str::quoteString( HttpHeader::g_contentType )
                             << " value "
                             << str::quoteString( contentType )
                             << ". Supported is "
-                            << str::quoteString( HttpHeader::g_contentTypeJson )
+                            << str::quoteString( m_requiredContentType )
                         );
                 }
             }
@@ -318,17 +319,117 @@ namespace bl
                 return dm::DataModelUtils::getDocAsPackedJsonString( brokerProtocol );
             }
 
+            /**
+             * @brief The protocol part of a processor's reply, once it is sure that the reply can be sent
+             *
+             * One which cannot is a failure of the request like any other. Without an answer the client would wait
+             * until its request times out
+             */
+
+            auto getCheckedProtocolString(
+                SAA_in      const om::ObjPtr< BrokerProtocol >&                 brokerProtocolIn,
+                SAA_in_opt  om::ObjPtr< dm::http::HttpResponseMetadata >&&      responseMetadata,
+                SAA_in      const om::ObjPtrCopyable< data::DataBlock >&        data
+                )
+                -> std::string
+            {
+                BL_CHK(
+                    false,
+                    ! responseMetadata ||
+                        ( responseMetadata -> httpStatusCodeIsSet() && ! responseMetadata -> contentType().empty() ),
+                    BL_MSG()
+                        << "The response has no status or no content type"
+                    );
+
+                auto protocolDataString =
+                    getResponseBrokerProtocolString( brokerProtocolIn, BL_PARAM_FWD( responseMetadata ) );
+
+                BL_CHK(
+                    false,
+                    RestUtils::isUtf8( protocolDataString ),
+                    BL_MSG()
+                        << "The response has a content type or a header which is not valid UTF-8"
+                    );
+
+                BL_CHK_T_USER_FRIENDLY(
+                    false,
+                    RestUtils::fitsBlock( data, data -> size(), protocolDataString ),
+                    BufferTooSmallException(),
+                    BL_MSG()
+                        << "The response is too large: its content has "
+                        << data -> size()
+                        << " bytes, and what describes it "
+                        << protocolDataString.size()
+                    );
+
+                return protocolDataString;
+            }
+
+            auto getErrorDocument( SAA_in const std::exception_ptr& eptr ) const -> std::string
+            {
+                return m_isGraphQLServer ?
+                    messaging::GraphQLErrorHelpers::getServerErrorAsGraphQL( eptr ) :
+                    RestUtils::getServerErrorAsJson( eptr, m_redactErrorResponses );
+            }
+
+            /**
+             * @brief Puts the document of a failure into the block, in place of what is there
+             *
+             * @returns the protocol part of the reply, with nothing of the processor's
+             */
+
+            auto writeErrorResponse(
+                SAA_in      const om::ObjPtr< BrokerProtocol >&                 brokerProtocolIn,
+                SAA_in      const std::exception_ptr&                           eptr,
+                SAA_in      const http::Parameters::HttpStatusCode              httpStatusCode,
+                SAA_in      const om::ObjPtrCopyable< data::DataBlock >&        data
+                )
+                -> std::string
+            {
+                auto responseMetadata = dm::http::HttpResponseMetadata::createInstance();
+
+                responseMetadata -> contentType( http::HttpHeader::g_contentTypeJsonUtf8 );
+                responseMetadata -> httpStatusCode( httpStatusCode );
+
+                const auto protocolDataString =
+                    getResponseBrokerProtocolString( brokerProtocolIn, std::move( responseMetadata ) );
+
+                auto errorString = getErrorDocument( eptr );
+
+                if( ! RestUtils::fitsBlock( data, errorString.size(), protocolDataString ) )
+                {
+                    /*
+                     * The text of an exception can have any size. The log has it whole, and the status stays its own
+                     */
+
+                    errorString = getErrorDocument(
+                        BL_MAKE_EXCEPTION_PTR(
+                            BL_MAKE_USER_FRIENDLY( BufferTooSmallException() ),
+                            "What describes the failure is too large for a response"
+                            )
+                        );
+                }
+
+                data -> reset();
+
+                data -> write( errorString.c_str(), errorString.size() );
+
+                return protocolDataString;
+            }
+
             void processingImpl(
                 SAA_in      const om::ObjPtr< BrokerProtocol >&                 brokerProtocolIn,
                 SAA_in      const om::ObjPtrCopyable< data::DataBlock >&        data
                 )
             {
-                om::ObjPtr< dm::http::HttpResponseMetadata > responseMetadata;
+                std::string protocolDataString;
 
                 ++m_messagesProcessed;
 
                 try
                 {
+                    om::ObjPtr< dm::http::HttpResponseMetadata > responseMetadata;
+
                     bool isHealthCheckRequest;
                     validateRequestBrokerProtocol( brokerProtocolIn, isHealthCheckRequest );
 
@@ -351,6 +452,8 @@ namespace bl
                         responseMetadata = static_cast< IMPL* >( this ) -> processingSync( brokerProtocolIn, data );
                     }
 
+                    protocolDataString =
+                        getCheckedProtocolString( brokerProtocolIn, std::move( responseMetadata ), data );
                 }
                 catch( std::exception& exception )
                 {
@@ -361,27 +464,15 @@ namespace bl
                             << eh::diagnostic_information( exception )
                         );
 
-                    const auto errorString =
-                        m_isGraphQLServer ?
-                            messaging::GraphQLErrorHelpers::getServerErrorAsGraphQL( std::current_exception() ) :
-                            RestUtils::getServerErrorAsJson( std::current_exception(), m_redactErrorResponses );
-
-                    responseMetadata = dm::http::HttpResponseMetadata::createInstance();
-                    responseMetadata -> contentType( http::HttpHeader::g_contentTypeJsonUtf8 );
-
-                    auto httpStatusCode = http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST;
-                    RestUtils::updateHttpStatusFromException( exception, httpStatusCode /* INOUT */ );
-                    responseMetadata -> httpStatusCode( httpStatusCode );
-
-                    data -> reset();
-
-                    data -> write( errorString.c_str(), errorString.size() );
+                    protocolDataString = writeErrorResponse(
+                        brokerProtocolIn,
+                        std::current_exception(),
+                        RestUtils::httpStatusFromException( exception ),
+                        data
+                        );
                 }
 
-                data-> setOffset1( data -> size() );
-
-                const auto protocolDataString =
-                    getResponseBrokerProtocolString( brokerProtocolIn, std::move( responseMetadata ) );
+                data -> setOffset1( data -> size() );
 
                 data -> write( protocolDataString.c_str(), protocolDataString.size() );
             }
