@@ -5,3 +5,20 @@
 
 # CS-27 as well - the deadline of the response, which ends with the write
 --log_level=message --run_test=HttpServer_TheResponsesDeadlineEndsWithTheWriteTests
+
+# CS-39 of the same plan - how the server reads a request
+--log_level=test_suite --run_test=HttpServerParser_NoLocaleReachesTheRequestTests
+--log_level=test_suite --run_test=HttpServerParser_WhiteSpaceAroundAValueTests
+--log_level=test_suite --run_test=HttpServerParser_HostIsRequiredTests
+--log_level=test_suite --run_test=HttpServerParser_TargetTests
+--log_level=test_suite --run_test=HttpServerParser_RepeatedFieldsTests
+--log_level=test_suite --run_test=HttpServerParser_ReceivedOctetsTests
+--log_level=test_suite --run_test=HttpServerParser_ARefusalDoesNotShowTheTextTests
+--log_level=test_suite --run_test=HttpServerParser_TheLimitsTests
+
+# CS-39 as well - what it answers
+--log_level=test_suite --run_test=HttpServerResponse_ContentTypeIsCheckedTests
+--log_level=test_suite --run_test=HttpServerResponse_NoBodyWhereNoneMayBeTests
+--log_level=test_suite --run_test=HttpServer_HeadIsAnsweredWithoutABodyTests
+--log_level=test_suite --run_test=HttpServer_AThrowingBackendIsAnsweredTests
+--log_level=test_suite --run_test=HttpServer_AFailureIsLoggedWholeTests

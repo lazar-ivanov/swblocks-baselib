@@ -36,3 +36,5 @@
 
 #include "TestHttpServerReceiveTimer.h"
 #include "TestHttpServerSendTimer.h"
+#include "TestHttpServerParserRules.h"
+#include "TestHttpServerAnswers.h"

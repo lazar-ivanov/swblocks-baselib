@@ -785,3 +785,37 @@ token. A caller who needs the target of a redirect in secure mode reads `tryGetR
 **In the same change, `net::tryParseEndpoint( )`** (`core/NetUtils.h`), which reads the `host:port` of the messaging
 broker's and the gateway's endpoints, takes a port of digits alone. Before, `host:12ab` was port 12 and `host:0x10` port
 0. Such a string is now taken for a host name, as one without a port is, and the connection fails and names it.
+
+---
+
+## 17. The HTTP server reads a request, and answers, by the RFC (2026-12-30)
+
+**Presents as:** requests which are refused now, requests which are accepted now, and other octets in some answers.
+
+`httpserver/Parser.h`, `httpserver/detail/ParserHelpers.h`, `httpserver/Response.h`, `httpserver/HttpServer.h`,
+`rest/HttpServerBackendMessagingBridge.h`
+
+**Refused now, with a 400:**
+- an HTTP/1.1 request without `Host`, and any request whose `Host` is neither empty nor a host with or without a port;
+- a `Content-Length` which is not plain digits, such as `+5`;
+- a request target with a tab;
+- a value which begins or ends in `CR`, `LF`, `VT` or `FF`. They were trimmed;
+- at the gateway, a header value which is not UTF-8, since the headers go on as JSON.
+
+**Accepted now:**
+- a field which comes twice, unless it can have one value only, such as `Host` or `Content-Length`. The values are
+  joined with a comma, and those of `Cookie` with a semicolon. Before, any repeated field was refused;
+- octets above 127 in a header value.
+
+**Other answers:**
+- an answer to `HEAD` ends behind its head, and a 204 and a 304 have no content, no `Content-Length` and no
+  `Content-Type`;
+- when a backend throws where its task is made, in the continuation of that task, or where its response is fetched, the
+  client gets the error as an answer. The connection was closed without one. A backend which returns no task or no
+  response is answered in the same way, where it ended the process;
+- an `HttpServerException` with an `errinfo_http_status_code` from 400 to 599 is answered with that status;
+- `httpserver::Response` refuses a content type with a control character or an octet above 127;
+- the text of a 400 says what is wrong, and no longer shows the line. The log has each failure whole, at debug level.
+
+**Who is affected:** a client which speaks HTTP/1.1 by hand and leaves `Host` out, and a backend which reads a header
+that may now hold several values or octets above 127.

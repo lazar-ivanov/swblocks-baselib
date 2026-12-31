@@ -42,6 +42,10 @@
 #include <baselib/data/models/Http.h>
 #include <baselib/data/DataBlock.h>
 
+#include <baselib/http/HeaderList.h>
+#include <baselib/http/Globals.h>
+
+#include <baselib/core/StringUtils.h>
 #include <baselib/core/Uuid.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
@@ -291,6 +295,22 @@ namespace bl
                         );
                 }
 
+                /**
+                 * @brief What a request which is cancelled fails with
+                 *
+                 * It is made here, and not among the arguments of the call which hands it on. The exception which
+                 * it is copied from shares the error infos with it and counts them with a plain int, so that one
+                 * has to be gone before another thread gets the copy. And each request gets one of its own: the
+                 * connection which it came on writes into the error infos when it reports the failure
+                 */
+
+                static auto makeCancelFailure() -> std::exception_ptr
+                {
+                    return std::make_exception_ptr(
+                        SystemException::create( asio::error::operation_aborted, BL_SYSTEM_ERROR_DEFAULT_MSG )
+                        );
+                }
+
                 static void cancelRequestsNoThrow( SAA_inout requests_map_t&& requests ) NOEXCEPT
                 {
                     BL_NOEXCEPT_BEGIN()
@@ -300,17 +320,13 @@ namespace bl
                         return;
                     }
 
-                    const auto eptr = std::make_exception_ptr(
-                        SystemException::create( asio::error::operation_aborted, BL_SYSTEM_ERROR_DEFAULT_MSG )
-                        );
-
                     for( auto& pair : requests )
                     {
                         auto& info = pair.second;
 
                         if( info.callback )
                         {
-                            info.callback( eptr );
+                            info.callback( makeCancelFailure() );
                         }
 
                         info.response.reset();
@@ -639,9 +655,7 @@ namespace bl
                         true                        /* discardInfo */,
                         conversationId,
                         nullptr                     /* dataBlock */,
-                        std::make_exception_ptr(
-                            SystemException::create( asio::error::operation_aborted, BL_SYSTEM_ERROR_DEFAULT_MSG )
-                            ),
+                        makeCancelFailure(),
                         true /* ignoreIfDisposed */
                         );
 
@@ -684,13 +698,7 @@ namespace bl
                     {
                         for( const auto& conversationId : scheduledForCancel )
                         {
-                            completeRequest(
-                                conversationId,
-                                nullptr /* dataBlock */,
-                                std::make_exception_ptr(
-                                    SystemException::create( asio::error::operation_aborted, BL_SYSTEM_ERROR_DEFAULT_MSG )
-                                    )
-                                );
+                            completeRequest( conversationId, nullptr /* dataBlock */, makeCancelFailure() );
                         }
                     }
 
@@ -771,6 +779,65 @@ namespace bl
                     completeRequest( conversationId, data, std::exception_ptr() );
                 }
 
+                /**
+                 * @brief Whether a text is valid UTF-8 (RFC 3629 4): whole sequences, none longer than it has to
+                 * be, no surrogate and nothing above U+10FFFF
+                 */
+
+                static bool isUtf8( SAA_in const std::string& text ) NOEXCEPT
+                {
+                    const auto octetAt = [ &text ]( SAA_in const std::size_t pos ) -> unsigned
+                    {
+                        return pos < text.size() ? static_cast< unsigned char >( text[ pos ] ) : 0U;
+                    };
+
+                    for( std::size_t pos = 0U; pos < text.size(); )
+                    {
+                        const auto lead = octetAt( pos );
+
+                        if( lead < 0x80U )
+                        {
+                            ++pos;
+
+                            continue;
+                        }
+
+                        const std::size_t size =
+                            lead >= 0xC2U && lead <= 0xDFU ? 2U :
+                            lead >= 0xE0U && lead <= 0xEFU ? 3U :
+                            lead >= 0xF0U && lead <= 0xF4U ? 4U : 0U;
+
+                        /*
+                         * What the second octet may be depends on the first one
+                         */
+
+                        const auto second = octetAt( pos + 1U );
+
+                        if(
+                            0U == size ||
+                            second < ( 0xE0U == lead ? 0xA0U : 0xF0U == lead ? 0x90U : 0x80U ) ||
+                            second > ( 0xEDU == lead ? 0x9FU : 0xF4U == lead ? 0x8FU : 0xBFU )
+                            )
+                        {
+                            return false;
+                        }
+
+                        for( std::size_t i = 2U; i < size; ++i )
+                        {
+                            const auto next = octetAt( pos + i );
+
+                            if( next < 0x80U || next > 0xBFU )
+                            {
+                                return false;
+                            }
+                        }
+
+                        pos += size;
+                    }
+
+                    return true;
+                }
+
                 void prepareMessageDataBlock(
                     SAA_in              const uuid_t&                                           conversationId,
                     SAA_in              const data_ptr_t&                                       dataBlock,
@@ -799,7 +866,7 @@ namespace bl
                         requestHeaders.end(),
                         []( SAA_in const std::pair<std::string, std::string>& pair ) -> bool
                         {
-                            return bl::str::iequals( pair.first, http::HttpHeader::g_cookie );
+                            return http::HeaderList::equalsIgnoreCase( pair.first, http::HttpHeader::g_cookie );
                         }
                         );
 
@@ -822,7 +889,12 @@ namespace bl
 
                         for( auto& cookie : cookies )
                         {
-                            str::trim( cookie );
+                            /*
+                             * Not by the global locale, which may take the last octet of a character for
+                             * white space
+                             */
+
+                            cookie = str::ascii::trim_ws_copy( cookie );
 
                             if( cookie.empty() )
                             {
@@ -885,6 +957,24 @@ namespace bl
 
                     for( const auto& header : requestHeaders )
                     {
+                        /*
+                         * The metadata goes out as JSON, which is UTF-8. A header can hold any octets
+                         * above 127, and a backend refuses the whole document for one which is not
+                         */
+
+                        BL_CHK_T(
+                            false,
+                            isUtf8( header.second ),
+                            BL_MAKE_USER_FRIENDLY( HttpServerException() )
+                                << eh::errinfo_http_status_code(
+                                    static_cast< int >( http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST )
+                                    ),
+                            BL_MSG()
+                                << "The value of header '"
+                                << header.first
+                                << "' is not valid UTF-8"
+                            );
+
                         requestMetadata -> headersLvalue().emplace(
                             header.first        /* name */,
                             header.second       /* value */

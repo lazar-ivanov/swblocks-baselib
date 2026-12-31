@@ -1,0 +1,6 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-39 of notes/plans/http2-full-review-implementation-plan.md - what the gateway sends to a backend
+--log_level=test_suite --run_test=RestBridge_AValueWhichIsNotUtf8Tests
+--log_level=test_suite --run_test=RestBridge_NoLocaleReachesTheTokenTests
+--log_level=test_suite --run_test=RestBridge_EachCancelledRequestHasItsOwnFailureTests

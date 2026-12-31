@@ -275,7 +275,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-36 | The cookie jar | 15, 33, N32 | M | | – | done 2026-12-30 |
 | CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | done 2026-12-30 |
 | CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | done 2026-12-30 |
-| CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | |
+| CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | done 2026-12-30 |
 | CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | |
 | CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | |
 | CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | |
@@ -2778,6 +2778,37 @@ Those which repeat a field (`Authorization`, `Content-Length`) stay: both names 
 includes only `Response.h`.
 
 **Windows:** owed: the server's endings are among the cases which have failed there before.
+
+**What the implementation adds, 2026-12-30.**
+- Step 7 checks the names of custom headers against the server's own four by `HeaderList::equalsIgnoreCase( )`. That
+  comparison went through the global locale as well, and there a name with an `I` would have got past it.
+- Step 8: a 204 and a 304 have no content type to check, since none goes out.
+- Step 9: `scheduleResponse( )` is the one place which makes a send task. What the backend throws is caught as a
+  `std::exception`, as everywhere else in the tasks. Two more ways to go without an answer are closed: the continuation
+  of the backend's task may throw, and a backend may return nothing, which ended the process.
+- A failure which is answered ends in `scheduleStdErrorResponse( )`, and the log had only the redacted answer: "An
+  unexpected error has occurred". It has the failure whole now (`HttpServer_AFailureIsLoggedWholeTests`).
+- The text of a refusal no longer shows what was refused (`HttpServerParser_ARefusalDoesNotShowTheTextTests`). It showed
+  a line without a colon, which can be a mistyped `Authorization`. And since step 5 an octet above 127 in a
+  `Content-Length` would have got into the error document, which is JSON and could then not be read.
+- The gateway reads the cookies by `str::ascii` as well (`RestBridge_NoLocaleReachesTheTokenTests`).
+- `RestBridge_AValueWhichIsNotUtf8Tests` is the first case which cancels a request of the bridge without a broker, and
+  ThreadSanitizer showed a race there, older than this change-set: the failure of a cancelled request was made among the
+  arguments of the call which hands it to another thread, and the exception it is copied from counts the error infos
+  which both share with a plain int. `makeCancelFailure( )` makes it first. And requests which were cancelled together,
+  by the timeout or by the end of the bridge, shared one failure, into which the connection of each writes when it
+  reports it, as with the requests of one connection in CS-33. Each gets one of its own
+  (`RestBridge_EachCancelledRequestHasItsOwnFailureTests`).
+- The cases on answers run the server's own connection task over a pair of sockets, without a server: it is the task
+  which decides them. `HttpServer_AThrowingBackendIsAnsweredTests` has each exception in each of the three places, the
+  processing task among them, and the statuses at both ends of the range.
+- `RestBridge_AValueWhichIsNotUtf8Tests` has every boundary of RFC 3629's table, and looks at the message which the
+  backend gets.
+- `issues/devenv7-breaking-changes-release-notes.md` has an entry: some requests are refused now and others are taken,
+  and some answers are others.
+- The test helpers in the files which change here keep what they are told, by the rules on errors in `AGENTS.md`: a
+  client's read ends with the peer's close and nothing else, and an exception in a thread is kept whole.
+- At clang debug (a64) `utf_baselib_http4` is 29.3 MB, and `utf_baselib_rest2` 28.3 MB with its three cases.
 
 ### CS-40 — the gateway, the REST backend and the echo example
 

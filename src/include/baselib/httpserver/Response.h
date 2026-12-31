@@ -19,10 +19,15 @@
 
 #include <baselib/httpserver/detail/ParserHelpers.h>
 
+#include <baselib/http/HeaderList.h>
 #include <baselib/http/Globals.h>
 
 #include <baselib/core/ObjModel.h>
+#include <baselib/core/StringUtils.h>
 #include <baselib/core/BaseIncludes.h>
+
+#include <cstddef>
+#include <string>
 
 namespace bl
 {
@@ -30,6 +35,10 @@ namespace bl
     {
         /**
          * @brief class HttpResponse
+         *
+         * A 204 and a 304 have no content, whatever they were given: they go out without it, and without the headers
+         * which describe one (RFC 9110 15.3.5 and 15.4.5). An answer to HEAD goes out without its content as well,
+         * but with the headers it would have. That is for whoever sends it, by headSize( )
          */
 
         template
@@ -53,8 +62,17 @@ namespace bl
             HeadersMap                                                          m_headers;
 
             std::string                                                         m_serialized;
+            std::size_t                                                         m_headSize;
+
+            static bool canHaveContent( SAA_in const HttpStatusCode status ) NOEXCEPT
+            {
+                return
+                    HttpStatusCode::HTTP_SUCCESS_NO_CONTENT != status &&
+                    HttpStatusCode::HTTP_REDIRECT_NOT_MODIFIED != status;
+            }
 
             static auto getRequiredHeaders(
+                SAA_in      const HttpStatusCode                                status,
                 SAA_in      const std::string&                                  content,
                 SAA_in      std::string&&                                       contentType
                 )
@@ -62,15 +80,29 @@ namespace bl
             {
                 HeadersMap headers;
 
-                headers.emplace(
-                    HttpHeader::g_contentType,
-                    BL_PARAM_FWD( contentType )
-                    );
+                if( canHaveContent( status ) )
+                {
+                    /*
+                     * The type can come from a remote backend, like the custom headers
+                     */
 
-                headers.emplace(
-                    HttpHeader::g_contentLength,
-                    utils::lexical_cast< std::string >( content.size() )
-                    );
+                    BL_CHK(
+                        false,
+                        httpserver::detail::ParserHelpers::isValidValue( contentType ),
+                        BL_MSG()
+                            << "Invalid characters in the content type of a response"
+                        );
+
+                    headers.emplace(
+                        HttpHeader::g_contentType,
+                        BL_PARAM_FWD( contentType )
+                        );
+
+                    headers.emplace(
+                        HttpHeader::g_contentLength,
+                        std::to_string( content.size() )
+                        );
+                }
 
                 /*
                  * Currently the HTTP server implementation does not support HTTP 1.1
@@ -121,10 +153,10 @@ namespace bl
                 BL_CHK(
                     true,
                     (
-                        str::iequals( name, HttpHeader::g_contentType )      ||
-                        str::iequals( name, HttpHeader::g_contentLength )    ||
-                        str::iequals( name, HttpHeader::g_transferEncoding ) ||
-                        str::iequals( name, HttpHeader::g_connection )
+                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentType )      ||
+                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentLength )    ||
+                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_transferEncoding ) ||
+                        http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_connection )
                     ),
                     BL_MSG()
                         << "Custom response header '"
@@ -153,9 +185,10 @@ namespace bl
                 :
                 m_status( status ),
                 m_content( getStockResponse( status ) ),
-                m_headers( getRequiredHeaders( m_content, cpp::copy( HttpHeader::g_contentTypeDefault ) ) )
+                m_headers( getRequiredHeaders( m_status, m_content, cpp::copy( HttpHeader::g_contentTypeDefault ) ) ),
+                m_headSize( 0U )
             {
-                m_serialized = buildResponse();
+                buildResponse();
             }
 
             ResponseT(
@@ -168,11 +201,15 @@ namespace bl
                 m_status( status ),
                 m_content( BL_PARAM_FWD( content ) ),
                 m_headers(
-                    getRequiredHeaders( m_content,
-                    contentType.empty() ?
-                        cpp::copy( HttpHeader::g_contentTypeDefault ) :
-                        BL_PARAM_FWD( contentType ) )
-                    )
+                    getRequiredHeaders(
+                        m_status,
+                        m_content,
+                        contentType.empty() ?
+                            cpp::copy( HttpHeader::g_contentTypeDefault ) :
+                            BL_PARAM_FWD( contentType )
+                        )
+                    ),
+                m_headSize( 0U )
             {
                 for( auto& header : customHeaders )
                 {
@@ -200,10 +237,10 @@ namespace bl
                         );
                 }
 
-                m_serialized = buildResponse();
+                buildResponse();
             }
 
-            auto buildResponse() const -> std::string
+            void buildResponse()
             {
                 cpp::SafeOutputStringStream oss;
 
@@ -229,12 +266,13 @@ namespace bl
 
                 oss << HttpHeader::g_crlf;
 
-                if( ! m_content.empty() )
-                {
-                    oss << m_content;
-                }
+                m_serialized = oss.str();
+                m_headSize = m_serialized.size();
 
-                return oss.str();
+                if( canHaveContent( m_status ) )
+                {
+                    m_serialized += m_content;
+                }
             }
 
         public:
@@ -257,6 +295,16 @@ namespace bl
             auto getSerialized() const NOEXCEPT -> const std::string&
             {
                 return m_serialized;
+            }
+
+            /**
+             * @brief The size of the status line and the headers, with the blank line behind them: how much of
+             * getSerialized( ) answers a HEAD
+             */
+
+            std::size_t headSize() const NOEXCEPT
+            {
+                return m_headSize;
             }
         };
 

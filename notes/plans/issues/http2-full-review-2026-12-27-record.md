@@ -374,11 +374,11 @@ pattern is left in these places (`stream_probe` shows the first and the fourth):
 **Fix.** Render them with `std::to_string`. The last three are shared core code, see §7.
 
 *The port given to the resolver is fixed: 2026-12-29, CS-42a, both drivers' lengths: 2026-12-30, CS-30,
-the URL of the facade and of `bl-tool`: 2026-12-30, CS-37, and the legacy client's length: 2026-12-30, CS-38.* The other
-places follow with CS-39 and CS-41. *CS-38 found two which are not on the list, and fixed them.* The legacy client read
-the status code through the locale: where digits are grouped by a space, as in a French one, it refused every response
-with a reason phrase. And `net::formatEndpointId( )` (`core/NetUtils.h`) wrote a port through it, for the log and for
-the client's `getRemoteEndpointId( )`.
+the URL of the facade and of `bl-tool`: 2026-12-30, CS-37, the legacy client's length: 2026-12-30, CS-38, and the
+server's length: 2026-12-30, CS-39.* The tunnel's port follows with CS-41. *CS-38 found two which are not on the list,
+and fixed them.* The legacy client read the status code through the locale: where digits are grouped by a space, as in a
+French one, it refused every response with a reason phrase. And `net::formatEndpointId( )` (`core/NetUtils.h`) wrote a
+port through it, for the log and for the client's `getRemoteEndpointId( )`.
 
 ### 23. The HTTP server lets a backend's content type add headers (Medium, Astra's H07)
 
@@ -391,6 +391,8 @@ would split the response (`httpserver/Response.h:180`). The content type comes f
 
 **Fix.** Check it as the others are checked. The gateway should answer a bad one with a 502, as it does for a bad status
 code (`rest/HttpServerBackendMessagingBridge.h:1041`).
+
+*Fixed 2026-12-30, CS-39:* the response refuses it, and the client gets a 500. The gateway's 502 follows with CS-40.
 
 ### 24. A caller's repeated header field is cut to its first value (Medium, Astra's M22)
 
@@ -623,6 +625,7 @@ fixed one caller, the authorization service, and not the task.
 `httpserver/detail/ParserHelpers.h:354`). Under a digit-grouping locale it accepts `Content-Length: 1,000`, and under any
 it accepts `+5`. *Confirmed* (`cookie_probe`). It is harmless today, because the server takes one request for each
 connection and refuses anything after it. CS-18 fixed the same defect in the legacy client.
+*Fixed 2026-12-30, CS-39.*
 
 ### The HTTP/2 driver and engine, from Astra's review
 
@@ -727,11 +730,14 @@ the request either, so a caller's body source cannot end under its lock.
 **35. The server sends a body where HTTP allows none** (M42): in answer to `HEAD`, and with a 204 or a 304
 (`httpserver/Response.h:57`, `:206`). *Confirmed* (`server`). The harm is small, because the server closes the
 connection after each response. *Fix:* leave the body out there, and with a 204 `Content-Length` too.
+*Fixed 2026-12-30, CS-39.*
 
 **36. A bad reply from a backend closes the connection without an answer** (M43). A processing task which fails becomes
 an error response, but an exception from `getProcessingTask( )` or `getResponse( )` does not
 (`httpserver/HttpServer.h:648`, `:661`). *Confirmed* (`server`): after an invalid custom header the client received
 nothing. *Fix:* answer with an error there too, which needs the reply built before the stream is handed on.
+*Fixed 2026-12-30, CS-39,* with two more: what the continuation of the backend's task throws, and a backend which
+returns nothing, which ended the process.
 
 **37. The gateway accepts bodies it cannot forward** (M44). The server takes a body of up to 1 MiB
 (`httpserver/Parser.h:297`). The gateway writes it into a block of 1 MiB, and then the request's metadata behind it
@@ -750,6 +756,7 @@ media type with the configured one, without its parameters and without regard to
 **39. The server accepts HTTP/1.1 without `Host`** (M39), and a tab in the request target
 (`httpserver/detail/ParserHelpers.h:264`, `:274`). *Confirmed* (`server`). RFC 9112 §3.2 requires a 400 for the first.
 The parser checks the version and does not keep it, so nothing later can apply the rule. *Fix:* keep it, and check both.
+*Fixed 2026-12-30, CS-39.* The value of a `Host` is judged as well.
 
 **40. The legacy client judges some responses wrongly** (M35, and M36 and M37 in part). The new client judges all of
 these rightly.
@@ -807,6 +814,7 @@ two `Cookie` fields get a 400, because the parser keeps each name once (`httpser
 an octet above 127 is refused too (`:190`), and §5.5 of that RFC asks a recipient to take such an octet as it is. *Fix:*
 join repeated list fields with a comma, and `Cookie` with a semicolon. Go on refusing the rest, `Host` and
 `Content-Length` above all. Accept such octets.
+*Fixed 2026-12-30, CS-39.* The gateway refuses a value which is not UTF-8, since it hands the fields on as JSON.
 
 ### Nits
 
@@ -845,7 +853,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 - **N14.** `Http1RequestSerializer::orderHeaders( )` is used only by its own tests (`httpclient/Http1Codec.h:1254`).
   *Gone since 2026-12-30, CS-32.*
 - **N15.** `httpserver/Response.h` uses `utils::lexical_cast` and does not include `core/Utils.h`, so it compiles only
-  after a header which does.
+  after a header which does. *Fixed 2026-12-30, CS-39.*
 - **N16.** Cleartext HTTP/2 through a `CONNECT` proxy fails when the origin's SETTINGS arrive together with the proxy's
   200. The tunnel refuses anything behind that reply, because "neither TLS nor HTTP/1.1 has the server speak first"
   (`tasks/TcpTunnelStage.h:757`), but HTTP/2 lets it. *Confirmed* (`tunnel`). Found while Astra's findings were run.
@@ -895,7 +903,8 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   CS-25.*
 - **N27.** The server counts the blank line towards the 64 KB limit on a request's head until that line has arrived
   whole (`httpserver/Parser.h:132`). So a head within three bytes of the limit is accepted in one piece and refused in
-  two (M41). *Confirmed* (`server`).
+  two (M41). *Confirmed* (`server`). *Fixed 2026-12-30, CS-39,* with the limit on the whole request, which forgot that
+  line.
 - **N28.** The resolver takes `127.1`, `0x7f000001` or `010.0.0.1` for an IPv4 address, and most of the client takes it
   for a name (NEW-02).
   - The client connects to 127.0.0.1 or 8.0.0.1, and sends the spelling as it is. It goes into `Host`, into the TLS

@@ -1558,3 +1558,19 @@ there, however the stream ends behind it, and checks a request before it is sent
   `Host` where it made two, so the committed passes hold 25 for it, and a tip with CS-38 gives 24. That is expected
   until the baseline is captured again. `NetUtils_tryParseEndpointTest` (`utf_baselib2`) has other rows and still
   counts 35.
+
+### CS-39, 2026-12-30 — the HTTP server
+
+**What it changed:** the server answers where it closed the connection before, when a backend throws
+(`httpserver/HttpServer.h`), and an answer to `HEAD` ends behind its head.
+
+**What Linux cannot settle:**
+- **AH1. That the answer arrives.** `HttpServer_HeadIsAnsweredWithoutABodyTests` and
+  `HttpServer_AThrowingBackendIsAnsweredTests` (`utf_baselib_http4`), 50 times each, and `utf_baselib_http`,
+  `utf_baselib_http3` and `utf_baselib_security3` once. The client reads until the server ends the connection, and a
+  reset there would discard what it has not read yet.
+- **AH2. The size** of `utf_baselib_rest2` on both x86 debug flavors.
+- **AH3. Tier 3 reports three cases,** which have other rows. In `utf_baselib_http` `BaseLib_ParserHelpersParseHeader`
+  makes 31 checks, where the committed passes hold 29, and `BaseLib_HttpServerBackendResponseHeadersTest` 9 in place of
+  8. In `utf_baselib_rest` `RestServiceSslGatewayResponseMetadataTests` makes 27 in place of 28. That is expected until
+  the baseline is captured again. `BaseLib_ResponseHeaderValidationTest` has other rows and still counts 10.

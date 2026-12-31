@@ -237,9 +237,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
                     /*
                      * A Content-Type header which disagrees with the metadata's content type
                      * makes the whole getResponse() call throw from inside the PROCESS arm of
-                     * HttpServerConnection::continuationTask(), which is not the 'if( eptr )'
-                     * path - so the current behaviour pinned here is a DROPPED CONNECTION and
-                     * not an error response
+                     * HttpServerConnection::continuationTask(), and the client gets a 500
                      */
 
                     {
@@ -253,20 +251,15 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
                             );
 
                         UTF_REQUIRE( taskImpl -> isFailed() );
-                        UTF_REQUIRE( taskImpl -> getResponse().empty() );
 
                         /*
-                         * No status line ever reached the client, which is what makes the
-                         * assertion above a claim about a dropped connection rather than
-                         * about some error response the gateway might have produced instead
-                         *
                          * Verified by control: the very same request with a Content-Type
                          * header which agrees with the metadata's content type succeeds
                          */
 
                         UTF_REQUIRE_EQUAL(
                             taskImpl -> getHttpStatus(),
-                            http::Parameters::HTTP_STATUS_UNDEFINED
+                            http::Parameters::HTTP_SERVER_ERROR_INTERNAL
                             );
                     }
 
@@ -980,7 +973,7 @@ UTF_AUTO_TEST_CASE( RestServiceGatewayShutsDownWhenBackendDisconnectedTests )
         stub -> setConnected( false );
 
         const auto completed = std::make_shared< std::atomic< bool > >( false );
-        const auto failed = std::make_shared< std::atomic< bool > >( false );
+        const auto failure = std::make_shared< std::exception_ptr >();
 
         const auto backend = om::qi< BackendProcessing >( stub );
 
@@ -991,7 +984,7 @@ UTF_AUTO_TEST_CASE( RestServiceGatewayShutsDownWhenBackendDisconnectedTests )
             om::ObjPtrCopyable< BackendProcessing >::acquireRef( backend.get() );
 
         os::thread waiter(
-            [ completed, failed, controlTokenRef, backendRef ]() -> void
+            [ completed, failure, controlTokenRef, backendRef ]() -> void
             {
                 try
                 {
@@ -1004,10 +997,10 @@ UTF_AUTO_TEST_CASE( RestServiceGatewayShutsDownWhenBackendDisconnectedTests )
                 {
                     /*
                      * Nothing may be asserted from a thread which is not the one the test
-                     * framework runs on - the flag is checked below instead
+                     * framework runs on - it is kept for the check below, which comes after the join
                      */
 
-                    *failed = true;
+                    *failure = std::current_exception();
                 }
 
                 *completed = true;
@@ -1043,7 +1036,7 @@ UTF_AUTO_TEST_CASE( RestServiceGatewayShutsDownWhenBackendDisconnectedTests )
                 );
         }
 
-        UTF_REQUIRE( ! failed -> load() );
+        UTF_REQUIRE_EQUAL( *failure ? eh::diagnostic_information( *failure ) : std::string(), std::string() );
         UTF_REQUIRE( controlToken -> isCanceled() );
     }
 }

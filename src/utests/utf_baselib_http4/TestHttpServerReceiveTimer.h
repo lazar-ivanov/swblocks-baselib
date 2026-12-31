@@ -25,6 +25,7 @@
 #include <baselib/tasks/TcpBaseTasks.h>
 #include <baselib/tasks/TimerArming.h>
 
+#include <baselib/core/NetUtils.h>
 #include <baselib/core/ThreadPool.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
@@ -109,6 +110,33 @@ namespace utest
             void send( SAA_in const std::string& octets )
             {
                 bl::asio::write( m_socket, bl::asio::buffer( octets ) );
+            }
+
+            /**
+             * @brief What the server sends until it ends the connection
+             */
+
+            auto receiveAll() -> std::string
+            {
+                std::string received;
+
+                char buffer[ 4096 ];
+
+                for( ;; )
+                {
+                    bl::eh::error_code ec;
+
+                    const auto size = m_socket.read_some( bl::asio::buffer( buffer, sizeof( buffer ) ), ec );
+
+                    received.append( buffer, size );
+
+                    if( bl::net::isPeerClosedErrorCode( ec ) )
+                    {
+                        return received;
+                    }
+
+                    BL_CHK_EC_NM( ec );
+                }
             }
 
         private:
