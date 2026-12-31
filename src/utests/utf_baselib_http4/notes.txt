@@ -18,6 +18,7 @@
 
 # CS-39 as well - what it answers
 --log_level=test_suite --run_test=HttpServerResponse_ContentTypeIsCheckedTests
+--log_level=test_suite --run_test=HttpServerResponse_TheStatusIsPlainDigitsTests
 --log_level=test_suite --run_test=HttpServerResponse_NoBodyWhereNoneMayBeTests
 --log_level=test_suite --run_test=HttpServer_HeadIsAnsweredWithoutABodyTests
 --log_level=test_suite --run_test=HttpServer_AThrowingBackendIsAnsweredTests

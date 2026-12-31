@@ -203,16 +203,11 @@ namespace bl
 
             static std::string getStockResponse( HttpStatusCode status )
             {
-                MessageBuffer buffer;
+                /*
+                 * Not through a stream, for the reason in http::StatusStrings::getStatusLine( )
+                 */
 
-                buffer
-                    << "{"
-                    << "\"statusCode\" : "
-                    << status
-                    << "}"
-                    ;
-
-                return resolveMessage( buffer );
+                return "{\"statusCode\" : " + std::to_string( static_cast< unsigned int >( status ) ) + "}";
             }
 
         protected:

@@ -393,6 +393,36 @@ UTF_AUTO_TEST_CASE( HttpServerResponse_ContentTypeIsCheckedTests )
 }
 
 /**
+ * @brief The status line and the stock body have the three digits of the status also under a locale which groups fewer
+ * than that
+ */
+
+UTF_AUTO_TEST_CASE( HttpServerResponse_TheStatusIsPlainDigitsTests )
+{
+    using namespace bl;
+    using namespace utest::httpserveranswers;
+
+    /*
+     * The first has a phrase of its own and the second has none. The body has the number either way
+     */
+
+    for( const auto status : { 404U, 422U } )
+    {
+        std::string serialized;
+
+        {
+            const utest::ascii::GlobalLocaleGuard guard( utest::responserules::groupingLocale( ',', 2 ) );
+
+            serialized =
+                Response::createInstance( static_cast< Parameters::HttpStatusCode >( status ) ) -> getSerialized();
+        }
+
+        UTF_CHECK_EQUAL( serialized.substr( 0U, 13U ), "HTTP/1.0 " + std::to_string( status ) + " " );
+        UTF_CHECK_EQUAL( contentOf( serialized ), "{\"statusCode\" : " + std::to_string( status ) + "}" );
+    }
+}
+
+/**
  * @brief A 204 and a 304 have no content on the wire and nothing which describes one
  */
 

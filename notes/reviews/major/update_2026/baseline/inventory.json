@@ -10601,9 +10601,21 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 399,
+   "line": 429,
    "module": "utf_baselib_http4",
    "name": "HttpServerResponse_NoBodyWhereNoneMayBeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "42b1ffeda81b6e60f562c513723b67fa",
+   "doc_sha": "fd687205962bc28439521309226d6c8a",
+   "file": "utf_baselib_http4/TestHttpServerAnswers.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 400,
+   "module": "utf_baselib_http4",
+   "name": "HttpServerResponse_TheStatusIsPlainDigitsTests",
    "namespaces": []
   },
   {
@@ -10637,7 +10649,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 578,
+   "line": 608,
    "module": "utf_baselib_http4",
    "name": "HttpServer_AFailureIsLoggedWholeTests",
    "namespaces": []
@@ -10661,7 +10673,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 484,
+   "line": 514,
    "module": "utf_baselib_http4",
    "name": "HttpServer_AThrowingBackendIsAnsweredTests",
    "namespaces": []
@@ -10673,7 +10685,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 446,
+   "line": 476,
    "module": "utf_baselib_http4",
    "name": "HttpServer_HeadIsAnsweredWithoutABodyTests",
    "namespaces": []
@@ -15085,6 +15097,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "f98063749153ab64f20a94a6c13c252a",
+   "doc_sha": "3dbc4b702dd847a68246d99850791854",
+   "file": "utf_baselib_tasks2/TestControlToken.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 100,
+   "module": "utf_baselib_tasks2",
+   "name": "Tasks_ControlTokenCancelsWithoutItsLockTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "f5146606b0fa851ff58d7dd74186428e",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks.h",
@@ -16213,7 +16237,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "b48bf0955ba49391965fcf05ca983623",
+   "body_sha": "c8616395d1ae10459c96c8c592cf12b8",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks7.h",
    "fixture": null,
@@ -19630,7 +19654,7 @@
    "line": 143,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "ca51da4b4d1153292253ed4819573b52"
+   "sha": "ef0b7217234cf1ad8c68be3b89dd41dd"
   },
   {
    "conditional_only": false,
@@ -27812,6 +27836,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_tasks2/TestControlToken.h",
+   "guards": [],
+   "label": "namespace controltoken",
+   "line": 41,
+   "module": "utf_baselib_tasks2",
+   "ns": "utest",
+   "sha": "d6208a84a7a13d9b9f4d75a0621e6fbf"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
@@ -32255,6 +32289,7 @@
     "HttpServerParser_WhiteSpaceAroundAValueTests",
     "HttpServerResponse_ContentTypeIsCheckedTests",
     "HttpServerResponse_NoBodyWhereNoneMayBeTests",
+    "HttpServerResponse_TheStatusIsPlainDigitsTests",
     "HttpServer_AFailureIsLoggedWholeTests",
     "HttpServer_ALateReceiveExpiryIsIgnoredTests",
     "HttpServer_AThrowingBackendIsAnsweredTests",
@@ -35183,6 +35218,21 @@
     },
     {
      "includes": [
+      "<baselib/tasks/SimpleTaskControlToken.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TaskBase.h>",
+      "<baselib/tasks/TaskControlToken.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<atomic>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks2/TestControlToken.h"
+    },
+    {
+     "includes": [
       "<baselib/tasks/ExecutionQueue.h>",
       "<baselib/tasks/ExecutionQueueImpl.h>",
       "<baselib/tasks/MultiOperationTask.h>",
@@ -35245,12 +35295,14 @@
       "\"TestTcpPreHandshakeStage.h\"",
       "\"TestMultiOperationTask.h\"",
       "\"TestMultiOperationTaskComposition.h\"",
-      "\"TestBrokerDispatchingTask.h\""
+      "\"TestBrokerDispatchingTask.h\"",
+      "\"TestControlToken.h\""
      ],
      "path": "utf_baselib_tasks2/UtfBaselibTasks2Main.cpp"
     }
    ],
    "notes_cases": [
+    "Tasks_ControlTokenCancelsWithoutItsLockTests",
     "Tasks_HandlerMacroCatchClauseTests",
     "Tasks_MultiOperationTaskIsClosingTests",
     "Tasks_MultiOperationTaskMultiThreadedTests",
@@ -35697,7 +35749,7 @@
    "line": 33,
    "module": "<shared>",
    "name": "utest",
-   "sha": "971e0763bd2a7e9a57a0b3d211bb8431"
+   "sha": "db822347874e6f8a083eb0ed3be5a38c"
   },
   {
    "file": "include/utests/baselib/LoggerUtils.h",
@@ -37686,6 +37738,13 @@
    "module": "utf_baselib_tasks2",
    "name": "utest",
    "sha": "78212c042e22db883798bd30bae8993d"
+  },
+  {
+   "file": "utf_baselib_tasks2/TestControlToken.h",
+   "line": 39,
+   "module": "utf_baselib_tasks2",
+   "name": "utest",
+   "sha": "2eacecba08a2d067eb560fd14609c87a"
   },
   {
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",

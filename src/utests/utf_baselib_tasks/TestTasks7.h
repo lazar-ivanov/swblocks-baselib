@@ -164,7 +164,7 @@ UTF_AUTO_TEST_CASE( Tasks_SimpleTaskControlTokenTests )
     /*
      * SimpleTaskControlTokenT is created at roughly 20 test sites purely as a constructor
      * argument and registerCancelableTask() / unregisterCancelableTask() have no direct
-     * coverage at all, even though a broken fan-out (or a broken clear() of the set) would
+     * coverage at all, even though a broken fan-out (or a set which is not emptied) would
      * leak every acceptor task registered for the life of the token
      *
      * Note that the race between a token cancel and an acceptor registering itself from
@@ -221,8 +221,8 @@ UTF_AUTO_TEST_CASE( Tasks_SimpleTaskControlTokenTests )
 
     {
         /*
-         * requestCancel() clears the set, which is what releases the strong ObjPtrCopyable
-         * references the token holds - losing that clear() would pin every registered task
+         * requestCancel() empties the set, which is what releases the strong ObjPtrCopyable
+         * references the token holds - a set which stayed full would pin every registered task
          * for the life of the token
          */
 

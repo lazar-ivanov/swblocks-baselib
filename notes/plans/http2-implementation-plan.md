@@ -35,7 +35,7 @@ way.")*
   (`issues/http2-manual-interop-procedure.md` §5.1).
 - **The full review of 2026-12-27** read all of it again, and what stands around it: the HTTP server, the gateway and
   the old client. Its 46 findings and 32 nits, but for those which it left as they are, were fixed by a plan of their
-  own, `http2-full-review-implementation-plan.md`, in CS-23 to CS-43, from 2026-12-29 to 31. Still owed: their Windows
+  own, `http2-full-review-implementation-plan.md`, in CS-23 to CS-44, from 2026-12-29 to 31. Still owed: their Windows
   sections (`issues/windows-matrix-handoff.md`, "The full review of 2026-12-27").
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written

@@ -863,3 +863,24 @@ gives it in lower case.
 **Who is affected:** a client which takes every failure of a REST server for its own mistake, or which retries
 on a 5xx and not on a 400. A processor which means a 400 and throws a type which is not in the list above has to
 say so: `HttpServerException() << eh::errinfo_http_status_code( 400 )`.
+
+---
+
+## 19. A server stops also when its control token is cancelled at the same moment (2026-12-31)
+
+**Presents as:** a hang which is gone.
+
+`tasks/SimpleTaskControlToken.h`, `http/Globals.h`, `httpserver/Response.h`
+
+**Before:** a server which was told to stop, and whose control token was cancelled within about a tenth of a
+millisecond, could hang for good, and so did whoever had cancelled the token. That takes two signals, such as a stop
+from outside just as a gateway loses its broker. A broker whose token was cancelled just as it started could hang in the
+same way.
+
+**Now** the token cancels its tasks without its own lock.
+
+**Who is affected:** a task of an application's own which registers with a control token. Until now none got a cancel
+once `unregisterCancelableTask( )` had returned. Now one can still come, if the token is being cancelled at that moment.
+
+Also, a status has plain digits under every locale: in the status line where it has no phrase of its own in the library,
+such as 422, and in the body of a stock response, `{"statusCode" : 404}`.

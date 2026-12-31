@@ -145,16 +145,20 @@ namespace utest
         /**
          * @brief A std::numpunct facet which groups digits in threes with ',', as an en_US locale
          * does, so that a lexical_cast to an integer reads "1,000" as 1000 - or with another
-         * separator, such as the ' ' of a French one
+         * separator, such as the ' ' of a French one, or in twos, as unm_US does
          */
 
         class GroupingNumpunct FINAL : public std::numpunct< char >
         {
         public:
 
-            explicit GroupingNumpunct( SAA_in_opt const char separator = ',' )
+            explicit GroupingNumpunct(
+                SAA_in_opt      const char                                      separator = ',',
+                SAA_in_opt      const char                                      groupSize = 3
+                )
                 :
-                m_separator( separator )
+                m_separator( separator ),
+                m_groupSize( groupSize )
             {
             }
 
@@ -167,17 +171,21 @@ namespace utest
 
             std::string do_grouping() const OVERRIDE
             {
-                return "\3";
+                return std::string( 1U, m_groupSize );
             }
 
         private:
 
             const char                                                          m_separator;
+            const char                                                          m_groupSize;
         };
 
-        inline std::locale groupingLocale( SAA_in_opt const char separator = ',' )
+        inline std::locale groupingLocale(
+            SAA_in_opt      const char                                          separator = ',',
+            SAA_in_opt      const char                                          groupSize = 3
+            )
         {
-            return std::locale( std::locale::classic(), new GroupingNumpunct( separator ) );
+            return std::locale( std::locale::classic(), new GroupingNumpunct( separator, groupSize ) );
         }
 
     } // responserules

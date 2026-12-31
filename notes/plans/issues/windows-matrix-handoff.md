@@ -1610,7 +1610,8 @@ Neither changes how a transport ends, so nothing is owed beyond the matrix, but 
 The changed cases which count otherwise are in the parts above (AG3, AH3, AJ1). Four more have changed text and count
 what they did, 9, 47, 22 and 4: `BaseLib_HttpServerBackendFailureStatusTest`,
 `Client_SimpleHttpSecureModeRedactionTests` and `Client_SimpleHttpTimeoutTests` (`utf_baselib_http`), and
-`RestServiceGatewayShutsDownWhenBackendDisconnectedTests` (`utf_baselib_rest`).
+`RestServiceGatewayShutsDownWhenBackendDisconnectedTests` (`utf_baselib_rest`). Since CS-44 a fifth has, by its comments
+only: `Tasks_SimpleTaskControlTokenTests` (`utf_baselib_tasks`), with its 16 checks.
 
 - **AL1. These cases are new since `4c7aea0`,** and tier 3 reports them as added until the baseline is captured again:
   - `utf_baselib_http2`: `HostSpelling_IPv4Tests`, `TcpBaseTasks_TheResolverGetsAPlainPortTests`,
@@ -1618,7 +1619,8 @@ what they did, 9, 47, 22 and 4: `BaseLib_HttpServerBackendFailureStatusTest`,
     `TimerArming_OnlyTheLastOneCountsTests` and `TlsPeerVerification_NamesWhichMatchNothingTests`;
   - `utf_baselib_utils`: `HttpCommandHelpers_HeadersTests`;
   - `utf_baselib2`: `Uri_APathWhichLooksLikeAnAuthorityTests`;
-  - `utf_baselib_tasks2`: `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests`.
+  - `utf_baselib_tasks2`: `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests`, and since CS-44
+    `Tasks_ControlTokenCancelsWithoutItsLockTests`.
 - **AL2. And these came between the capture of the passes** (`cbbc2bb`, 2026-09-25) **and `4c7aea0`.** Tier 3 reports
   them as added too. The parts above count them, and name six of the twenty:
   - `utf_baselib_http2`, by the TLS isolation: `TlsShapedClientContext_MovableOptionBitsAreAcceptedTests`,

@@ -14,7 +14,7 @@ filed. Appendix C says what became of each point.
 **Code:** the record cites lines at `3be8e36`. Up to `0c33900`, the commit this plan was written on, nothing under
 `src/include/` or `scripts/` has changed, so its line numbers still hold. The first change-sets will move them.
 
-**What it is.** One work order for each change-set, CS-23 to CS-43. Each says which files it owns, what to read first,
+**What it is.** One work order for each change-set, CS-23 to CS-44. Each says which files it owns, what to read first,
 what to change and in what order, what goes wrong easily, which tests prove it, and which existing tests and documents
 change with it. The design decisions are taken. An implementer who finds that one does not hold stops and asks.
 
@@ -282,6 +282,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | done 2026-12-31 |
 | CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | done 2026-12-31 |
 | CS-43 | The texts, and the sweep | 8, 16 (proxy), N25 (rest) | S | | all | done 2026-12-31 |
+| CS-44 | A server and its control token stop together | none: found by CS-43's review | S | yes | – | done 2026-12-31 |
 
 Bold: the two High findings. *Core:* the change is in code which most modules build, so the whole suite is its gate.
 *Size:* S touches one or two places, M a few files with about ten tests, L more than that. *Needs* names code and
@@ -3242,7 +3243,53 @@ either says what landed and in which commit, or is dated history. Then:
   hung in 12 of 12 runs, at the 48th server at the latest.
 - Put to the maintainer: the deadlock and `getStatusLine( )` as a small core change-set of their own, or as items for
   `issues/README.md`. A patch with a case for each is ready (`http2-l0-state/logs/cs43/review2`). And for that list, the
-  interface change of the owed list's row 11.
+  interface change of the owed list's row 11. *The first two were taken the same day:* CS-44.
+
+### CS-44 — a server and its control token stop together
+
+**Items:** none which the record lists. The review of CS-43 found the first one in ThreadSanitizer's reports, and the
+second one, which is of finding 7's kind, beside it. The maintainer took both on 2026-12-31. **Size:** S. **Shared
+core:** yes. **Depends on:** nothing.
+
+**The change**
+
+1. **`SimpleTaskControlToken::requestCancel( )` calls the tasks without its own lock.** It takes the list under the lock
+   and cancels behind it. An acceptor which ends by itself holds its own lock while it takes itself off that list, and
+   the cancel waits for the acceptor's lock, so with both held neither ended: the server never stopped. One which starts
+   puts itself on the list in the same way. The broker's is on it already by then (`BrokerFacade`), so a cancel at that
+   moment hung as well. One guarantee gets weaker. A task which takes itself off the list while the token is being
+   cancelled can still get the cancel. For an acceptor that is a cancel like any other, and a task which has ended
+   ignores it.
+2. **The server writes a status by `std::to_string( )`:** in the status line where it has no phrase of its own
+   (`getStatusLine( )`, `http/Globals.h`), and in the body of the stock response (`httpserver/Response.h`).
+
+**Traps**
+- `registerCancelableTask( )` goes on not asking whether the token was cancelled. `Tasks_SimpleTaskControlTokenTests`
+  pins that on purpose.
+- An acceptor cancels the token with its own lock held, and waits there for the locks of the others on the list. That
+  stays, and cannot close, also when several end at once: each takes itself off the list before it takes the list, so it
+  can wait only for one which takes it later, and no circle comes of that.
+- The timers which cancel a token hold their own lock meanwhile. The proxy holds that of its state as well, and cancels
+  also from the task which announces a new peer (`ProxyBrokerBackendProcessingFactory.h`). That cannot close either:
+  nobody who holds the lock of an acceptor, or of one of its connections, waits for one of these. It has to stay so.
+
+**Browser profiles:** not concerned.
+
+**Tests**
+
+| Case | Set-up | Red today because |
+|---|---|---|
+| `Tasks_ControlTokenCancelsWithoutItsLockTests` (`utf_baselib_tasks2`) | a task which, while the token cancels it, lets another thread take a task off the token's list, for ten seconds at most | the other thread gets there only behind the cancel |
+| `HttpServerResponse_TheStatusIsPlainDigitsTests` (`utf_baselib_http4`) | 404 and 422 under a locale which groups digits by twos | `4,22` in place of 422, and `4,04` in the first one's body. Its status line is a control |
+
+The race itself is not in a case, since red it would be a hang. A probe which stops one server after the other hung in
+15 of 15 runs, at the 48th server at the latest, and ends 3,900 servers with the change
+(`http2-l0-state/logs/cs43/review2`). Another one has a proxy lose its broker just as its server is told to stop, with
+its clients busy: it hung, and has ended in 12 of 12 runs with the change (`http2-l0-state/logs/cs44/review2`).
+
+**Documents:** design §7, section 19 of `issues/devenv7-breaking-changes-release-notes.md`.
+
+**Windows:** not owed beyond the ordinary matrix.
 
 ## 7. What this plan owes Windows
 
@@ -3272,7 +3319,7 @@ lands.
 | 4 | CS-24 | 27 | CS-26 |
 | 5 | CS-25 | 28 | CS-31 |
 | 6 | CS-31 | 29 | CS-27, CS-28 (PING), CS-31 (request) |
-| 7 | CS-42a (the resolver), CS-30 (both drivers), CS-37, CS-38, CS-39, CS-41 | 30 | CS-25, by P13 |
+| 7 | CS-42a (the resolver), CS-30 (both drivers), CS-37, CS-38, CS-39, CS-41, CS-44 (the server's status) | 30 | CS-25, by P13 |
 | 8 | CS-31 (the type's comment), CS-43, by decision A | 31 | CS-34 |
 | 9 | CS-33 | 32 | CS-31 |
 | 10 | CS-30, CS-35 | 33 | CS-36 |

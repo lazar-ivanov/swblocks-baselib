@@ -1995,7 +1995,7 @@ asserts exactly that on that flavor.
     (CS-33, CS-37, CS-38).
   - *Nothing which a caller hands over can add a line* to a request of the legacy client's or to an answer of the
     server's (CS-38 to CS-40). And no locale of the process changes how the lengths, the ports and the field names of a
-    message are written and read (CS-30, CS-37 to CS-39, CS-41, CS-42a).
+    message are written and read, nor how the server writes a status (CS-30, CS-37 to CS-39, CS-41, CS-42a, CS-44).
 - **Impersonation is a capability, not a policy.** It changes how the client presents itself and
   nothing about what it verifies. Whether presenting as a browser is appropriate for a given target is
   the application's decision.

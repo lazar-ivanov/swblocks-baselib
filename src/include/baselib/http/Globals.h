@@ -21,6 +21,7 @@
 
 #include <unordered_map>
 #include <set>
+#include <string>
 
 namespace bl
 {
@@ -482,16 +483,17 @@ namespace bl
                         break;
                 }
 
-                cpp::SafeOutputStringStream oss;
+                /*
+                 * Not through a stream, which groups the digits as the global locale does. There is one which
+                 * groups by twos, unm_US
+                 */
 
-                oss
-                    << "HTTP/1.0 "
-                    << static_cast< unsigned int >( status )
-                    << " "
-                    << genericReasonPhrase( status )
-                    << "\r\n";
-
-                return oss.str();
+                return
+                    "HTTP/1.0 " +
+                    std::to_string( static_cast< unsigned int >( status ) ) +
+                    " " +
+                    genericReasonPhrase( status ) +
+                    "\r\n";
             }
 
             /**

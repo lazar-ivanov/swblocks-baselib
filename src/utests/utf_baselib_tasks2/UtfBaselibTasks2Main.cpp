@@ -18,8 +18,8 @@
 #include <utests/baselib/UtfMain.h>
 
 /*
- * The plain stream connection establisher tests, the multi-operation task tests, and one of the broker's
- * dispatching task
+ * The plain stream connection establisher tests, the multi-operation task tests, one of the broker's
+ * dispatching task, and one of the control token
  *
  * They are here rather than in utf_baselib_tasks because that module is 67.7MB (vc143) / 67.9MB
  * (ccl16) on win-x86 debug - 90% of the 75MB ceiling and well past the 40MB target - and it
@@ -41,3 +41,4 @@
 #include "TestMultiOperationTask.h"
 #include "TestMultiOperationTaskComposition.h"
 #include "TestBrokerDispatchingTask.h"
+#include "TestControlToken.h"
