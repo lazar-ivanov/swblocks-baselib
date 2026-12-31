@@ -17685,7 +17685,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1027,
+   "line": 1010,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_AlpnServerPreferenceIsSetOnceTests",
    "namespaces": []
@@ -17697,7 +17697,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1264,
+   "line": 1247,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_CipherSuiteNamesMustResolveTests",
    "namespaces": []
@@ -17709,7 +17709,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 929,
+   "line": 912,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_ClientProfilesRequireOpenSsl35Tests",
    "namespaces": []
@@ -17721,7 +17721,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1111,
+   "line": 1094,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_ExtensionSwitchesSetTheirOptionsTests",
    "namespaces": []
@@ -17733,31 +17733,31 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1429,
+   "line": 1412,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_GroupNamesMustResolveTests",
    "namespaces": []
   },
   {
-   "body_sha": "1bd63401424fced928b87674ee4f193b",
+   "body_sha": "5e8709df99e5f4d0dd356ab24289bc71",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 727,
+   "line": 716,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_NegotiatedParametersFloorTests",
    "namespaces": []
   },
   {
-   "body_sha": "01b9d479ef08f0e070153379f0f5c9a1",
+   "body_sha": "680eb7c0e0dda68faf3c7861fa79a26c",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestTlsClientContext.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 495,
+   "line": 483,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_ProfileContextKeepsTheLibraryFloorTests",
    "namespaces": []
@@ -17769,7 +17769,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1542,
+   "line": 1525,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_SignatureAlgorithmNamesMustResolveTests",
    "namespaces": []
@@ -17781,7 +17781,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 637,
+   "line": 626,
    "module": "utf_baselib_h2profiles",
    "name": "TlsClientContext_UnsafeCipherSuiteNamesAreRefusedTests",
    "namespaces": []
@@ -18477,13 +18477,25 @@
    "namespaces": []
   },
   {
+   "body_sha": "d2c7f6b88feba4163db26f9edd1e4ce8",
+   "doc_sha": "503a8163ddde329f39dd281530bc7fe2",
+   "file": "utf_baselib2/TestUri.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 685,
+   "module": "utf_baselib2",
+   "name": "Uri_APathWhichLooksLikeAnAuthorityTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "98a15078009b1f26cd03a6d93dad9361",
    "doc_sha": null,
    "file": "utf_baselib2/TestUri.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 680,
+   "line": 720,
    "module": "utf_baselib2",
    "name": "Uri_AuthorityOriginAndTargetTests",
    "namespaces": []
@@ -18507,7 +18519,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1021,
+   "line": 1061,
    "module": "utf_baselib2",
    "name": "Uri_LocaleIndependenceTests",
    "namespaces": []
@@ -18531,7 +18543,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 801,
+   "line": 841,
    "module": "utf_baselib2",
    "name": "Uri_OriginRequiresAbsoluteUriTests",
    "namespaces": []
@@ -22407,7 +22419,7 @@
    "file": "utf_baselib2/TestUri.h",
    "guards": [],
    "label": "namespace uri",
-   "line": 909,
+   "line": 949,
    "module": "utf_baselib2",
    "ns": "utest",
    "sha": "adb02625611f8b758af16f29d86b1e7e"
@@ -24432,7 +24444,7 @@
    "line": 50,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "13d4f1f7d71c4ae55db978dae592806c"
+   "sha": "127f33e045156f87b461f09e6195cc0d"
   },
   {
    "conditional_only": false,
@@ -28794,7 +28806,8 @@
     "TestTransaction2",
     "TestTransaction3",
     "TestTransaction4",
-    "TestTransaction5"
+    "TestTransaction5",
+    "Uri_APathWhichLooksLikeAnAuthorityTests"
    ],
    "notes_index": false
   },
@@ -36094,7 +36107,7 @@
   },
   {
    "file": "utf_baselib2/TestUri.h",
-   "line": 907,
+   "line": 947,
    "module": "utf_baselib2",
    "name": "utest",
    "sha": "fc4f3ad7dd0f8420a99e658529b2e6d4"
@@ -36671,7 +36684,7 @@
    "line": 48,
    "module": "utf_baselib_h2profiles",
    "name": "utest",
-   "sha": "3e37753133333129c1e0b95ac0a6dd9c"
+   "sha": "291f9dfc9522770c8737051c8cde8aca"
   },
   {
    "file": "utf_baselib_h2profiles/TestTlsClientHello.h",

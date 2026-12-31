@@ -273,7 +273,8 @@ and is what the fallback receives.
   exists - would pin this code's `:1211` and the fallback through `setAlpnServerPreference` in one
   go.
 - Nit: `alpnPreferenceExIndex()` takes `g_alpnPreferenceLock` on every ClientHello (`:1160` via
-  `:1096`). Fine for a test peer; a production server would read the index once.
+  `:1096`). Fine for a test peer; a production server would read the index once. *2026-12-31, CS-42c:* no longer. The
+  callback gets the list as its argument.
 
 The 1.1.1w half of the acceptance is owed, not claimed, and the deferral record's addition says so
 accurately, including that the callback is passed with no cast exactly as `SSL_set_msg_callback` is.

@@ -1594,3 +1594,9 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
 - **AI1. That the small reads end as they do here.** Run `utf_baselib_httpclient2`, and
   `TcpTunnelStage_ReadsNoOctetOfTheOriginTests` 50 times: the ten octets behind the answer have to come out of the
   tunnel, however the reads before them ended.
+
+### CS-42b and CS-42c, 2026-12-31 — two corrections in shared code
+
+Neither changes how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AK1. Tier 3 reports one case more.** In `utf_baselib2` it reports the new `Uri_APathWhichLooksLikeAnAuthorityTests`
+  as added. That is expected until the baseline is captured again.

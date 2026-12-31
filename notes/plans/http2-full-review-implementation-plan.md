@@ -278,7 +278,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | done 2026-12-30 |
 | CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | done 2026-12-30 |
 | CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | done 2026-12-31 |
-| CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | |
+| CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | done 2026-12-31 |
 | CS-43 | The texts, and the sweep | 8, 16 (proxy), N25 (rest) | S | | all | |
 
 Bold: the two High findings. *Core:* the change is in code which most modules build, so the whole suite is its gate.
@@ -3155,6 +3155,16 @@ counted on such a connection was found in two modules, and is changed in both:
   now, and stop at the first which can be used again. A driver which reads the response wrongly says no on each.
 
 The driver stays as it is: `h01-reuse-verdict-design.md` accepted what is left. The rule for new cases is in §1.
+
+**What CS-42b and CS-42c add, 2026-12-31.** The case has a third way to such a path, `http:/x/..//a.example/p`, where
+the dot segments stand elsewhere, and three more controls: an empty authority, one slash, and a URI without any. The
+comments say when the store is filled, since that is why a root which comes later is not in it.
+
+By the rule on errors, which covers every file a change-set changes (§1), three places beside the comments changed too.
+The server's ALPN callback (`crypto/CryptoBase.h`), which only test peers use, answered "nothing selected" when
+something in it failed. It gets its list as its argument now, so nothing in it can fail, and the cases of
+`utf_baselib_h2client3` hold its three answers. In `TestTlsClientContext.h` one helper kept only the `what( )` of an
+exception which it did not expect, and another one only that a handshake had failed. Both let the failure out whole.
 
 **Windows:** not owed beyond the ordinary matrix. **Gate:** CS-42a, the whole suite. CS-42b, every module which includes
 `core/Uri.h`, in all three cells. CS-42c, only text: the modules of the two files, at clang debug.

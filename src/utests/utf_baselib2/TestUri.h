@@ -677,6 +677,46 @@ UTF_AUTO_TEST_CASE( Uri_ResolutionEdgeCaseTests )
     }
 }
 
+/**
+ * @brief A path which begins with two slashes is written so that it does not read back as an authority - N30 of
+ * notes/plans/issues/http2-full-review-2026-12-27-record.md
+ */
+
+UTF_AUTO_TEST_CASE( Uri_APathWhichLooksLikeAnAuthorityTests )
+{
+    using bl::net::Uri;
+
+    for( const auto& uri :
+        {
+            Uri::parse( "http:/.//a.example/p" ),
+            Uri::parse( "http:/x" ).resolve( "/.//a.example/p" ),
+            Uri::parse( "http:/x/..//a.example/p" ),
+        } )
+    {
+        UTF_CHECK( ! uri.hasAuthority() );
+        UTF_CHECK_EQUAL( uri.path(), "//a.example/p" );
+        UTF_CHECK_EQUAL( uri.toString(), "http:/.//a.example/p" );
+
+        const auto again = Uri::parse( uri.toString() );
+
+        UTF_CHECK( ! again.hasAuthority() );
+        UTF_CHECK_EQUAL( again.host(), "" );
+        UTF_CHECK_EQUAL( again.path(), uri.path() );
+        UTF_CHECK_EQUAL( again.toString(), uri.toString() );
+    }
+
+    /*
+     * The controls: behind an authority there is nothing to confuse, a relative reference keeps its dots, and one slash
+     * is a path like any other
+     */
+
+    UTF_CHECK_EQUAL( Uri::parse( "http://h/x" ).resolve( "/.//a.example/p" ).toString(), "http://h//a.example/p" );
+    UTF_CHECK_EQUAL( Uri::parse( "file:////a/p" ).toString(), "file:////a/p" );
+    UTF_CHECK_EQUAL( Uri::parse( "/.//a.example/p" ).toString(), "/.//a.example/p" );
+    UTF_CHECK_EQUAL( Uri::parse( "http:/a.example/p" ).toString(), "http:/a.example/p" );
+    UTF_CHECK_EQUAL( Uri::parse( "mailto:a@b" ).toString(), "mailto:a@b" );
+}
+
 UTF_AUTO_TEST_CASE( Uri_AuthorityOriginAndTargetTests )
 {
     /*

@@ -1300,6 +1300,10 @@ namespace bl
 
             /**
              * @brief Recomposes the reference, per RFC 3986 section 5.3
+             *
+             * Without an authority a path cannot begin with two slashes (section 3.3): what follows them would
+             * read back as an authority. Such a path is what is left of "/.//p" when its dot segment is gone, so
+             * that segment is put back, as the URL standard does it
              */
 
             std::string toString() const
@@ -1323,6 +1327,10 @@ namespace bl
                     }
 
                     result += authority();
+                }
+                else if( str::starts_with( m_path, "//" ) )
+                {
+                    result += "/.";
                 }
 
                 result += m_path;

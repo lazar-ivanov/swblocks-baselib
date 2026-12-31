@@ -300,7 +300,9 @@ roots; see the trust-store paragraph of the TLS decision record.
 not in that set. It connected on `master`; it fails now.
 
 **What to do:** register the issuing root explicitly with `registerTrustedRoot()` (or install a
-replacement set through `initGlobalTrustedRootsCallback()`). Do **not** reach for
+replacement set through `initGlobalTrustedRootsCallback()`). Do it before anything uses crypto: the
+client context gets its roots once, when the first hash, key or use of TLS in the process initializes
+crypto, and a root which comes later is not used and not reported. Do **not** reach for
 `allowUntrustedCertificates( true )`: it is process-global and disables chain verification for every
 connection, which recreates exactly the state this change removed. Server contexts request no client
 certificate, so servers are unaffected. The test suites register `certs/test-root-ca.pem` through

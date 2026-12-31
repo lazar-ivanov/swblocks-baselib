@@ -5,3 +5,4 @@
 --log_level=message --run_test=TestTransaction4
 --log_level=message --run_test=TestTransaction5
 --log_level=message --run_test=TestTimeZoneData
+--log_level=test_suite --run_test=Uri_APathWhichLooksLikeAnAuthorityTests

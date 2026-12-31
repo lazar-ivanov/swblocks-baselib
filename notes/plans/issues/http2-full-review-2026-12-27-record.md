@@ -828,7 +828,7 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   CS-30.*
 - **N2.** Two comments say that a root registered later is visible to a profile's context (`crypto/CryptoBase.h:664`,
   `src/utests/utf_baselib_h2profiles/TestTlsClientContext.h:527`). `CryptoUtils_TrustedRootRegistrationOrdering`, in
-  `utf_baselib_security2`, pins the opposite.
+  `utf_baselib_security2`, pins the opposite. *Fixed 2026-12-31, CS-42c.*
 - **N3.** A buffered response body is copied into its block while the string it came from is kept, so it is held twice
   (`httpclient/HttpClientRequestTask.h:1954`). *Fixed 2026-12-30, CS-31.*
 - **N4.** Now finding 24. Revision 1 saw only the part which needs a header profile.
@@ -937,7 +937,8 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   start. *Fixed 2026-12-30, CS-26.*
 - **N30.** A URI which has no host, and a path which begins with two slashes, is written out so that it reads back with
   a host: `http:/.//a.example/p` becomes `http://a.example/p` (`core/Uri.h:1328`; NEW-07). *Confirmed* (`c_engine`). The
-  client refuses such a redirect (`c_more`). *Fix:* write `/.` before such a path, as the URL standard does.
+  client refuses such a redirect (`c_more`). *Fix:* write `/.` before such a path, as the URL standard does. *Fixed
+  2026-12-31, CS-42b.*
 - **N31.** `setTimeout( )` with zero means "at once" in the legacy task and "never" in the facade
   (`httpclient/SimpleHttp2Task.h:588`, `httpclient/HttpClientRequestTask.h:138`; NEW-08). *Confirmed* (`c_client`).
   *Fix:* let the facade do what the old task does. *Fixed 2026-12-30, CS-37.*
