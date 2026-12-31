@@ -15685,6 +15685,30 @@
    "namespaces": []
   },
   {
+   "body_sha": "d82461d4172d09296e2f8f6c403605b1",
+   "doc_sha": "c3192cd52de2452d2155a5829b4789d4",
+   "file": "utf_baselib_tasks2/TestConversationTask.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 479,
+   "module": "utf_baselib_tasks2",
+   "name": "Tasks_NothingWaitsForTheConversationsTimerTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "29d5546c7bd4489f9427dd28f1faa2ae",
+   "doc_sha": "37b600dd4a4d20164ebf3c9c264340ce",
+   "file": "utf_baselib_tasks2/TestAutoPushConnection.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 143,
+   "module": "utf_baselib_tasks2",
+   "name": "Tasks_NothingWaitsForTheHeartbeatTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "7dd9f5b8c23c20b942676b2197d3cd9d",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks3.h",
@@ -27826,6 +27850,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_tasks2/TestAutoPushConnection.h",
+   "guards": [],
+   "label": "namespace autopush",
+   "line": 50,
+   "module": "utf_baselib_tasks2",
+   "ns": "utest",
+   "sha": "f932fd7bbbf693ba92febd533c156d02"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_tasks2/TestBrokerDispatchingTask.h",
    "guards": [],
    "label": "namespace brokertask",
@@ -27843,6 +27877,16 @@
    "module": "utf_baselib_tasks2",
    "ns": "utest",
    "sha": "d6208a84a7a13d9b9f4d75a0621e6fbf"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks2/TestConversationTask.h",
+   "guards": [],
+   "label": "namespace conversation",
+   "line": 56,
+   "module": "utf_baselib_tasks2",
+   "ns": "utest",
+   "sha": "e9cc6589d754110e70572d31d960d8cb"
   },
   {
    "conditional_only": false,
@@ -35201,6 +35245,25 @@
    "files": [
     {
      "includes": [
+      "<baselib/messaging/TcpBlockTransferClient.h>",
+      "<baselib/data/DataBlock.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/ExecutionQueueImpl.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TcpBaseTasks.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/Uuid.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<atomic>",
+      "<memory>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks2/TestAutoPushConnection.h"
+    },
+    {
+     "includes": [
       "<baselib/messaging/BrokerDispatchingBackendProcessing.h>",
       "<baselib/tasks/ExecutionQueue.h>",
       "<baselib/tasks/ExecutionQueueImpl.h>",
@@ -35230,6 +35293,33 @@
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_tasks2/TestControlToken.h"
+    },
+    {
+     "includes": [
+      "<baselib/messaging/asyncrpc/ConversationProcessingBaseImpl.h>",
+      "<baselib/messaging/asyncrpc/ConversationProcessingTask.h>",
+      "<baselib/messaging/MessagingClientObjectDispatch.h>",
+      "<baselib/messaging/MessagingUtils.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/ExecutionQueueImpl.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TaskBase.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/StringUtils.h>",
+      "<baselib/core/ThreadPool.h>",
+      "<baselib/core/ThreadPoolImpl.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/Uuid.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<atomic>",
+      "<cstddef>",
+      "<memory>",
+      "<string>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks2/TestConversationTask.h"
     },
     {
      "includes": [
@@ -35296,6 +35386,8 @@
       "\"TestMultiOperationTask.h\"",
       "\"TestMultiOperationTaskComposition.h\"",
       "\"TestBrokerDispatchingTask.h\"",
+      "\"TestAutoPushConnection.h\"",
+      "\"TestConversationTask.h\"",
       "\"TestControlToken.h\""
      ],
      "path": "utf_baselib_tasks2/UtfBaselibTasks2Main.cpp"
@@ -35308,6 +35400,8 @@
     "Tasks_MultiOperationTaskMultiThreadedTests",
     "Tasks_MultiOperationTaskOverConnectionEstablisherTests",
     "Tasks_MultiOperationTaskSingleThreadedTests",
+    "Tasks_NothingWaitsForTheConversationsTimerTests",
+    "Tasks_NothingWaitsForTheHeartbeatTests",
     "Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests",
     "TcpPreHandshakeStage_AsynchronousStageTests",
     "TcpPreHandshakeStage_CancelBeforeConnectCompletesTests",
@@ -37733,6 +37827,13 @@
    "sha": "339cbb17a357043dc8e20f5fe5d865e6"
   },
   {
+   "file": "utf_baselib_tasks2/TestAutoPushConnection.h",
+   "line": 48,
+   "module": "utf_baselib_tasks2",
+   "name": "utest",
+   "sha": "b4e0ac7fa1d18f3ecca9878b468e20cf"
+  },
+  {
    "file": "utf_baselib_tasks2/TestBrokerDispatchingTask.h",
    "line": 45,
    "module": "utf_baselib_tasks2",
@@ -37745,6 +37846,13 @@
    "module": "utf_baselib_tasks2",
    "name": "utest",
    "sha": "2eacecba08a2d067eb560fd14609c87a"
+  },
+  {
+   "file": "utf_baselib_tasks2/TestConversationTask.h",
+   "line": 54,
+   "module": "utf_baselib_tasks2",
+   "name": "utest",
+   "sha": "52ab5ca5464492e6586c169cca036b89"
   },
   {
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",

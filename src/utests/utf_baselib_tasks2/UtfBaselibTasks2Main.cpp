@@ -19,7 +19,8 @@
 
 /*
  * The plain stream connection establisher tests, the multi-operation task tests, one of the broker's
- * dispatching task, and one of the control token
+ * dispatching task, one of the connection which pushes messages, one of a conversation's task, and one of the
+ * control token
  *
  * They are here rather than in utf_baselib_tasks because that module is 67.7MB (vc143) / 67.9MB
  * (ccl16) on win-x86 debug - 90% of the 75MB ceiling and well past the 40MB target - and it
@@ -32,6 +33,10 @@
  * module already builds, which is why it costs so little here and would have cost a fresh stack
  * there
  *
+ * SIZE: about 34MB clang debug (a64) with the conversation's case, which pays for the data model of the
+ * messages. By the 1.15 to 1.25 which win-x86 debug has shown over a64 that is 39 to 42MB there, at the
+ * 40MB target, so no further cases go here
+ *
  * None of these cases takes the machine global test lock or binds the fixed test port: the peer is
  * a listening socket on an ephemeral loopback port, so the module runs in parallel with everything
  * else
@@ -41,4 +46,6 @@
 #include "TestMultiOperationTask.h"
 #include "TestMultiOperationTaskComposition.h"
 #include "TestBrokerDispatchingTask.h"
+#include "TestAutoPushConnection.h"
+#include "TestConversationTask.h"
 #include "TestControlToken.h"

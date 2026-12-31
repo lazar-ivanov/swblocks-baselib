@@ -14,7 +14,7 @@ filed. Appendix C says what became of each point.
 **Code:** the record cites lines at `3be8e36`. Up to `0c33900`, the commit this plan was written on, nothing under
 `src/include/` or `scripts/` has changed, so its line numbers still hold. The first change-sets will move them.
 
-**What it is.** One work order for each change-set, CS-23 to CS-44. Each says which files it owns, what to read first,
+**What it is.** One work order for each change-set, CS-23 to CS-45. Each says which files it owns, what to read first,
 what to change and in what order, what goes wrong easily, which tests prove it, and which existing tests and documents
 change with it. The design decisions are taken. An implementer who finds that one does not hold stops and asks.
 
@@ -283,6 +283,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-42b, c | Two corrections in shared code | N30, N2 | S | yes | – | done 2026-12-31 |
 | CS-43 | The texts, and the sweep | 8, 16 (proxy), N25 (rest) | S | | all | done 2026-12-31 |
 | CS-44 | A server and its control token stop together | none: found by CS-43's review | S | yes | – | done 2026-12-31 |
+| CS-45 | No message waits for a timer | none: found by CS-44's review | S | yes | – | done 2026-12-31 |
 
 Bold: the two High findings. *Core:* the change is in code which most modules build, so the whole suite is its gate.
 *Size:* S touches one or two places, M a few files with about ten tests, L more than that. *Needs* names code and
@@ -3290,6 +3291,59 @@ its clients busy: it hung, and has ended in 12 of 12 runs with the change (`http
 **Documents:** design §7, section 19 of `issues/devenv7-breaking-changes-release-notes.md`.
 
 **Windows:** not owed beyond the ordinary matrix.
+
+### CS-45 — no message waits for a timer
+
+**Items:** none of the record's. The review of CS-44 found the first one, and the second one has the same pattern. The
+maintainer took both on 2026-12-31. **Size:** S. **Shared core:** yes: every messaging client and every broker uses the
+first one. **Depends on:** nothing.
+
+**What was wrong.** Two tasks take turns between work and a timer, and what is asked of them meanwhile cancels the
+timer. A cancel does nothing to a timer which does not run yet, and a task which starts again forgets one which came
+before (`tasks/TaskBase.h`, `scheduleNothrow( )`). So what came between the choice of the timer and its start waited for
+the whole interval.
+- *The connection which pushes messages* (`messaging/TcpBlockTransferClient.h`), of a client to its broker and of a
+  broker to its clients, waits for its heartbeat, 30 seconds by default. It tells a sender that a message is sent in
+  just that gap. So a sender which pushes its next message from the callback met it every time. The connection's own
+  task forgot a cancel in the same way, and did one more exchange before it ended.
+- *The task of a conversation* (`messaging/asyncrpc/ConversationProcessingTask.h`) waits for a second by default. The
+  processing takes one message at a time, so the second of two which came together waited as well. So did an
+  acknowledgment which came when the processing had looked for one already, and a message which had come while the
+  conversation was busy with another, once it was done with that.
+
+**The change**
+
+1. **The connection** asks once more, when the timer has started, whether a message, a heartbeat or a cancel has come,
+   and ends the wait if so. It repeats a cancel to its own task too, but not to the protocol shutdown.
+2. **The conversation's task** does the same for a cancel, and for a message which the conversation would take now. It
+   asks the conversation, which has a new function for that, `messagesToTake( )`
+   (`messaging/asyncrpc/ConversationProcessingBaseImpl.h`).
+
+**Traps**
+- The connection chooses the timer only when it has no message, so what it finds behind the start came in the gap. A
+  conversation leaves messages lying while it is busy with another, and then it has none to take. One with an
+  `onProcessing( )` of its own can leave them lying at any time. So the timer waits where no message has come and none
+  was taken since it was started last. Without that, such a task made 52,000 turns in a second.
+- The messages cannot be counted from outside. One turn of the processing takes none where an acknowledgment has to be
+  sent first, and two where the first is the acknowledgment which it waits for.
+- A timer which has never run keeps an early cancel. A test has to let it run once.
+
+**Browser profiles:** not concerned.
+
+**Tests,** both in `utf_baselib_tasks2`, without a network: the case does what the task's queue does.
+
+| Case | Set-up | Red today because |
+|---|---|---|
+| `Tasks_NothingWaitsForTheHeartbeatTests` | a message, a heartbeat and a cancel, each right before the timer starts, with an interval of two minutes, and a cancel right before the connection's own task starts; as controls a message while the timer runs, and the protocol shutdown | each waits for the interval, and the connection's own task does not know of its cancel |
+| `Tasks_NothingWaitsForTheConversationsTimerTests` | the library's own conversation: a message right before the timer starts, two together, one while the processing starts, an acknowledgment while it runs, a second one behind the first, one while the conversation is busy with another, and a cancel; as controls a message while the timer runs, a timer with nothing to do, and a message which is left lying | each but the controls waits for the interval |
+
+With a real broker and one client, every message which was sent from the callback of the one before took 30 seconds, and
+takes a millisecond now (`http2-l0-state/logs/cs44/review2`).
+
+**Documents:** section 20 of `issues/devenv7-breaking-changes-release-notes.md`.
+
+**Windows:** the size of `utf_baselib_tasks2` on x86 debug, which is about at the target now
+(`issues/windows-matrix-handoff.md`, AM1).
 
 ## 7. What this plan owes Windows
 

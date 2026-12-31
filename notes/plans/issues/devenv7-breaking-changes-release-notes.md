@@ -884,3 +884,25 @@ once `unregisterCancelableTask( )` had returned. Now one can still come, if the 
 
 Also, a status has plain digits under every locale: in the status line where it has no phrase of its own in the library,
 such as 422, and in the body of a stock response, `{"statusCode" : 404}`.
+
+---
+
+## 20. A message no longer waits for a timer (2026-12-31)
+
+**Presents as:** a delay which is gone. And a compile error for a conversation which does not derive from
+`ConversationProcessingBaseImpl`.
+
+`messaging/TcpBlockTransferClient.h`, `messaging/asyncrpc/ConversationProcessingTask.h`,
+`messaging/asyncrpc/ConversationProcessingBaseImpl.h`
+
+**Before:** a message which was handed to a messaging client, or to a broker for one of its clients, just as the
+connection had sent the one before, could wait for the connection's next heartbeat, 30 seconds by default. For a sender
+which pushes its next message from the completion callback that was so every time. A request for a heartbeat and a
+cancel could wait in the same way. In a conversation of the asynchronous RPC a message could wait for one second, the
+default of `timeout( )`.
+
+**Now** each is handled at once.
+
+**Who is affected:** only who gives `ConversationProcessingTaskT` a conversation which does not derive from
+`ConversationProcessingBaseImpl`. It needs a `messagesToTake( )` now, which says how many messages there are for its
+`onProcessing( )` to take.

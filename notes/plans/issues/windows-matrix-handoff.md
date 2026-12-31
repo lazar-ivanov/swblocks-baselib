@@ -1619,8 +1619,9 @@ only: `Tasks_SimpleTaskControlTokenTests` (`utf_baselib_tasks`), with its 16 che
     `TimerArming_OnlyTheLastOneCountsTests` and `TlsPeerVerification_NamesWhichMatchNothingTests`;
   - `utf_baselib_utils`: `HttpCommandHelpers_HeadersTests`;
   - `utf_baselib2`: `Uri_APathWhichLooksLikeAnAuthorityTests`;
-  - `utf_baselib_tasks2`: `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests`, and since CS-44
-    `Tasks_ControlTokenCancelsWithoutItsLockTests`.
+  - `utf_baselib_tasks2`: `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests`, since CS-44
+    `Tasks_ControlTokenCancelsWithoutItsLockTests`, and since CS-45 `Tasks_NothingWaitsForTheHeartbeatTests` and
+    `Tasks_NothingWaitsForTheConversationsTimerTests`.
 - **AL2. And these came between the capture of the passes** (`cbbc2bb`, 2026-09-25) **and `4c7aea0`.** Tier 3 reports
   them as added too. The parts above count them, and name six of the twenty:
   - `utf_baselib_http2`, by the TLS isolation: `TlsShapedClientContext_MovableOptionBitsAreAcceptedTests`,
@@ -1643,3 +1644,9 @@ only: `Tasks_SimpleTaskControlTokenTests` (`utf_baselib_tasks`), with its 16 che
   committed passes hold 37.
 
 A line of tier 3 which names a case that neither of these two lists nor an earlier part of this file has is a finding.
+
+### CS-45, 2026-12-31 — no message waits for a timer
+
+It ends no connection in a new way, so nothing is owed beyond the matrix, but for:
+- **AM1. The size** of `utf_baselib_tasks2` on both x86 debug flavors. It is about 34 MiB at a64 clang debug, which
+  makes 39 to 42 there by the ratio measured so far, so it may be over the 40 MB target.

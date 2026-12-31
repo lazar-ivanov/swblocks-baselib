@@ -28,6 +28,9 @@
 #include <baselib/core/ObjModelDefs.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstddef>
+#include <memory>
+
 namespace bl
 {
     namespace messaging
@@ -69,6 +72,14 @@ namespace bl
 
             cpp::ScalarTypeIniter< bool >                                               m_stopWasRequested;
 
+            /*
+             * How many messages the conversation had to take when the timer was started last, and whether one has come
+             * since then
+             */
+
+            cpp::ScalarTypeIniter< std::size_t >                                        m_messagesToTake;
+            cpp::ScalarTypeIniter< bool >                                               m_hasMessageCome;
+
         protected:
 
             ConversationProcessingTaskT( SAA_in om::ObjPtr< IMPL >&& impl )
@@ -97,6 +108,48 @@ namespace bl
                 m_timerTask( om::qi< Task >( m_timerTaskImpl ) )
             {
                 m_wrappedTask = om::copy( m_processingTask );
+            }
+
+            /**
+             * @brief Starts the processing task or the timer
+             *
+             * A message or a cancel can come while the processing task runs, and in the moment between its end and the
+             * start of the timer. It cannot end a timer which does not run yet, and a task which starts again forgets
+             * an earlier cancel (see TaskBase::scheduleNothrow( )). And the processing takes one message at a time, so
+             * others can be there. So the timer does not wait where there is something to do
+             *
+             * It does wait where none has come and none was taken since it was started last. A conversation can have an
+             * onProcessing( ) of its own which leaves them lying, and otherwise its task would never rest
+             */
+
+            virtual void scheduleNothrow(
+                SAA_in                  const std::shared_ptr< tasks::ExecutionQueue >&         eq,
+                SAA_in                  cpp::void_callback_noexcept_t&&                         callbackReady
+                ) NOEXCEPT OVERRIDE
+            {
+                base_type::scheduleNothrow( eq, BL_PARAM_FWD( callbackReady ) );
+
+                BL_NOEXCEPT_BEGIN()
+
+                BL_MUTEX_GUARD( m_lock );
+
+                if( m_wrappedTask == m_timerTask )
+                {
+                    const std::size_t messagesToTake = m_impl -> messagesToTake();
+
+                    if(
+                        m_stopWasRequested ||
+                        ( messagesToTake && ( m_hasMessageCome || messagesToTake != m_messagesToTake ) )
+                        )
+                    {
+                        m_timerTask -> requestCancel();
+                    }
+
+                    m_messagesToTake = messagesToTake;
+                    m_hasMessageCome = false;
+                }
+
+                BL_NOEXCEPT_END()
             }
 
             virtual void requestCancel() NOEXCEPT OVERRIDE
@@ -219,6 +272,8 @@ namespace bl
                 BL_ASSERT( ! completionCallback );
 
                 m_impl -> pushMessage( targetPeerId, brokerProtocol, payload );
+
+                m_hasMessageCome = true;
 
                 if( m_wrappedTask == m_timerTask )
                 {

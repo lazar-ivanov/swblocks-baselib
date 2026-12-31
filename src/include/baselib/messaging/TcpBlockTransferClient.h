@@ -1538,6 +1538,34 @@ namespace bl
                 }
 
                 base_type::scheduleNothrow( eq, BL_PARAM_FWD( callbackReady ) );
+
+                /*
+                 * A block, a heartbeat or a cancel can come between the end of the last run and the start of the
+                 * heartbeat timer above. It cancels a timer which does not run yet, and a task which starts again
+                 * forgets such a cancel (see TaskBase::scheduleNothrow( )). So the timer is asked once more here,
+                 * otherwise what came would wait for the whole interval
+                 *
+                 * The connection's own task forgets a cancel in the same way, and would do one more exchange with a
+                 * peer which may not answer. Only the protocol shutdown, which follows a cancel, goes on
+                 */
+
+                BL_NOEXCEPT_BEGIN()
+
+                BL_MUTEX_GUARD( m_lock );
+
+                if( m_stopWasRequested )
+                {
+                    if( ! m_taskTerminated )
+                    {
+                        m_wrappedTask -> requestCancel();
+                    }
+                }
+                else if( m_heartbeatWasRequested || ! m_pendingQueue.empty() )
+                {
+                    scheduleNow();
+                }
+
+                BL_NOEXCEPT_END()
             }
 
             virtual void requestCancel() NOEXCEPT OVERRIDE
