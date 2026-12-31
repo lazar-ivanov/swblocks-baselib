@@ -18,6 +18,7 @@
 #define __UTEST_RAWFRAMESCRIPTPEER_H_
 
 #include <utests/baselib/Http2TestServer.h>
+#include <utests/baselib/RawHttpResponder.h>
 
 #include <baselib/core/OS.h>
 #include <baselib/core/TimeUtils.h>
@@ -36,7 +37,7 @@
  * and also what makes it unable to produce the inputs a client's defensive guards exist for: it
  * cannot send a WINDOW_UPDATE of zero, a CONTINUATION on the wrong stream, a frame longer than the
  * SETTINGS_MAX_FRAME_SIZE it advertised, or a header block which claims a stream identifier of
- * zero. This is RawHttpResponder (utf_baselib_http/TestClientHttpTasks.h:31) at frame level - a
+ * zero. This is RawHttpResponder (utests/baselib/RawHttpResponder.h) at frame level - a
  * socket which sends exactly the octets the case names, in the order it names them
  *
  * It is deliberately NOT built on TcpServerBase: there is no session here, nothing is full duplex,
@@ -372,6 +373,8 @@ namespace utest
                 const auto transferred =
                     bl::asio::read( socket, bl::asio::buffer( &buffer[ 0 ], count ), ec );
 
+                ( void ) isClientGone( ec );
+
                 buffer.resize( transferred );
 
                 return buffer;
@@ -480,7 +483,7 @@ namespace utest
                             ( void ) asio::write( socket, asio::buffer( step.data ), ec );
 
                             m_recorder -> record(
-                                "sent " +
+                                std::string( isClientGone( ec ) ? "the client did not wait for " : "sent " ) +
                                 utils::lexical_cast< std::string >( step.data.size() ) +
                                 " octets"
                                 );
@@ -500,11 +503,10 @@ namespace utest
 
                             eh::error_code ec;
 
-                            const auto transferred =
-                                socket.read_some( asio::buffer( buffer, sizeof( buffer ) ), ec );
+                            ( void ) socket.read_some( asio::buffer( buffer, sizeof( buffer ) ), ec );
 
                             m_recorder -> record(
-                                0U == transferred && ec ?
+                                isClientGone( ec ) ?
                                     std::string( "the client closed the connection" ) :
                                     std::string( "the client sent more instead of closing" )
                                 );
@@ -548,19 +550,17 @@ namespace utest
 
                 for( std::size_t i = 0U; i < m_connections; ++i )
                 {
-                    bl::eh::error_code ec;
-
                     bl::asio::ip::tcp::socket socket( m_ioService );
-
-                    m_acceptor.accept( socket, ec );
-
-                    if( ec || m_stopRequested )
-                    {
-                        break;
-                    }
 
                     try
                     {
+                        m_acceptor.accept( socket );
+
+                        if( m_stopRequested )
+                        {
+                            break;
+                        }
+
                         for( std::size_t step = 0U; step < m_script.steps().size(); ++step )
                         {
                             runStep( socket, m_script.steps()[ step ] );
@@ -568,8 +568,14 @@ namespace utest
                     }
                     catch( std::exception& e )
                     {
-                        m_recorder -> recordFailure( std::string( e.what() ) );
+                        /*
+                         * It ends here, so it is kept whole, for the case which looks at failure( )
+                         */
+
+                        m_recorder -> recordFailure( bl::eh::diagnostic_information( e ) );
                     }
+
+                    bl::eh::error_code ec;
 
                     socket.close( ec );
                 }

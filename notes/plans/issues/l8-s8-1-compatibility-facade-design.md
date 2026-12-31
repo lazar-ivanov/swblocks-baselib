@@ -134,7 +134,7 @@ of its own (§3.6).
    - its URL is `http://` or `https://`, then the host, the port where it is not the scheme's default, and the path.
      So `Host` and `:authority` are the host alone where the port is its scheme's default - 80 for `http`, 443 for
      `https` - as the old task sent them, and `host:port` otherwise, which CS-13 requires, since a `Host` with no port
-     names the scheme's default (P1, R2-7);
+     names the scheme's default (P1, R2-7). *Since CS-38 (2026-12-30)* the old task sends the same;
    - its method is the verb, and its body the content;
    - its headers are the caller's, then `user-agent` and `accept: */*` as the old task sends them, each only where
      the caller did not name it (the old task sent both, so a caller's own was sent twice);
@@ -262,7 +262,8 @@ connections, which are the session's and pinned in its own tests, and the transp
 - **The connection** is pooled and kept alive, HTTP/2 where TLS offers it, and `Connection: close` is not sent
   (§3.3.2).
 - **`Host` and `:authority`** are the URL's authority: the host alone where the port is the scheme's default, as the
-  old task sent it, and `host:port` otherwise (P1).
+  old task sent it, and `host:port` otherwise (P1). *Since CS-38 (2026-12-30) this is no change:* the old task's `Host`
+  has the port as well.
 - **A caller's `Host`** naming another authority is refused with `ArgumentException` before anything is sent (CS-13,
   `http/RequestFields.h`), and one naming the same is replaced. The old task sent its own and the caller's.
 - **The path** goes through `net::Uri`. One with a raw space, a control character, a backslash or a non-ASCII byte is
@@ -270,7 +271,9 @@ connections, which are the session's and pinned in its own tests, and the transp
   IPv6 literal host is written in brackets. The old task wrote the path as given. *As built (revision 7):* a path
   which is empty or does not begin with `/` is refused with `ArgumentException`. One which does not begin with `/`
   cannot follow an authority (RFC 3986 §3.3), and the old task wrote an empty one as no request target at all, so no
-  call which worked is refused. The old task put either after the method as it was.
+  call which worked is refused. The old task put either after the method as it was. *Since CS-38 (2026-12-30)* the old
+  task refuses a control character too, and writes the brackets of an IPv6 address in `Host`. Everything else in a path
+  it still writes as it is given.
 - **The host** has to be a host name or an address.
   - *Since CS-31 (2026-12-30)* one made of numbers alone which is not an IPv4 address in its usual spelling, such as
     `127.1` or `010.0.0.1`, is refused with `NotSupportedException` before anything is sent. The old task leaves it to
@@ -282,7 +285,10 @@ connections, which are the session's and pinned in its own tests, and the transp
   `InvalidDataFormatException`, and they go out ordered by name. The drivers' own rules then hold: a caller's
   `Transfer-Encoding` is refused over HTTP/1.1 and removed over HTTP/2, with HTTP/2's other connection-specific
   fields; a `TE` no `Connection` field names is dropped; `Content-Length` is the body's; `Cookie` is one field, sent
-  last; and `Proxy-Authorization` is dropped. A caller's own `User-Agent` or `Accept` replaces the default rather than
+  last; and `Proxy-Authorization` is dropped. *Since CS-38 (2026-12-30)* the old task refuses an invalid name, a control
+  character in a value and a `Transfer-Encoding` with `ArgumentException`, and a `Content-Length` which is not the
+  body's, where the facade puts the right one in its place. A value which begins or ends with a space it still writes,
+  and the facade refuses it. A caller's own `User-Agent` or `Accept` replaces the default rather than
   following it. *Since CS-30 (2026-12-30)* a `POST` or `PUT` without content says `Content-Length: 0`, where the old
   task said nothing, and an `Expect` does not go out with it.
 - **The default sessions share their connections.** Each of the two transports has 64 at most, and an HTTP/1.1 server
@@ -292,6 +298,7 @@ connections, which are the session's and pinned in its own tests, and the transp
   old task's timer did. `pos_infin` means no limit. *Both since CS-37;* until then such a request ran without one, or
   with the session's 30 minutes.
 - **In secure mode** the failure shows neither the target of a redirect (CS-37) nor the text of a `GOAWAY` (CS-33).
+  *Since CS-38 (2026-12-30)* the old task's does not show the target either.
 - **The deadline** starts at the request, so it counts the pool's wait, and the connection has a deadline of its
   own, 60 seconds from the resolve to the preface, with one handshake retry. The old task's started at the
   established connection, and nothing bounded its connect.

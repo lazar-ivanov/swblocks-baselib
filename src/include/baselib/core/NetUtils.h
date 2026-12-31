@@ -192,14 +192,11 @@ namespace bl
                     SAA_in      const os::port_t                        port
                     )
                 {
-                    cpp::SafeOutputStringStream output;
+                    /*
+                     * Not through a stream, which would group the port's digits as the global locale does
+                     */
 
-                    output
-                        << host
-                        << ":"
-                        << port;
-
-                    return output.str();
+                    return host + ":" + std::to_string( port );
                 }
 
                 static std::string getCanonicalHostName( SAA_in const std::string& hostName )
@@ -591,6 +588,9 @@ namespace bl
 
         /*
          * @brief: Extract host and port from string in "host:port" format
+         *
+         * The port is one to five digits and nothing else. With a sign, a blank or a letter in it the
+         * string is no endpoint, since what it means by its port is not known
          */
 
         inline bool tryParseEndpoint(
@@ -616,15 +616,18 @@ namespace bl
                 return false;
             }
 
-            unsigned long value = 0U;
+            std::uint32_t value = 0U;
 
-            try
+            for( std::size_t i = pos + 1U; i < endpoint.size(); ++i )
             {
-                value = std::stoul( std::string( endpoint.begin() + pos + 1U, endpoint.end() ) );
-            }
-            catch( std::invalid_argument& )
-            {
-                return false;
+                const auto octet = static_cast< unsigned char >( endpoint[ i ] );
+
+                if( octet < '0' || octet > '9' )
+                {
+                    return false;
+                }
+
+                value = 10U * value + static_cast< std::uint32_t >( octet - '0' );
             }
 
             if( value > std::numeric_limits< os::port_t >::max() )

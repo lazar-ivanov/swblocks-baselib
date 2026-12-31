@@ -373,8 +373,12 @@ pattern is left in these places (`stream_probe` shows the first and the fourth):
 
 **Fix.** Render them with `std::to_string`. The last three are shared core code, see §7.
 
-*The port given to the resolver is fixed: 2026-12-29, CS-42a, both drivers' lengths: 2026-12-30, CS-30, and
-the URL of the facade and of `bl-tool`: 2026-12-30, CS-37.* The other places follow with CS-38, CS-39 and CS-41.
+*The port given to the resolver is fixed: 2026-12-29, CS-42a, both drivers' lengths: 2026-12-30, CS-30,
+the URL of the facade and of `bl-tool`: 2026-12-30, CS-37, and the legacy client's length: 2026-12-30, CS-38.* The other
+places follow with CS-39 and CS-41. *CS-38 found two which are not on the list, and fixed them.* The legacy client read
+the status code through the locale: where digits are grouped by a space, as in a French one, it refused every response
+with a reason phrase. And `net::formatEndpointId( )` (`core/NetUtils.h`) wrote a port through it, for the log and for
+the client's `getRemoteEndpointId( )`.
 
 ### 23. The HTTP server lets a backend's content type add headers (Medium, Astra's H07)
 
@@ -429,8 +433,8 @@ sensitive (`security/AuthorizationServiceRest.h:570`).
 **Fix.** Redact it as the request's own URL is redacted. A caller who needs the target can read `Location` from the
 task.
 
-*Fixed for the facade: 2026-12-30, CS-37.* The legacy task follows with CS-38. A failure of the facade's also says,
-since CS-33, what the server gave as the reason in a `GOAWAY`, and in secure mode it does not.
+*Fixed 2026-12-30: for the facade in CS-37, for the legacy task in CS-38.* A failure of the facade's also says, since
+CS-33, what the server gave as the reason in a `GOAWAY`, and in secure mode it does not.
 
 ### 43. Over HTTP/2 a browser profile sends `content-length` in the wrong place (Medium)
 
@@ -613,6 +617,7 @@ request as they are (`http/SimpleHttpTask.h:638`), so a line break in one of the
 *Confirmed* through `bl-tool http request` (`wire_h10`). It also leaves a port which is not the default out of `Host`,
 and writes an IPv6 address there without brackets. The new client refuses or corrects all of it. S-2 of `notes/reviews/major/update_2026/whole-library-cxx-review-fable51-decisions.md`
 fixed one caller, the authorization service, and not the task.
+*Fixed 2026-12-30, CS-38.* A space in a path goes out as it is, which the task's class note says.
 
 **20. The HTTP server parses header names and lengths through the global locale** (`httpserver/Parser.h:201`, `:232`,
 `httpserver/detail/ParserHelpers.h:354`). Under a digit-grouping locale it accepts `Content-Length: 1,000`, and under any
@@ -760,6 +765,8 @@ these rightly.
 *Fix:* accept the empty line on its own, do not compare the length where no body can follow, and refuse lengths which
 disagree. Astra's review also suggested moving the task to the new client's parser. The design rules out changing this
 client's behaviour, and that parser builds only on devenv7.
+
+*Fixed 2026-12-30, CS-38,* in this way.
 
 ### From Carbon's review
 

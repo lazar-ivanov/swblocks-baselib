@@ -1539,3 +1539,22 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_httpclient15`), 50 times each; and
   `http2-l0-state/logs/cs33/review1/probe/StressMain.cpp`, with `MODE=facade`, `REQUESTS=8` and `ROUNDS=20`, since a
   refused connect can take seconds there. It has to end, and to count no request which names another one's URL.
+
+### CS-38, 2026-12-30 — the old client
+
+**What it changed:** `http/SimpleHttpTask.h` takes an answer to `HEAD`, a 204 and a 304 for whole once their head is
+there, however the stream ends behind it, and checks a request before it is sent.
+
+**What Linux cannot settle:**
+- **AG1. How the stream ends there.** `utf_baselib_http5`, whole, 50 times, and `utf_baselib_http` and
+  `utf_baselib_http3` once. The rows of `SimpleHttp_NoBodyCanFollowTests` without a `close_notify` need the end to
+  arrive as the stream's truncation. One which arrives as a reset fails the request, as it does for every other response
+  of this client. The peer of the first two (`utests/baselib/RawHttpResponder.h`) ends the process on a code of its own
+  socket which does not say that the client has gone: record it. `RawFrameScriptPeer` (`utf_baselib_h2core`,
+  `utf_baselib_h2client2`, `utf_baselib_h2client8`) and the fake proxy of `utf_baselib_httpclient2` keep such a code
+  as their failure, which the cases show.
+- **AG2. The size** of `utf_baselib_http5` on both x86 debug flavors.
+- **AG3. Tier 3 reports one case.** `Client_SimpleHttpRequestFramingTests` (`utf_baselib_http`) makes one check of
+  `Host` where it made two, so the committed passes hold 25 for it, and a tip with CS-38 gives 24. That is expected
+  until the baseline is captured again. `NetUtils_tryParseEndpointTest` (`utf_baselib2`) has other rows and still
+  counts 35.

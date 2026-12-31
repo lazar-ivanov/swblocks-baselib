@@ -274,7 +274,7 @@ This is the state of 2026-12-28. Look at each point again on the day the work st
 | CS-35 | A fetch and an image like the browser's | 43, 44, 10 (browsers) | L | | CS-23, CS-26, CS-30, CS-34 | done 2026-12-30 |
 | CS-36 | The cookie jar | 15, 33, N32 | M | | – | done 2026-12-30 |
 | CS-37 | The facade and `bl-tool` | 1 (its note), 7 (facade), 34, 41 (facade), N20, N31 | M | | CS-30, CS-33, CS-42a | done 2026-12-30 |
-| CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | |
+| CS-38 | The old client | 7 (its part), 19, 40, 41 (its half) | M | yes | CS-42a | done 2026-12-30 |
 | CS-39 | The HTTP server | 7 (server), 20, 23, 35, 36, 39, 46, N15, N27 | M | | CS-27, CS-42a | |
 | CS-40 | The gateway, REST, the echo example | 23 (502), 37, 38, N23, N24 | M | | CS-39 | |
 | CS-41 | The tunnel | 7 (tunnel), N12, N16 with M33 | S | | CS-33, CS-42a | |
@@ -2624,6 +2624,37 @@ which the caller gives and the task writes too.
 **Commits:** 0; 1; 2 with 3; 4; 5; 6; 7.
 
 **Windows:** owed: 5 is about how a stream ends. **Gate:** the whole suite.
+
+**What the implementation adds, 2026-12-30.**
+- Step 5 has no flag. Whether a response can have content follows from the method and the status, which the task keeps,
+  so there is nothing to reset. Step 4 has none either: what the read of the first line gives is its size, and 2 is the
+  line break alone.
+- `SimpleHttpResponseRules.h` does not change. Step 6 needs its parser as it is, and is in `doReadHeaders( )`.
+- The status code went through the global locale as well, which neither step 3 nor finding 7 has. Where digits are
+  grouped by a space, as in a French, a Russian or a Polish locale, "200 OK" is no number, and the client refused every
+  response with a reason phrase. It reads the status line by the classic locale now
+  (`SimpleHttp_NoLocaleReachesTheResponseTests`), and the grouping locale of the shared helper takes a separator.
+- `net::formatEndpointId( )` writes the port in plain digits (`core/NetUtils.h`). Where the global locale groups
+  digits, the client's `getRemoteEndpointId( )` said `127.0.0.1:46,487`, and so did the log. With it that file is one
+  which this change-set changes, and one place there broke the rules on errors: `net::tryParseEndpoint( )` asked
+  `std::stoul( )` in a `try` whether a port is one. It reads digits now, and nothing else. That ends a defect which
+  `NetUtils_tryParseEndpointTest` had pinned: `host:12ab` was port 12.
+- Where there is no host, `Host` stays empty, as it was. A port alone names no server (RFC 9112 §3.2), and CS-39
+  refuses `:80`.
+- A request for which there is not enough memory fails with `std::bad_alloc`. The stream kept that to itself, so the
+  request went out cut short, and ended with a timeout. No case has it, since it takes a process without memory.
+- A task cannot be run again, as the last trap has it: its base refuses the second run, before this change-set too. Only
+  one whose request was refused can, and it has nothing to reset.
+- `RawHttpResponder` moved unchanged, and then got one change: it looks at the codes of its socket. So do
+  `RawFrameScriptPeer` and the fake proxy, by the same function, `utest::isClientGone( )`, and what a script of theirs
+  throws is kept whole. All by the rules on errors in `AGENTS.md`, since these files change here.
+- An IPv6 address goes into `Host` without its zone (`fe80::1%eth0`), which means something on the sending machine only
+  (RFC 6874 §1).
+- The caller's `Content-Length` has to be right for an empty content too: `abc` or nothing at all is refused there, not
+  only a number which is not 0.
+- `issues/devenv7-breaking-changes-release-notes.md` has an entry, since a server sees another `Host`, and requests
+  which went out are refused.
+- `utf_baselib_http5` is 33.9 MB at clang debug (a64).
 
 ### CS-39 — the HTTP server reads a request, and answers, by the RFC
 

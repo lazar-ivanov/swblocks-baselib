@@ -1,0 +1,20 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-38 of notes/plans/http2-full-review-implementation-plan.md - what the old client, http/SimpleHttpTask.h,
+# puts into a request: what it refuses to send, the caller's Content-Length and Transfer-Encoding, the port in
+# Host, and digits under a locale which groups them
+
+--log_level=message --run_test=SimpleHttp_LineBreaksAreRefusedTests
+--log_level=message --run_test=SimpleHttp_TheCallersFramingHasToAgreeTests
+--log_level=message --run_test=SimpleHttp_HostNamesThePortTests
+--log_level=message --run_test=SimpleHttp_NoLocaleReachesTheRequestTests
+
+# CS-38 as well - where a response ends: one without header fields, one which has no content whatever its
+# length says, and lengths which disagree; the target of a redirect in the secure mode; and a status code
+# under a locale which groups digits by a space
+
+--log_level=message --run_test=SimpleHttp_AResponseWithoutFieldsTests
+--log_level=message --run_test=SimpleHttp_NoBodyCanFollowTests
+--log_level=message --run_test=SimpleHttp_LengthsWhichDisagreeTests
+--log_level=message --run_test=SimpleHttp_SecureModeHidesTheRedirectTests
+--log_level=message --run_test=SimpleHttp_NoLocaleReachesTheResponseTests

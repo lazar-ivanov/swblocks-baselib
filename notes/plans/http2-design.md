@@ -21,7 +21,11 @@ the handshake, and hold that deadline through a retry's resolve (`e1cd9d4`, `d13
 `issues/astra2-cs6-lost-forced-cancel-design.md` §8). It also made the task ask its stream policy whether a read was
 truncated (`9a8c81b`). CS-18 (2026-12-24) made its response framing locale-free, and moved the rules it applies into
 `http/SimpleHttpResponseRules.h`, which the compatibility facade shares
-(`issues/simplehttptask-locale-dependent-framing-record.md`).
+(`issues/simplehttptask-locale-dependent-framing-record.md`). *And in a third, CS-38 of
+`http2-full-review-implementation-plan.md` (2026-12-30):* it refuses to send what would end a line of its request, or a
+length which is not the content's; its `Host` names a port which is not the default one; it reads a response
+without header fields, an answer to `HEAD`, a 204 and a 304 to their end, and refuses lengths which disagree; and it
+reads the status code under every locale, which CS-18 had left out.
 
 **Companion records.**
 
@@ -2008,7 +2012,7 @@ In `src/utests/include/utests/baselib/`, in the `T< E = void >` idiom:
 - **`Http2TestServer`** - `TcpServerBase< STREAM >` plus a connection task over
   `http2::Session( Role::Server )`, with scriptable behavior: delays, GOAWAY after N streams,
   `REFUSED_STREAM`, window stalls, trailers, interim responses.
-- **`RawFrameScriptPeer`** - the `RawHttpResponder` idea (`TestClientHttpTasks.h:31`) at frame level:
+- **`RawFrameScriptPeer`** - the `RawHttpResponder` idea (`utests/baselib/RawHttpResponder.h`) at frame level:
   byte-exact malformed input the real core would never produce.
 
 The first exercises the client against an independent *use* of the core, not an independent

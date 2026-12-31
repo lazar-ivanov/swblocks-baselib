@@ -753,3 +753,35 @@ persists it (the store is in-memory).
 Three things still bypass the guarantee, all benign today: the in-place mutators inherited from
 Boost (`/=`, `+=`, `swap`) and `auto x = fsPath / rhs`, which deduces `boost::filesystem::path`.
 Every in-tree operand is a single iterated component, a UUID or a separator-free literal.
+
+---
+
+## 16. The old HTTP client checks what it sends, and its `Host` names the port (2026-12-30)
+
+**Presents as:** a wire change on every request to a port which is not the default one, and a failure for
+requests which should not have gone out.
+
+`http/SimpleHttpTask.h`
+
+- **`Host` has the port** when it is not 80 for `http` or 443 for `https`, and an IPv6 address stands in brackets.
+  Before, it was the host alone, whatever the port.
+- **A request is refused with an `ArgumentException`** before any connection is made:
+  - when its method or the name of a header is not a token: empty, or with a space, a colon or another separator in it;
+  - when its path, its host, its user agent or the value of a header has a control character, but for a tab in the last
+    two, or its host a space. Before, a line break in one of them could add a header or a second request;
+  - when the caller gives a `Transfer-Encoding`, or a `Content-Length` which is not the size of the content. Before,
+    either went out as it was given, beside the task's own length.
+- **Some responses end otherwise.** A 200 to a `HEAD` succeeds, although its `Content-Length` names a body which does
+  not come. A 204 and a 304 still fail, with an `HttpException` and their status and no longer as truncated. Two
+  lengths which differ fail the request. A response without any header field is read.
+- **Responses are read under a global locale which groups digits by a space,** as a French, a Russian or a Polish one
+  does. Before, the status code was no number there, and every response with a reason phrase failed as invalid.
+- **In secure mode** the exception for a redirect has `[REDACTED]` in place of its target.
+
+**Who is affected:** a server, or a test, which compares `Host` with the bare host name although it listens on
+another port; and a caller which sets `Content-Length` itself and gets it wrong, or whose header has a name which is no
+token. A caller who needs the target of a redirect in secure mode reads `tryGetResponseHeader( "location" )`.
+
+**In the same change, `net::tryParseEndpoint( )`** (`core/NetUtils.h`), which reads the `host:port` of the messaging
+broker's and the gateway's endpoints, takes a port of digits alone. Before, `host:12ab` was port 12 and `host:0x10` port
+0. Such a string is now taken for a host name, as one without a port is, and the connection fails and names it.

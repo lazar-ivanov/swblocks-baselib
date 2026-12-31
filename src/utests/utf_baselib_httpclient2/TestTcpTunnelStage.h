@@ -35,6 +35,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/RawHttpResponder.h>
 #include <utests/baselib/Utf.h>
 
 /*
@@ -79,7 +80,7 @@ namespace utest
          * by ending the stream, which the peer sees as EOF - including on the cancel path, where
          * cancelTask() shuts the socket down. The one case which could hang is an accept nobody
          * ever connects to, and the destructor unblocks that with a throwaway connection before
-         * joining, exactly as RawHttpResponder does in utf_baselib_http
+         * joining, exactly as utest::RawHttpResponder does
          *
          * NOTHING IS ASSERTED ON THE WORKER THREAD. The Boost.Test assertion macros are not safe
          * to call from two threads, so the handler records what it saw and the case asserts on the
@@ -238,6 +239,8 @@ namespace utest
                 const auto transferred =
                     bl::asio::read( socket, bl::asio::buffer( &buffer[ 0 ], count ), ec );
 
+                ( void ) isClientGone( ec );
+
                 buffer.resize( transferred );
 
                 return buffer;
@@ -250,6 +253,8 @@ namespace utest
                 bl::eh::error_code ec;
 
                 bl::asio::read_until( socket, streamBuffer, "\r\n\r\n", ec );
+
+                ( void ) isClientGone( ec );
 
                 if( 0U == streamBuffer.size() )
                 {
@@ -277,6 +282,8 @@ namespace utest
                 bl::eh::error_code ec;
 
                 ( void ) bl::asio::write( socket, bl::asio::buffer( data ), ec );
+
+                ( void ) isClientGone( ec );
             }
 
             /**
@@ -289,10 +296,9 @@ namespace utest
 
                 bl::eh::error_code ec;
 
-                const auto transferred =
-                    socket.read_some( bl::asio::buffer( buffer, sizeof( buffer ) ), ec );
+                ( void ) socket.read_some( bl::asio::buffer( buffer, sizeof( buffer ) ), ec );
 
-                return 0U == transferred && ec;
+                return isClientGone( ec );
             }
 
         private:
@@ -303,30 +309,34 @@ namespace utest
 
                 for( std::size_t i = 0U; i < m_connections; ++i )
                 {
-                    bl::eh::error_code ec;
-
                     bl::asio::ip::tcp::socket socket( m_ioService );
-
-                    m_acceptor.accept( socket, ec );
-
-                    if( ec || m_stopRequested )
-                    {
-                        break;
-                    }
 
                     try
                     {
+                        m_acceptor.accept( socket );
+
+                        if( m_stopRequested )
+                        {
+                            break;
+                        }
+
                         m_handler( *this, socket );
                     }
                     catch( std::exception& e )
                     {
+                        /*
+                         * It ends here, so it is kept whole, for the case which looks at failure( )
+                         */
+
                         BL_MUTEX_GUARD( m_lock );
 
                         if( m_failure.empty() )
                         {
-                            m_failure = e.what();
+                            m_failure = bl::eh::diagnostic_information( e );
                         }
                     }
+
+                    bl::eh::error_code ec;
 
                     socket.close( ec );
                 }

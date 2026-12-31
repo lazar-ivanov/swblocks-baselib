@@ -33,6 +33,16 @@ from 1000 up: the port went to the resolver as "8,443" (`tasks/TcpBaseTasks.h`; 
 `http2-full-review-2026-12-27-record.md`). It is plain digits now. What this task writes, the `Content-Length` of a
 request, still goes through the locale, and CS-38 fixes that.
 
+*Addendum, 2026-12-30, CS-38 of the same plan.* It does no more: the `Content-Length` of a request is plain digits, and
+so is the port which its `Host` has now.
+
+One number was missing in all of the above: the status code. The task reads it from a stream (`doReadStatus( )`), which
+takes the global locale, and not by the rules. Where that locale groups digits by a space, "200 OK" is no number to it,
+and the task refused every response which has a reason phrase, as "HTTP status code is zero or invalid". The UTF-8
+locales `fr_FR`, `ru_RU`, `pl_PL`, `sv_SE`, `cs_CZ`, `nb_NO`, `fi_FI` and `uk_UA` do so, with libc++ and with libstdc++.
+The task reads the status line by the classic locale now. So no number which it sends, or takes from a response, goes
+through the global one. Finding 7 has other parts, in the HTTP server (CS-39) and in the tunnel (CS-41).
+
 ## What is there
 
 `src/include/baselib/http/SimpleHttpTask.h` parses a response using functions that take
