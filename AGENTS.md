@@ -215,6 +215,15 @@ cause.** Never weaken a runtime contract or an exception hierarchy without the m
   or the several such conditions, that the code expects in this particular place and knows how to handle.
   That handling is then part of the code's normal logic and flow. **Anything else propagates and is never
   swallowed**, also from inside a handler that finds it has caught something else.
+- **Ending the process is the right outcome in a state which the code does not expect and cannot handle,**
+  such as out of memory, an exception which cannot be copied, or a broken invariant. Nobody knows then what
+  has failed or what can still be trusted.
+  - Never add code to survive such a state, not in logging, diagnostics or cleanup either.
+  - "This can terminate the process" is no defect by itself. Ask first what state the process is in then. If
+    the code cannot name it and handle it, decline the finding, whoever reports it, and do not put it to the
+    maintainer as a decision.
+  - This is not about failures which the code expects, such as a peer which goes away or a file which is
+    missing.
 - **Catch narrowly:** by reference, and around the one call that throws. Handled means that the code still
   reaches its goal, or that the condition is already the state it wants. Never detect a condition by the text
   of a message.
@@ -488,10 +497,11 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.22
-**Last Updated:** 2026-12-29
+**Document Version:** 2.23
+**Last Updated:** 2027-01-01
 
 **Changelog:**
+- v2.23 (2027-01-01): Ending the process is the right outcome in a state which the code does not expect and cannot handle; a finding that wants to survive it is declined
 - v2.22 (2026-12-29): This file may have up to 1000 lines, not 500
 - v2.21 (2026-12-29): `throw;` is written in the handler itself, never in a function it calls
 - v2.20 (2026-12-29): Added Error Handling - handle only the narrow conditions the code expects, propagate anything else, chain, and ask instead of catching
