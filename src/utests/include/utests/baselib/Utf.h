@@ -47,6 +47,9 @@
 #include <vector>
 #include <cstring>
 #include <cstddef>
+#include <cstdio>
+#include <string>
+#include <thread>
 
 /*
  * There were some internal macros changes made in Boost.Test framework in 1.59 which we
@@ -887,5 +890,258 @@ namespace test
 
 #define UTF_CHECK_EQUAL_COLLECTIONS( lhs_begin, lhs_end, rhs_begin, rhs_end ) \
     BOOST_CHECK_EQUAL_COLLECTIONS( lhs_begin, lhs_end, rhs_begin, rhs_end )
+
+/*
+ * The rule both of the harness's line loggers follow, UtfMain.h's and LoggerUtils.h's (CS-20,
+ * notes/plans/issues/cs20-logging-thread-safety-design.md).
+ *
+ * Boost.Test is not thread-safe, and every check it makes on the test's thread rewrites std::cout's width,
+ * precision and flags, holding no lock another thread holds. So a line logged on any other thread goes neither
+ * to Boost.Test nor through std::cout: it is written to stdout with std::fwrite, which std::cout shares. A
+ * warning or an error logged on another thread while a test is in progress is queued as well, and the fixture
+ * UtfMain.h gives every test unit reports the queue on the test's thread, in its teardown, with that unit
+ * current, so that it still fails the case.
+ *
+ * Boost.Test below 1.59 has no fixture of a unit, and there the line loggers stay as they were
+ */
+
+#if BOOST_VERSION >= 105900
+
+namespace test
+{
+    template
+    <
+        typename E = void
+    >
+    class UtfOtherThreadsT
+    {
+    public:
+
+        enum : std::size_t
+        {
+            /*
+             * The lines a unit's queue keeps; the rest are counted
+             */
+
+            QUEUED_LINES_MAX = 100U
+        };
+
+    private:
+
+        static std::atomic< std::thread::id >                           g_testThread;
+        static std::atomic< bool >                                      g_messagesShown;
+
+        /*
+         * The flag and the queue are under one lock: another thread tests the flag and queues in one step,
+         * and the master suite's teardown takes the queue and lowers the flag in one, so that no line can
+         * enter the queue after its last drain
+         */
+
+        static bl::os::mutex                                            g_lock;
+        static bool                                                     g_inProgress;
+        static std::vector< std::string >                               g_queue;
+        static std::size_t                                              g_dropped;
+
+    public:
+
+        /**
+         * @brief Records the calling thread as the one which runs every case, and whether Boost.Test's log
+         * level shows messages; called once, before the thread pools make any other thread
+         */
+
+        static void recordTestThread( SAA_in const bool messagesShown ) NOEXCEPT
+        {
+            g_testThread.store( std::this_thread::get_id() );
+            g_messagesShown.store( messagesShown );
+        }
+
+        static bool isTestThread() NOEXCEPT
+        {
+            return std::this_thread::get_id() == g_testThread.load();
+        }
+
+        static bool messagesShown() NOEXCEPT
+        {
+            return g_messagesShown.load();
+        }
+
+        static bool isInProgress()
+        {
+            BL_MUTEX_GUARD( g_lock );
+
+            return g_inProgress;
+        }
+
+        static void raiseInProgress()
+        {
+            BL_MUTEX_GUARD( g_lock );
+
+            g_inProgress = true;
+        }
+
+        static void lowerInProgress()
+        {
+            BL_MUTEX_GUARD( g_lock );
+
+            g_inProgress = false;
+        }
+
+        /**
+         * @brief Queues the line if a test is in progress, and says whether it did
+         */
+
+        static bool tryQueue( SAA_in const std::string& line )
+        {
+            BL_MUTEX_GUARD( g_lock );
+
+            if( ! g_inProgress )
+            {
+                return false;
+            }
+
+            if( g_queue.size() < QUEUED_LINES_MAX )
+            {
+                g_queue.push_back( line );
+            }
+            else
+            {
+                ++g_dropped;
+            }
+
+            return true;
+        }
+
+        /**
+         * @brief Takes the queued lines and the count of those not kept, and lowers the flag in the same step
+         * when asked
+         */
+
+        static std::vector< std::string > take(
+            SAA_out             std::size_t&                            dropped,
+            SAA_in              const bool                              lowerTheFlag
+            )
+        {
+            BL_MUTEX_GUARD( g_lock );
+
+            std::vector< std::string > lines;
+            lines.swap( g_queue );
+
+            dropped = g_dropped;
+            g_dropped = 0U;
+
+            if( lowerTheFlag )
+            {
+                g_inProgress = false;
+            }
+
+            return lines;
+        }
+
+        /**
+         * @brief Writes one line to stdout with std::fwrite, under the stdio lock, and never through std::cout
+         */
+
+        static void writeToStdout( SAA_in const std::string& line ) NOEXCEPT
+        {
+            BL_NOEXCEPT_BEGIN()
+
+            /*
+             * One call writes the line with its newline: Boost.Test's own output takes no stdio lock, and so
+             * could land between two
+             */
+
+            std::string text( line );
+            text.push_back( '\n' );
+
+            BL_STDIO_TEXT(
+                {
+                    std::fwrite( text.data(), 1U, text.size(), stdout );
+                    std::fflush( stdout );
+                }
+                );
+
+            BL_NOEXCEPT_END()
+        }
+    };
+
+    typedef UtfOtherThreadsT<> UtfOtherThreads;
+
+    template
+    <
+        typename E
+    >
+    std::atomic< std::thread::id >
+    UtfOtherThreadsT< E >::g_testThread( ( std::thread::id() ) );
+
+    template
+    <
+        typename E
+    >
+    std::atomic< bool >
+    UtfOtherThreadsT< E >::g_messagesShown( false );
+
+    template
+    <
+        typename E
+    >
+    bl::os::mutex
+    UtfOtherThreadsT< E >::g_lock;
+
+    template
+    <
+        typename E
+    >
+    bool
+    UtfOtherThreadsT< E >::g_inProgress = false;
+
+    template
+    <
+        typename E
+    >
+    std::vector< std::string >
+    UtfOtherThreadsT< E >::g_queue;
+
+    template
+    <
+        typename E
+    >
+    std::size_t
+    UtfOtherThreadsT< E >::g_dropped = 0U;
+
+    /**
+     * @brief A line logged on a thread other than the test's, formatted: queued if it is a warning or an error
+     * logged while a test is in progress; written to stdout if Boost.Test's level shows messages, and whatever
+     * the level while no test is in progress
+     */
+
+    inline void utfLineFromAnotherThread(
+        SAA_in              const std::string&                          line,
+        SAA_in              const bool                                  isWarningOrError
+        )
+    {
+        if( isWarningOrError )
+        {
+            /*
+             * The flag is read once, by tryQueue( ): a warning which found it down is outside a test, and is
+             * written whatever the level, so that the flag raised in between cannot drop it
+             */
+
+            if( ! UtfOtherThreads::tryQueue( line ) || UtfOtherThreads::messagesShown() )
+            {
+                UtfOtherThreads::writeToStdout( line );
+            }
+
+            return;
+        }
+
+        if( UtfOtherThreads::messagesShown() || ! UtfOtherThreads::isInProgress() )
+        {
+            UtfOtherThreads::writeToStdout( line );
+        }
+    }
+
+} // test
+
+#endif // BOOST_VERSION >= 105900
 
 #endif /* __TEST_UTF_H_ */

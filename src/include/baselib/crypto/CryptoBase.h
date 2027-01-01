@@ -65,6 +65,13 @@ namespace bl
                 static os::mutex                                g_untrustedEndpointsInfoLock;
                 static std::atomic< bool >                      g_allowUntrustedCertificates;
 
+                /*
+                 * The server-side ALPN preference slot - see alpnPreferenceExIndex( ) below
+                 */
+
+                static os::mutex                                g_alpnPreferenceLock;
+                static int                                      g_alpnPreferenceExIndex;
+
                 static void initRandomEngine()
                 {
                     /*
@@ -375,8 +382,8 @@ namespace bl
                  *
                  * This is the hardened default list, which every context the library builds
                  * receives; it is a step of its own because it is the one part of the policy a
-                 * TLS client profile is meant to be able to provide for itself, whereas steps 1
-                 * and 3 are not negotiable
+                 * shaped client context may replace with a list of its own
+                 * (createShapedAsioSslClientContext below), whereas steps 1 and 3 are not negotiable
                  */
 
                 static void initNativeSslDefaultCipherPolicy( SAA_inout ::SSL_CTX* nativeSslContext )
@@ -391,7 +398,7 @@ namespace bl
                      * Note that the 3DES suites which used to be part of this list have been
                      * removed and are now also denied explicitly, so that no future alias can
                      * reintroduce them silently; the same is asserted for every remaining suite
-                     * by TlsProtocolPolicy_CipherSuitesAreAeadOnly in utf_baselib_http
+                     * by TlsProtocolPolicy_CipherSuitesAreAeadOnly in utf_baselib_http2
                      *
                      * Note also that only cipher aliases are used here and never individual
                      * cipher names, so that the policy resolves identically on every version of
@@ -425,11 +432,11 @@ namespace bl
                  * @brief Configures a native SSL context with the TLS policy of the library
                  *
                  * The three steps are composable on purpose - step 3 is the trust anchors, i.e.
-                 * loadAllKnownCertificateAuthorities above. A per-profile client context is
-                 * step 1, then the profile's own cipher policy in place of step 2, then the
-                 * same trust anchors; every context the library builds today - the process
-                 * global client context and every server context - is all three of them in this
-                 * order, exactly as when this was a single function
+                 * loadAllKnownCertificateAuthorities above. A shaped client context is steps 1
+                 * and 2, then its caller's shaper, which may replace step 2's list, then the same
+                 * trust anchors (createShapedAsioSslClientContext below); the process global
+                 * client context and every server context are all three of them in this order,
+                 * exactly as when this was a single function
                  */
 
                 static void initNativeSslContext( SAA_inout ::SSL_CTX* nativeSslContext )
@@ -440,6 +447,274 @@ namespace bl
 
                     ( void ) loadAllKnownCertificateAuthorities( nativeSslContext );
                 }
+
+#if OPENSSL_VERSION_NUMBER >= 0x10101000L
+
+                /*
+                 * Everything below is declared only from OpenSSL 1.1.1 onwards, where the APIs it
+                 * is built on exist: for the floor check, NID_kx_any, NID_auth_any,
+                 * ::SSL_CIPHER_get_kx_nid, ::SSL_CIPHER_get_auth_nid and ::SSL_CIPHER_is_aead, and
+                 * for the shaped client contexts ::SSL_CTX_set1_cert_store and SSL_CTX_get_min_proto_version
+                 *
+                 * Nothing which can reach these names is compiled on an older branch; declaring
+                 * them there would only add a runtime failure where a build failure is clearer
+                 */
+
+                /**
+                 * @brief Whether a negotiated protocol version and cipher suite meet the library
+                 * floor (D4)
+                 *
+                 * The floor is TLS 1.2 or better, with an ephemeral key exchange, certificate
+                 * authentication and an AEAD cipher - three axes, all of which a TLS 1.3 suite
+                 * satisfies. It is strictly stronger than the cipher blocklist of RFC 9113
+                 * Appendix A, which is why this library never has to raise INADEQUATE_SECURITY of
+                 * its own accord
+                 *
+                 * The version comparison is guarded by the major version byte, which is the idiom
+                 * OpenSSL's own tls1.h uses (SSL_get_secure_renegotiation_support and the macros
+                 * beside it): a DTLS version is numerically far larger than any TLS version -
+                 * DTLS 1.0 is 0xFEFF - and would sail through a bare >= comparison
+                 *
+                 * A TLS 1.3 suite is not special cased. OpenSSL reports a key exchange of
+                 * NID_kx_any and an authentication of NID_auth_any for one, because TLS 1.3
+                 * settles both outside the suite, and every TLS 1.3 suite is AEAD - which is
+                 * asserted by a handshake rather than assumed here
+                 *
+                 * The authentication axis is what makes the Appendix A claim above true rather
+                 * than nearly true: the anonymous AEAD suites that appendix names - among them
+                 * TLS_DH_anon_WITH_AES_128_GCM_SHA256 and its 256-bit sibling, which OpenSSL
+                 * spells ADH-AES128-GCM-SHA256 and ADH-AES256-GCM-SHA384 - are ephemeral and AEAD
+                 * and pass the other two axes. OpenSSL's security level 2 refuses an
+                 * unauthenticated suite as well, whatever its strength, and every context this
+                 * library builds pins that level - but the level is not where D4 says the check
+                 * lives, and a floor which asked nothing about authentication would be resting on
+                 * a behaviour of OpenSSL rather than on itself
+                 *
+                 * The axis is written as the set of authentications which are accepted rather
+                 * than as a refusal of NID_auth_null, so that it does not depend on which NID a
+                 * given OpenSSL maps an unauthenticated suite to, and so that an authentication
+                 * method this library has never seen fails closed. The four accepted values are
+                 * the certificate ones: NID_auth_rsa, NID_auth_ecdsa, NID_auth_dss - which the
+                 * hardened default list above really does offer, as DHE-DSS-AES128-GCM-SHA256 -
+                 * and NID_auth_any for TLS 1.3. The PSK and SRP families never reach this test:
+                 * their key exchanges are NID_kx_psk, NID_kx_dhe_psk, NID_kx_ecdhe_psk,
+                 * NID_kx_rsa_psk and NID_kx_srp, and none of those is accepted above
+                 */
+
+                static bool doNegotiatedParametersMeetFloor(
+                    SAA_in              const int                               protocolVersion,
+                    SAA_in_opt          const ::SSL_CIPHER*                     cipher
+                    ) NOEXCEPT
+                {
+                    if( nullptr == cipher )
+                    {
+                        return false;
+                    }
+
+                    if(
+                        TLS1_VERSION_MAJOR != ( protocolVersion >> 8 ) ||
+                        protocolVersion < TLS1_2_VERSION
+                        )
+                    {
+                        return false;
+                    }
+
+                    const int keyExchange = ::SSL_CIPHER_get_kx_nid( cipher );
+
+                    const bool isEphemeralKeyExchange =
+                        NID_kx_ecdhe == keyExchange ||
+                        NID_kx_dhe == keyExchange ||
+                        NID_kx_any == keyExchange;
+
+                    const int authentication = ::SSL_CIPHER_get_auth_nid( cipher );
+
+                    const bool isCertificateAuthentication =
+                        NID_auth_rsa == authentication ||
+                        NID_auth_ecdsa == authentication ||
+                        NID_auth_dss == authentication ||
+                        NID_auth_any == authentication;
+
+                    return
+                        isEphemeralKeyExchange &&
+                        isCertificateAuthentication &&
+                        0 != ::SSL_CIPHER_is_aead( cipher );
+                }
+
+                /**
+                 * @brief Refuses a connection whose negotiated parameters are below the floor (D4)
+                 *
+                 * This runs after the handshake and before the first byte of HTTP is written or
+                 * read, so a server which steered the connection below the floor never sees a
+                 * request. It is what makes "advertise, verify, refuse" the whole of D4: a shaped
+                 * client context may advertise any suite list, but what was actually negotiated is
+                 * checked here against the library's own floor rather than against what was
+                 * advertised
+                 */
+
+                static void chkNegotiatedParametersMeetFloor( SAA_inout ::SSL* ssl )
+                {
+                    BL_ASSERT( ssl );
+
+                    const ::SSL_CIPHER* const cipher = ::SSL_get_current_cipher( ssl );
+
+                    if( doNegotiatedParametersMeetFloor( ::SSL_version( ssl ), cipher ) )
+                    {
+                        return;
+                    }
+
+                    const char* const cipherName = cipher ? ::SSL_CIPHER_get_name( cipher ) : nullptr;
+                    const char* const versionName = ::SSL_get_version( ssl );
+
+                    BL_THROW(
+                        SecurityException()
+                            << eh::errinfo_tls_negotiated_cipher( cipherName ? cipherName : "<none>" )
+                            << eh::errinfo_tls_negotiated_version( versionName ? versionName : "<none>" ),
+                        BL_MSG()
+                            << "The TLS parameters negotiated with the peer are below the security floor of the library"
+                        );
+                }
+
+                /**
+                 * @brief Re-checks the floor of a shaped client context once its shaper has run
+                 *
+                 * The shaper is trusted library code and the data it reads is not trusted, so what
+                 * is checked is everything such data can move through a context's lists and
+                 * switches:
+                 * - the OpenSSL error queue is empty - it was cleared before step 1, so whatever is
+                 *   on it now is the shaper's, and a shaper which returned with an error still
+                 *   queued would otherwise leave it for the next handshake on this thread
+                 * - the security level is still 2 - only a cipher list moves it, through a
+                 *   '@SECLEVEL' token
+                 * - the minimum protocol version is still what step 1 set
+                 * - every option bit is as step 1 left it, but for the three a shape may move
+                 * - at least one TLS 1.2 suite is configured, as step 2 requires of its own list
+                 *
+                 * The three are SSL_OP_NO_TICKET, SSL_OP_TLSEXT_PADDING and
+                 * SSL_OP_NO_ENCRYPT_THEN_MAC, and none of them hardens anything: the ticket bit only
+                 * advertises tickets, and nothing is resumed because the session cache is off;
+                 * padding works around a bug (RFC 7685); and encrypt_then_mac applies only to the
+                 * CBC suites, which the floor refuses (RFC 7366). The mask is a 64-bit value, so
+                 * that its complement covers every bit of the options whatever the width of the
+                 * SSL_OP_* constants on the linked OpenSSL
+                 *
+                 * The suites themselves are judged by security level 2 at handshake time and by
+                 * chkNegotiatedParametersMeetFloor above after it
+                 *
+                 * Note that SSL_CTX_get_min_proto_version is a macro and therefore it must not be
+                 * qualified with the global namespace operator
+                 */
+
+                static void chkShapedClientContextKeepsTheFloor(
+                    SAA_in              ::SSL_CTX*                              nativeSslContext,
+                    SAA_in              const std::uint64_t                     optionsBefore,
+                    SAA_in              const long                              minimumVersionBefore
+                    )
+                {
+                    BL_CHK_CRYPTO_API(
+                        0 == ::ERR_peek_error(),
+                        "The shaper of a TLS client context left an error on the OpenSSL error queue"
+                        );
+
+                    BL_CHK_CRYPTO_API(
+                        2 == ::SSL_CTX_get_security_level( nativeSslContext ),
+                        "The shaper of a TLS client context moved the OpenSSL security level"
+                        );
+
+                    BL_CHK_CRYPTO_API(
+                        minimumVersionBefore == SSL_CTX_get_min_proto_version( nativeSslContext ),
+                        "The shaper of a TLS client context moved the minimum protocol version"
+                        );
+
+                    const std::uint64_t movable =
+                        SSL_OP_NO_TICKET | SSL_OP_TLSEXT_PADDING | SSL_OP_NO_ENCRYPT_THEN_MAC;
+
+                    const std::uint64_t optionsAfter = ::SSL_CTX_get_options( nativeSslContext );
+
+                    BL_CHK_CRYPTO_API(
+                        0U == ( ( optionsAfter ^ optionsBefore ) & ~movable ),
+                        "The shaper of a TLS client context moved an option bit of the library policy"
+                        );
+
+                    chkUsableCipherSuitesAvailable( nativeSslContext );
+                }
+
+                /**
+                 * @brief Creates a client context whose advertised shape a caller supplies, on the
+                 * floor of the library
+                 *
+                 * SHAPER is anything callable as shaper( nativeSslContext ) with a ::SSL_CTX*. It is
+                 * a template parameter rather than a std::function, so that this class holds no type
+                 * of a caller's and a translation unit which shapes no context compiles none of it
+                 *
+                 * The context is built in this order:
+                 * - the OpenSSL error queue is cleared, so that the queue the re-check reads after
+                 *   the shaper holds the shaper's errors only: the queue is per thread, and a failed
+                 *   operation elsewhere may have left errors on it (Boost.Asio, for one, takes only
+                 *   the first error of a failed operation off it). Boost.Asio's context constructor
+                 *   happens to clear it as well, which nothing here rests on
+                 * - step 1 of initNativeSslContext above: the protocol floor, the hardening options
+                 *   and security level 2
+                 * - step 2's hardened default list, so that a shaper which configures no TLS 1.2
+                 *   suites keeps it; it sets the TLS 1.2 list and nothing else
+                 * - the shaper, on the native context
+                 * - the floor, re-checked by chkShapedClientContextKeepsTheFloor above; a breach
+                 *   throws and takes the context with it
+                 * - step 3, the trust anchors, shared rather than copied: ::SSL_CTX_set1_cert_store
+                 *   takes a reference to the store of the process global client context, so whatever
+                 *   the shaper did to the store is replaced. That store is filled when crypto is
+                 *   initialized, so a root which is registered later is in neither of the two
+                 *   contexts - CryptoUtils_TrustedRootRegistrationOrdering in utf_baselib_security2
+                 * - the session cache off, as it is on the process global client context
+                 *
+                 * What only code could change is not re-checked - the verification parameters and
+                 * the chain verification callback, for example - because the shaper is trusted
+                 * library code, and a caller holds the native handle of the context it is given in
+                 * any case. The re-check guards against a shaper's mistake, not against its caller
+                 *
+                 * Note that SSL_CTX_get_min_proto_version is a macro and therefore it must not be
+                 * qualified with the global namespace operator
+                 */
+
+                template
+                <
+                    typename SHAPER
+                >
+                static auto createShapedAsioSslClientContext( SAA_in const SHAPER& shaper )
+                    -> cpp::SafeUniquePtr< asio::ssl::context >
+                {
+                    ( void ) ::ERR_clear_error();
+
+                    auto context = cpp::SafeUniquePtr< asio::ssl::context >::attach(
+                        new asio::ssl::context( asio::ssl::context::sslv23 )
+                        );
+
+                    ::SSL_CTX* const nativeSslContext = context -> native_handle();
+
+                    initNativeSslProtocolPolicy( nativeSslContext );
+
+                    initNativeSslDefaultCipherPolicy( nativeSslContext );
+
+                    const std::uint64_t optionsBefore = ::SSL_CTX_get_options( nativeSslContext );
+
+                    const long minimumVersionBefore = SSL_CTX_get_min_proto_version( nativeSslContext );
+
+                    shaper( nativeSslContext );
+
+                    chkShapedClientContextKeepsTheFloor( nativeSslContext, optionsBefore, minimumVersionBefore );
+
+                    ::X509_STORE* const trustStore =
+                        ::SSL_CTX_get_cert_store( getAsioSslContext().native_handle() );
+
+                    BL_CHK_CRYPTO_API_NM( trustStore );
+
+                    ( void ) ::SSL_CTX_set1_cert_store( nativeSslContext, trustStore );
+
+                    ( void ) ::SSL_CTX_set_session_cache_mode( nativeSslContext, SSL_SESS_CACHE_OFF );
+
+                    return context;
+                }
+
+#endif // OPENSSL_VERSION_NUMBER >= 0x10101000L
 
                 static void initSsl()
                 {
@@ -611,6 +886,241 @@ namespace bl
                     return context;
                 }
 
+                /*********************************************************************************
+                 * The SERVER half of ALPN
+                 *
+                 * The client half - ::SSL_set_alpn_protos and ::SSL_get0_alpn_selected - lives in
+                 * tasks/AsioSslStreamWrapper.h and is a property of the STREAM, because two
+                 * connections on one context may offer different lists. The server half is a
+                 * property of the CONTEXT: OpenSSL has only ::SSL_CTX_set_alpn_select_cb and no
+                 * per-SSL variant of it (verified in the dist's own 3.5.4 ssl.h:845, with the
+                 * callback typedef at :839), so this is where it has to go
+                 *
+                 * WHOSE ORDER DECIDES. The server's. The callback walks the preference list in
+                 * the order the caller gave it and takes the first entry the client also offered,
+                 * so a client offering "h2, http/1.1" to a server preferring "http/1.1, h2" is
+                 * answered with http/1.1. That is the reading of RFC 7301 section 3.2 - "the
+                 * server selects" - and it is the only order under which a server's preference
+                 * means anything at all
+                 *
+                 * WHAT NO OVERLAP DOES, AND WHICH SERVER THAT MODELS. SSL_TLSEXT_ERR_NOACK: no
+                 * ALPN extension in the ServerHello, and the handshake completes with nothing
+                 * selected. That is RFC 7301 section 3.1's server, which "MAY return a suitable
+                 * protocol selection response" and did not - a server which did not act on the
+                 * extension, which is what this library's own HttpServer is.
+                 *
+                 * IT IS NOT WHAT SECTION 3.2 ASKS OF A SERVER WHICH IMPLEMENTS ALPN. That section
+                 * says a server supporting none of the protocols the client advertises "SHALL
+                 * respond with a fatal 'no_application_protocol' alert". The alert is not an
+                 * alternative the section permits; it is what it requires. So a PRODUCTION server
+                 * built on this entry point would be non-conforming on no overlap, and a caller
+                 * which wants the alert wants a second entry point, argued on its own.
+                 *
+                 * WHY NOACK IS STILL THE RIGHT BEHAVIOUR FOR WHAT THIS SERVES, WHICH IS A TEST
+                 * PEER. Design 5.5's fallback needs "the peer completed the handshake and chose
+                 * nothing" to be a representable outcome on the CLIENT side - it is what
+                 * NegotiatedProtocol::withoutAlpn exists to describe - and a peer which answers
+                 * with the alert cannot produce it. The only callers today are the TLS peers of the
+                 * tests, and that is the case they have to be able to drive
+                 */
+
+                static void freeAlpnPreference(
+                    SAA_inout_opt       void*                               parent,
+                    SAA_inout_opt       void*                               ptr,
+                    SAA_inout_opt       ::CRYPTO_EX_DATA*                   ad,
+                    SAA_in              int                                 idx,
+                    SAA_in              long                                argl,
+                    SAA_inout_opt       void*                               argp
+                    )
+                {
+                    BL_UNUSED( parent );
+                    BL_UNUSED( ad );
+                    BL_UNUSED( idx );
+                    BL_UNUSED( argl );
+                    BL_UNUSED( argp );
+
+                    BL_NOEXCEPT_BEGIN()
+
+                    delete static_cast< std::vector< std::string >* >( ptr );
+
+                    BL_NOEXCEPT_END()
+                }
+
+                /**
+                 * @brief The ex_data slot in which a server context keeps its ALPN preference list
+                 *
+                 * The list's lifetime is the CONTEXT's, which is what the ex_data free callback
+                 * above buys and what the select callback's argument, a bare pointer to the list,
+                 * would not: the selected name is returned to OpenSSL by pointer and is read after
+                 * the callback has returned, so it has to outlive the call
+                 *
+                 * The index is allocated once, lazily, under its own lock rather than inside
+                 * initSsl( ) - this is additive and does not alter the existing initialization
+                 * path. A negative result means OpenSSL could not allocate one
+                 */
+
+                static int alpnPreferenceExIndex()
+                {
+                    BL_MUTEX_GUARD( g_alpnPreferenceLock );
+
+                    if( g_alpnPreferenceExIndex < 0 )
+                    {
+                        const auto index = ::SSL_CTX_get_ex_new_index(
+                            0L                          /* argl */,
+                            nullptr                     /* argp */,
+                            nullptr                     /* new_func */,
+                            nullptr                     /* dup_func */,
+                            &freeAlpnPreference
+                            );
+
+                        BL_CHK_CRYPTO_API(
+                            index >= 0,
+                            "Failed to allocate an SSL_CTX ex_data index for the ALPN preference"
+                            );
+
+                        g_alpnPreferenceExIndex = index;
+                    }
+
+                    return g_alpnPreferenceExIndex;
+                }
+
+                /**
+                 * @brief The OpenSSL server-side ALPN selection callback
+                 *
+                 * A plain function because it is a C callback and cannot capture. 'arg' is the
+                 * preference list of the context the handshake is running on, since OpenSSL takes the
+                 * callback and its argument from the same context. So one callback serves every
+                 * context, and nothing in it can fail
+                 *
+                 * 'in' is the client's offer in RFC 7301 wire format - a sequence of entries, each
+                 * one length octet followed by that many name octets. A malformed offer cannot
+                 * reach here (OpenSSL parses the extension before calling), but the walk is still
+                 * bounded by 'inLen' rather than trusting the lengths
+                 */
+
+                static int alpnSelectCallback(
+                    SAA_inout           ::SSL*                              ssl,
+                    SAA_out             const unsigned char**               out,
+                    SAA_out             unsigned char*                      outLen,
+                    SAA_in              const unsigned char*                in,
+                    SAA_in              const unsigned int                  inLen,
+                    SAA_in              void*                               arg
+                    ) NOEXCEPT
+                {
+                    BL_UNUSED( ssl );
+
+                    const auto& preference = *static_cast< const std::vector< std::string >* >( arg );
+
+                    for( std::size_t i = 0U; i < preference.size(); ++i )
+                    {
+                        const auto& candidate = preference[ i ];
+
+                        unsigned int offset = 0U;
+
+                        while( offset < inLen )
+                        {
+                            const unsigned int size = in[ offset ];
+
+                            if( 0U == size || offset + 1U + size > inLen )
+                            {
+                                break;
+                            }
+
+                            if(
+                                size == candidate.size() &&
+                                0 == candidate.compare(
+                                    0U,
+                                    candidate.size(),
+                                    reinterpret_cast< const char* >( in + offset + 1U ),
+                                    size
+                                    )
+                                )
+                            {
+                                *out = reinterpret_cast< const unsigned char* >( candidate.c_str() );
+                                *outLen = static_cast< unsigned char >( size );
+
+                                return SSL_TLSEXT_ERR_OK;
+                            }
+
+                            offset += 1U + size;
+                        }
+                    }
+
+                    return SSL_TLSEXT_ERR_NOACK;
+                }
+
+                static void setAlpnServerPreference(
+                    SAA_inout           asio::ssl::context&                 context,
+                    SAA_in              const std::vector< std::string >&   preference
+                    )
+                {
+                    BL_CHK(
+                        true,
+                        preference.empty(),
+                        BL_MSG()
+                            << "An ALPN server preference must name at least one protocol"
+                        );
+
+                    for( std::size_t i = 0U; i < preference.size(); ++i )
+                    {
+                        /*
+                         * The same bound as the client offer in AsioSslStreamWrapper.h, and for
+                         * the same reason: a name outside 1 .. 255 bytes has no representation in
+                         * the RFC 7301 wire format, so it could never be matched against one
+                         */
+
+                        BL_CHK(
+                            false,
+                            ( ! preference[ i ].empty() ) && preference[ i ].size() <= 255U,
+                            BL_MSG()
+                                << "An ALPN protocol name must be between 1 and 255 bytes long: '"
+                                << preference[ i ]
+                                << "'"
+                            );
+                    }
+
+                    const auto index = alpnPreferenceExIndex();
+
+                    /*
+                     * A SECOND CALL ON THE SAME CONTEXT IS REFUSED, AND NOT BECAUSE IT WOULD LEAK.
+                     * ::SSL_CTX_set_ex_data overwrites the slot's pointer and freeAlpnPreference
+                     * runs once, at ::SSL_CTX_free, on whatever pointer is in the slot then - so
+                     * an overwritten list would indeed leak. But freeing it here would be worse
+                     * than leaking it: alpnSelectCallback hands OpenSSL a pointer INTO that list
+                     * and OpenSSL reads it after the callback has returned, so a handshake on
+                     * another thread may be reading the very list a second call would delete.
+                     * There is no safe replacement, so there is no replacement - a context is
+                     * configured once, and this says so with a check rather than with a comment
+                     */
+
+                    BL_CHK(
+                        false,
+                        nullptr == ::SSL_CTX_get_ex_data( context.native_handle(), index ),
+                        BL_MSG()
+                            << "An ALPN server preference has already been set on this context"
+                        );
+
+                    auto stored = cpp::SafeUniquePtr< std::vector< std::string > >::attach(
+                        new std::vector< std::string >( preference )
+                        );
+
+                    /*
+                     * ::SSL_CTX_set_ex_data returns 1 on success; the list is released to the
+                     * context only once it has taken it, so a failure here frees it rather than
+                     * leaking it
+                     */
+
+                    BL_CHK_CRYPTO_API_NM(
+                        ::SSL_CTX_set_ex_data( context.native_handle(), index, stored.get() )
+                        );
+
+                    ::SSL_CTX_set_alpn_select_cb(
+                        context.native_handle(),
+                        &alpnSelectCallback,
+                        stored.release() /* arg - the context owns the list by now */
+                        );
+                }
+
                 static bool hasUntrustedEndpoints() NOEXCEPT
                 {
                     BL_MUTEX_GUARD( g_untrustedEndpointsInfoLock );
@@ -715,6 +1225,9 @@ namespace bl
             CryptoInitT< E >::g_untrustedEndpointsInfo;
 
             BL_DEFINE_STATIC_MEMBER( CryptoInitT, os::mutex, g_untrustedEndpointsInfoLock );
+
+            BL_DEFINE_STATIC_MEMBER( CryptoInitT, os::mutex, g_alpnPreferenceLock );
+            BL_DEFINE_STATIC_MEMBER( CryptoInitT, int, g_alpnPreferenceExIndex ) = -1;
 
             typedef CryptoInitT<> CryptoInit;
 
@@ -828,6 +1341,84 @@ namespace bl
             }
 
             /**
+             * @brief Makes a SERVER context select an ALPN protocol, in the given order of
+             * preference (RFC 7301 section 3.2)
+             *
+             * The client half of ALPN - the offer and the selected-protocol getter - is on the
+             * stream, in tasks/AsioSslStreamWrapper.h. This is the other half, and it is on the
+             * context because OpenSSL publishes no per-SSL form of it
+             *
+             * THE ORDER IS THE SERVER'S. The first name in 'preference' which the client also
+             * offered is the one selected, whatever order the client offered them in. A client
+             * offering "h2, http/1.1" therefore gets http/1.1 from a server which prefers it
+             *
+             * A client offering nothing in common completes the handshake with NOTHING selected -
+             * no ALPN extension in the ServerHello. That is section 3.1's ALPN-unaware server, and
+             * it is NOT what section 3.2 asks of a server which implements ALPN: such a server
+             * SHALL answer no overlap with a fatal no_application_protocol alert. So this entry
+             * point serves a TEST PEER, whose job is to let design 5.5's client-side fallback be
+             * driven at all, and a production server on it would be non-conforming. The reasoning
+             * in full is on the detail class
+             *
+             * The preference list is copied and its lifetime becomes the context's, and it may be
+             * set only ONCE on a given context
+             *
+             * @throw UnexpectedException for an empty list, a name outside 1 .. 255 bytes - the
+             * same refusal, from the same BL_CHK, as the client offer's - or a context which
+             * already carries a preference
+             */
+
+            static void setAlpnServerPreference(
+                SAA_inout           asio::ssl::context&                 context,
+                SAA_in              const std::vector< std::string >&   preference
+                )
+            {
+                init();
+
+                detail::CryptoInit::setAlpnServerPreference( context, preference );
+            }
+
+#if OPENSSL_VERSION_NUMBER >= 0x10101000L
+
+            /**
+             * @brief Creates a client context whose advertised shape a caller supplies
+             *
+             * shaper( nativeSslContext ) runs on a context which already carries the protocol
+             * floor, the hardening options, security level 2 and the hardened cipher list of the
+             * library, and the floor is re-checked after it; the shared trust anchors and the
+             * session cache off follow. See the implementation for what is checked and why
+             *
+             * Throws SystemException when the shaper moved the floor, and whatever the shaper
+             * itself throws
+             */
+
+            template
+            <
+                typename SHAPER
+            >
+            static auto createShapedAsioSslClientContext( SAA_in const SHAPER& shaper )
+                -> cpp::SafeUniquePtr< asio::ssl::context >
+            {
+                init();
+
+                return detail::CryptoInit::createShapedAsioSslClientContext( shaper );
+            }
+
+            /**
+             * @brief Refuses a connection whose negotiated TLS parameters are below the floor (D4)
+             *
+             * Called after the handshake and before any HTTP byte; throws SecurityException
+             * carrying the negotiated suite and version
+             */
+
+            static void chkNegotiatedParametersMeetFloor( SAA_inout ::SSL* ssl )
+            {
+                detail::CryptoInit::chkNegotiatedParametersMeetFloor( ssl );
+            }
+
+#endif // OPENSSL_VERSION_NUMBER >= 0x10101000L
+
+            /**
              * @brief Whether a client connection whose peer certificate could not be verified
              * is nevertheless allowed to complete the handshake
              *
@@ -847,7 +1438,8 @@ namespace bl
              * getUntrustedEndpointsInfo() to report what was accepted
              *
              * Note that the trust anchors are the roots bundled in TrustedRoots.h plus whatever
-             * was passed to registerTrustedRoot(); the platform certificate store is
+             * was passed to registerTrustedRoot() before crypto was initialized, which the first
+             * hash, key or use of TLS in the process does; the platform certificate store is
              * deliberately not consulted (see the comment on set_default_verify_paths in
              * initSsl above), so an endpoint whose root is only in the platform store must be
              * registered explicitly rather than handled by allowing untrusted certificates

@@ -1,0 +1,27 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-39 of notes/plans/http2-full-review-implementation-plan.md - what the gateway sends to a backend
+--log_level=test_suite --run_test=RestBridge_AValueWhichIsNotUtf8Tests
+--log_level=test_suite --run_test=RestBridge_NoLocaleReachesTheTokenTests
+--log_level=test_suite --run_test=RestBridge_EachCancelledRequestHasItsOwnFailureTests
+
+# CS-40 of the same plan - the gateway's replies and its table
+--log_level=test_suite --run_test=RestBridge_ABadReplyIsABadGatewayTests
+--log_level=test_suite --run_test=RestBridge_ARequestWhichDoesNotFitTests
+--log_level=test_suite --run_test=RestBridge_TheTableHasOneLimitTests
+--log_level=test_suite --run_test=RestBridge_NothingIsKeptForAnUnknownIdTests
+--log_level=test_suite --run_test=RestBridge_AnEarlyReplyIsKeptTests
+--log_level=test_suite --run_test=RestBridge_APlaceComesBackTests
+--log_level=test_suite --run_test=RestBridge_DisposalAndASecondCleanupTests
+--log_level=test_suite --run_test=RestBridge_TheFirstReplyCountsTests
+--log_level=test_suite --run_test=RestBridge_ARequestCanBeAskedAtAnyTimeTests
+
+# CS-40 as well - the REST server behind it, and the echo example
+--log_level=test_suite --run_test=RestServer_AReplyWhichDoesNotFitTests
+--log_level=test_suite --run_test=RestServer_AFailureWhichDoesNotFitTests
+--log_level=test_suite --run_test=RestServer_AReplyWhichCannotBeSentTests
+--log_level=test_suite --run_test=RestServer_ARequestWithoutItsMetadataTests
+--log_level=test_suite --run_test=RestServer_TheStatusSaysWhoseFaultItIsTests
+--log_level=test_suite --run_test=RestServer_TheRequiredContentTypeTests
+--log_level=test_suite --run_test=EchoServer_ContentTypeWithoutContentTests
+--log_level=test_suite --run_test=EchoServer_NoCredentialReachesTheLogTests

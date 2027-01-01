@@ -91,6 +91,73 @@ namespace bl
             {
             }
 
+            /**
+             * @brief A JSON text for the log, or the text as it is if it cannot be read. What the log wants fails no
+             * request
+             */
+
+            static std::string prettyJsonOf( SAA_in const std::string& text )
+            {
+                try
+                {
+                    return json::saveToString( json::readFromString( text ), true /* prettyPrint */ );
+                }
+                catch( JsonException& )
+                {
+                    return text;
+                }
+                catch( UserMessageException& )
+                {
+                    /*
+                     * A name which is there twice, as json-spirit reports it
+                     */
+
+                    return text;
+                }
+            }
+
+            /**
+             * @brief The protocol part of a request for the log, without the credentials of whoever sent it
+             */
+
+            static std::string protocolForLog(
+                SAA_in      const om::ObjPtr< BrokerProtocol >&                 brokerProtocol,
+                SAA_in      const om::ObjPtr< dm::http::HttpRequestMetadata >&  requestMetadata
+                )
+            {
+                const std::string redacted( "<redacted>" );
+
+                const auto metadata = dm::DataModelUtils::castTo< dm::http::HttpRequestMetadata >( requestMetadata );
+
+                for( auto& header : metadata -> headersLvalue() )
+                {
+                    for( const std::string name : { "authorization", "cookie", "proxy-authorization" } )
+                    {
+                        if( http::HeaderList::equalsIgnoreCase( header.first, name ) )
+                        {
+                            header.second = redacted;
+                        }
+                    }
+                }
+
+                const auto payload = dm::http::HttpRequestMetadataPayload::createInstance();
+
+                payload -> httpRequestMetadata( metadata );
+
+                const auto protocol = dm::DataModelUtils::castTo< BrokerProtocol >( brokerProtocol );
+
+                protocol -> passThroughUserData( dm::DataModelUtils::castTo< dm::Payload >( payload ) );
+
+                const auto& identity = protocol -> principalIdentityInfo();
+
+                if( identity && identity -> authenticationToken() )
+                {
+                    identity -> authenticationToken() -> data( cpp::copy( redacted ) );
+                }
+
+                return dm::DataModelUtils::getDocAsPrettyJsonString( protocol );
+            }
+
         public:
 
             auto processingSync(
@@ -154,6 +221,36 @@ namespace bl
                         method = requestMetadata -> method();
                         urlPath = requestMetadata -> urlPath();
 
+                        /*
+                         * The gateway gives the names in lower case, and another client as it likes
+                         */
+
+                        const auto pos = std::find_if(
+                            requestMetadata -> headers().begin(),
+                            requestMetadata -> headers().end(),
+                            []( SAA_in const std::pair< std::string, std::string >& header ) -> bool
+                            {
+                                return http::HeaderList::equalsIgnoreCase(
+                                    header.first,
+                                    http::HttpHeader::g_contentType
+                                    );
+                            }
+                            );
+
+                        const bool hasContentType = pos != std::end( requestMetadata -> headers() );
+
+                        if( hasContentType && ! dataBlock -> offset1() )
+                        {
+                            /*
+                             * A content type header was provided, but no actual content
+                             * which is an invalid case
+                             *
+                             * Make sure we return an error, so the appropriate test fail
+                             */
+
+                            responseMetadata -> httpStatusCode( http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST );
+                        }
+
                         if( ! m_isQuietMode )
                         {
                             auto messageAsText = resolveMessage(
@@ -162,9 +259,7 @@ namespace bl
                                     << dataBlock -> offset1()
                                 );
 
-                            const auto pos = requestMetadata -> headers().find( http::HttpHeader::g_contentType );
-
-                            if( pos != std::end( requestMetadata -> headers() ) )
+                            if( hasContentType )
                             {
                                 const auto& contentType = pos -> second;
 
@@ -187,12 +282,15 @@ namespace bl
                                          * The content type is JSON, format as pretty JSON
                                          */
 
-                                        const auto pair = MessagingUtils::deserializeBlockToObjects( dataBlock );
-
                                         messageAsText.append( "\n\n" );
 
                                         messageAsText.append(
-                                            dm::DataModelUtils::getDocAsPrettyJsonString( pair.second /* payload */ )
+                                            prettyJsonOf(
+                                                std::string(
+                                                    dataBlock -> begin(),
+                                                    dataBlock -> begin() + dataBlock -> offset1()
+                                                    )
+                                                )
                                             );
                                     }
 
@@ -214,17 +312,6 @@ namespace bl
                                             );
                                     }
                                 }
-                                else
-                                {
-                                    /*
-                                     * A content type header was provided, but no actual content
-                                     * which is an invalid case
-                                     *
-                                     * Make sure we return an error, so the appropriate test fail
-                                     */
-
-                                    responseMetadata -> httpStatusCode( http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST );
-                                }
                             }
 
                             BL_LOG_MULTILINE(
@@ -235,7 +322,7 @@ namespace bl
                                     << "\n\nTarget peer id: "
                                     << uuids::uuid2string( targetPeerId )
                                     << "\n\nBroker protocol message:\n"
-                                    << dm::DataModelUtils::getDocAsPrettyJsonString( brokerProtocolIn )
+                                    << protocolForLog( brokerProtocolIn, requestMetadata )
                                     << "\n\nPayload message:\n"
                                     << messageAsText
                                     << "\n\n"
@@ -262,7 +349,13 @@ namespace bl
                 {
                     responseMetadata -> contentType( http::HttpHeader::g_contentTypeJsonUtf8 );
 
-                    responseBody = dm::ServerErrorHelpers::getServerErrorAsJson(
+                    /*
+                     * The body a REST server behind the gateway produces reaches the
+                     * gateway's client verbatim, so it goes through the same redaction
+                     * switch as the one the base context applies to an escaping exception
+                     */
+
+                    responseBody = rest::RestUtils::getServerErrorAsJson(
                         std::make_exception_ptr(
                             BL_EXCEPTION(
                                 SystemException::create(
@@ -271,7 +364,8 @@ namespace bl
                                     ),
                                 BL_SYSTEM_ERROR_DEFAULT_MSG
                                 )
-                            )
+                            ),
+                        base_type::redactErrorResponses()
                         );
                 }
                 else if( method == "GET" )
@@ -325,12 +419,6 @@ namespace bl
                     if( http::Parameters::HTTP_SUCCESS_OK != responseMetadata -> httpStatusCode() )
                     {
                         responseMetadata -> contentType( http::HttpHeader::g_contentTypeJsonUtf8 );
-
-                        /*
-                         * The body a REST server behind the gateway produces reaches the
-                         * gateway's client verbatim, so it goes through the same redaction
-                         * switch as the one the base context applies to an escaping exception
-                         */
 
                         responseBody = rest::RestUtils::getServerErrorAsJson(
                             std::make_exception_ptr(

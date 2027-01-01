@@ -65,18 +65,32 @@ namespace bl
                 return m_canceled;
             }
 
+            /**
+             * @brief Cancels every task which is registered, and forgets it
+             *
+             * The tasks are called without the lock. A cancel waits for the lock of its task, and an acceptor
+             * holds that one while it puts itself on this list as it starts, and while it takes itself off as it
+             * ends ( TcpServerBase ). With both locks held neither would ever end
+             *
+             * So a task which takes itself off the list at that moment can still get the cancel, a little later
+             */
+
             virtual void requestCancel() OVERRIDE
             {
                 m_canceled = true;
 
-                BL_MUTEX_GUARD( m_lock );
+                std::unordered_set< om::ObjPtrCopyable< Task > > tasks;
 
-                for( const auto& task : m_registeredCancelableTasks )
+                {
+                    BL_MUTEX_GUARD( m_lock );
+
+                    tasks.swap( m_registeredCancelableTasks );
+                }
+
+                for( const auto& task : tasks )
                 {
                     task -> requestCancel();
                 }
-
-                m_registeredCancelableTasks.clear();
             }
 
             virtual void registerCancelableTask( SAA_in om::ObjPtrCopyable< Task >&& task ) OVERRIDE

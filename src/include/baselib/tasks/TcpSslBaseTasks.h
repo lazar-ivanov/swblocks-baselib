@@ -21,9 +21,12 @@
 #include <baselib/tasks/ExecutionQueue.h>
 #include <baselib/tasks/ExecutionQueueNotifyBase.h>
 #include <baselib/tasks/ExecutionQueueImpl.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/tasks/AsioSslStreamWrapper.h>
+
+#include <baselib/core/HostSpelling.h>
 
 namespace bl
 {
@@ -84,12 +87,31 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                               m_isHandshakeCompleted;
 
             /*
+             * Set while this task's own TLS handshake is running on the stream it holds - from
+             * beginProtocolHandshake( ) until onHandshakeCompleted( ) - and read by the forced
+             * shutdown of a cancel, shutdownSocketOnCancel( ). While the task runs it is written
+             * only under the task lock, and for a stranded policy which built its own stream on its
+             * strand too, which is where that policy reads it. It is cleared wherever the stream is
+             * replaced: resetStreamState( ) under the lock; attachStream( ) and detachStream( )
+             * wherever their caller calls them - under the lock while the task runs, and otherwise
+             * before it runs or after it stops, when only a stranded policy's posted shutdown can
+             * still read it, which is why such a stream is detached on its strand
+             * (TcpSslStrandedStreams.h)
+             */
+
+            cpp::ScalarTypeIniter< bool >                                               m_isOwnHandshakeRunning;
+
+            /*
              * The deadline for the TLS handshake and for the TLS shutdown; a peer which
              * never sends its ClientHello (or never answers with close_notify) would
              * otherwise hold the connection task forever
+             *
+             * One timer for both, armed again for the shutdown, so an expiry of the handshake's
+             * deadline can come when the shutdown runs already - the arming tells the two apart
              */
 
             cpp::SafeUniquePtr< asio::deadline_timer >                                  m_protocolTimer;
+            TimerArming                                                                 m_protocolTimerArming;
             time::time_duration                                                         m_protocolTimeout;
 
             TcpSslSocketAsyncBaseT( SAA_in_opt std::string&& taskName = std::string() )
@@ -128,18 +150,33 @@ namespace bl
                     cpp::bind(
                         &this_type::onProtocolTimer,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        m_protocolTimerArming.arm(),
                         asio::placeholders::error
                         )
                     );
             }
 
-            void onProtocolTimer( SAA_in const eh::error_code& ec ) NOEXCEPT
+            void onProtocolTimer(
+                SAA_in                  const TimerArming::number_t                 number,
+                SAA_in                  const eh::error_code&                       ec
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( base_type::m_lock );
 
-                if( ! ec && Task::Running == base_type::m_state )
+                if( asio::error::operation_aborted == ec || ! m_protocolTimerArming.isCurrent( number ) )
+                {
+                    /*
+                     * The timer was cancelled or armed again, before it expired or after
+                     */
+
+                    return;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "The timer of a TLS handshake or shutdown failed" );
+
+                if( Task::Running == base_type::m_state )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -149,7 +186,12 @@ namespace bl
                             << m_protocolTimeout
                         );
 
-                    base_type::requestCancelInternal();
+                    /*
+                     * Or, on a task cancelled already, the cancel again: one which landed between
+                     * two steps of the handshake or of the shutdown reaped nothing
+                     */
+
+                    base_type::requestCancelOrReissueInternal();
                 }
 
                 BL_NOEXCEPT_END()
@@ -169,7 +211,7 @@ namespace bl
              * getStream() NOEXCEPT
              * beginProtocolHandshake( ... )
              * isProtocolHandshakeRetryableError( const std::exception_ptr& ) NOEXCEPT
-             * isStreamTruncationError( const eh::error_code& errorCode )
+             * isStreamTruncationError( const eh::error_code& ) NOEXCEPT - records a truncation on the stream
              * scheduleProtocolOperations( const std::shared_ptr< ExecutionQueue >& )
              */
 
@@ -178,6 +220,7 @@ namespace bl
                 m_sslStream.reset();
                 m_originalException = std::exception_ptr();
                 m_scheduledForShutdown = false;
+                m_isOwnHandshakeRunning = false;
             }
 
             bool isChannelOpen() const NOEXCEPT
@@ -223,34 +266,50 @@ namespace bl
                         m_serverContext ? m_serverContext.get() : nullptr
                         )
                     );
-                
-                configureClientStream( hostName );
+
+                configureClientStream( hostName, false /* isNameSentAsWritten */ );
             }
 
-            void configureClientStream( SAA_in const std::string& hostName )
+            /**
+             * @brief Says which server name goes into the ClientHello, if any
+             *
+             * RFC 6066 section 3 wants the name without the dot at the end of one which is written in full.
+             * A browser may send it as it was written all the same, so the connection which copies one does
+             */
+
+            void configureClientStream(
+                SAA_in          const std::string&                                  hostName,
+                SAA_in          const bool                                          isNameSentAsWritten
+                )
             {
                 if( ! m_serverContext )
                 {
                     /*
                      * The server name indication is sent for a DNS name only. RFC 6066 section 3
                      * forbids an address literal in the extension; OpenSSL does not check that,
-                     * and a strict peer may abort the handshake, so a host which parses as an
-                     * address gets no SNI (verification of the peer name is unaffected: it uses
-                     * the iPAddress SAN entries, see TlsPeerVerification)
+                     * and a strict peer may abort the handshake, so an address gets no SNI, in
+                     * whatever way it is spelled (which addresses the certificate is good for is
+                     * asked separately, see TlsPeerVerification). Nor does a lone dot, which leaves
+                     * no name
                      */
 
-                    eh::error_code ec;
-
-#if BOOST_VERSION >= 106600
-                    ( void ) asio::ip::make_address( hostName, ec );
-#else
-                    ( void ) asio::ip::address::from_string( hostName, ec );
-#endif
-
-                    if( ec )
+                    if( ! net::isAddressLiteral( hostName ) && "." != hostName )
                     {
+                        const auto name =
+                            ! hostName.empty() && '.' == hostName.back() ?
+                                hostName.substr( 0U, hostName.size() - 1U ) :
+                                hostName;
+
+                        /*
+                         * An empty name is OpenSSL's error. The resolver takes it for this machine, and
+                         * that is not whom the caller meant
+                         */
+
                         BL_CHK_CRYPTO_API_NM(
-                            ::SSL_set_tlsext_host_name( m_sslStream -> getStream().native_handle(), hostName.c_str() )
+                            ::SSL_set_tlsext_host_name(
+                                m_sslStream -> getStream().native_handle(),
+                                ( isNameSentAsWritten ? hostName : name ).c_str()
+                                )
                             );
                     }
                 }
@@ -272,6 +331,8 @@ namespace bl
 
             bool beginProtocolHandshake( SAA_in const cpp::bool_callback_t& continueCallback )
             {
+                m_isOwnHandshakeRunning = true;
+
                 getStream().beginProtocolHandshake(
                     cpp::bind(
                         &this_type::onHandshakeCompleted,
@@ -304,14 +365,35 @@ namespace bl
                      * reported as asio.ssl.stream:1, this returned false and the retry of
                      * TcpConnectionEstablisherConnector::scheduleTaskFinishContinuation was
                      * unreachable
+                     *
+                     * The transport codes are net::isOrderlyPeerCloseErrorCode()'s to know, and
+                     * deliberately not compared here. That is the ORDERLY variant and not
+                     * net::isPeerClosedErrorCode(), which is the distinction this predicate turns
+                     * on: a peer which closed cleanly mid-handshake is transient and worth another
+                     * attempt, while a peer which genuinely reset is refusing and retrying it would
+                     * turn a refusal into an attempt storm. A reset therefore stays non-retryable
+                     *
+                     * ON EVERY PLATFORM, SINCE 2026-09-25. The orderly predicate used to admit the
+                     * reset spellings on Windows, on the premise that the stack collapses an orderly
+                     * close into them there; that premise was withdrawn on 2026-09-23, and the
+                     * re-run which followed found an orderly peer's close arriving as a truncation -
+                     * asio.ssl.stream:1 - which the line below still retries. See core/NetUtils.h and
+                     * notes/plans/issues/windows-peer-close-error-codes-record.md
+                     *
+                     * The cost is bounded and unchanged in kind: this runs only while a handshake
+                     * is incomplete and only while m_retries < m_maxRetryCount (the connector's
+                     * retry, TcpBaseTasks.h), so a peer which ends every attempt this way costs
+                     * maxRetryCount + 1 attempts and no more - the same bound already accepted for
+                     * a peer which truncates every time
                      */
 
-                    return ( isStreamTruncationError( e.code() ) || e.code() == asio::error::eof );
+                    return ( isStreamTruncationError( e.code() ) || net::isOrderlyPeerCloseErrorCode( e.code() ) );
                 }
                 catch( std::exception& )
                 {
                     /*
-                     * Ignore other exceptions
+                     * A failure which is no system error does not say that the peer went away, so it is
+                     * not retried. The caller still holds it
                      */
                 }
 
@@ -320,7 +402,19 @@ namespace bl
 
             bool isStreamTruncationError( const eh::error_code& errorCode ) NOEXCEPT
             {
-                return isExpectedSslErrorCode( errorCode );
+                const bool isTruncation = isExpectedSslErrorCode( errorCode );
+
+                if( isTruncation && m_sslStream )
+                {
+                    /*
+                     * Recorded on the stream, so that its shutdown does not wait for a close_notify
+                     * which is never coming - see AsioSslStreamWrapper::beginProtocolShutdown( )
+                     */
+
+                    m_sslStream -> recordTruncation();
+                }
+
+                return isTruncation;
             }
 
             void scheduleProtocolOperations( SAA_in const std::shared_ptr< ExecutionQueue >& eq )
@@ -368,11 +462,50 @@ namespace bl
                     );
             }
 
+            /**
+             * @brief The forced shutdown of a cancel: TcpSocketCommonBase::shutdownSocket( ) with
+             * force - the send side, then a cancel of what is registered - and, while this task's
+             * own handshake is running, the receive side too, after the cancel
+             *
+             * A TLS handshake is a chain of socket operations inside asio, and between one step's
+             * completion and the next step's start nothing of it is registered with the reactor: a
+             * cancel which lands there reaps nothing, and the next step's read waits for the peer.
+             * Once the receive side is shut down that read cannot wait - on Linux the shutdown
+             * raises a read event of its own, and a read started after it returns end of stream -
+             * so the handshake fails at once and the cancel is not lost. Shut after the cancel, so
+             * that a read which is registered is reaped as operation_aborted, as it always was
+             *
+             * Only during this task's own handshake. Before any application data has passed a
+             * receive shutdown loses nothing of value: a peer which sends after it is reset, and
+             * what is lost to that is the records of a handshake being abandoned. Past it the
+             * receive side stays open, because a consumer's own read would report end of stream,
+             * which it takes for the peer's orderly close. See
+             * notes/plans/issues/astra2-cs6-lost-forced-cancel-design.md
+             *
+             * Best effort, as the rest of the forced path: the receive shutdown's error is ignored
+             */
+
+            void shutdownSocketOnCancel() NOEXCEPT
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                TcpSocketCommonBase::shutdownSocket( getSocket(), true /* force */ );
+
+                if( m_isOwnHandshakeRunning )
+                {
+                    eh::error_code ec;
+
+                    getSocket().shutdown( asio::socket_base::shutdown_receive, ec );
+                }
+
+                BL_NOEXCEPT_END()
+            }
+
             virtual void cancelTask() OVERRIDE
             {
                 if( isChannelOpen() )
                 {
-                    TcpSocketCommonBase::shutdownSocket( getSocket(), true /* force */ );
+                    shutdownSocketOnCancel();
 
                     base_type::m_wasSocketShutdownForcefully = true;
                 }
@@ -423,6 +556,15 @@ namespace bl
             {
                 if( isExpectedSslException( eptr, exception, ec ) )
                 {
+                    if( m_sslStream )
+                    {
+                        /*
+                         * The code is a truncation, recorded as isStreamTruncationError( ) records it
+                         */
+
+                        m_sslStream -> recordTruncation();
+                    }
+
                     return true;
                 }
 
@@ -512,6 +654,8 @@ namespace bl
                      * the task, i.e. while the task is still Running
                      */
 
+                    m_protocolTimerArming.retire();
+
                     m_protocolTimer -> cancel();
                 }
 
@@ -554,6 +698,13 @@ namespace bl
                 BL_TASKS_HANDLER_BEGIN_CHK_EC()
 
                 m_isHandshakeCompleted = true;
+
+                /*
+                 * Cleared BEFORE the continuation, which starts the application phase - a cancel
+                 * from there on must leave the receive side open (shutdownSocketOnCancel( ))
+                 */
+
+                m_isOwnHandshakeRunning = false;
 
                 getStream().notifyOnSuccessfulHandshakeOrShutdown( true /* isHandshake */ );
 
@@ -693,6 +844,8 @@ namespace bl
                 onStreamChanging( stream );
 
                 m_sslStream = BL_PARAM_FWD( stream );
+
+                m_isOwnHandshakeRunning = false;
             }
 
             stream_ref detachStream() NOEXCEPT
@@ -700,6 +853,8 @@ namespace bl
                 onStreamChanging( nullptr );
 
                 auto stream = std::move( m_sslStream );
+
+                m_isOwnHandshakeRunning = false;
 
                 return stream;
             }

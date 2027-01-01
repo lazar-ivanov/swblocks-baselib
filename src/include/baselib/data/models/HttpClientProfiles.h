@@ -31,8 +31,8 @@ namespace bl
              * Built-in profiles are JSON literals parsed at first use and supplied profiles are
              * JSON files, so both take one code path and a refresh of the version strings needs no
              * library release. These models are that path's input side; the loader which turns them
-             * into crypto::TlsClientProfile, http2::Http2Profile and httpclient::HeaderProfile,
-             * validating as it goes, is a separate slice and lives elsewhere
+             * into httpclient::impersonation::TlsClientProfile, http2::Http2Profile and
+             * httpclient::HeaderProfile, validating as it goes, is a separate slice and lives elsewhere
              *
              * Every enumerated value is a string here and an enum in the corresponding struct. That
              * is deliberate: a loaded profile is untrusted input, so an unknown value has to be a
@@ -42,7 +42,7 @@ namespace bl
              */
 
             /**
-             * @brief Class TlsGroup - crypto::TlsGroup
+             * @brief Class TlsGroup - httpclient::impersonation::TlsGroup
              */
 
             BL_DM_DEFINE_CLASS_BEGIN( TlsGroup )
@@ -61,7 +61,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( TlsGroup, keyShare )
 
             /**
-             * @brief Class TlsClientProfile - crypto::TlsClientProfile
+             * @brief Class TlsClientProfile - httpclient::impersonation::TlsClientProfile
              */
 
             BL_DM_DEFINE_CLASS_BEGIN( TlsClientProfile )
@@ -75,6 +75,7 @@ namespace bl
                 BL_DM_DECLARE_BOOL_PROPERTY( statusRequest )
                 BL_DM_DECLARE_BOOL_PROPERTY( signedCertificateTimestamp )
                 BL_DM_DECLARE_BOOL_PROPERTY( padding )
+                BL_DM_DECLARE_BOOL_PROPERTY( encryptThenMac )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( cipherSuitesTls12 )
@@ -86,6 +87,7 @@ namespace bl
                     BL_DM_IMPL_PROPERTY( statusRequest )
                     BL_DM_IMPL_PROPERTY( signedCertificateTimestamp )
                     BL_DM_IMPL_PROPERTY( padding )
+                    BL_DM_IMPL_PROPERTY( encryptThenMac )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( TlsClientProfile )
@@ -99,6 +101,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( TlsClientProfile, statusRequest )
             BL_DM_DEFINE_PROPERTY( TlsClientProfile, signedCertificateTimestamp )
             BL_DM_DEFINE_PROPERTY( TlsClientProfile, padding )
+            BL_DM_DEFINE_PROPERTY( TlsClientProfile, encryptThenMac )
 
             /**
              * @brief Class Http2Setting - http2::Http2Setting
@@ -186,7 +189,10 @@ namespace bl
                 BL_DM_DECLARE_SIMPLE_VECTOR_PROPERTY( pseudoHeaderOrder, std::string, get_string )
                 BL_DM_DECLARE_UINT64_PROPERTY( hpackEncoderTableSize )
                 BL_DM_DECLARE_STRING_PROPERTY( hpackIndexingPolicy )
+                BL_DM_DECLARE_STRING_PROPERTY( hpackSensitiveFields )
+                BL_DM_DECLARE_STRING_PROPERTY( hpackPseudoHeaders )
                 BL_DM_DECLARE_BOOL_PROPERTY( cookieCrumbling )
+                BL_DM_DECLARE_STRING_PROPERTY( livenessCheck )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( settings )
@@ -197,7 +203,10 @@ namespace bl
                     BL_DM_IMPL_PROPERTY( pseudoHeaderOrder )
                     BL_DM_IMPL_PROPERTY( hpackEncoderTableSize )
                     BL_DM_IMPL_PROPERTY( hpackIndexingPolicy )
+                    BL_DM_IMPL_PROPERTY( hpackSensitiveFields )
+                    BL_DM_IMPL_PROPERTY( hpackPseudoHeaders )
                     BL_DM_IMPL_PROPERTY( cookieCrumbling )
+                    BL_DM_IMPL_PROPERTY( livenessCheck )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( Http2Profile )
@@ -210,7 +219,10 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( Http2Profile, pseudoHeaderOrder )
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackEncoderTableSize )
             BL_DM_DEFINE_PROPERTY( Http2Profile, hpackIndexingPolicy )
+            BL_DM_DEFINE_PROPERTY( Http2Profile, hpackSensitiveFields )
+            BL_DM_DEFINE_PROPERTY( Http2Profile, hpackPseudoHeaders )
             BL_DM_DEFINE_PROPERTY( Http2Profile, cookieCrumbling )
+            BL_DM_DEFINE_PROPERTY( Http2Profile, livenessCheck )
 
             /**
              * @brief Class ProfileHeader - httpclient::ProfileHeader
@@ -221,11 +233,13 @@ namespace bl
                 BL_DM_DECLARE_STRING_REQUIRED_PROPERTY( name )
                 BL_DM_DECLARE_STRING_PROPERTY( value )
                 BL_DM_DECLARE_BOOL_PROPERTY( isComputed )
+                BL_DM_DECLARE_STRING_PROPERTY( place )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( name )
                     BL_DM_IMPL_PROPERTY( value )
                     BL_DM_IMPL_PROPERTY( isComputed )
+                    BL_DM_IMPL_PROPERTY( place )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( ProfileHeader )
@@ -233,6 +247,7 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( ProfileHeader, name )
             BL_DM_DEFINE_PROPERTY( ProfileHeader, value )
             BL_DM_DEFINE_PROPERTY( ProfileHeader, isComputed )
+            BL_DM_DEFINE_PROPERTY( ProfileHeader, place )
 
             /**
              * @brief Class HeaderProfileForKind - httpclient::HeaderProfileForKind
@@ -243,15 +258,19 @@ namespace bl
                 BL_DM_DECLARE_COMPLEX_VECTOR_PROPERTY( defaultHeaders, bl::dm::httpclient::ProfileHeader )
                 BL_DM_DECLARE_STRING_PROPERTY( callerHeaderPlacement )
                 BL_DM_DECLARE_STRING_PROPERTY( callerHeaderAnchor )
+                BL_DM_DECLARE_SIMPLE_VECTOR_PROPERTY( headerMap, std::string, get_string )
+                BL_DM_DECLARE_INT_PROPERTY( http2HeadersWeight )
+                BL_DM_DECLARE_BOOL_PROPERTY( isEmptyBodySentAsData )
                 BL_DM_DECLARE_MAP_PROPERTY( http1CaseMap, std::string )
-                BL_DM_DECLARE_STRING_PROPERTY( priorityHeaderValue )
 
                 BL_DM_PROPERTIES_IMPL_BEGIN()
                     BL_DM_IMPL_PROPERTY( defaultHeaders )
                     BL_DM_IMPL_PROPERTY( callerHeaderPlacement )
                     BL_DM_IMPL_PROPERTY( callerHeaderAnchor )
+                    BL_DM_IMPL_PROPERTY( headerMap )
+                    BL_DM_IMPL_PROPERTY( http2HeadersWeight )
+                    BL_DM_IMPL_PROPERTY( isEmptyBodySentAsData )
                     BL_DM_IMPL_PROPERTY( http1CaseMap )
-                    BL_DM_IMPL_PROPERTY( priorityHeaderValue )
                 BL_DM_PROPERTIES_IMPL_END()
 
             BL_DM_DEFINE_CLASS_END( HeaderProfileForKind )
@@ -259,8 +278,10 @@ namespace bl
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, defaultHeaders )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, callerHeaderPlacement )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, callerHeaderAnchor )
+            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, headerMap )
+            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, http2HeadersWeight )
+            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, isEmptyBodySentAsData )
             BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, http1CaseMap )
-            BL_DM_DEFINE_PROPERTY( HeaderProfileForKind, priorityHeaderValue )
 
             /**
              * @brief Class HeaderProfile - httpclient::HeaderProfile

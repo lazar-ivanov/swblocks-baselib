@@ -1,0 +1,6 @@
+# each slice appends the recipes for the cases it lands here
+
+--log_level=message --run_test=BuiltinProfiles_ChromeComposesWithTheSessionTests
+--log_level=message --run_test=BuiltinProfiles_EdgeComposesWithTheSessionTests
+--log_level=message --run_test=BuiltinProfiles_FirefoxComposesWithTheSessionTests
+--log_level=message --run_test=BuiltinProfiles_SafariComposesWithTheSessionTests

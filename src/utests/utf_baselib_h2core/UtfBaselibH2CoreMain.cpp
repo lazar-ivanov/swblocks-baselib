@@ -49,3 +49,11 @@
 
 #include "TestHttp2Globals.h"
 #include "TestHttp2ErrorInfo.h"
+#include "TestFrameCodec.h"
+#include "TestFlowControl.h"
+#include "TestStreamStates.h"
+#include "TestHpack.h"
+#include "TestSession.h"
+#include "TestHttp2TestPeer.h"
+#include "TestDrainingReserve.h"
+#include "TestSessionHeadMethod.h"

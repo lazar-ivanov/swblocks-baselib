@@ -20,6 +20,8 @@
 #include <baselib/tasks/TaskBase.h>
 #include <baselib/tasks/TcpBaseTasks.h>
 
+#include <baselib/http/SimpleHttpResponseRules.h>
+#include <baselib/http/HeaderList.h>
 #include <baselib/http/Globals.h>
 
 #include <baselib/data/DataBlock.h>
@@ -31,7 +33,11 @@
 #include <baselib/core/StringUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstddef>
+#include <locale>
 #include <sstream>
+#include <string>
+#include <vector>
 #include <set>
 
 namespace bl
@@ -39,7 +45,22 @@ namespace bl
     namespace tasks
     {
         /**
-         * @brief class SimpleHttpTask
+         * @brief class SimpleHttpTask - one request over HTTP/1.0 on a connection of its own, which the
+         * server closes behind its response
+         *
+         * WHAT IS CHECKED BEFORE ANYTHING IS SENT. The method and the names of the caller's headers are tokens.
+         * The path, the host, the values of the headers and the user agent have no control character, but for a
+         * tab in the last two, and the host has no space. So nothing the caller gives can add a header or a
+         * request. One which is refused fails the task with an ArgumentException, and no connection is made
+         *
+         * WHAT IS WRITTEN AS IT WAS GIVEN:
+         *  - the path. It is the caller who encodes it, and a space in it goes out as a space, which makes a
+         *    request line some servers refuse;
+         *  - a Host, a User-Agent, an Accept or a Connection among the caller's headers: it goes out beside the
+         *    one which the task writes, and does not replace it.
+         *
+         * THE LENGTH OF THE CONTENT IS THE TASK'S. A Content-Length among the caller's headers has to name the
+         * size of the content, and goes out once. A Transfer-Encoding is refused, since nothing here applies one
          */
 
         template
@@ -84,9 +105,6 @@ namespace bl
             };
 
             static const std::string                                                g_protocolDefault;
-
-            static const str::regex                                                 g_hrefRegex;
-            static const str::regex                                                 g_charsetRegex;
 
             const std::string                                                       m_path;
             const std::string                                                       m_action;
@@ -227,6 +245,38 @@ namespace bl
                 return g_protocolDefault;
             }
 
+            /**
+             * @brief What the request's Host says - RFC 9110 7.2: the host, an IPv6 address in brackets and
+             * without its zone, which means something on this machine only (RFC 6874 1), and the port unless
+             * it is the default one of the protocol. Nothing where there is no host, since a port alone names
+             * no server (RFC 9112 3.2)
+             */
+
+            std::string hostHeaderValue() const
+            {
+                std::string result = base_type::m_query.host_name();
+
+                if( result.empty() )
+                {
+                    return result;
+                }
+
+                if( std::string::npos != result.find( ':' ) )
+                {
+                    result = '[' + result.substr( 0U, result.find( '%' ) ) + ']';
+                }
+
+                const std::string port = base_type::m_query.service_name();
+
+                if( port != ( g_protocolDefault == getProtocol() ? "80" : "443" ) )
+                {
+                    result += ':';
+                    result += port;
+                }
+
+                return result;
+            }
+
             virtual auto onTaskStoppedNothrow(
                 SAA_in_opt              const std::exception_ptr&                   eptrIn = nullptr,
                 SAA_inout_opt           bool*                                       isExpectedException = nullptr
@@ -290,24 +340,46 @@ namespace bl
                     );
             }
 
+            /**
+             * @brief Arms the request timer before the protocol handshake: the task's one deadline,
+             * from its first attempt's established connection until it stops
+             *
+             * A TLS handshake runs between this stage and continueAfterConnected( ), and nothing
+             * else bounds a connector's handshake, so a server which accepts the connection and never
+             * answers the ClientHello would otherwise hold the task. The timer is created and armed
+             * once per task: a handshake retry enters this stage again and leaves it running. It is
+             * built on the resolver's executor - the I/O pool's - which outlives the retry's reset of
+             * the resolver. Over cleartext there is no handshake, and the timer is armed in the same
+             * connect handler as before, just ahead of continueAfterConnected( )
+             * (notes/plans/issues/astra2-cs6-lost-forced-cancel-design.md, section 8)
+             */
+
+            virtual bool beginPreHandshakeStage( SAA_in const cpp::bool_callback_t& continueCallback ) OVERRIDE
+            {
+                if( ! m_timer )
+                {
+                    m_timer.reset(
+                        new asio::deadline_timer(
+                            #if ( ( BOOST_VERSION / 100 ) >= 1072 )
+                            base_type::m_resolver -> get_executor(),
+                            #else
+                            base_type::m_resolver -> get_io_service(),
+                            #endif
+                            time::milliseconds( 0 )
+                            )
+                        );
+
+                    scheduleTimer();
+                }
+
+                return base_type::beginPreHandshakeStage( continueCallback );
+            }
+
             virtual bool continueAfterConnected() OVERRIDE
             {
                 base_type::ensureChannelIsOpen();
 
                 m_remoteEndpointId = net::safeRemoteEndpointId( base_type::getSocket() );
-
-                m_timer.reset(
-                    new asio::deadline_timer(
-                        #if ( ( BOOST_VERSION / 100 ) >= 1072 )
-                        base_type::m_resolver -> get_executor(),
-                        #else
-                        base_type::m_resolver -> get_io_service(),
-                        #endif
-                        time::milliseconds( 0 )
-                        )
-                    );
-
-                scheduleTimer();
 
                 asio::async_write(
                     base_type::getStream(),
@@ -347,7 +419,13 @@ namespace bl
                         << base_type::isChannelOpen()
                     );
 
-                if( ! ec && TaskBase::Running == TaskBase::m_state && base_type::isChannelOpen() )
+                /*
+                 * WHETHER OR NOT THERE IS A CHANNEL: a task still running has none only while a
+                 * handshake retry resolves, and the deadline holds there too - the cancel reaches the
+                 * resolver - so that it stays one deadline until the task stops
+                 */
+
+                if( ! ec && TaskBase::Running == TaskBase::m_state )
                 {
                     m_timedOut = true;
 
@@ -509,7 +587,7 @@ namespace bl
             {
                 os::string_ptr value;
 
-                const auto pos = m_responseHeaders.find( str::to_lower_copy( name ) );
+                const auto pos = m_responseHeaders.find( str::ascii::to_lower_copy( name ) );
 
                 if( pos != m_responseHeaders.end() )
                 {
@@ -609,16 +687,140 @@ namespace bl
 
         private:
 
+            /**
+             * @brief True for a text without control characters, a tab included unless it is allowed - which is
+             * what keeps it on the line it is written to
+             */
+
+            static bool isFreeOfControls(
+                SAA_in          const std::string&                                  text,
+                SAA_in_opt      const bool                                          isTabAllowed = false
+                ) NOEXCEPT
+            {
+                for( std::size_t i = 0U; i < text.size(); ++i )
+                {
+                    const auto octet = static_cast< unsigned char >( text[ i ] );
+
+                    if( ( octet < 0x20U && ! ( isTabAllowed && '\t' == octet ) ) || 0x7FU == octet )
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            static void chkRequestPart(
+                SAA_in          const bool                                          cond,
+                SAA_in          const char*                                         message,
+                SAA_in_opt      const std::string&                                  headerName = str::empty()
+                )
+            {
+                /*
+                 * The message names the part and does not echo it. A header's name is given only where it has
+                 * passed itself, so it is a token
+                 */
+
+                BL_CHK_T(
+                    false,
+                    cond,
+                    ArgumentException(),
+                    BL_MSG()
+                        << "The HTTP request cannot be sent: "
+                        << message
+                        << headerName
+                    );
+            }
+
+            /**
+             * @brief Refuses a request which would not go out as the one request it is meant to be - see the
+             * class note
+             *
+             * @returns true if the caller gave the length of the content, and gave it right
+             *
+             * @throw ArgumentException for the first part which cannot be sent
+             */
+
+            bool chkRequest() const
+            {
+                const auto& host = base_type::m_query.host_name();
+
+                chkRequestPart(
+                    http::HeaderList::isValidHeaderName( m_action ),
+                    "its method is empty or has a character which a token cannot have"
+                    );
+
+                chkRequestPart( isFreeOfControls( m_path ), "its path has a control character" );
+
+                chkRequestPart(
+                    isFreeOfControls( host ) && std::string::npos == host.find( ' ' ),
+                    "its host has a space or a control character"
+                    );
+
+                chkRequestPart(
+                    isFreeOfControls( userAgent(), true /* isTabAllowed */ ),
+                    "its user agent has a control character"
+                    );
+
+                bool isLengthGiven = false;
+
+                for( const auto& headerPair : m_requestHeaders )
+                {
+                    const auto& name = headerPair.first;
+                    const auto& value = headerPair.second;
+
+                    chkRequestPart(
+                        http::HeaderList::isValidHeaderName( name ),
+                        "the name of a header is empty or has a character which a token cannot have"
+                        );
+
+                    chkRequestPart(
+                        isFreeOfControls( value, true /* isTabAllowed */ ),
+                        "there is a control character in the value of its header ",
+                        name
+                        );
+
+                    chkRequestPart(
+                        ! http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_transferEncoding ),
+                        "a Transfer-Encoding is given, and the content is sent as it is"
+                        );
+
+                    if( http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentLength ) )
+                    {
+                        std::size_t length = 0U;
+
+                        chkRequestPart(
+                            http::SimpleHttpResponseRules::tryParseContentLength( value, length ) &&
+                                m_contentIn.size() == length,
+                            "the Content-Length which is given is not the size of the content"
+                            );
+
+                        isLengthGiven = true;
+                    }
+                }
+
+                return isLengthGiven;
+            }
+
             void initRequest()
             {
+                const bool isLengthGiven = chkRequest();
+
                 std::ostream rstream( &m_request );
+
+                /*
+                 * Without this a stream keeps to itself what its buffer throws, and a request for which there is
+                 * not enough memory would go out cut short
+                 */
+
+                rstream.exceptions( std::ios_base::badbit );
 
                 rstream
                     << m_action
                     << " "
                     << m_path
                     << " HTTP/1.0\r\nHost: "
-                    << base_type::m_query.host_name();
+                    << hostHeaderValue();
 
                 const auto& agent = userAgent();
 
@@ -634,6 +836,15 @@ namespace bl
 
                 for( const auto& headerPair : m_requestHeaders )
                 {
+                    if( http::HeaderList::equalsIgnoreCase( headerPair.first, HttpHeader::g_contentLength ) )
+                    {
+                        /*
+                         * It says what the one below says, which goes out for all of them
+                         */
+
+                        continue;
+                    }
+
                     rstream
                         << "\r\n"
                         << headerPair.first
@@ -641,11 +852,15 @@ namespace bl
                         << headerPair.second;
                 }
 
-                if( m_contentIn.size() )
+                if( isLengthGiven || m_contentIn.size() )
                 {
+                    /*
+                     * Not inserted as a number, whose digits the stream would group as the global locale does
+                     */
+
                     rstream
                         << "\r\nContent-Length: "
-                        << m_contentIn.size();
+                        << std::to_string( m_contentIn.size() );
                 }
 
                 rstream << "\r\n\r\n";
@@ -680,6 +895,14 @@ namespace bl
 
                 std::istream rstream( &m_response );
 
+                /*
+                 * The status code is read as a number, and the stream has the global locale. Where that groups
+                 * digits by a space, as a French one does, it takes the space behind the code for a part of the
+                 * number, and "200 OK" for none
+                 */
+
+                rstream.imbue( std::locale::classic() );
+
                 std::string httpVersion;
                 rstream >> httpVersion;
 
@@ -706,6 +929,45 @@ namespace bl
 
                 m_httpStatus = statusCode;
 
+                /*
+                 * One line first: a response without header fields has only the empty line here, and the blank
+                 * line which ends any other head would be waited for in vain
+                 */
+
+                asio::async_read_until(
+                    base_type::getStream(),
+                    m_response,
+                    "\r\n",
+                    cpp::bind(
+                        &this_type::doReadFirstHeaderLine,
+                        om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        asio::placeholders::error,
+                        asio::placeholders::bytes_transferred
+                        )
+                    );
+
+                BL_TASKS_HANDLER_END_NOTREADY()
+            }
+
+            void doReadFirstHeaderLine(
+                SAA_in      const eh::error_code&                   ec,
+                SAA_in      const std::size_t                       bytesTransferred
+                ) NOEXCEPT
+            {
+                /*
+                 * 'bytesTransferred' is the size of the line with its line break, and the line stays in
+                 * m_response: where it is the only header, its end is the beginning of what is read for below
+                 */
+
+                if( ! ec && 2U == bytesTransferred )
+                {
+                    doReadHeaders( ec );
+
+                    return;
+                }
+
+                BL_TASKS_HANDLER_BEGIN_CHK_EC()
+
                 // Read the response headers, which are terminated by a blank line.
                 asio::async_read_until(
                     base_type::getStream(),
@@ -721,6 +983,19 @@ namespace bl
                 BL_TASKS_HANDLER_END_NOTREADY()
             }
 
+            /**
+             * @brief False for a response which has no content, whatever its header fields say: any answer to
+             * HEAD, and a 204 or a 304 (RFC 9112 6.3)
+             */
+
+            bool canResponseHaveContent() const NOEXCEPT
+            {
+                return
+                    "HEAD" != m_action &&
+                    HTTP_SUCCESS_NO_CONTENT != m_httpStatus &&
+                    HTTP_REDIRECT_NOT_MODIFIED != m_httpStatus;
+            }
+
             void doReadHeaders( SAA_in const eh::error_code& ec ) NOEXCEPT
             {
                 BL_TASKS_HANDLER_BEGIN_CHK_EC()
@@ -728,71 +1003,73 @@ namespace bl
                 std::istream rstream( &m_response );
                 std::string header;
 
-                cpp::SafeOutputStringStream cookiesBuffer;
+                std::string cookies;
+                std::vector< std::string > contentLengths;
+
+                /*
+                 * Each field by the shared rules, which read no std::locale( ) - see
+                 * http/SimpleHttpResponseRules.h, and
+                 * notes/plans/issues/simplehttptask-locale-dependent-framing-record.md
+                 */
 
                 while( std::getline( rstream, header ) && header != "\r" )
                 {
-                    const auto pos = header.find( HttpHeader::g_nameSeparator );
+                    std::string name;
+                    std::string value;
 
-                    if( pos == std::string::npos || pos == 0 )
+                    if( ! http::SimpleHttpResponseRules::splitFieldLine( header, name, value ) )
                     {
                         continue;
                     }
 
-                    auto name = header.substr( 0, pos );
-                    auto value = header.substr( pos + 1 );
-
-                    str::trim( name );
-                    str::trim( value );
-
-                    if( str::iequals( name, HttpHeader::g_setCookie) )
+                    if( http::HeaderList::equalsIgnoreCase( name, HttpHeader::g_contentLength ) )
                     {
-                        cookiesBuffer
-                            << value
-                            << HttpHeader::g_cookieSeparator;
+                        contentLengths.push_back( value );
                     }
-                    else
-                    {
-                        str::to_lower( name );
 
-                        m_responseHeaders.emplace( std::move( name ), std::move( value ) );
-                    }
+                    http::SimpleHttpResponseRules::foldField( name, std::move( value ), m_responseHeaders, cookies );
                 }
 
-                const auto pos = m_responseHeaders.find(
-                    str::to_lower_copy( http::HttpHeader::g_contentLength )
-                    );
-
-                if( pos != m_responseHeaders.end() )
+                for( const auto& contentLength : contentLengths )
                 {
-                    const auto& contentLength = pos -> second;
-
                     /*
-                     * Note that a signed value must be rejected explicitly - a lexical cast
-                     * to an unsigned type would otherwise wrap a negative value silently
+                     * ASCII digits alone: a sign, which a lexical cast to an unsigned type would
+                     * wrap silently, is refused, and so is a digit separator a locale would group
+                     * digits with. The largest value is refused as well: it is this task's mark for
+                     * no Content-Length, so taking it would let a short body pass as whole, and a
+                     * body that long could never be delivered
+                     *
+                     * And all of them the same: of two which differ nobody can say where the body
+                     * ends (RFC 9112 6.3), and the map keeps the first only
                      */
 
+                    std::size_t length = 0U;
+
                     chkHttpResponse(
-                        ! contentLength.empty() && '-' != contentLength[ 0 ] && '+' != contentLength[ 0 ],
+                        http::SimpleHttpResponseRules::tryParseContentLength( contentLength, length ) &&
+                            static_cast< std::size_t >( -1 ) != length &&
+                            ( static_cast< std::size_t >( -1 ) == m_responseLength || length == m_responseLength ),
                         contentLength
                         );
 
-                    m_responseLength = utils::lexical_cast< std::size_t >( contentLength );
+                    m_responseLength = length;
                 }
 
-                auto cookies = cookiesBuffer.str();
-
-                if( ! cookies.empty() )
-                {
-                    m_responseHeaders.emplace( str::to_lower_copy( HttpHeader::g_cookie ), std::move( cookies ) );
-                }
+                http::SimpleHttpResponseRules::foldCookies( std::move( cookies ), m_responseHeaders );
 
                 if( m_response.size() > 0 )
                 {
                     // get current content
                     m_contentReceived += m_response.size();
 
-                    m_contentOutStream << &m_response;
+                    if( canResponseHaveContent() )
+                    {
+                        m_contentOutStream << &m_response;
+                    }
+                    else
+                    {
+                        m_response.consume( m_response.size() );
+                    }
                 }
 
                 chkResponseSize();
@@ -827,11 +1104,14 @@ namespace bl
                  * to distinguish between failure and bad behavior. For it to work,
                  * the 'Content-Length' header has to be present in HTTP response,
                  * otherwise this will always fail on protocol exception.
+                 *
+                 * A response which has no content is whole with its head, in both cases,
+                 * and its 'Content-Length' says what another request would have got.
                  */
 
-                if( asio::error::eof == ec ||
-                    ( base_type::isExpectedProtocolException( nullptr, std::exception(), &ec ) &&
-                      m_responseLength == m_contentReceived )
+                if( net::isCleanEndOfStreamErrorCode( ec ) ||
+                    ( base_type::isStreamTruncationError( ec ) &&
+                      ( ! canResponseHaveContent() || m_responseLength == m_contentReceived ) )
                   )
                 {
                     BL_TASKS_HANDLER_BEGIN()
@@ -842,7 +1122,11 @@ namespace bl
                      * silently truncated body to the caller
                      */
 
-                    if( static_cast< std::size_t >( -1 ) != m_responseLength && m_responseLength != m_contentReceived )
+                    if(
+                        canResponseHaveContent() &&
+                        static_cast< std::size_t >( -1 ) != m_responseLength &&
+                        m_responseLength != m_contentReceived
+                        )
                     {
                         BL_THROW(
                             UnexpectedException(),
@@ -876,8 +1160,11 @@ namespace bl
 
                 chkResponseSize();
 
-                m_contentOutStream
-                    << std::string( reinterpret_cast< char* >( m_contentBuffer -> pv() ), bytesTransferred );
+                if( canResponseHaveContent() )
+                {
+                    m_contentOutStream
+                        << std::string( reinterpret_cast< char* >( m_contentBuffer -> pv() ), bytesTransferred );
+                }
 
                 // Continue reading remaining data until EOF.
                 base_type::getStream().async_read_some(
@@ -922,20 +1209,18 @@ namespace bl
                     )
                 {
                     /*
-                     * Try to extract the re-direct URL and add it to the exception
+                     * Try to extract the re-direct URL and add it to the exception. It may carry what the
+                     * secure mode hides, such as a token in its query
                      */
 
-                    str::smatch results;
+                    auto redirectUrl = http::SimpleHttpResponseRules::redirectUrlOfBody( m_contentOut );
 
-                    if( str::regex_search( m_contentOut, results, g_hrefRegex ) )
+                    if( ! redirectUrl.empty() )
                     {
-                        const auto& expression = results[ 1 ];
-
-                        if( expression.matched )
-                        {
-                            exception
-                                << eh::errinfo_http_redirect_url( expression );
-                        }
+                        exception
+                            << eh::errinfo_http_redirect_url(
+                                m_isSecureMode ? std::string( "[REDACTED]" ) : std::move( redirectUrl )
+                                );
                     }
                 }
 
@@ -951,51 +1236,16 @@ namespace bl
 
             std::string decodeContent()
             {
-                auto content = m_contentOutStream.str();
+                /*
+                 * The shared rule, which the compatibility facade decodes by as well - see
+                 * http/SimpleHttpResponseRules.h
+                 */
 
-                const auto charset = tryGetContentCharset();
-
-                if( ! charset.empty() )
-                {
-                    if(
-                        HttpHeader::g_iso8859_1   == charset ||
-                        HttpHeader::g_latin1      == charset ||
-                        HttpHeader::g_windows1252 == charset
-                        )
-                    {
-                    }
-                    else if( HttpHeader::g_utf8 == charset )
-                    {
-                        /*
-                         * If the charset is UTF-8 and the m_isExpectUtf8Content is true
-                         * then the content is expected to be UTF-8 and to contain non-ASCII
-                         * characters, so in this case we don't attempt to convert it to
-                         * ISO-8859-1 since that would fail
-                         */
-
-                        if( ! m_isExpectUtf8Content )
-                        {
-#if defined( BL_NO_BOOST_LOCALE_LIB )
-                            return str::utf8ToIso88591Simple( content );
-#else
-                            return str::from_utf( content, HttpHeader::g_iso8859_1, str::method_type::stop );
-#endif
-                        }
-                    }
-                    else
-                    {
-                        BL_LOG(
-                            Logging::warning(),
-                            BL_MSG()
-                                << "Unsupported "
-                                << HttpHeader::g_contentType
-                                << " charset: "
-                                << charset
-                            );
-                    }
-                }
-
-                return content;
+                return http::SimpleHttpResponseRules::decodeContent(
+                    m_contentOutStream.str(),
+                    tryGetContentCharset(),
+                    m_isExpectUtf8Content
+                    );
             }
 
             /**
@@ -1007,38 +1257,11 @@ namespace bl
             {
                 const auto contentType = tryGetResponseHeader( HttpHeader::g_contentType );
 
-                if( contentType && ! contentType -> empty() )
-                {
-                    str::smatch results;
-
-                    if( str::regex_search( *contentType, results, g_charsetRegex ) )
-                    {
-                        const auto& expression = results[ 1 ];
-
-                        if( expression.matched )
-                        {
-                            auto charset = expression.str();
-
-                            str::to_upper( charset );
-
-                            return charset;
-                        }
-                    }
-                }
-
-                return std::string();
+                return contentType ? http::SimpleHttpResponseRules::contentCharset( *contentType ) : std::string();
             }
         };
 
         BL_DEFINE_STATIC_CONST_STRING( SimpleHttpTaskT, g_protocolDefault ) = "http";
-
-        BL_DEFINE_STATIC_MEMBER( SimpleHttpTaskT, const str::regex, g_hrefRegex )             ( "\\bhref\\s*=\\s*[\"']([^\"']+)[\"']", str::regex::icase );
-        /*
-         * RFC 7231 allows the charset parameter value to be a quoted string, so the quotes are
-         * excluded from the capture rather than becoming part of the charset name
-         */
-
-        BL_DEFINE_STATIC_MEMBER( SimpleHttpTaskT, const str::regex, g_charsetRegex )          ( "\\bcharset\\s*=\\s*\"?([^;\"\\s]+)\"?", str::regex::icase );
 
         typedef SimpleHttpTaskT<> SimpleHttpTask;
 

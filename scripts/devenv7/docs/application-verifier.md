@@ -4,6 +4,8 @@
 
 This guide explains how to run swblocks-baselib tests under Microsoft Application Verifier, a runtime verification tool that detects memory corruption, handle leaks, lock errors, and other runtime issues in Windows applications.
 
+**The commands below are a pattern.** This tree builds no `utf_baselib_tests.exe` and no module uses a test suite: a module's binary is `bld\<platform>\utests\<module>\<module, dashed>.exe` (`projects/make/common.mk`), for instance `bld\win-x64-vc143-debug\utests\utf_baselib_utils\utf-baselib-utils.exe`. Read `utf_baselib_tests.exe` and `bld\debug\bin` below as placeholders for those, and a suite such as `baselib_tests/os_tests` as one for a case name, a comma-separated list of them, or a pattern such as `BaseLib_OS*`. A test binary's own options, such as `--analysis-enabled`, follow a `--`.
+
 **Key Point:** The codebase already has built-in Application Verifier support via the `BL_ANALYSIS_TESTING` environment variable. This enables automatic workarounds for known false positives in external libraries.
 
 ---
@@ -431,7 +433,7 @@ if( OSImplBase::tryGetEnvironmentVariable( "BL_ANALYSIS_TESTING" ) )
 | Method | How to Use | Scope |
 |--------|-----------|-------|
 | **Environment Variable** (Recommended) | `set BL_ANALYSIS_TESTING=1` before running tests | All test code that checks the env var or `isAnalysisEnabled()` |
-| **Command-line Flag** | `utf_baselib_tests.exe --analysis-enabled` | Only test code that checks `isAnalysisEnabled()` (not direct env var checks) |
+| **Command-line Flag** | `utf_baselib_tests.exe -- --analysis-enabled` | Only test code that checks `isAnalysisEnabled()` (not direct env var checks) |
 
 **Best Practice:** Use the environment variable (`BL_ANALYSIS_TESTING=1`) as it activates all workarounds consistently.
 

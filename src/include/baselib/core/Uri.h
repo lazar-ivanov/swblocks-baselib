@@ -210,10 +210,20 @@ namespace bl
                 return static_cast< char >( value < 10U ? ( '0' + value ) : ( 'A' + ( value - 10U ) ) );
             }
 
-            static char toLowerAscii( SAA_in const char ch ) NOEXCEPT
-            {
-                return ( ch >= 'A' && ch <= 'Z' ) ? static_cast< char >( ch - 'A' + 'a' ) : ch;
-            }
+            /*
+             * Every fold in this class is str::ascii::to_lower_copy, the one section 6.2.2.1 asks
+             * for, and never str::to_lower_copy, which takes std::locale( ) - see str::ascii in
+             * core/StringUtils.h. Everything a reference may carry is ASCII by construction here -
+             * there is no IDNA support and a non-ASCII byte is an error anywhere in a reference -
+             * so the ASCII fold is also the correct rule
+             *
+             * Note that neither whole-string call site is a security boundary: both validate
+             * BEFORE folding, so a perturbed locale could never widen what is accepted, and every
+             * consumer compares the result against a known ASCII spelling ( "http" and "https"
+             * below, the stored cookie domains in CookieJar ), which a corrupted spelling fails to
+             * match rather than matching something it should not. What is at stake is only that
+             * the parse be a property of its input instead of a property of a global
+             */
 
             /*************************************************************************
              * Diagnostics
@@ -321,7 +331,7 @@ namespace bl
                             throwInvalidUri( component, "contains a character which is not allowed in it" );
                         }
 
-                        result += toLowerCase ? toLowerAscii( ch ) : ch;
+                        result += toLowerCase ? str::ascii::to_lower_copy( ch ) : ch;
 
                         ++pos;
 
@@ -352,7 +362,7 @@ namespace bl
                          * URL specification requires of a browser
                          */
 
-                        result += toLowerCase ? toLowerAscii( decoded ) : decoded;
+                        result += toLowerCase ? str::ascii::to_lower_copy( decoded ) : decoded;
                     }
                     else
                     {
@@ -732,7 +742,7 @@ namespace bl
 
                     chkIpLiteral( literal );
 
-                    m_host = str::to_lower_copy( literal );
+                    m_host = str::ascii::to_lower_copy( literal );
                     m_isIpLiteral = true;
 
                     const auto remainder = hostAndPort.substr( closePos + 1U );
@@ -847,7 +857,7 @@ namespace bl
                             );
                     }
 
-                    m_scheme = str::to_lower_copy( candidate );
+                    m_scheme = str::ascii::to_lower_copy( candidate );
 
                     rest.erase( 0, colonPos + 1U );
                 }
@@ -1182,8 +1192,8 @@ namespace bl
             }
 
             /**
-             * @brief host[":" port] - the value of the HTTP/2 ":authority" pseudo-header and of
-             * the HTTP/1.1 Host header
+             * @brief host[":" port], the port as the reference has it. What a request says in
+             * ":authority" and in Host leaves a default port out: http::RequestFields makes that
              *
              * The userinfo is deliberately excluded; RFC 9113 section 8.3.1 forbids it in
              * ":authority", and hasUserInfo() is how a caller detects a URI which carries one
@@ -1290,6 +1300,10 @@ namespace bl
 
             /**
              * @brief Recomposes the reference, per RFC 3986 section 5.3
+             *
+             * Without an authority a path cannot begin with two slashes (section 3.3): what follows them would
+             * read back as an authority. Such a path is what is left of "/.//p" when its dot segment is gone, so
+             * that segment is put back, as the URL standard does it
              */
 
             std::string toString() const
@@ -1313,6 +1327,10 @@ namespace bl
                     }
 
                     result += authority();
+                }
+                else if( str::starts_with( m_path, "//" ) )
+                {
+                    result += "/.";
                 }
 
                 result += m_path;

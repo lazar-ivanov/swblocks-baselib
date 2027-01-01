@@ -49,3 +49,7 @@
  */
 
 #include "TestHttpClientProfiles.h"
+#include "TestTlsClientContext.h"
+#include "TestTlsClientHello.h"
+#include "TestBrowserProfiles.h"
+#include "TestFidelityReportLog.h"

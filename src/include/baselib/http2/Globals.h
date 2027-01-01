@@ -27,7 +27,7 @@ namespace bl
     namespace http2
     {
         /**
-         * @brief class GlobalsT - the HTTP/2 wire constants and the client's default limits
+         * @brief class GlobalsT - the HTTP/2 wire constants, default limits and error raisers
          *
          * Every value here is either defined by RFC 9113 or is a default of the design's limits
          * table (notes/plans/http2-design.md 4.6). Each group names the RFC section it comes
@@ -192,6 +192,17 @@ namespace bl
                 MAX_STREAM_ID                       = 2147483647U,      /* 2^31 - 1 */
 
                 /*
+                 * The highest stream identifier a client profile may name: its idle-stream
+                 * PRIORITY frames' streams and their dependencies, and its HEADERS dependency. A
+                 * client opens its first request stream above all of them (SessionT), so without a
+                 * bound a profile could spend the request identifier space. 255 is a generous
+                 * multiple of the 13 that the one known browser tree names, Firefox's older one
+                 * (design 6.4); the loader holds a profile to it too (BrowserProfiles.h)
+                 */
+
+                MAX_PROFILE_STREAM_ID               = 255U,
+
+                /*
                  * SETTINGS_MAX_FRAME_SIZE may take any value from 2^14 to 2^24-1 inclusive (4.2),
                  * and 2^14 is also its initial value (6.5.2). Anything outside that range is a
                  * connection error of type PROTOCOL_ERROR
@@ -240,15 +251,29 @@ namespace bl
              * meant to be configurable; what the table fixes is the value taken when nothing says
              * otherwise. A client needs fewer defenses than a server, not none
              *
-             * The table's first row, the decoded header list size, deliberately has no constant
-             * here. Its value is "our SETTINGS_MAX_HEADER_LIST_SIZE", which is whatever the
-             * active profile advertises (design 6.4) rather than a fixed number - and RFC 9113
-             * 6.5.2 gives that setting no numeric initial value either. The decoder takes it as
-             * a parameter; nothing in this header may invent one
+             * The table's first row, the decoded header list size, is the one whose value the
+             * RFC leaves open: 6.5.2 gives SETTINGS_MAX_HEADER_LIST_SIZE no numeric initial value
+             * ("the initial value of this setting is unlimited") and a profile may advertise
+             * whatever it likes (design 6.4). What that setting cannot be is the ONLY bound, so
+             * the row has a default here like every other row, and the session applies the larger
+             * of the two. The decoder still takes the number as a parameter
              */
 
             enum : std::uint32_t
             {
+                /*
+                 * Decoded header-list octets - name, value and 32 per field (RFC 9113 6.5.2).
+                 * Exceeding it is a STREAM reset with ENHANCE_YOUR_CALM, the block decoded to
+                 * its end - unless it also passes HpackDecoder's insertion cap: a connection error
+                 *
+                 * The number is a defense and not a promise: HPACK expands, so a compressed block
+                 * well within the row below can decode to a thousand times its size, and that is
+                 * the bomb this row exists to close. 64 KB is orders of magnitude above any real
+                 * header section and orders of magnitude below what an attack needs
+                 */
+
+                MAX_DECODED_HEADER_LIST_SIZE_DEFAULT            = 64U * 1024U,
+
                 /*
                  * Compressed header-block bytes per block, and CONTINUATION frames per block.
                  * Exceeding either is a connection error, the first with ENHANCE_YOUR_CALM
@@ -258,6 +283,28 @@ namespace bl
                 MAX_CONTINUATION_FRAMES_PER_BLOCK_DEFAULT       = 64U,
 
                 /*
+                 * INFORMATIONAL responses on ONE stream, as a count and as a byte total - H05.
+                 * Every limit above is per BLOCK, and an informational block is not the last one:
+                 * a peer may send as many 1xx as it likes before the final response, each one
+                 * inside every per-block cap, and each one costing a queued event and a vector
+                 * push in the request task. Nothing counted them
+                 *
+                 * THE PAIR IS NOT REDUNDANT. A count alone lets eight blocks of 64 KB through; a
+                 * byte total alone lets thousands of tiny blocks through, and each of those costs
+                 * more in bookkeeping than in octets. The existing rows pair them the same way
+                 *
+                 * The byte total is ONE BLOCK'S WORTH IN TOTAL and not per block, measured the
+                 * way RFC 9113 6.5.2 measures a header list - name, value and 32 octets of
+                 * overhead per field. Eight is above anything a compliant server does: 103 Early
+                 * Hints is a real feature real servers send, usually once and small. Breaching
+                 * either resets the STREAM and not the connection, because a peer flooding one
+                 * stream should cost that request and not every other request on the connection
+                 */
+
+                MAX_INTERIM_RESPONSES_PER_STREAM_DEFAULT        = 8U,
+                MAX_INTERIM_HEADER_BYTES_PER_STREAM_DEFAULT     = 64U * 1024U,
+
+                /*
                  * Control-frame bytes queued for a peer which is not reading - the acknowledgements
                  * we owe it. Exceeding it is a connection error
                  */
@@ -265,10 +312,13 @@ namespace bl
                 MAX_QUEUED_CONTROL_FRAME_BYTES_DEFAULT          = 64U * 1024U,
 
                 /*
-                 * Inbound PING and SETTINGS frames per second; exceeding it is a connection error
+                 * Inbound SETTINGS and PING frames per second; exceeding either is a connection error.
+                 * A SETTINGS frame can cost work for each open stream, and a PING costs 17 octets each
+                 * way, which some servers send often to measure the round trip
                  */
 
-                MAX_INBOUND_PING_AND_SETTINGS_PER_SECOND_DEFAULT = 100U,
+                MAX_INBOUND_SETTINGS_PER_SECOND_DEFAULT         = 100U,
+                MAX_INBOUND_PINGS_PER_SECOND_DEFAULT            = 10000U,
 
                 /*
                  * Recently closed streams are remembered so that frames arriving on a stream we
@@ -396,6 +446,78 @@ namespace bl
                     << ")";
 
                 return oss.str();
+            }
+
+            /*************************************************************************************
+             * Raising an RFC 9113 section 7 error - the only renderer of its two formats in http2/
+             *
+             * Every layer of the core raises through these, directly or through a thin forwarder
+             * of its own which supplies the state it holds (a flow-control window its stream, a
+             * stream's state machine its stream and its state), so that one error is never
+             * formatted two ways. HPACK's decoding errors are the one exception: HpackErrorT
+             * (HpackHuffman.h) raises their COMPRESSION_ERROR in a third format of its own. The
+             * error code travels on the exception as eh::errinfo_http2_error_code, which is what
+             * the session engine puts into its GOAWAY or RST_STREAM, and a stream identifier as
+             * eh::errinfo_http2_stream_id when there is one - a connection error may carry one
+             * too, naming the stream it arose on
+             *
+             * A reason names the rule that was broken and never copies what arrived on the wire,
+             * because an exception message reaches logs. Numbers, such as lengths, are safe
+             */
+
+            SAA_noreturn
+            static void throwConnectionError(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::string&                   reason
+                )
+            {
+                BL_THROW(
+                    Http2ProtocolException()
+                        << eh::errinfo_http2_error_code( errorCode ),
+                    BL_MSG()
+                        << "HTTP/2 connection error "
+                        << errorCodeToString( errorCode )
+                        << " - "
+                        << reason
+                    );
+            }
+
+            SAA_noreturn
+            static void throwConnectionError(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::uint32_t                  streamId,
+                SAA_in          const std::string&                   reason
+                )
+            {
+                BL_THROW(
+                    Http2ProtocolException()
+                        << eh::errinfo_http2_error_code( errorCode )
+                        << eh::errinfo_http2_stream_id( streamId ),
+                    BL_MSG()
+                        << "HTTP/2 connection error "
+                        << errorCodeToString( errorCode )
+                        << " - "
+                        << reason
+                    );
+            }
+
+            SAA_noreturn
+            static void throwStreamError(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::uint32_t                  streamId,
+                SAA_in          const std::string&                   reason
+                )
+            {
+                BL_THROW(
+                    Http2StreamException()
+                        << eh::errinfo_http2_error_code( errorCode )
+                        << eh::errinfo_http2_stream_id( streamId ),
+                    BL_MSG()
+                        << "HTTP/2 stream error "
+                        << errorCodeToString( errorCode )
+                        << " - "
+                        << reason
+                    );
             }
         };
 

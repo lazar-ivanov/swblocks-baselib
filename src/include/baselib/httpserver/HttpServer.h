@@ -19,6 +19,7 @@
 
 #include <baselib/tasks/TcpBaseTasks.h>
 #include <baselib/tasks/TcpSslBaseTasks.h>
+#include <baselib/tasks/TimerArming.h>
 
 #include <baselib/httpserver/Parser.h>
 #include <baselib/httpserver/Response.h>
@@ -65,6 +66,7 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                                       m_isStreamTruncationError;
 
             cpp::SafeUniquePtr< asio::deadline_timer >                                          m_timer;
+            tasks::TimerArming                                                                  m_timerArming;
             time::time_duration                                                                 m_timeout;
 
         protected:
@@ -86,7 +88,8 @@ namespace bl
              * @brief Arms the inactivity deadline of the connection
              *
              * The timer is re-armed before every read, so a client which keeps sending data
-             * is never interrupted while a client which stops sending is cancelled
+             * is never interrupted while a client which stops sending is cancelled. An expiry
+             * which comes when the next read has begun already is told by its number
              */
 
             void scheduleTimer()
@@ -111,18 +114,33 @@ namespace bl
                     cpp::bind(
                         &this_type::onTimer,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        m_timerArming.arm(),
                         asio::placeholders::error
                         )
                     );
             }
 
-            void onTimer( SAA_in const eh::error_code& ec ) NOEXCEPT
+            void onTimer(
+                SAA_in      const tasks::TimerArming::number_t                                  number,
+                SAA_in      const eh::error_code&                                               ec
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( tasks::TaskBase::m_lock );
 
-                if( ! ec && tasks::Task::Running == tasks::TaskBase::m_state )
+                if( asio::error::operation_aborted == ec || ! m_timerArming.isCurrent( number ) )
+                {
+                    /*
+                     * The timer was cancelled or armed again, before it expired or after
+                     */
+
+                    return;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "The timer of an HTTP server's read failed" );
+
+                if( tasks::Task::Running == tasks::TaskBase::m_state )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -131,7 +149,12 @@ namespace bl
                             << m_timeout
                         );
 
-                    tasks::TaskBase::requestCancelInternal();
+                    /*
+                     * Or, on a task cancelled already, the cancel again: one which landed between
+                     * two steps of an operation reaped nothing
+                     */
+
+                    tasks::TaskBase::requestCancelOrReissueInternal();
                 }
 
                 BL_NOEXCEPT_END()
@@ -147,6 +170,8 @@ namespace bl
 
                 if( m_timer )
                 {
+                    m_timerArming.retire();
+
                     m_timer -> cancel();
                 }
 
@@ -292,8 +317,10 @@ namespace bl
             typedef STREAM                                                                      base_type;
 
             const om::ObjPtr< Response >                                                        m_response;
+            const bool                                                                          m_isHeadOnly;
 
             cpp::SafeUniquePtr< asio::deadline_timer >                                          m_timer;
+            tasks::TimerArming                                                                  m_timerArming;
             time::time_duration                                                                 m_timeout;
 
         protected:
@@ -301,10 +328,12 @@ namespace bl
             HttpServerSendResponseTask(
                 SAA_in          typename base_type::stream_ref&&                                connectedStream,
                 SAA_in          om::ObjPtr< Response >&&                                        response,
-                SAA_in_opt      time::time_duration&&                                           timeout = time::time_duration()
+                SAA_in_opt      time::time_duration&&                                           timeout = time::time_duration(),
+                SAA_in_opt      const bool                                                      isHeadOnly = false
                 )
                 :
                 m_response( BL_PARAM_FWD( response ) ),
+                m_isHeadOnly( isHeadOnly ),
                 m_timeout( BL_PARAM_FWD( timeout ) )
             {
                 base_type::attachStream( BL_PARAM_FWD( connectedStream ) );
@@ -337,18 +366,53 @@ namespace bl
                     cpp::bind(
                         &this_type::onTimer,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                        m_timerArming.arm(),
                         asio::placeholders::error
                         )
                     );
             }
 
-            void onTimer( SAA_in const eh::error_code& ec ) NOEXCEPT
+            /**
+             * @brief Disarms the deadline
+             *
+             * A handler which is already due still runs, and finds that its number is over
+             */
+
+            void cancelTimer() NOEXCEPT
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                m_timerArming.retire();
+
+                if( m_timer )
+                {
+                    m_timer -> cancel();
+                }
+
+                BL_NOEXCEPT_END()
+            }
+
+            void onTimer(
+                SAA_in      const tasks::TimerArming::number_t                                  number,
+                SAA_in      const eh::error_code&                                               ec
+                ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( tasks::TaskBase::m_lock );
 
-                if( ! ec && tasks::Task::Running == tasks::TaskBase::m_state )
+                if( asio::error::operation_aborted == ec || ! m_timerArming.isCurrent( number ) )
+                {
+                    /*
+                     * The write is over, and the timer was cancelled, before it expired or after
+                     */
+
+                    return;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "The timer of an HTTP server's write failed" );
+
+                if( tasks::Task::Running == tasks::TaskBase::m_state )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -357,10 +421,31 @@ namespace bl
                             << m_timeout
                         );
 
-                    tasks::TaskBase::requestCancelInternal();
+                    /*
+                     * Or, on a task cancelled already, the cancel again: one which landed between
+                     * two steps of an operation reaped nothing
+                     */
+
+                    tasks::TaskBase::requestCancelOrReissueInternal();
                 }
 
                 BL_NOEXCEPT_END()
+            }
+
+            /**
+             * @brief The end of the write, whichever way it ended: its deadline ends with it
+             *
+             * Over TLS the stream's shutdown follows while the task is still Running, and that has the
+             * protocol timer of TcpSslBaseTasks.h. Both are 60 seconds by default, so the send timer, which
+             * was armed first, would come first, and say that the client did not accept a response which it
+             * has
+             */
+
+            virtual bool scheduleTaskFinishContinuation( SAA_in_opt const std::exception_ptr& eptrIn = nullptr ) OVERRIDE
+            {
+                cancelTimer();
+
+                return base_type::scheduleTaskFinishContinuation( eptrIn );
             }
 
             virtual auto onTaskStoppedNothrow(
@@ -371,10 +456,11 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
-                if( m_timer )
-                {
-                    m_timer -> cancel();
-                }
+                /*
+                 * Disarmed already, except where a task ends without its finish continuation
+                 */
+
+                cancelTimer();
 
                 BL_NOEXCEPT_END()
 
@@ -385,9 +471,11 @@ namespace bl
             {
                 scheduleTimer();
 
+                const auto& serialized = m_response -> getSerialized();
+
                 asio::async_write(
                     base_type::getStream(),
-                    asio::buffer( m_response -> getSerialized().c_str(), m_response -> getSerialized().size() ),
+                    asio::buffer( serialized.c_str(), m_isHeadOnly ? m_response -> headSize() : serialized.size() ),
                     boost::bind(
                         &this_type::handleWrite,
                         om::ObjPtrCopyable< this_type >::acquireRef( this ),
@@ -504,6 +592,10 @@ namespace bl
              * A failure of the processing stage is a failure of the server or of the backend
              * behind it, not a bad request; the request timeout of the backend bridge cancels
              * the request, which is reported as a gateway timeout
+             *
+             * An HttpServerException which carries a status from 400 to 599 says itself what the
+             * answer is. Any other exception with a status got it from a server which the backend
+             * asked, and that says nothing to this client
              */
 
             static auto getProcessingErrorStatusCode( SAA_in const std::exception_ptr& eptr )
@@ -523,6 +615,15 @@ namespace bl
                         return http::Parameters::HTTP_SERVER_ERROR_GATEWAY_TIMEOUT;
                     }
                 }
+                catch( HttpServerException& e )
+                {
+                    const auto* const status = e.httpStatusCode();
+
+                    if( status && *status >= 400 && *status <= 599 )
+                    {
+                        return static_cast< http::Parameters::HttpStatusCode >( *status );
+                    }
+                }
                 catch( std::exception& )
                 {
                     /*
@@ -531,6 +632,24 @@ namespace bl
                 }
 
                 return http::Parameters::HTTP_SERVER_ERROR_INTERNAL;
+            }
+
+            /**
+             * @brief A backend which returns nothing has failed, as one which throws has
+             */
+
+            template
+            <
+                typename T
+            >
+            static void chkReturned( SAA_in const om::ObjPtr< T >& object )
+            {
+                BL_CHK(
+                    nullptr,
+                    object.get(),
+                    BL_MSG()
+                        << "The backend of the HTTP server returned nothing"
+                    );
             }
 
             void scheduleStdErrorResponse(
@@ -549,24 +668,55 @@ namespace bl
 
                 const auto remoteEndpointId = m_receiveRequestTask -> remoteEndpointIdNoWait();
 
-                auto response = m_backend -> getStdErrorResponse(
-                    httpStatusCode,
-                    eptr
-                    );
+                /*
+                 * The failure ends here, and the answer tells the client little of it, so the log keeps it
+                 * whole. That comes first, since the answer is made by the backend's code, which may fail too
+                 */
 
                 BL_LOG_MULTILINE(
                     Logging::debug(),
                     BL_MSG()
                         << "An HTTP request failed from the following endpoint: "
                         << remoteEndpointId
+                        << "; the failure is:\n"
+                        << eh::diagnostic_information( eptr )
+                    );
+
+                auto response = m_backend -> getStdErrorResponse(
+                    httpStatusCode,
+                    eptr
+                    );
+
+                chkReturned( response );
+
+                BL_LOG_MULTILINE(
+                    Logging::debug(),
+                    BL_MSG()
+                        << "The answer to the failed HTTP request from the following endpoint: "
+                        << remoteEndpointId
                         << "; error response details:\n"
                         << response -> getSerialized()
                     );
 
+                scheduleResponse( std::move( response ) );
+            }
+
+            /**
+             * @brief Sends a response. One to HEAD goes out without its content (RFC 9110 9.3.2). A request which
+             * could not be read has no method, so the answer to it has its content
+             */
+
+            void scheduleResponse( SAA_in om::ObjPtr< Response >&& response )
+            {
+                const auto& request = m_receiveRequestTask -> request();
+
+                const bool isHeadOnly = request && "HEAD" == request -> method();
+
                 m_sendResponseTask = send_task_t::createInstance(
                     m_receiveRequestTask -> detachStream(),
-                    std::move( response ),
-                    cpp::copy( m_connectionTimeout )
+                    BL_PARAM_FWD( response ),
+                    cpp::copy( m_connectionTimeout ),
+                    isHeadOnly
                     );
 
                 m_wrappedTask = om::qi< tasks::Task >( m_sendResponseTask );
@@ -577,14 +727,37 @@ namespace bl
 
             virtual om::ObjPtr< Task > continuationTask() OVERRIDE
             {
-                auto task = base_type::handleContinuationForward();
+                om::ObjPtr< Task > task;
+                std::exception_ptr eptr;
+
+                try
+                {
+                    task = base_type::handleContinuationForward();
+                }
+                catch( std::exception& )
+                {
+                    /*
+                     * What follows the processing task is the backend's code too, and a failure of it is one of
+                     * the request. The tasks which receive and send are the server's own
+                     */
+
+                    if( PROCESS != m_state )
+                    {
+                        throw;
+                    }
+
+                    eptr = std::current_exception();
+                }
 
                 if( task )
                 {
                     return task;
                 }
 
-                const auto eptr = exception();
+                if( ! eptr )
+                {
+                    eptr = exception();
+                }
 
                 BL_MUTEX_GUARD( m_lock );
 
@@ -635,9 +808,34 @@ namespace bl
                             }
                             else
                             {
-                                m_processingTask = m_backend -> getProcessingTask(
-                                    om::copy( m_receiveRequestTask -> request() )
-                                    );
+                                /*
+                                 * This runs the backend's code, and so do the continuation above and
+                                 * getResponse( ) below. Whatever they throw is a failed request, which gets an
+                                 * answer like any other
+                                 */
+
+                                std::exception_ptr failure;
+
+                                try
+                                {
+                                    m_processingTask = m_backend -> getProcessingTask(
+                                        om::copy( m_receiveRequestTask -> request() )
+                                        );
+
+                                    chkReturned( m_processingTask );
+                                }
+                                catch( std::exception& )
+                                {
+                                    failure = std::current_exception();
+                                }
+
+                                if( failure )
+                                {
+                                    scheduleStdErrorResponse( failure, getProcessingErrorStatusCode( failure ) );
+
+                                    break;
+                                }
+
                                 m_wrappedTask = om::qi< tasks::Task >( m_processingTask );
                                 m_state = PROCESS;
                             }
@@ -646,13 +844,28 @@ namespace bl
 
                     case PROCESS:
                         {
-                            m_sendResponseTask = send_task_t::createInstance(
-                                BL_PARAM_FWD( m_receiveRequestTask -> detachStream() ),
-                                std::move( m_backend -> getResponse( m_processingTask ) ),
-                                cpp::copy( m_connectionTimeout )
-                                );
-                            m_wrappedTask = om::qi< tasks::Task >( m_sendResponseTask );
-                            m_state = RESPOND;
+                            om::ObjPtr< Response > response;
+                            std::exception_ptr failure;
+
+                            try
+                            {
+                                response = m_backend -> getResponse( m_processingTask );
+
+                                chkReturned( response );
+                            }
+                            catch( std::exception& )
+                            {
+                                failure = std::current_exception();
+                            }
+
+                            if( failure )
+                            {
+                                scheduleStdErrorResponse( failure, getProcessingErrorStatusCode( failure ) );
+                            }
+                            else
+                            {
+                                scheduleResponse( std::move( response ) );
+                            }
                         }
                         break;
 

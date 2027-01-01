@@ -24,6 +24,9 @@ survives"*.
 | 3 | `str::setToString` (`std::set` and `std::unordered_set` overloads) | `StringUtils.h:1128`, `:1144` | **Kept** |
 | 4 | `str::formatTime` | `StringUtils.h:965-995` | **Kept** |
 
+*2026-12-21: each location is 72 lines lower since `str::ascii` went in above them, at `:910-928`, `:1346-1357`,
+`:1200` and `:1216`, and `:1037-1067`.*
+
 ---
 
 ## Why keep

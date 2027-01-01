@@ -517,6 +517,23 @@ namespace bl
                 m_msgTimeout = msgTimeout;
             }
 
+            /**
+             * @brief How many messages there are for onProcessing( ) to take. The task of the conversation asks before
+             * it waits
+             *
+             * There are none while it is busy with one, since it leaves the others lying then, unless it waits for an
+             * acknowledgment
+             */
+
+            std::size_t messagesToTake() const
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                const bool isBusy = ! m_isAckExpected && nullptr != m_currentMessage.brokerProtocol;
+
+                return isBusy ? 0U : m_pendingQueue.size();
+            }
+
             auto tryPopProcessingTask() -> om::ObjPtr< tasks::Task >
             {
                 /*

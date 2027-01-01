@@ -17,6 +17,7 @@
 #ifndef __BL_APPS_BL_TOOL_COMMANDS_HTTPREQUEST_H_
 #define __BL_APPS_BL_TOOL_COMMANDS_HTTPREQUEST_H_
 
+#include <apps/bl-tool/commands/HttpCommandHelpers.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/cmdline/CommandBase.h>
@@ -60,7 +61,7 @@ namespace bltool
             BL_CMDLINE_OPTION( m_in,        StringOption,       "in,i",         "Input file to load the request from" )
             BL_CMDLINE_OPTION( m_method,    StringOption,       "method,m",     "Method - GET/PUT/POST/DELETE (default: GET)", "GET" /* default */ )
             BL_CMDLINE_OPTION( m_cookies,   StringOption,       "cookies,c",    "The request cookies" )
-            BL_CMDLINE_OPTION( m_headers,   MultiStringOption,  "headers",      "Custom headers in format: name1=value1 name2=value2" )
+            BL_CMDLINE_OPTION( m_headers,   MultiStringOption,  "headers",      "Custom headers in format: name1=value1 name2=value2", bl::cmdline::MultiValue )
             BL_CMDLINE_OPTION( m_agent,     StringOption,       "agent,a",      "The user agent string to use" )
 
             BL_CMDLINE_OPTION(
@@ -128,26 +129,25 @@ namespace bltool
                             headers = bl::str::parsePropertiesList( bl::cpp::copy( m_headers.getValue() ) );
                         }
 
-                        if( m_cookies.hasValue() )
-                        {
-                            headers[ Parameters::HttpHeader::g_cookie ] = m_cookies.getValue();
-                        }
-
-                        if( ! content.empty() )
-                        {
-                            /*
-                             * We assume the content is UTF8 encoded text
-                             */
-
-                            headers[ Parameters::HttpHeader::g_contentType ] =
-                                Parameters::HttpHeader::g_contentTypePlainTextUtf8;
-                        }
+                        headers = HttpCommandHelpers::requestHeaders(
+                            std::move( headers ),
+                            m_cookies.hasValue() ? &m_cookies.getValue() : nullptr,
+                            nullptr /* agent */,
+                            ! content.empty() /* hasContent */
+                            );
 
                         bool restoreUserAgent = false;
                         std::string oldUserAgent;
 
                         if( m_agent.hasValue() )
                         {
+                            /*
+                             * It becomes the default of the process, which the task would send beside a field of
+                             * the caller's
+                             */
+
+                            HttpCommandHelpers::removeHeader( headers, Parameters::HttpHeader::g_userAgent );
+
                             oldUserAgent = bl::http::Parameters::userAgentDefault();
                             bl::http::Parameters::userAgentDefault( bl::cpp::copy( m_agent.getValue() ) );
                             restoreUserAgent = true;
@@ -193,7 +193,7 @@ namespace bltool
                 return response;
             }
 
-            void saveResponse(
+            static void saveResponse(
                 SAA_in              const std::string&                  response,
                 SAA_inout           std::ostream&                       os
                 )

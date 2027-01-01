@@ -1,0 +1,45 @@
+# each slice appends the recipes for the cases it lands here
+
+# D2 of astra's second review - the HTTP/1.1 driver starts in one accounted strand handler
+# (notes/plans/issues/astra2-cs1-d2-startup-handler-design.md). The cleartext pair is here and the
+# TLS pair in utf_baselib_httpclient12; each case is RED on a driver which arms its first read inside
+# scheduleTask( ) and GREEN on the start handler:
+#
+#   the barrier pair - a request submitted while a hook holds the first read's start; the record
+#   must read begin, end, write-start. Red deterministically: begin, write-start, end on every run.
+#   Their red is a failed assertion, not a hang - the hold is bounded, and the off-strand branch
+#   submits from one strand handler which also posts the probe, so nothing can stall the strand
+#   while the push holds the task lock.
+#
+#   the cancel-before-start pair - submit, cancel, then push; the task must end within 30 s. Their
+#   red spends the whole bound - the unfixed task cannot end on its own - and then cancels to tear
+#   down, so a red run of this module takes about half a minute longer than a green one.
+
+--log_level=message --run_test=Http1Driver_NoWriteStartsBeforeTheFirstReadStartReturnsTests
+--log_level=message --run_test=Http1Driver_CancelBeforeStartEndsTheConnectionTests
+
+# CS-13 - one rule for a request's method and Host field on both protocols, http::RequestFields
+# (notes/plans/issues/cs13-rider-host-refusal-design.md). The two rule cases are pure; the driver's
+# two are red at cebdd6f, which sent a Host naming another authority and the caller's spelling of
+# one which agrees, and refused a bad method or a Transfer-Encoding only at render:
+
+--log_level=message --run_test=RequestFields_HostMustNameTheUrlsAuthorityTests
+--log_level=message --run_test=RequestFields_MethodMustBeATokenTests
+--log_level=message --run_test=Http1Driver_SubmitRefusesARequestAtFaultTests
+--log_level=message --run_test=Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests
+
+# CS-14 - over HTTP/1.1 a TE goes out only beside a Connection field naming it (RFC 9110 10.1.4; the L7-E note's
+# Q1 and section 8). Red at e320408, which sent a TE no Connection field named:
+
+--log_level=message --run_test=Http1Driver_TeGoesOutOnlyBesideAConnectionFieldNamingItTests
+
+# CS-30 of notes/plans/http2-full-review-implementation-plan.md - what a request says of its authority and its
+# content, by one rule for both protocols
+
+--log_level=message --run_test=RequestFields_AuthorityLeavesOutADefaultPortTests
+--log_level=message --run_test=RequestFields_ContentLengthFollowsTheBodyTests
+--log_level=message --run_test=RequestFields_ConnectIsRefusedTests
+--log_level=message --run_test=Http1Driver_HostGoesFirstTests
+
+# CS-37 of notes/plans/http2-full-review-implementation-plan.md - the URL of the facade and of bl-tool
+--log_level=test_suite --run_test=RequestFields_RequestUrlTests

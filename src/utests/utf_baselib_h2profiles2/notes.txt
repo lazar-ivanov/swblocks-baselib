@@ -1,0 +1,30 @@
+# each slice appends the recipes for the cases it lands here
+
+# L7-F - a browser profile on a session (notes/plans/issues/l7-f-wiring-design.md 5). The registry's and
+# the computed values' cases are pure; the wire cases run loopback TLS peers.
+--log_level=test_suite --run_test=SessionProfileRegistry_EntriesAreKeyedOnLayerContentTests
+--log_level=test_suite --run_test=SessionProfileRegistry_EveryLayerFieldMakesANewEntryTests
+--log_level=test_suite --run_test=SessionProfileRegistry_HoldsAtMostItsBoundTests
+--log_level=test_suite --run_test=SessionProfileRegistry_KeysResolveOnlyTheirOwnNamesTests
+--log_level=test_suite --run_test=SessionHeaders_LanguagesAreBasicLanguageRangesTests
+--log_level=test_suite --run_test=SessionHeaders_AcceptLanguageFollowsTheLadderTests
+--log_level=test_suite --run_test=SessionHeaders_ComputedNamesTakeTheMarkersPositionTests
+--log_level=test_suite --run_test=SessionHeaders_CallerValueWinsExceptAcceptEncodingTests
+--log_level=test_suite --run_test=SessionHeaders_FetchSiteWalksTheChainTests
+--log_level=test_suite --run_test=SessionHeaders_NamesAreRenderedThroughTheCaseMapTests
+--log_level=test_suite --run_test=ClientSessionTls_BrowserProfileSetsItsLayersTests
+--log_level=test_suite --run_test=ClientSessionTls_BrowserProfileRefusalsChangeNothingTests
+--log_level=test_suite --run_test=ClientSessionTls_AlpnOfferIsTheProfilesListNarrowedTests
+--log_level=test_suite --run_test=ClientSessionTls_AcceptLanguagesAreValidatedTests
+--log_level=test_suite --run_test=ClientSessionTls_BrowserProfileAnswersAsTheBuildSupportsTests
+--log_level=test_suite --run_test=ClientSession_CleartextRefusesABrowserProfileTests
+--log_level=test_suite --run_test=ClientSessionTls_BrowserProfileReachesTheConnectionTests
+--log_level=test_suite --run_test=ClientSessionTls_ProfileOfferIsNarrowedToTheSessionsTests
+--log_level=test_suite --run_test=ClientSessionTls_ConnectionGetsTheLayersItsRequestWasPlannedUnderTests
+--log_level=test_suite --run_test=ClientSessionTls_Http11CasingOrderAndHostMarkerOnTheWireTests
+--log_level=test_suite --run_test=ClientSessionTls_CallerHostIsDroppedOnACrossOriginHopOverHttp11Tests
+--log_level=test_suite --run_test=ClientSessionTls_CallerHostIsDroppedOnACrossOriginHopOverHttp2Tests
+--log_level=test_suite --run_test=ClientSessionTls_ComputedHeadersOnEveryHopTests
+--log_level=test_suite --run_test=ClientSessionTls_LiteralsWithNothingToComputeFromTests
+--log_level=test_suite --run_test=ClientSessionTls_SameSiteIsTheCallersDeclarationTests
+--log_level=test_suite --run_test=ClientSessionTls_ComputedHostOnEveryHopOverHttp11Tests

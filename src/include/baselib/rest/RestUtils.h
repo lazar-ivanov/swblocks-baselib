@@ -32,9 +32,17 @@
 #include <baselib/data/models/Http.h>
 #include <baselib/data/DataBlock.h>
 
+#include <baselib/http/HeaderList.h>
+
 #include <baselib/core/Uuid.h>
 #include <baselib/core/ObjModel.h>
+#include <baselib/core/StringUtils.h>
+#include <baselib/core/Utils.h>
 #include <baselib/core/BaseIncludes.h>
+
+#include <cstddef>
+#include <exception>
+#include <string>
 
 namespace bl
 {
@@ -51,6 +59,17 @@ namespace bl
         public:
 
             typedef http::Parameters::HttpStatusCode                HttpStatusCode;
+
+            enum : std::size_t
+            {
+                /*
+                 * What a message leaves free in its block. The broker hands it on in a block of the same size and
+                 * writes into the protocol part first: the ids of both peers, which take 108 octets, and who the
+                 * sender is, in place of its token
+                 */
+
+                BROKER_RESERVED_SIZE = 1024U,
+            };
 
             static void updateHttpStatusFromException(
                 SAA_inout           std::exception&                 exception,
@@ -115,6 +134,138 @@ namespace bl
 
                     }
                 }
+            }
+
+            /**
+             * @brief The status which a REST server answers a failed request with
+             *
+             * In this order:
+             *
+             *  - the status from 400 to 599 which an HttpServerException carries, so that a processor can name it. Any
+             *    other exception with a status got it from a server which was asked, and that says nothing here
+             *  - what updateHttpStatusFromException( ) makes of the error codes it knows
+             *  - a 400 for the types which this library throws when it reads or checks input. In a processor that is
+             *    mostly the request. The type does not prove it: one which reads a broken file of its own answers 400
+             *    as well, unless it says otherwise
+             *  - a 500, since nobody knows whose fault it is
+             */
+
+            static auto httpStatusFromException( SAA_inout std::exception& exception ) -> HttpStatusCode
+            {
+                if( const auto* const serverException = dynamic_cast< const HttpServerException* >( &exception ) )
+                {
+                    const auto* const status = serverException -> httpStatusCode();
+
+                    if( status && *status >= 400 && *status <= 599 )
+                    {
+                        return static_cast< HttpStatusCode >( *status );
+                    }
+                }
+
+                const bool isAboutInput =
+                    dynamic_cast< const JsonException* >( &exception ) ||
+                    dynamic_cast< const UserMessageException* >( &exception ) ||
+                    dynamic_cast< const InvalidDataFormatException* >( &exception ) ||
+                    dynamic_cast< const ArgumentException* >( &exception ) ||
+                    dynamic_cast< const utils::bad_lexical_cast* >( &exception );
+
+                auto result = isAboutInput ?
+                    http::Parameters::HTTP_CLIENT_ERROR_BAD_REQUEST : http::Parameters::HTTP_SERVER_ERROR_INTERNAL;
+
+                updateHttpStatusFromException( exception, result /* INOUT */ );
+
+                return result;
+            }
+
+            /**
+             * @brief Whether a message with a content of this size and this protocol part gets through the broker in
+             * the given block
+             */
+
+            static bool fitsBlock(
+                SAA_in              const om::ObjPtr< data::DataBlock >&    block,
+                SAA_in              const std::size_t                       contentSize,
+                SAA_in              const std::string&                      protocolData
+                ) NOEXCEPT
+            {
+                return contentSize + protocolData.size() + BROKER_RESERVED_SIZE <= block -> capacity();
+            }
+
+            /**
+             * @brief Whether a text is valid UTF-8 (RFC 3629 4): whole sequences, none longer than it has to
+             * be, no surrogate and nothing above U+10FFFF
+             */
+
+            static bool isUtf8( SAA_in const std::string& text ) NOEXCEPT
+            {
+                const auto octetAt = [ &text ]( SAA_in const std::size_t pos ) -> unsigned
+                {
+                    return pos < text.size() ? static_cast< unsigned char >( text[ pos ] ) : 0U;
+                };
+
+                for( std::size_t pos = 0U; pos < text.size(); )
+                {
+                    const auto lead = octetAt( pos );
+
+                    if( lead < 0x80U )
+                    {
+                        ++pos;
+
+                        continue;
+                    }
+
+                    const std::size_t size =
+                        lead >= 0xC2U && lead <= 0xDFU ? 2U :
+                        lead >= 0xE0U && lead <= 0xEFU ? 3U :
+                        lead >= 0xF0U && lead <= 0xF4U ? 4U : 0U;
+
+                    /*
+                     * What the second octet may be depends on the first one
+                     */
+
+                    const auto second = octetAt( pos + 1U );
+
+                    if(
+                        0U == size ||
+                        second < ( 0xE0U == lead ? 0xA0U : 0xF0U == lead ? 0x90U : 0x80U ) ||
+                        second > ( 0xEDU == lead ? 0x9FU : 0xF4U == lead ? 0x8FU : 0xBFU )
+                        )
+                    {
+                        return false;
+                    }
+
+                    for( std::size_t i = 2U; i < size; ++i )
+                    {
+                        const auto next = octetAt( pos + i );
+
+                        if( next < 0x80U || next > 0xBFU )
+                        {
+                            return false;
+                        }
+                    }
+
+                    pos += size;
+                }
+
+                return true;
+            }
+
+            /**
+             * @brief Whether two values of Content-Type name the same media type, whatever their parameters and their
+             * case (RFC 9110 8.3.1)
+             */
+
+            static bool isSameMediaType(
+                SAA_in              const std::string&              first,
+                SAA_in              const std::string&              second
+                )
+            {
+                const auto mediaTypeOf = []( SAA_in const std::string& contentType ) -> std::string
+                {
+                    return str::ascii::trim_ws_copy( contentType.substr( 0U, contentType.find( ';' ) ) );
+                };
+
+                return http::HeaderList::equalsIgnoreCase( mediaTypeOf( first ), mediaTypeOf( second ) );
             }
 
             /**

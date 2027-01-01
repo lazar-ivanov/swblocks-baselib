@@ -1,0 +1,19 @@
+# each slice appends the recipes for the cases it lands here
+
+# Astra's second review D6 - TE and the fields Connection names, read from the emitted header block
+--log_level=test_suite --run_test=H2Driver_TeIsCanonicalizedAcrossRepeatedFieldsTests
+--log_level=test_suite --run_test=H2Driver_ConnectionTokensRemoveTheFieldsTheyNameTests
+
+# Astra's second review D7 - the Host agreement check, parsed as an authority by net::Uri
+--log_level=test_suite --run_test=H2Driver_HostFieldIsParsedAsAnAuthorityTests
+
+# DATA frames are delivered in blocks sized to their payload - decided 2026-09-27
+--log_level=test_suite --run_test=H2Driver_DataBlockIsSizedToItsPayloadTests
+--log_level=test_suite --run_test=H2Driver_PooledDataBlockIsUsedOrReplacedTests
+
+# CS-13 - the HTTP/2 driver keeps http::RequestFields, the HTTP/1.1 driver's rule too: no refusal
+# names a protocol, and a method is a token (notes/plans/issues/cs13-rider-host-refusal-design.md)
+--log_level=test_suite --run_test=H2Driver_RequestFieldsAreRefusedAsOnEveryProtocolTests
+
+# CS-30 of notes/plans/http2-full-review-implementation-plan.md - the fields on a request's content
+--log_level=test_suite --run_test=H2Driver_LocaleDoesNotReachTheRequestTests

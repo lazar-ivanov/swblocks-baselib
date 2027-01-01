@@ -18,3 +18,8 @@
 #include <utests/baselib/UtfMain.h>
 
 #include "TestBaselibUtils.h"
+#include "TestStringUtilsAscii.h"
+#include "TestProcessDisposables.h"
+#include "TestSimpleHttpResponseRules.h"
+#include "TestLoggingOtherThreads.h"
+#include "TestHttpCommandHelpers.h"

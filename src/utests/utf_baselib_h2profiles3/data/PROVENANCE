@@ -1,0 +1,27 @@
+# The sources of the library's built-in browser profiles, unchanged: a release of lexiforest/curl-impersonate, the
+# maintained fork of curl-impersonate, and the original project's licence. Written by
+# scripts/impersonation/builtin_profiles.py import, never by hand; README.md here tells where the files came
+# from and under which licences, and notes/plans/issues/l7-e-builtin-profiles-design.md 3.8 why they are here.
+# A file line: the name here, the path in the release, and the sha256 of the file here; an original-file line
+# the same for the original project at original-commit. The patch line: its path, its sha256 and its line
+# count. A part line: an entry of the target table, or the struct of its fields, with its lines in the patch
+# and in curl.patch.excerpt.
+repository: https://github.com/lexiforest/curl-impersonate
+release: v2.4.2
+commit: 71b5a036cb3dfa390a6625fc74685dae226908b8
+original: https://github.com/lwthiker/curl-impersonate
+original-commit: 822dbefe42e077fb9f3f16eaf0eca24944e5aadc
+licence: MIT - the fork's in LICENSE, and the original project's in LICENSE.original
+file: chrome_150.0.7871.127_macOS.yaml tests/signatures/chrome_150.0.7871.127_macOS.yaml fdbacde62ad8139a38a539d2cfb0f538bca92759794b8831f92a7e91dc220e0a
+file: firefox_144.0.0_linux.yaml tests/signatures/firefox_144.0.0_linux.yaml 284a6d888819a317a3602d37d05111ad00c5bb960ca7aae801630a8fccc9c8b0
+file: safari_26.0.1_macOS.yaml tests/signatures/safari_26.0.1_macOS.yaml c4cefebbba0487030826bdd53c7825ee0cefcc21ea9983d5f7fc966fc7c855d1
+file: edge_120.0.2210.61_linux.yaml tests/signatures/edge_120.0.2210.61_linux.yaml f9d588906e0c801e8e1c29fcd1fac61691fe77df46012d91020854eeeab0bc01
+file: chrome_120.0.6099.71_linux.yaml tests/signatures/chrome_120.0.6099.71_linux.yaml c631390d84b13ff7349d51b625622a5b2053098f43adca329ad7724bc5fe7b9b
+file: LICENSE LICENSE c25fc35eb1692c95fa1406efca2f08cc14afda2c71d5cb1ae44da60358d1787b
+file: curl.patch.excerpt patches/curl.patch fb0926a64b5947cafe26092becddd4a0f7777201e1fe2b4f471c23036d3b1c19
+original-file: LICENSE.original LICENSE 7538e1f01a782e5b12011973e370e2d493dc2adddec27b464f363ac7918c05d9
+patch: patches/curl.patch 1aaba5485698899be7288a889bcc1c95cdfba95c8600f7e58f534f0dda34f55b 15260
+part: chrome150 4625-4707 1-83
+part: firefox144 5389-5457 84-152
+part: safari2601 6354-6417 153-216
+part: impersonate_opts 6680-6749 217-286

@@ -15,238 +15,11 @@
  */
 
 #include <utests/baselib/HttpServerHelpers.h>
+#include <utests/baselib/RawHttpResponder.h>
 
 namespace
 {
-    /**
-     * @brief A one-shot canned-response raw TCP server for the HTTP client tests
-     *
-     * The real bl::httpserver::HttpServer is correct by construction - it derives
-     * Content-Length from the body it holds, validates every custom header and always
-     * emits a well formed status line - so it cannot produce the inputs the client's
-     * defensive guards exist for. This responder serves a byte exact response instead,
-     * on an ephemeral loopback port so no test needs a fixed port or a global lock
-     */
-
-    class RawHttpResponder
-    {
-        BL_NO_COPY_OR_MOVE( RawHttpResponder )
-
-    private:
-
-        bl::asio::io_service                    m_ioService;
-        bl::asio::ip::tcp::acceptor             m_acceptor;
-        const unsigned short                    m_port;
-        const std::string                       m_response;
-        const bl::time::time_duration           m_delayBeforeResponse;
-        const std::size_t                       m_chunkSize;
-        const bl::time::time_duration           m_delayBetweenChunks;
-        std::atomic< bool >                     m_stopRequested;
-        mutable bl::os::mutex                   m_lock;
-        std::string                             m_request;
-        bl::cpp::SafeUniquePtr< bl::os::thread > m_thread;
-
-    public:
-
-        explicit RawHttpResponder(
-            SAA_in          std::string&&                       response,
-            SAA_in_opt      const bl::time::time_duration&      delayBeforeResponse = bl::time::milliseconds( 0 ),
-            SAA_in_opt      const std::size_t                   chunkSize = 0U /* 0 = write the response in one go */,
-            SAA_in_opt      const bl::time::time_duration&      delayBetweenChunks = bl::time::milliseconds( 0 )
-            )
-            :
-            m_acceptor(
-                m_ioService,
-                bl::asio::ip::tcp::endpoint( bl::asio::ip::address_v4::loopback(), 0 /* ephemeral port */ )
-                ),
-            m_port( m_acceptor.local_endpoint().port() ),
-            m_response( BL_PARAM_FWD( response ) ),
-            m_delayBeforeResponse( delayBeforeResponse ),
-            m_chunkSize( chunkSize ),
-            m_delayBetweenChunks( delayBetweenChunks ),
-            m_stopRequested( false )
-        {
-            /*
-             * The acceptor constructor above has already bound and started listening, so a
-             * client which connects before the worker reaches accept() lands in the backlog
-             */
-
-            m_thread.reset( new bl::os::thread( bl::cpp::bind( &RawHttpResponder::run, this ) ) );
-        }
-
-        ~RawHttpResponder() NOEXCEPT
-        {
-            BL_NOEXCEPT_BEGIN()
-
-            m_stopRequested = true;
-
-            /*
-             * Closing the acceptor does not reliably wake a worker which is already blocked
-             * in accept(), so unblock it with one throwaway loopback connection while the
-             * acceptor is still open and only then join - the acceptor is closed afterwards
-             * by its own destructor. Without this a case which never connects would hang
-             */
-
-            {
-                bl::eh::error_code ec;
-
-                bl::asio::io_service ioService;
-                bl::asio::ip::tcp::socket socket( ioService );
-
-                socket.connect(
-                    bl::asio::ip::tcp::endpoint( bl::asio::ip::address_v4::loopback(), m_port ),
-                    ec
-                    );
-
-                socket.close( ec );
-            }
-
-            bl::os::safeThreadJoin( *m_thread );
-
-            BL_NOEXCEPT_END()
-        }
-
-        unsigned short port() const NOEXCEPT
-        {
-            return m_port;
-        }
-
-        std::string lastRequest() const
-        {
-            BL_MUTEX_GUARD( m_lock );
-
-            return m_request;
-        }
-
-        /**
-         * @brief Assembles a raw response out of a status line, a list of headers and a body,
-         * so the cases below read as data rather than as string concatenation
-         */
-
-        static std::string makeResponse(
-            SAA_in          const std::string&                  statusLine,
-            SAA_in          const std::vector< std::string >&   headers,
-            SAA_in          const std::string&                  body
-            )
-        {
-            bl::cpp::SafeOutputStringStream oss;
-
-            oss << statusLine << "\r\n";
-
-            for( const auto& header : headers )
-            {
-                oss << header << "\r\n";
-            }
-
-            oss << "\r\n" << body;
-
-            return oss.str();
-        }
-
-    private:
-
-        /**
-         * @brief Sleeps in small slices and returns false if a shutdown was requested meanwhile
-         *
-         * The destructor joins the worker, so a long uninterruptible sleep here would make
-         * every case which configures a delay pay for it in full
-         */
-
-        bool sleepUnlessStopping( SAA_in const bl::time::time_duration& duration )
-        {
-            if( duration.total_milliseconds() > 0 )
-            {
-                bl::os::interruptibleSleep(
-                    bl::cpp::copy( duration ),
-                    bl::time::milliseconds( 250 ),
-                    [ this ]() -> bool
-                    {
-                        return m_stopRequested;
-                    }
-                    );
-            }
-
-            return ! m_stopRequested;
-        }
-
-        void run()
-        {
-            BL_NOEXCEPT_BEGIN()
-
-            bl::eh::error_code ec;
-
-            bl::asio::ip::tcp::socket socket( m_ioService );
-
-            m_acceptor.accept( socket, ec );
-
-            if( ec )
-            {
-                return;
-            }
-
-            {
-                bl::asio::streambuf buffer( 64U * 1024U );
-
-                bl::asio::read_until( socket, buffer, "\r\n\r\n", ec );
-
-                if( buffer.size() > 0 )
-                {
-                    /*
-                     * The capture idiom and the non-empty guard are the production ones from
-                     * SimpleHttpTask.h - inserting an empty streambuf would set failbit, which
-                     * cpp::SafeOutputStringStream turns into an exception
-                     */
-
-                    bl::cpp::SafeOutputStringStream oss;
-
-                    oss << &buffer;
-
-                    BL_MUTEX_GUARD( m_lock );
-
-                    m_request = oss.str();
-                }
-            }
-
-            if( ec || ! sleepUnlessStopping( m_delayBeforeResponse ) )
-            {
-                return;
-            }
-
-            if( 0U == m_chunkSize )
-            {
-                bl::asio::write( socket, bl::asio::buffer( m_response ), ec );
-            }
-            else
-            {
-                for( std::size_t offset = 0U; offset < m_response.size(); offset += m_chunkSize )
-                {
-                    if( 0U != offset && ! sleepUnlessStopping( m_delayBetweenChunks ) )
-                    {
-                        break;
-                    }
-
-                    bl::asio::write(
-                        socket,
-                        bl::asio::buffer(
-                            m_response.c_str() + offset,
-                            std::min( m_chunkSize, m_response.size() - offset )
-                            ),
-                        ec
-                        );
-
-                    if( ec )
-                    {
-                        break;
-                    }
-                }
-            }
-
-            socket.shutdown( bl::asio::ip::tcp::socket::shutdown_both, ec );
-            socket.close( ec );
-
-            BL_NOEXCEPT_END()
-        }
-    };
+    using utest::RawHttpResponder;
 
     /**
      * @brief A backend which echoes the request body back as the response body
@@ -651,9 +424,9 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpTests )
                          *
                          * addExpectedHttpStatuses does not make the task succeed either; all
                          * it does is make isExpectedException() return true, which suppresses
-                         * the diagnostic dump in chk2DumpException. That dump is itself gated
-                         * on a non-empty task name and SimpleHttpTask never sets one, so on
-                         * this task the setter has no observable effect at all - which is
+                         * the debug dump in chk2DumpException. That dump is gated on a
+                         * non-empty task name, which the connector base sets, TcpTask_Connector,
+                         * so the setter quiets one debug line and changes no outcome - which is
                          * what the two identical outcomes below record
                          */
 
@@ -1107,17 +880,15 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
     /*
      * std::stoul( "-1" ) returns SIZE_MAX by wraparound and std::stoul( "12abc" ) returns 12,
      * so a Content-Length which is not a plain unsigned number must be rejected explicitly
-     * rather than cast. The two failure modes deliberately produce different exception types:
-     * the sign / emptiness guard goes through createException<>() and is enhanced, while a
-     * value the cast cannot consume throws bad_lexical_cast, which reaches the task through
-     * the catch( std::exception& ) arm and is not
+     * rather than cast. It must be ASCII digits, and no more than a std::size_t holds
+     * (http::SimpleHttpResponseRules::tryParseContentLength), and every value which is not is
+     * refused the same way: through createException<>(), enhanced, with the value echoed back.
+     * A value the old sign guard passed and a lexical cast could not consume used to escape as
+     * bad_lexical_cast instead, and a digit separator the global locale grouped digits with
+     * was read as a digit (notes/plans/issues/simplehttptask-locale-dependent-framing-record.md)
      */
 
-    const auto fnRunCase = [](
-        SAA_in      const std::string&      headerValue,
-        SAA_in      const bool              isUnexpectedException
-        )
-        -> void
+    const auto fnRunCase = []( SAA_in const std::string& headerValue ) -> void
     {
         RawHttpResponder responder(
             RawHttpResponder::makeResponse(
@@ -1131,7 +902,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
             );
 
         scheduleAndExecuteInParallel(
-            [ &responder, &headerValue, isUnexpectedException ](
+            [ &responder, &headerValue ](
                 SAA_in const om::ObjPtr< ExecutionQueue >& eq
                 ) -> void
             {
@@ -1149,23 +920,11 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
 
                 eq -> push_back( task );
 
-                if( isUnexpectedException )
-                {
-                    UTF_REQUIRE_THROW_MESSAGE(
-                        eq -> waitForSuccess( task ),
-                        bl::UnexpectedException,
-                        "returned invalid response"
-                        );
-                }
-                else
-                {
-                    ( void ) eq -> pop( true );
-
-                    UTF_REQUIRE_THROW(
-                        cpp::safeRethrowException( taskImpl -> exception() ),
-                        utils::bad_lexical_cast
-                        );
-                }
+                UTF_REQUIRE_THROW_MESSAGE(
+                    eq -> waitForSuccess( task ),
+                    bl::UnexpectedException,
+                    "returned invalid response"
+                    );
 
                 UTF_REQUIRE( taskImpl -> isFailed() );
                 UTF_REQUIRE( nullptr != taskImpl -> exception() );
@@ -1180,40 +939,24 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
                 catch( std::exception& e )
                 {
                     /*
-                     * Both paths end up enhanced, but for different reasons: the guard throws
-                     * through createException<>(), which calls chk2EnhanceException() itself,
-                     * while boost::lexical_cast raises its bad_lexical_cast through
-                     * boost::throw_exception() - so what is actually thrown is a
-                     * wrapexcept< bad_lexical_cast >, which IS a boost::exception and is
-                     * therefore picked up by the catch( bl::eh::exception& ) arm of
-                     * BL_TASKS_HANDLER_END_IMPL rather than by its catch( std::exception& ) one
+                     * The refusal throws through createException<>(), which calls
+                     * chk2EnhanceException() itself
                      */
 
                     UTF_REQUIRE( nullptr != eh::get_error_info< eh::errinfo_http_url >( e ) );
 
                     const std::string message( e.what() );
 
-                    if( isUnexpectedException )
-                    {
-                        UTF_REQUIRE( cpp::contains( message, "returned invalid response" ) );
+                    UTF_REQUIRE( cpp::contains( message, "returned invalid response" ) );
 
-                        if( ! headerValue.empty() )
-                        {
-                            /*
-                             * The offending value is echoed back, which is what makes a
-                             * misbehaving server diagnosable from the client side
-                             */
-
-                            UTF_REQUIRE( cpp::contains( message, headerValue ) );
-                        }
-                    }
-                    else
+                    if( ! headerValue.empty() )
                     {
                         /*
-                         * The guard did not fire here - the cast is what rejected the value
+                         * The offending value is echoed back, which is what makes a
+                         * misbehaving server diagnosable from the client side
                          */
 
-                        UTF_REQUIRE( ! cpp::contains( message, "returned invalid response" ) );
+                        UTF_REQUIRE( cpp::contains( message, headerValue ) );
                     }
                 }
 
@@ -1222,15 +965,23 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
     };
 
     /*
-     * A negative value, an explicitly signed value and an empty value are caught by the guard;
-     * trailing garbage and a value past std::size_t are caught by the cast
+     * A negative value, an explicitly signed value, an empty value, trailing garbage, a value
+     * past std::size_t and a digit separator are all refused the same way
      */
 
-    fnRunCase( "-1", true /* isUnexpectedException */ );
-    fnRunCase( "+10", true /* isUnexpectedException */ );
-    fnRunCase( str::empty(), true /* isUnexpectedException */ );
-    fnRunCase( "12abc", false /* isUnexpectedException */ );
-    fnRunCase( "99999999999999999999999", false /* isUnexpectedException */ );
+    fnRunCase( "-1" );
+    fnRunCase( "+10" );
+    fnRunCase( str::empty() );
+    fnRunCase( "12abc" );
+    fnRunCase( "99999999999999999999999" );
+    fnRunCase( "1,000" );
+
+    /*
+     * ... and so is std::size_t's largest value, which is the task's mark for no Content-Length:
+     * taken, it would let the ten bytes sent pass as the whole body
+     */
+
+    fnRunCase( std::to_string( std::numeric_limits< std::size_t >::max() ) );
 }
 
 UTF_AUTO_TEST_CASE( Client_SimpleHttpStatusLineParsingTests )
@@ -1769,14 +1520,12 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpRequestFramingTests )
         );
 
     /*
-     * Every other client case observes only the response - nothing in the repository has ever
-     * looked at the bytes initRequest() puts on the wire, so the request line, the Host
-     * rendering, the user agent emission, the custom header separator and the point at which
-     * Content-Length is generated are all invisible today
+     * Every other client case of this module observes only the response. This one looks at the bytes
+     * initRequest() puts on the wire: the request line, the Host rendering, the user agent emission,
+     * the custom header separator and the point at which Content-Length is generated
      *
-     * This pins the current rendering; it deliberately does not test request header validation
-     * because initRequest() performs none - a caller supplied header value containing CRLF
-     * splits the request, which is a production hardening question and not a test gap
+     * What initRequest() refuses to send, such as a header value with a line break, and what it makes
+     * of a caller's Content-Length are tested in utf_baselib_http5
      *
      * initRequest() renders the whole request into one streambuf which doRequest() then sends
      * with a single async_write, so a request of this size arrives at the responder as one
@@ -1829,13 +1578,12 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpRequestFramingTests )
         UTF_REQUIRE( 0U == request.find( "GET /probe HTTP/1.0\r\n" ) );
 
         /*
-         * The port is not emitted with the host. That is legal for HTTP/1.0, but it breaks
-         * name based virtual hosting on a non default port, so a reviewer should see it
-         * stated rather than have to derive it
+         * The port goes out with the host, since it is not the default one
          */
 
-        UTF_REQUIRE( cpp::contains( request, "Host: 127.0.0.1" ) );
-        UTF_REQUIRE( ! cpp::contains( request, "Host: 127.0.0.1:" ) );
+        UTF_REQUIRE(
+            cpp::contains( request, "\r\nHost: 127.0.0.1:" + std::to_string( responder.port() ) + "\r\n" )
+            );
 
         UTF_REQUIRE( cpp::contains( request, "\r\nAccept: */*\r\nConnection: close" ) );
 
@@ -1906,8 +1654,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpRequestFramingTests )
         /*
          * (3) The custom headers are written with g_nameSeparator and nothing appended, so
          *     there is no space after the colon, and they all precede the generated
-         *     Content-Length - which is why a caller supplied Content-Length would produce a
-         *     duplicate rather than an override
+         *     Content-Length
          */
 
         RawHttpResponder responder( makeOkResponse() );
@@ -1959,11 +1706,12 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpSecureModeRedactionTests )
         );
 
     /*
-     * m_isSecureMode gates four independent redactions - the path inside createUrl(), the
-     * offending fragment inside chkHttpResponse(), and both the response header dump and the
-     * whole request details block inside chk2EnhanceException(). bl-tool turns secure mode on
+     * m_isSecureMode gates five independent redactions - the path inside createUrl(), the
+     * offending fragment inside chkHttpResponse(), both the response header dump and the
+     * whole request details block inside chk2EnhanceException(), and the target of a redirect
+     * inside createHttpException(), which utf_baselib_http5 tests. bl-tool turns secure mode on
      * for exactly the requests which carry credentials, so inverting or dropping any of the
-     * four ternaries leaks a cookie bearing URL, the request body and the response body into
+     * five ternaries leaks a cookie bearing URL, the request body and the response body into
      * a debug log. Every negative assertion below is paired with the same lookup against the
      * non-secure form, so a needle which simply stopped being emitted cannot make it pass
      */
@@ -2291,7 +2039,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpTimeoutTests )
     /*
      * (2) The deadline is NOT re-armed by progress. The responder below hands over the whole
      *     response one byte at a time, 40 ms apart, so the client is making progress through
-     *     every one of the four read handlers the whole time - and must still be interrupted
+     *     every one of the read handlers the whole time - and must still be interrupted
      *     at its three second deadline. Delivering the 105 byte response takes the responder
      *     at least 104 * 40 ms = 4.16 s, so a re-armed deadline would never fire and this
      *     sub-case would complete successfully instead of timing out

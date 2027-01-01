@@ -1,0 +1,10 @@
+# each slice appends the recipes for the cases it lands here
+
+# S8.1 - the compatibility facade over cleartext, httpclient/SimpleHttp2Task.h
+--log_level=message --run_test=SimpleHttp2_GetOverHttp1Tests
+--log_level=message --run_test=SimpleHttp2_TypesOverHttp1Tests
+--log_level=message --run_test=SimpleHttp2_EquivalenceTests
+--log_level=message --run_test=SimpleHttp2_TruncatedBodyTests
+--log_level=message --run_test=SimpleHttp2_CharsetOverHttp1Tests
+--log_level=message --run_test=SimpleHttp2_UrlOverHttp1Tests
+--log_level=message --run_test=SimpleHttp2_TeardownTests

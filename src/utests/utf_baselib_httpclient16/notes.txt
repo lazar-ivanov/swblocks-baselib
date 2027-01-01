@@ -1,0 +1,17 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-32 of notes/plans/http2-full-review-implementation-plan.md - a status line without its last space
+--log_level=test_suite --run_test=Http1Codec_AStatusLineWithoutItsLastSpaceTests
+--log_level=test_suite --run_test=Http1Codec_WhatStaysAnErrorWithoutTheSpaceTests
+--log_level=test_suite --run_test=Http1Codec_AStatusBelow100IsRefusedTests
+
+# CS-32 as well - how a request of the HTTP/1.1 driver ends: a cancel, a head which cannot be written, a long line
+--log_level=test_suite --run_test=Http1Driver_ACancelAfterTheStartEndsTheConnectionTests
+--log_level=test_suite --run_test=Http1Driver_ACancelInTheMiddleOfTheContentTests
+--log_level=test_suite --run_test=Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests
+--log_level=test_suite --run_test=Http1Driver_AnUnwritableRequestIsNotRetryableTests
+--log_level=test_suite --run_test=Http1Driver_ALongFieldLineFitsARaisedLimitTests
+--log_level=test_suite --run_test=Http1Driver_ALineWithoutAnEndIsRefusedTests
+
+# CS-33 of the same plan - a failed request says why
+--log_level=test_suite --run_test=Http1Driver_ABadResponseIsExplainedTests

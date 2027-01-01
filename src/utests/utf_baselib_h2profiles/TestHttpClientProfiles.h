@@ -17,7 +17,7 @@
 #ifndef __UTEST_TESTHTTPCLIENTPROFILES_H_
 #define __UTEST_TESTHTTPCLIENTPROFILES_H_
 
-#include <baselib/crypto/TlsClientProfile.h>
+#include <baselib/httpclient/impersonation/TlsClientProfile.h>
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/httpclient/HeaderProfile.h>
 
@@ -79,7 +79,8 @@ namespace
         "        \"sessionTicket\": true,"
         "        \"statusRequest\": true,"
         "        \"signedCertificateTimestamp\": false,"
-        "        \"padding\": true"
+        "        \"padding\": true,"
+        "        \"encryptThenMac\": true"
         "    },"
         "    \"http2\":"
         "    {"
@@ -101,7 +102,10 @@ namespace
         "        \"pseudoHeaderOrder\": [ \"method\", \"authority\", \"scheme\", \"path\" ],"
         "        \"hpackEncoderTableSize\": 555,"
         "        \"hpackIndexingPolicy\": \"Incremental\","
-        "        \"cookieCrumbling\": true"
+        "        \"hpackSensitiveFields\": \"NeverIndexShortCookies\","
+        "        \"hpackPseudoHeaders\": \"OnlyAuthority\","
+        "        \"cookieCrumbling\": true,"
+        "        \"livenessCheck\": \"ZeroPing\""
         "    },"
         "    \"headers\":"
         "    {"
@@ -114,24 +118,28 @@ namespace
         "            ],"
         "            \"callerHeaderPlacement\": \"BeforeAnchor\","
         "            \"callerHeaderAnchor\": \"test-second\","
-        "            \"http1CaseMap\": { \"test-first\": \"Test-First\" },"
-        "            \"priorityHeaderValue\": \"u=0, i\""
+        "            \"http1CaseMap\": { \"test-first\": \"Test-First\" }"
         "        },"
         "        \"fetch\":"
         "        {"
-        "            \"defaultHeaders\": [ { \"name\": \"test-third\", \"value\": \"three\" } ],"
+        "            \"defaultHeaders\":"
+        "            ["
+        "                { \"name\": \"test-third\", \"value\": \"three\" },"
+        "                { \"name\": \"test-mark\", \"place\": \"field\" }"
+        "            ],"
         "            \"callerHeaderPlacement\": \"Appended\","
         "            \"callerHeaderAnchor\": \"\","
-        "            \"http1CaseMap\": {},"
-        "            \"priorityHeaderValue\": \"u=1, i\""
+        "            \"headerMap\": [ \"test-second\", \"test-first\" ],"
+        "            \"http2HeadersWeight\": 77,"
+        "            \"isEmptyBodySentAsData\": true,"
+        "            \"http1CaseMap\": {}"
         "        },"
         "        \"subresource\":"
         "        {"
         "            \"defaultHeaders\": [ { \"name\": \"test-fourth\", \"value\": \"four\" } ],"
         "            \"callerHeaderPlacement\": \"Prepended\","
         "            \"callerHeaderAnchor\": \"\","
-        "            \"http1CaseMap\": {},"
-        "            \"priorityHeaderValue\": \"u=3\""
+        "            \"http1CaseMap\": {}"
         "        },"
         "        \"acceptEncoding\": [ \"enc-a\", \"enc-b\" ],"
         "        \"acceptLanguageQValues\": [ \"0.9\", \"0.8\" ]"
@@ -178,7 +186,7 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
      * by a loader from a document which may name any subset of them
      */
 
-    const crypto::TlsClientProfile tls;
+    const httpclient::impersonation::TlsClientProfile tls;
 
     UTF_REQUIRE( tls.cipherSuitesTls12.empty() );
     UTF_REQUIRE( tls.cipherSuitesTls13.empty() );
@@ -189,8 +197,9 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE_EQUAL( tls.statusRequest.value(), false );
     UTF_REQUIRE_EQUAL( tls.signedCertificateTimestamp.value(), false );
     UTF_REQUIRE_EQUAL( tls.padding.value(), false );
+    UTF_REQUIRE_EQUAL( tls.encryptThenMac.value(), false );
 
-    const crypto::TlsGroup group;
+    const httpclient::impersonation::TlsGroup group;
 
     UTF_REQUIRE( group.name.empty() );
     UTF_REQUIRE_EQUAL( group.keyShare.value(), false );
@@ -203,7 +212,9 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE( h2.idleStreamPriorities.empty() );
     UTF_REQUIRE( h2.pseudoHeaderOrder.empty() );
     UTF_REQUIRE_EQUAL( h2.hpackEncoderTableSize.value(), 0U );
+    UTF_REQUIRE( h2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndex );
     UTF_REQUIRE_EQUAL( h2.cookieCrumbling.value(), false );
+    UTF_REQUIRE( h2.livenessCheck.value() == http2::LivenessCheck::CountingPing );
 
     /*
      * A default Http2HeadersPriority is 'not set' rather than 'set, all zero'. Those are different
@@ -233,7 +244,6 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE( forKind.defaultHeaders.empty() );
     UTF_REQUIRE( forKind.callerHeaderAnchor.empty() );
     UTF_REQUIRE( forKind.http1CaseMap.empty() );
-    UTF_REQUIRE( forKind.priorityHeaderValue.empty() );
     UTF_REQUIRE( forKind.callerHeaderPlacement.value() == httpclient::CallerHeaderPlacement::Appended );
 
     const httpclient::ProfileHeader header;
@@ -382,7 +392,10 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
         UTF_REQUIRE_EQUAL( h2 -> headersPriority() -> weight(), 33 );
 
         UTF_REQUIRE_EQUAL( h2 -> hpackIndexingPolicy(), "Incremental" );
+        UTF_REQUIRE_EQUAL( h2 -> hpackSensitiveFields(), "NeverIndexShortCookies" );
+        UTF_REQUIRE_EQUAL( h2 -> hpackPseudoHeaders(), "OnlyAuthority" );
         UTF_REQUIRE_EQUAL( h2 -> cookieCrumbling(), true );
+        UTF_REQUIRE_EQUAL( h2 -> livenessCheck(), "ZeroPing" );
     }
 
     {
@@ -400,10 +413,22 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
         UTF_REQUIRE_EQUAL( navigation -> defaultHeaders()[ 1 ] -> isComputed(), true );
         UTF_REQUIRE_EQUAL( navigation -> callerHeaderPlacement(), "BeforeAnchor" );
         UTF_REQUIRE_EQUAL( navigation -> callerHeaderAnchor(), "test-second" );
-        UTF_REQUIRE_EQUAL( navigation -> priorityHeaderValue(), "u=0, i" );
 
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().size(), 1U );
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().at( "test-first" ), "Test-First" );
+
+        const auto& fetch = headers -> fetch();
+
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders().size(), 2U );
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders()[ 0 ] -> place(), "" );
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders()[ 1 ] -> place(), "field" );
+        UTF_REQUIRE_EQUAL( fetch -> headerMap().size(), 2U );
+        UTF_REQUIRE_EQUAL( fetch -> headerMap()[ 0 ], "test-second" );
+        UTF_REQUIRE_EQUAL( fetch -> http2HeadersWeight(), 77 );
+        UTF_REQUIRE_EQUAL( fetch -> isEmptyBodySentAsData(), true );
+
+        UTF_REQUIRE_EQUAL( navigation -> http2HeadersWeight(), 0 );
+        UTF_REQUIRE_EQUAL( navigation -> isEmptyBodySentAsData(), false );
 
         UTF_REQUIRE_EQUAL( headers -> acceptEncoding().size(), 2U );
 

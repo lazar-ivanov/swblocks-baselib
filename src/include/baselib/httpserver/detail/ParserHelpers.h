@@ -20,7 +20,13 @@
 #include <baselib/http/Globals.h>
 
 #include <baselib/core/StringUtils.h>
+#include <baselib/core/Uri.h>
 #include <baselib/core/BaseIncludes.h>
+
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace bl
 {
@@ -56,6 +62,12 @@ namespace bl
 
                 std::string                                                         m_buffer;
 
+                /*
+                 * Whether the request says HTTP/1.1, which has to name its host
+                 */
+
+                bool                                                                m_isHttp11;
+
                 bool                                                                m_headersParsed;
                 bool                                                                m_parsed;
 
@@ -65,6 +77,7 @@ namespace bl
 
                 ContextT()
                     :
+                    m_isHttp11( false ),
                     m_headersParsed( false ),
                     m_parsed( false ),
                     m_bodyBeginPos( 0U ),
@@ -78,6 +91,10 @@ namespace bl
 
             /**
              * @brief class ParserHelpers
+             *
+             * A refusal says what is wrong and does not show the text, which goes back to the client and into the
+             * log: a line which could not be read can hold a credential, and an octet above 127 in it would make the
+             * error document, which is JSON, unreadable. A header's name is shown once it has passed as a token
              */
 
             template
@@ -174,8 +191,11 @@ namespace bl
                  * @brief Checks that a header value contains no CTL characters
                  *
                  * HTAB is the only control character which is allowed in a field value
-                 * (RFC 7230 section 3.2); an embedded CR or LF would make the request
-                 * ambiguous for any intermediary which is more lenient than we are
+                 * (RFC 9110 5.5); an embedded CR or LF would make the message ambiguous for
+                 * any intermediary which is more lenient than we are
+                 *
+                 * It judges what this server sends, and allows ASCII alone. For what it
+                 * receives see isValidReceivedValue( )
                  */
 
                 static bool isValidValue( SAA_in const std::string& value ) NOEXCEPT
@@ -194,6 +214,114 @@ namespace bl
                     }
 
                     return true;
+                }
+
+                /**
+                 * @brief The same for the value of a header which was received
+                 *
+                 * An octet above 127 has no meaning of its own there, and a recipient treats it as
+                 * opaque data (RFC 9110 5.5)
+                 */
+
+                static bool isValidReceivedValue( SAA_in const std::string& value ) NOEXCEPT
+                {
+                    for( const auto ch : value )
+                    {
+                        if( '\t' != ch && isCtl( static_cast< unsigned char >( ch ) ) )
+                        {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
+
+                /**
+                 * @brief Checks the characters of a request target: visible ASCII alone
+                 */
+
+                static bool isValidTarget( SAA_in const std::string& target ) NOEXCEPT
+                {
+                    for( const auto ch : target )
+                    {
+                        const auto octet = static_cast< unsigned char >( ch );
+
+                        if( octet <= 0x20U || octet >= 0x7FU )
+                        {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
+
+                /**
+                 * @brief Checks the value of a Host header: empty, or a host with or without a port
+                 * (RFC 9112 3.2)
+                 */
+
+                static bool isValidHost( SAA_in const std::string& value )
+                {
+                    if( value.empty() )
+                    {
+                        return true;
+                    }
+
+                    net::Uri uri;
+
+                    return
+                        net::Uri::tryParse( "http://" + value, uri ) &&
+                        ! uri.host().empty() &&
+                        ! uri.hasUserInfo() &&
+                        uri.path().empty() &&
+                        ! uri.hasQuery() &&
+                        ! uri.hasFragment();
+                }
+
+                /**
+                 * @brief Whether a request may have only one header of this name, which is in lower case
+                 *
+                 * These are the fields of RFC 9110 which a request can carry and which hold one value,
+                 * whether this server reads them or not, with origin (RFC 6454) and transfer-encoding.
+                 * Two of them can disagree, and then somebody in front of the server may have gone by
+                 * the other one
+                 */
+
+                static bool isSingleValued( SAA_in const std::string& name )
+                {
+                    static const char* const names[] =
+                    {
+                        "authorization",
+                        "content-length",
+                        "content-location",
+                        "content-range",
+                        "content-type",
+                        "date",
+                        "etag",
+                        "from",
+                        "host",
+                        "if-modified-since",
+                        "if-range",
+                        "if-unmodified-since",
+                        "last-modified",
+                        "max-forwards",
+                        "origin",
+                        "proxy-authorization",
+                        "range",
+                        "referer",
+                        "transfer-encoding",
+                        "user-agent",
+                    };
+
+                    for( const auto* const single : names )
+                    {
+                        if( name == single )
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
                 }
 
                 static bool isValidName( SAA_in const std::string& name ) NOEXCEPT
@@ -233,19 +361,15 @@ namespace bl
                     {
                         return serverError(
                             BL_MSG()
-                                << "Invalid start line: '"
-                                << input
-                                << "'"
-                                );
+                                << "Invalid start line"
+                            );
                     }
 
                     if( ! isValidName( elements[ 0 ] ) )
                     {
                         return serverError(
                             BL_MSG()
-                                << "Invalid characters in the method name: '"
-                                << elements[ 0 ]
-                                << "'"
+                                << "Invalid characters in the method name"
                             );
                     }
 
@@ -261,7 +385,7 @@ namespace bl
                             );
                     }
 
-                    if( ! isValidValue( elements[ 1 ] ) )
+                    if( ! isValidTarget( elements[ 1 ] ) )
                     {
                         return serverError(
                             BL_MSG()
@@ -278,17 +402,21 @@ namespace bl
                     {
                         return serverError(
                             BL_MSG()
-                                << "Unsupported protocol version "
-                                << bl::str::quoteString(elements[ 2 ])
-                                << ". Supported are "
+                                << "Unsupported protocol version. Supported are "
                                 << bl::str::quoteString(HttpHeader::g_httpVersion1_0)
                                 << " and "
                                 << bl::str::quoteString(HttpHeader::g_httpVersion1_1)
                             );
                     }
 
+                    context.m_isHttp11 = elements[ 2 ] == HttpHeader::g_httpVersion1_1;
+
                     return serverResult( HttpParserResult::PARSED );
                 }
+
+                /**
+                 * @brief Reads one header line into the context. Nothing of it goes through a locale
+                 */
 
                 static auto parseHeader(
                     SAA_in      const::std::string&                                 input,
@@ -302,9 +430,7 @@ namespace bl
                     {
                         return serverError(
                             BL_MSG()
-                                << "Invalid header: '"
-                                << input
-                                << "'"
+                                << "Invalid header: it has no colon"
                             );
                     }
 
@@ -320,17 +446,15 @@ namespace bl
 
                     /*
                      * No white space is allowed between the header name and the colon, nor
-                     * before the name itself (RFC 7230 section 3.2.4 requires a request with
-                     * such a header to be rejected as it is a request smuggling vector)
+                     * before the name itself (RFC 9112 5.1 requires a request with such a
+                     * header to be rejected as it is a request smuggling vector)
                      */
 
-                    if( str::is_space()( name.front() ) || str::is_space()( name.back() ) )
+                    if( str::ascii::is_ws( name.front() ) || str::ascii::is_ws( name.back() ) )
                     {
                         return serverError(
                             BL_MSG()
-                                << "White space in the header name: '"
-                                << name
-                                << "'"
+                                << "White space in a header name"
                             );
                     }
 
@@ -338,9 +462,7 @@ namespace bl
                     {
                         return serverError(
                             BL_MSG()
-                                << "Invalid characters in the header name: '"
-                                << name
-                                << "'"
+                                << "Invalid characters in a header name"
                             );
                     }
 
@@ -351,17 +473,16 @@ namespace bl
                      * on the iteration order of the map)
                      */
 
-                    str::to_lower( name );
-
-                    auto value = input.substr( pos + 1 );
+                    name = str::ascii::to_lower_copy( name );
 
                     /*
-                     * Note that an empty header value is legal (RFC 7230 section 3.2)
+                     * Around a value there may be spaces and tabs, and an empty value is legal
+                     * (RFC 9110 5.5)
                      */
 
-                    str::trim( value );
+                    auto value = str::ascii::trim_ws_copy( input.substr( pos + 1 ) );
 
-                    if( ! isValidValue( value ) )
+                    if( ! isValidReceivedValue( value ) )
                     {
                         return serverError(
                             BL_MSG()
@@ -371,7 +492,16 @@ namespace bl
                             );
                     }
 
-                    if( ! context.m_headers.emplace( name, std::move( value ) ).second )
+                    const auto known = context.m_headers.find( name );
+
+                    if( known == context.m_headers.end() )
+                    {
+                        context.m_headers.emplace( std::move( name ), std::move( value ) );
+
+                        return serverResult( HttpParserResult::PARSED );
+                    }
+
+                    if( isSingleValued( name ) )
                     {
                         return serverError(
                             BL_MSG()
@@ -379,6 +509,24 @@ namespace bl
                                 << name
                                 << "'"
                             );
+                    }
+
+                    /*
+                     * The other names hold lists, and several lines of one name are one list in their
+                     * order (RFC 9110 5.3). Cookies have a separator of their own (RFC 6265 4.2.1). An
+                     * empty value adds nothing
+                     */
+
+                    if( ! value.empty() )
+                    {
+                        auto& joined = known -> second;
+
+                        if( ! joined.empty() )
+                        {
+                            joined += "cookie" == name ? "; " : ", ";
+                        }
+
+                        joined += value;
                     }
 
                     return serverResult( HttpParserResult::PARSED );

@@ -2,9 +2,9 @@
 --log_level=message --run_test=IO_BasicMessageDispatcherTests
 --log_level=message --run_test=IO_BinaryProtocolInvariants
 --log_level=message --run_test=IO_MaxConnectionsTest
---log_level=message --run_test=IO_PerfStartClient --is-client
---log_level=message --run_test=IO_PerfStartServer --is-server
---log_level=message --run_test=IO_PerfStartMessageDispatcherServer --is-server
+--log_level=message --run_test=IO_PerfStartClient -- --is-client
+--log_level=message --run_test=IO_PerfStartServer -- --is-server
+--log_level=message --run_test=IO_PerfStartMessageDispatcherServer -- --is-server
 --log_level=message --run_test=IO_SimpleAcceptorStartStopTests
 --log_level=message --run_test=IO_SimpleAcceptorStartStopMessageDispatcherTests
 --log_level=message --run_test=IO_SimpleConnectAndTransmitDataTests

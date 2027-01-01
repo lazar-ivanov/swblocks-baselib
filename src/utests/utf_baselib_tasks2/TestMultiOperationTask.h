@@ -462,6 +462,15 @@ namespace
         std::size_t                                                         firstDelayMs;
         std::size_t                                                         failStepMs;
         std::size_t                                                         restDelayMs;
+
+        /*
+         * closeWhenAllSucceed asks for the deliberate close once every operation has succeeded,
+         * so nothing is left in flight for initiateClose() to cancel. closeAfterSuccesses, when
+         * non zero, asks for it after that many successes instead - which leaves the rest
+         * outstanding, and that is the quadrant the two differ on
+         */
+
+        std::size_t                                                         closeAfterSuccesses;
         bool                                                                closeWhenAllSucceed;
         bool                                                                initiateCloseCancels;
         bool                                                                initiateCloseThrows;
@@ -476,6 +485,7 @@ namespace
             firstDelayMs( 50U ),
             failStepMs( 0U ),
             restDelayMs( 50U ),
+            closeAfterSuccesses( 0U ),
             closeWhenAllSucceed( false ),
             initiateCloseCancels( true ),
             initiateCloseThrows( false )
@@ -598,7 +608,15 @@ namespace
 
         std::size_t delayMs( SAA_in const std::size_t index ) const NOEXCEPT
         {
-            if( index < m_options.failures )
+            /*
+             * The early operations are the failing ones, and then the successes a
+             * closeAfterSuccesses case needs to land before the rest. They expire on the
+             * firstDelayMs ladder; everything else waits restDelayMs, which is what leaves it
+             * outstanding. With closeAfterSuccesses at its default of zero this is the ladder
+             * the failing operations alone were already on
+             */
+
+            if( index < m_options.failures + m_options.closeAfterSuccesses )
             {
                 return m_options.firstDelayMs + index * m_options.failStepMs;
             }
@@ -635,7 +653,16 @@ namespace
 
             ++m_bodiesSucceeded;
 
-            if( m_options.closeWhenAllSucceed && m_bodiesSucceeded == m_options.operations )
+            /*
+             * After how many successes the run closes deliberately - every one of them, or the
+             * chosen number which leaves the rest of the operations in flight
+             */
+
+            const std::size_t closeAfter = m_options.closeWhenAllSucceed
+                ? m_options.operations
+                : m_options.closeAfterSuccesses;
+
+            if( closeAfter && m_bodiesSucceeded == closeAfter )
             {
                 /*
                  * The deliberate end of a run which had no error. Note this is called from a
@@ -911,6 +938,104 @@ namespace
 
         {
             /*
+             * The deliberate close with operations still OUTSTANDING - the quadrant the case
+             * above does not reach, because there everything had already succeeded and
+             * initiateClose() had nothing to cancel
+             *
+             * The first operation succeeds and asks for the close while the other two are still
+             * pending, initiateClose() cancels them, and both arrive with operation_aborted.
+             * Those aborts are self inflicted: the task caused them by closing, nothing failed,
+             * and the task must complete SUCCESSFULLY. Without the fix in MultiOperationTask.h
+             * the first of them becomes the task's error and the task reports isFailed() on its
+             * own clean shutdown, which is what this case exists to hold down
+             *
+             * This is the shape design 5.1's connection task closes in as a matter of course -
+             * on GOAWAY, on the idle deadline, when the last stream finishes - with a read and
+             * its timers outstanding
+             */
+
+            MultiOperationProbeOptions options( 3U, 0U /* failures */ );
+
+            options.firstDelayMs = 50U;
+            options.restDelayMs = 5000U;
+            options.closeAfterSuccesses = 1U;
+
+            const auto probeRun = runMultiOperationProbe( options, threadsCount );
+            const auto& taskImpl = probeRun.taskImpl;
+            const auto outcome = taskImpl -> outcome();
+
+            UTF_REQUIRE( ! taskImpl -> isFailedOrFailing() );
+            UTF_REQUIRE( ! taskImpl -> exception() );
+            UTF_REQUIRE( ! outcome.stoppedWithException );
+            UTF_REQUIRE_EQUAL( outcome.stopCalls, 1U );
+            UTF_REQUIRE_EQUAL( outcome.initiateCloseCalls, 1U );
+            UTF_REQUIRE_EQUAL( outcome.finishContinuationCalls, 1U );
+
+            /*
+             * All three handlers ran - one succeeded and two were cancelled - and the task took
+             * its terminal path only once nothing was left outstanding. Without these the case
+             * could pass on a run where the two timers were never armed at all
+             */
+
+            UTF_REQUIRE_EQUAL( outcome.bodiesEntered, 3U );
+            UTF_REQUIRE_EQUAL( outcome.bodiesAtStop, 3U );
+            UTF_REQUIRE_EQUAL( outcome.pendingAtStop, 0U );
+            UTF_REQUIRE( outcome.closingAfterBeginClose );
+            UTF_REQUIRE( outcome.closingAtInitiateClose );
+
+            /*
+             * The two cancelled bodies are entered while the task is already closing, which is
+             * what says they were in flight when beginClose() was called
+             */
+
+            UTF_REQUIRE( outcome.bodiesSeeingClosing >= 2U );
+        }
+
+        {
+            /*
+             * The same shape, plus an external cancel - which must still report failed
+             *
+             * initiateClose() is told not to cancel, so the two operations the deliberate close
+             * left outstanding are still pending when requestCancel() arrives and cancelTask()
+             * cancels them. The operation_aborted they then report is NOT self inflicted: the
+             * caller asked for it, and a caller which cancels a task must not be told the task
+             * finished normally just because the task had privately decided to close. This pins
+             * the one thing the close fix must not silently change
+             */
+
+            MultiOperationProbeOptions options( 3U, 0U /* failures */ );
+
+            options.firstDelayMs = 50U;
+            options.restDelayMs = 5000U;
+            options.closeAfterSuccesses = 1U;
+            options.initiateCloseCancels = false;
+
+            const auto probeRun = runMultiOperationProbe( options, threadsCount, 300U /* cancelAfterMs */ );
+            const auto& taskImpl = probeRun.taskImpl;
+            const auto outcome = taskImpl -> outcome();
+
+            UTF_REQUIRE( taskImpl -> isFailed() );
+            UTF_REQUIRE( outcome.stoppedWithException );
+            UTF_REQUIRE( outcome.stoppedIsExpected );
+            UTF_REQUIRE_EQUAL( outcome.stopCalls, 1U );
+            UTF_REQUIRE_EQUAL( outcome.initiateCloseCalls, 1U );
+            UTF_REQUIRE_EQUAL( outcome.bodiesEntered, 3U );
+            UTF_REQUIRE_EQUAL( outcome.pendingAtStop, 0U );
+
+            try
+            {
+                cpp::safeRethrowException( taskImpl -> exception() );
+
+                UTF_FAIL( "A cancelled multi-operation task must complete with an exception" );
+            }
+            catch( bl::SystemException& e )
+            {
+                UTF_REQUIRE( asio::error::operation_aborted == e.code() );
+            }
+        }
+
+        {
+            /*
              * One operation fails while the other two are still pending. initiateClose() runs
              * once and cancels them, the task completes only after all three handlers have run,
              * and the error it reports is the first one - not the operation_aborted of the two
@@ -943,8 +1068,22 @@ namespace
         {
             /*
              * Three operations fail, one after another, with nothing cancelled - so all three
-             * errors are genuine and arrive while the task is already closing. The first one
-             * wins and there is still exactly one completion
+             * errors are genuine and arrive while the task is already closing, a GENUINE error
+             * is what the task reports, and there is still exactly one completion
+             *
+             * WHICH of the three is reported is deliberately not asserted. The mix-in records the
+             * first error to ARRIVE - MultiOperationTask.h's 'if( eptr && ! m_firstError )' under
+             * the lock - and arrival order is not the timer ladder's order. The ladder only
+             * spaces the timers 60ms apart; a handler stalled longer than that lets the next
+             * operation's error be recorded first, which is legal and is what the mix-in promises.
+             * Asserting "multiop-failure-0" asserted the ladder instead of the contract, and
+             * failed roughly one run in ten on a loaded or emulated host - it was seen on
+             * win-a64-vc143-debug and win-x86-vc143-release in the 2026-09-21 matrix
+             *
+             * Nothing is lost by not naming the index. The property this case exists for is that
+             * all three errors are genuine and one completion happens; that a genuine error beats
+             * the self inflicted operation_aborted of a cancelled sibling is pinned deterministically
+             * by the single-failure case above, which has no ordering to be ambiguous about
              */
 
             MultiOperationProbeOptions options( 3U, 3U /* failures */ );
@@ -966,7 +1105,7 @@ namespace
             UTF_REQUIRE_THROW_MESSAGE(
                 cpp::safeRethrowException( taskImpl -> exception() ),
                 bl::UnexpectedException,
-                "multiop-failure-0"
+                "multiop-failure-"
                 );
         }
 
@@ -1310,6 +1449,259 @@ namespace
         }
     }
 
+    /**
+     * @brief class AbandonedOperationProbeT - the LAST operation of a closing task, given back
+     *
+     * abandonOperation() is what a task calls when an initiator it had already begun an operation
+     * for then throws. Wherever the catch rethrows into a handler epilog there is a decider behind
+     * it, and the primitive can afford to decide nothing; where the catch rethrows to a CALLER -
+     * a task's own public API, called on the caller's thread - there is none, and giving back the
+     * last operation of a task which is already closing would leave the terminal untaken for good
+     *
+     * This probe is that position with nothing else in it. One operation fails, which records the
+     * first error and initiates the close; a second was begun and never armed, which is what the
+     * test gives back once the close has been initiated. The count is then zero, the task is
+     * closing, the terminal is due - and the task has to complete
+     */
+
+    template
+    <
+        typename E = void
+    >
+    class AbandonedOperationProbeT : public bl::tasks::MultiOperationTask
+    {
+        BL_DECLARE_OBJECT_IMPL( AbandonedOperationProbeT )
+
+    public:
+
+        typedef AbandonedOperationProbeT< E >                               this_type;
+        typedef bl::tasks::MultiOperationTask                               base_type;
+
+    protected:
+
+        mutable bl::os::mutex                                               m_lockProbe;
+        mutable bl::os::condition_variable                                  m_cvClosing;
+        mutable bl::os::condition_variable                                  m_cvStopped;
+
+        bool                                                                m_isCloseInitiated;
+        bool                                                                m_isStopped;
+
+        bl::cpp::SafeUniquePtr< bl::asio::deadline_timer >                  m_timer;
+
+        AbandonedOperationProbeT()
+            :
+            m_isCloseInitiated( false ),
+            m_isStopped( false )
+        {
+        }
+
+        void onTimer( SAA_in const bl::eh::error_code& ec ) NOEXCEPT
+        {
+            BL_UNUSED( ec );
+
+            BL_TASKS_HANDLER_BEGIN()
+
+            BL_THROW(
+                bl::UnexpectedException(),
+                BL_MSG()
+                    << "abandon-probe-operation"
+                );
+
+            BL_TASKS_HANDLER_END_MULTIOP()
+        }
+
+        virtual void initiateClose() OVERRIDE
+        {
+            /*
+             * Reached from onOperationCompleted() with the failing operation already accounted
+             * for, so this is exactly the moment the count is one and that one is the operation
+             * the test is about to give back. The task lock is NOT held here
+             */
+
+            {
+                BL_MUTEX_GUARD( m_lockProbe );
+
+                m_isCloseInitiated = true;
+            }
+
+            m_cvClosing.notify_all();
+        }
+
+        virtual void scheduleTask( SAA_in const std::shared_ptr< bl::tasks::ExecutionQueue >& eq ) OVERRIDE
+        {
+            using namespace bl;
+
+            /*
+             * The operation which is never armed - the phantom an initiator that threw leaves
+             * behind, begun here so that the case does not need one to throw
+             */
+
+            base_type::beginOperation();
+
+            const auto threadPool = base_type::getThreadPool( eq );
+
+            m_timer.reset( new asio::deadline_timer( threadPool -> aioService() ) );
+
+            m_timer -> expires_from_now( time::milliseconds( 10 ) );
+
+            base_type::beginOperation();
+
+            m_timer -> async_wait(
+                cpp::bind(
+                    &this_type::onTimer,
+                    om::ObjPtrCopyable< this_type >::acquireRef( this ),
+                    asio::placeholders::error
+                    )
+                );
+        }
+
+        virtual auto onTaskStoppedNothrow(
+            SAA_in_opt          const std::exception_ptr&                   eptrIn = nullptr,
+            SAA_inout_opt       bool*                                       isExpectedException = nullptr
+            ) NOEXCEPT
+            -> std::exception_ptr OVERRIDE
+        {
+            const auto result = base_type::onTaskStoppedNothrow( eptrIn, isExpectedException );
+
+            {
+                BL_MUTEX_GUARD( m_lockProbe );
+
+                m_isStopped = true;
+            }
+
+            m_cvStopped.notify_all();
+
+            return result;
+        }
+
+    public:
+
+        bool waitForCloseInitiated( SAA_in const std::size_t timeoutInMilliseconds ) const
+        {
+            bl::os::mutex_unique_lock guard( m_lockProbe );
+
+            return m_cvClosing.wait_for(
+                guard,
+                bl::os::chrono::milliseconds( timeoutInMilliseconds ),
+                [ this ]() -> bool
+                {
+                    return m_isCloseInitiated;
+                }
+                );
+        }
+
+        bool waitForStopped( SAA_in const std::size_t timeoutInMilliseconds ) const
+        {
+            bl::os::mutex_unique_lock guard( m_lockProbe );
+
+            return m_cvStopped.wait_for(
+                guard,
+                bl::os::chrono::milliseconds( timeoutInMilliseconds ),
+                [ this ]() -> bool
+                {
+                    return m_isStopped;
+                }
+                );
+        }
+
+        void abandonFromCallerThread() NOEXCEPT
+        {
+            base_type::abandonOperation();
+        }
+
+        std::size_t pendingForTest() const NOEXCEPT
+        {
+            return base_type::pendingOperations();
+        }
+
+        /**
+         * @brief TEARDOWN ONLY - the one route which takes a due terminal without an operation
+         *
+         * It exists so that a case which has just shown the defect can still flush its queue: a
+         * task whose terminal is due and untaken never completes, and a hung module is not a test
+         * result. Never reached on the green path
+         */
+
+        bool chkReleaseTerminalForCleanup( SAA_in const std::size_t timeoutInMilliseconds ) NOEXCEPT
+        {
+            base_type::beginOperation();
+
+            base_type::onOperationCompleted( nullptr, false );
+
+            return waitForStopped( timeoutInMilliseconds );
+        }
+    };
+
+    typedef bl::om::ObjectImpl< AbandonedOperationProbeT<> > AbandonedOperationProbeImpl;
+
+    void runAbandonedOperationSuite( SAA_in const std::size_t threadsCount )
+    {
+        using namespace bl;
+        using namespace bl::tasks;
+
+        const auto tpLocal = om::lockDisposable(
+            ThreadPoolImpl::createInstance< ThreadPool >( os::AbstractPriority::Normal, threadsCount )
+            );
+
+        const auto taskImpl = AbandonedOperationProbeImpl::createInstance();
+
+        bool stopped = false;
+
+        {
+            const auto eq = om::lockDisposable(
+                ExecutionQueueImpl::createInstance< ExecutionQueue >( ExecutionQueue::OptionKeepAll )
+                );
+
+            eq -> setLocalThreadPool( tpLocal.get() );
+
+            const auto task = om::qi< Task >( taskImpl );
+
+            eq -> push_back( task );
+
+            /*
+             * The rendezvous is initiateClose(), which the accounting reaches only after the
+             * failing operation has been accounted for - so the count is one when it returns and
+             * that one is the operation never armed
+             */
+
+            UTF_REQUIRE( taskImpl -> waitForCloseInitiated( 15U * 1000U ) );
+
+            UTF_REQUIRE_EQUAL( taskImpl -> pendingForTest(), 1U );
+
+            taskImpl -> abandonFromCallerThread();
+
+            stopped = taskImpl -> waitForStopped( 15U * 1000U );
+
+            if( ! stopped )
+            {
+                ( void ) taskImpl -> chkReleaseTerminalForCleanup( 15U * 1000U );
+            }
+
+            eq -> flush(
+                false /* discardPending */,
+                true  /* nothrowIfFailed */,
+                false /* discardReady */,
+                false /* cancelExecuting */
+                );
+
+            /*
+             * THE ASSERTION THIS CASE EXISTS FOR
+             */
+
+            UTF_REQUIRE( stopped );
+
+            UTF_REQUIRE_EQUAL( Task::Completed, task -> getState() );
+            UTF_REQUIRE( task -> isFailed() );
+
+            /*
+             * NOT flushAndDiscardReady( ), which rethrows what a ready task failed with - and this
+             * task is MEANT to have failed, with the exception its own operation threw
+             */
+
+            eq -> forceFlushNoThrow( true /* wait */ );
+        }
+    }
+
 } // __unnamed
 
 UTF_AUTO_TEST_CASE( Tasks_MultiOperationTaskSingleThreadedTests )
@@ -1326,4 +1718,10 @@ UTF_AUTO_TEST_CASE( Tasks_MultiOperationTaskIsClosingTests )
 {
     runIsClosingSuite( 1U /* threadsCount */ );
     runIsClosingSuite( 4U /* threadsCount */ );
+}
+
+UTF_AUTO_TEST_CASE( Tasks_MultiOperationTaskAbandonedLastOperationTests )
+{
+    runAbandonedOperationSuite( 1U /* threadsCount */ );
+    runAbandonedOperationSuite( 4U /* threadsCount */ );
 }

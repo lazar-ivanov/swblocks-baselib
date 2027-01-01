@@ -229,11 +229,31 @@ UTF_AUTO_TEST_CASE( TlsHandshakeRetryClassifier_RetryableErrorSetTests )
      * A peer which resets rather than closes is a different condition and must not be retried,
      * and neither must a refusal or the operation_aborted of a cancelled task - retrying a
      * cancellation would defeat the cancellation
+     *
+     * NEITHER RESET SPELLING IS RETRIED, ON ANY PLATFORM, SINCE 2026-09-25. Both rows used to be
+     * asserted both ways, because the orderly predicate admitted connection_reset and
+     * connection_aborted on Windows, on the premise that the stack collapses an orderly close into
+     * them there. That premise was withdrawn on 2026-09-23 - the collapse was this library's own
+     * shutdown_both - and the Windows re-run of the retry cases found an orderly peer's close
+     * arriving as a truncation, which (3) above retries, with no 10054. So a reset is refused
+     * everywhere, and these rows read the same on every platform. See
+     * notes/plans/issues/windows-peer-close-error-codes-record.md
+     *
+     * AND ON WINDOWS THEY DISCRIMINATE NOW. The orderly and the wide predicate used to admit the
+     * identical set there, so no Windows run could tell whether a call site had picked the right
+     * one; the wide one still admits both spellings on Windows and the orderly one neither, so the
+     * reset row discriminates on every platform and the aborted row on the one which reports it
      */
 
     UTF_REQUIRE(
         ! probe -> isRetryable(
             handshakeFailure( asio::error::make_error_code( asio::error::connection_reset ) )
+            )
+        );
+
+    UTF_REQUIRE(
+        ! probe -> isRetryable(
+            handshakeFailure( asio::error::make_error_code( asio::error::connection_aborted ) )
             )
         );
 

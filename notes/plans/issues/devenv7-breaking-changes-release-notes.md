@@ -300,7 +300,9 @@ roots; see the trust-store paragraph of the TLS decision record.
 not in that set. It connected on `master`; it fails now.
 
 **What to do:** register the issuing root explicitly with `registerTrustedRoot()` (or install a
-replacement set through `initGlobalTrustedRootsCallback()`). Do **not** reach for
+replacement set through `initGlobalTrustedRootsCallback()`). Do it before anything uses crypto: the
+client context gets its roots once, when the first hash, key or use of TLS in the process initializes
+crypto, and a root which comes later is not used and not reported. Do **not** reach for
 `allowUntrustedCertificates( true )`: it is process-global and disables chain verification for every
 connection, which recreates exactly the state this change removed. Server contexts request no client
 certificate, so servers are unaffected. The test suites register `certs/test-root-ca.pem` through
@@ -518,9 +520,11 @@ exactly one element, so a document that used the scalar form round-trips unchang
   while the JSON body and `Response::status()` carried the real value — status line, response
   status and body could disagree.
 - **Backend failures no longer all report 400.** A processing failure now maps to 500, and a
-  timeout to 504.
+  timeout to 504. (This is the HTTP server's own backend. The REST server behind the gateway follows in
+  section 18.)
 - **A status a remote backend supplies is validated** to 100..599 and replaced with 502 otherwise,
-  instead of being `static_cast` through.
+  instead of being `static_cast` through. (Since section 18: to 200..599, and the 502 has nothing of the
+  backend's in it.)
 - **HTTP error bodies are redacted.** `getRedactedServerErrorAsJson` blanks
   `exceptionFullDump`, `fileName`, `fileOpenMode`, `functionName`, `taskInfo`, `hostName`,
   `serviceName`, `endpointAddress`, `httpUrl`, `httpRedirectUrl`, `externalCommandOutput` and
@@ -753,3 +757,152 @@ persists it (the store is in-memory).
 Three things still bypass the guarantee, all benign today: the in-place mutators inherited from
 Boost (`/=`, `+=`, `swap`) and `auto x = fsPath / rhs`, which deduces `boost::filesystem::path`.
 Every in-tree operand is a single iterated component, a UUID or a separator-free literal.
+
+---
+
+## 16. The old HTTP client checks what it sends, and its `Host` names the port (2026-12-30)
+
+**Presents as:** a wire change on every request to a port which is not the default one, and a failure for
+requests which should not have gone out.
+
+`http/SimpleHttpTask.h`
+
+- **`Host` has the port** when it is not 80 for `http` or 443 for `https`, and an IPv6 address stands in brackets.
+  Before, it was the host alone, whatever the port.
+- **A request is refused with an `ArgumentException`** before any connection is made:
+  - when its method or the name of a header is not a token: empty, or with a space, a colon or another separator in it;
+  - when its path, its host, its user agent or the value of a header has a control character, but for a tab in the last
+    two, or its host a space. Before, a line break in one of them could add a header or a second request;
+  - when the caller gives a `Transfer-Encoding`, or a `Content-Length` which is not the size of the content. Before,
+    either went out as it was given, beside the task's own length.
+- **Some responses end otherwise.** A 200 to a `HEAD` succeeds, although its `Content-Length` names a body which does
+  not come. A 204 and a 304 still fail, with an `HttpException` and their status and no longer as truncated. Two
+  lengths which differ fail the request. A response without any header field is read.
+- **Responses are read under a global locale which groups digits by a space,** as a French, a Russian or a Polish one
+  does. Before, the status code was no number there, and every response with a reason phrase failed as invalid.
+- **In secure mode** the exception for a redirect has `[REDACTED]` in place of its target.
+
+**Who is affected:** a server, or a test, which compares `Host` with the bare host name although it listens on
+another port; and a caller which sets `Content-Length` itself and gets it wrong, or whose header has a name which is no
+token. A caller who needs the target of a redirect in secure mode reads `tryGetResponseHeader( "location" )`.
+
+**In the same change, `net::tryParseEndpoint( )`** (`core/NetUtils.h`), which reads the `host:port` of the messaging
+broker's and the gateway's endpoints, takes a port of digits alone. Before, `host:12ab` was port 12 and `host:0x10` port
+0. Such a string is now taken for a host name, as one without a port is, and the connection fails and names it.
+
+---
+
+## 17. The HTTP server reads a request, and answers, by the RFC (2026-12-30)
+
+**Presents as:** requests which are refused now, requests which are accepted now, and other octets in some answers.
+
+`httpserver/Parser.h`, `httpserver/detail/ParserHelpers.h`, `httpserver/Response.h`, `httpserver/HttpServer.h`,
+`rest/HttpServerBackendMessagingBridge.h`
+
+**Refused now, with a 400:**
+- an HTTP/1.1 request without `Host`, and any request whose `Host` is neither empty nor a host with or without a port;
+- a `Content-Length` which is not plain digits, such as `+5`;
+- a request target with a tab;
+- a value which begins or ends in `CR`, `LF`, `VT` or `FF`. They were trimmed;
+- at the gateway, a header value which is not UTF-8, since the headers go on as JSON.
+
+**Accepted now:**
+- a field which comes twice, unless it can have one value only, such as `Host` or `Content-Length`. The values are
+  joined with a comma, and those of `Cookie` with a semicolon. Before, any repeated field was refused;
+- octets above 127 in a header value.
+
+**Other answers:**
+- an answer to `HEAD` ends behind its head, and a 204 and a 304 have no content, no `Content-Length` and no
+  `Content-Type`;
+- when a backend throws where its task is made, in the continuation of that task, or where its response is fetched, the
+  client gets the error as an answer. The connection was closed without one. A backend which returns no task or no
+  response is answered in the same way, where it ended the process;
+- an `HttpServerException` with an `errinfo_http_status_code` from 400 to 599 is answered with that status;
+- `httpserver::Response` refuses a content type with a control character or an octet above 127;
+- the text of a 400 says what is wrong, and no longer shows the line. The log has each failure whole, at debug level.
+
+**Who is affected:** a client which speaks HTTP/1.1 by hand and leaves `Host` out, and a backend which reads a header
+that may now hold several values or octets above 127.
+
+---
+
+## 18. A REST server and the gateway say whose fault a failure is (2026-12-30)
+
+**Presents as:** a wire change on error responses.
+
+`rest/BaseRestServerProcessingContext.h`, `rest/RestUtils.h`, `rest/HttpServerBackendMessagingBridge.h`,
+`examples/echoserver/EchoServerProcessingContext.h`
+
+| What went wrong | Before | Now |
+|---|---|---|
+| A processor of a REST server throws, and nothing says that the request is at fault | 400 | **500** |
+| A processor throws an `HttpServerException` with an `errinfo_http_status_code` from 400 to 599 | 400 | **that status** |
+| A request is too large for the gateway to hand on: its body, its fields and what the gateway adds have to leave 1 KB of a data block (1 MB) for what the broker adds | 500 | **413** |
+| The gateway has as many requests in progress as it takes (16,384) | the request was sent, and its reply could be lost | **503**, and the request is not sent |
+| A REST server's reply does not leave that much of its data block, or cannot be sent because it has no status, no content type or a header which is not UTF-8 | no reply, so a timeout | **500** |
+| What describes a failure of a REST server is too large for a data block | no reply, so a timeout | **its status**, and a document which says so |
+| A backend's reply has metadata which cannot be read or may not be sent, or a status below 200 | 500, or passed on | **502** |
+
+A message which leaves less than that 1 KB is refused also where it would just have got through before.
+
+**What stays a 400:** a processor which throws a `JsonException`, a `UserMessageException` or a type derived
+from it, an `InvalidDataFormatException`, an `ArgumentException` or a `utils::bad_lexical_cast`. These are what
+the library throws when it reads or checks input. The seven error codes which had a status of their own keep it,
+such as 404 for `no_such_file_or_directory`.
+
+**The content type which a REST server requires** is the one it was configured with, compared without its
+parameters and without regard to case. Before, it was always JSON, compared by its beginning: a server
+configured with another type refuses JSON now, and `application/json-patch+json` is no longer taken for JSON.
+
+**The first reply to a request counts.** Before, a second one replaced it until the request was closed.
+
+**The echo server refuses a content type without a content with a 400,** through the gateway and in quiet mode too.
+Before, it did so only when it was not quiet, and only for a client which spells the name `Content-Type`. The gateway
+gives it in lower case.
+
+**Who is affected:** a client which takes every failure of a REST server for its own mistake, or which retries
+on a 5xx and not on a 400. A processor which means a 400 and throws a type which is not in the list above has to
+say so: `HttpServerException() << eh::errinfo_http_status_code( 400 )`.
+
+---
+
+## 19. A server stops also when its control token is cancelled at the same moment (2026-12-31)
+
+**Presents as:** a hang which is gone.
+
+`tasks/SimpleTaskControlToken.h`, `http/Globals.h`, `httpserver/Response.h`
+
+**Before:** a server which was told to stop, and whose control token was cancelled within about a tenth of a
+millisecond, could hang for good, and so did whoever had cancelled the token. That takes two signals, such as a stop
+from outside just as a gateway loses its broker. A broker whose token was cancelled just as it started could hang in the
+same way.
+
+**Now** the token cancels its tasks without its own lock.
+
+**Who is affected:** a task of an application's own which registers with a control token. Until now none got a cancel
+once `unregisterCancelableTask( )` had returned. Now one can still come, if the token is being cancelled at that moment.
+
+Also, a status has plain digits under every locale: in the status line where it has no phrase of its own in the library,
+such as 422, and in the body of a stock response, `{"statusCode" : 404}`.
+
+---
+
+## 20. A message no longer waits for a timer (2026-12-31)
+
+**Presents as:** a delay which is gone. And a compile error for a conversation which does not derive from
+`ConversationProcessingBaseImpl`.
+
+`messaging/TcpBlockTransferClient.h`, `messaging/asyncrpc/ConversationProcessingTask.h`,
+`messaging/asyncrpc/ConversationProcessingBaseImpl.h`
+
+**Before:** a message which was handed to a messaging client, or to a broker for one of its clients, just as the
+connection had sent the one before, could wait for the connection's next heartbeat, 30 seconds by default. For a sender
+which pushes its next message from the completion callback that was so every time. A request for a heartbeat and a
+cancel could wait in the same way. In a conversation of the asynchronous RPC a message could wait for one second, the
+default of `timeout( )`.
+
+**Now** each is handled at once.
+
+**Who is affected:** only who gives `ConversationProcessingTaskT` a conversation which does not derive from
+`ConversationProcessingBaseImpl`. It needs a `messagesToTake( )` now, which says how many messages there are for its
+`onProcessing( )` to take.

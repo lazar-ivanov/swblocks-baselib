@@ -37,6 +37,8 @@ namespace bl
          *
          * Content - the actual header names, values and orders of a given browser - is captured
          * ground truth and belongs to the profile data, not to this header (6.7)
+         *
+         * A program may build one itself. A session holds it to HeaderProfileRules, whoever made it
          */
 
         /**
@@ -54,12 +56,46 @@ namespace bl
         };
 
         /**
+         * @brief Whether an entry of a profile's list is a default header, or keeps the place of a field which only
+         * some requests have
+         */
+
+        enum class ProfileHeaderPlace : std::uint8_t
+        {
+            /**
+             * A default header: it has a value and goes out with every request
+             */
+
+            None,
+
+            /**
+             * Where the request's own field of this name goes. Without one nothing goes out
+             */
+
+            Field,
+
+            /**
+             * For content-length: where the length of a body goes
+             */
+
+            Body,
+
+            /**
+             * For content-length: where the zero of a POST or a PUT without a body goes
+             */
+
+            EmptyBody,
+        };
+
+        /**
          * @brief One default header of a profile, in the order the profile sends it
          *
          * A header whose value the session must compute at request time - sec-fetch-site depends
          * on how the request origin relates to the document origin - carries 'isComputed', and
          * then 'value' is what the profile would send absent any other information rather than
          * the literal to put on the wire
+         *
+         * One with a 'place' other than None is no header but a mark, and has a name only
          */
 
         struct ProfileHeader
@@ -67,6 +103,7 @@ namespace bl
             std::string                                                         name;
             std::string                                                         value;
             cpp::ScalarTypeIniter< bool >                                       isComputed;
+            cpp::ScalarTypeIniter< ProfileHeaderPlace >                         place;
         };
 
         /**
@@ -91,11 +128,18 @@ namespace bl
             Prepended,
 
             /**
-             * Immediately before the default header named by 'callerHeaderAnchor'; appended if
-             * that header is not present for this request kind
+             * Immediately before the entry of the profile's list which 'callerHeaderAnchor' names, a default or a
+             * mark, whether or not that one goes out; appended if the list of this request kind has no such entry
              */
 
             BeforeAnchor,
+
+            /**
+             * Mixed with the defaults which 'headerMap' names, in the order of Chromium's hash table
+             * ( impersonation::ChromiumHeaderOrder ). They go out where the first of these defaults is in the list
+             */
+
+            ChromiumMap,
         };
 
         /**
@@ -110,20 +154,37 @@ namespace bl
             std::string                                                         callerHeaderAnchor;
 
             /*
-             * Lower-case header name to the casing this profile uses over HTTP/1.1. Under HTTP/2
-             * every name is lower case (RFC 9113 section 8.2.1), so this table is consulted on
-             * the HTTP/1.1 path only, where casing is observable
+             * For ChromiumMap only: the defaults which share the table with the caller's fields, in the order in
+             * which the browser puts them INTO it. The list above has them in the order in which they come OUT
+             * when the caller has no field of its own. The two differ, and so does what the table makes of them
+             */
+
+            std::vector< std::string >                                          headerMap;
+
+            /*
+             * The octet of the weight in the priority of this kind's HEADERS frame, in place of the HTTP/2
+             * layer's ( http2::Http2Profile::headersPriority ), where that one has a priority at all; 0 means the
+             * HTTP/2 layer's own
+             */
+
+            cpp::ScalarTypeIniter< std::uint8_t >                               http2HeadersWeight;
+
+            /*
+             * Whether a POST or a PUT without a body ends its stream with an empty DATA frame over HTTP/2, and
+             * not with its HEADERS frame
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       isEmptyBodySentAsData;
+
+            /*
+             * Lower-case header name to the casing this profile uses over HTTP/1.1. The session
+             * renders every name of a request it builds through it (ClientSession.h,
+             * buildRequestHeaders( )), whichever protocol carries the request; HTTP/2 lower-cases
+             * every name it writes (RFC 9113 section 8.2.1), so the casing is observable over
+             * HTTP/1.1 only
              */
 
             std::map< std::string, std::string >                                http1CaseMap;
-
-            /*
-             * The RFC 9218 'priority' header value for this request kind. The design lists it
-             * under http2::Http2Profile (6.4); it lives here because it is keyed by the request
-             * kind and http2/ may not depend on httpclient/ (2.2)
-             */
-
-            std::string                                                         priorityHeaderValue;
         };
 
         /**
@@ -145,8 +206,9 @@ namespace bl
 
             /*
              * The q-value ladder this profile renders accept-language with: the q applied to the
-             * second and each subsequent language, highest first. The languages themselves are
-             * caller-configurable and therefore not profile data (6.5)
+             * second and each subsequent language, highest first; past its last step, that step
+             * again (the L7-F note's 9 Q5 (ii), SessionHeaders::acceptLanguageValue( )). The
+             * languages themselves are caller-configurable and therefore not profile data (6.5)
              *
              * Held as the token the profile emits ("0.9"), not as a number, because the rendered
              * header has to match the browser byte for byte and formatting a double back into a

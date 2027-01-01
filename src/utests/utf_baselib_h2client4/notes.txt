@@ -1,0 +1,67 @@
+# each slice appends the recipes for the cases it lands here
+
+# S5.2 - the connection pool (design 5.4, D6, D21)
+--log_level=test_suite --run_test=H2Pool_QueueBehindPlaceholderTests
+--log_level=test_suite --run_test=H2Pool_SlotLimitingTests
+--log_level=test_suite --run_test=H2Pool_ConnectingTakesOnlyReplayableTests
+--log_level=test_suite --run_test=H2Pool_RetryMatrixTests
+--log_level=test_suite --run_test=H2Pool_FailedEstablishmentRetriesQueuedRequestsTests
+--log_level=test_suite --run_test=H2Pool_EstablishmentBoundTests
+--log_level=test_suite --run_test=H2Pool_GoAwayDrainingTests
+--log_level=test_suite --run_test=H2Pool_FallbackDriverIsPreferredTests
+--log_level=test_suite --run_test=H2Pool_DisposalTests
+--log_level=test_suite --run_test=H2Pool_PolicyDefaultsTests
+
+# design 8.3's concurrency - and the case TSan is pointed at
+--log_level=test_suite --run_test=H2Pool_ConcurrentAcquireAndReleaseTests
+
+# L5 fix round - a connection the pool forgets is one the pool stops
+--log_level=test_suite --run_test=H2Pool_AForgottenConnectionIsStoppedTests
+
+# L5 finding 5 - the peer's limit is not the driver's assumption of it
+--log_level=test_suite --run_test=H2Pool_AssumedLimitIsNotDispatchedAgainstTests
+--log_level=test_suite --run_test=H2Pool_ASilentConnectionCarriesOneRequestAtATimeTests
+
+# L5 second pass - the sentinel's reading goes when the peer's number arrives
+--log_level=test_suite --run_test=H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests
+
+# the uncharged retire - a connection which was never usable is a failed attempt
+--log_level=test_suite --run_test=H2Pool_ANeverUsableConnectionIsChargedAndBoundedTests
+--log_level=test_suite --run_test=H2Pool_ADrainingAtBirthOriginIsBoundedTests
+--log_level=test_suite --run_test=H2Pool_ACompletedRequestSparesTheRetireTests
+
+# H04a - the driver pointer is read only after the store which orders it
+--log_level=test_suite --run_test=H2Pool_ADriverIsAdoptedOnlyOnceTheTaskPublishesClosedTests
+--log_level=test_suite --run_test=H2Pool_ADriverBesideABareTaskIsAdoptedTests
+
+# CS-2 of astra's second review - a retired entry whose task has ended is charged by the arm which
+# retired it and by nothing else, however long a rider holds it; the second case is the control
+--log_level=test_suite --run_test=H2Pool_ARetiredEntryIsChargedOnceWhileItsRiderIsOutTests
+--log_level=test_suite --run_test=H2Pool_WithRoomAWaiterGetsItsRetryWhileTheRiderIsOutTests
+--log_level=test_suite --run_test=H2Pool_AnEntryWhichServedARequestIsNotChargedWhenItsTaskEndsTests
+
+# CS-4 (owed-list row I10) - a never-usable entry which a ConnectionUnusable release retires is a
+# failed attempt, charged once by that arm; the second case is the control, an entry which served one
+--log_level=test_suite --run_test=H2Pool_ANeverUsableEntryRetiredByAnUnusableReleaseIsChargedTests
+--log_level=test_suite --run_test=H2Pool_AnEntryWhichServedARequestIsNotChargedByAnUnusableReleaseTests
+
+# CS-13 - a submit( ) which throws, as either driver's does for a request at fault: the real request
+# task over the real pool fails the request unretried and keeps the connection
+# (notes/plans/issues/cs13-rider-host-refusal-design.md, section 6)
+--log_level=test_suite --run_test=H2Pool_ASubmitWhichThrowsFailsTheRequestAndKeepsTheConnectionTests
+
+# CS-25 of the full review of 2026-12-27 - the pool dispatches by the limit which the driver states, and
+# looks after its waiters (notes/plans/http2-full-review-implementation-plan.md)
+--log_level=test_suite --run_test=H2Pool_DispatchesByTheStatedLimitTests
+--log_level=test_suite --run_test=H2Pool_AnIdleConnectionMakesRoomTests
+--log_level=test_suite --run_test=H2Pool_ACancelledWaiterLeavesTheQueueTests
+--log_level=test_suite --run_test=H2Pool_ACancelWhichMeetsTheDispatchTests
+--log_level=test_suite --run_test=H2Pool_OneWaiterStartsOneConnectionTests
+--log_level=test_suite --run_test=H2Pool_SeveralRequestsOpenConnectionsSideBySideTests
+--log_level=test_suite --run_test=H2Pool_AnExpiredWaiterLeavesAtOnceTests
+--log_level=test_suite --run_test=H2Pool_CanRewindIsAskedOnceTests
+--log_level=test_suite --run_test=H2Pool_AFactoryWhichReturnsLateTests
+--log_level=test_suite --run_test=H2Pool_AFactoryWhichThrowsChargesNobodyWithALiveSiblingTests
+--log_level=test_suite --run_test=H2Pool_AnUnchargedFailureWaitsForTheTickTests
+--log_level=test_suite --run_test=H2Pool_AFallbackDriverWaitsForItsRequestTests
+--log_level=test_suite --run_test=H2Pool_DisposalReachesAnAdoptedDriverTests

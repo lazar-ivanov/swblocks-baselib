@@ -7,3 +7,115 @@
 --log_level=message --run_test=HeaderList_ValueInjectionRejectionTests
 --log_level=message --run_test=HeaderList_ErrorMessageRedactionTests
 --log_level=message --run_test=HeaderList_HeadersMapRoundTripTests
+
+--log_level=message --run_test=ClientContracts_RequestAndResponseRoundTripTests
+--log_level=message --run_test=ClientContracts_ReplayabilityIsAQueryOnTheRequestTests
+--log_level=message --run_test=ClientContracts_BodySourceAndSinkStreamingTests
+--log_level=message --run_test=ClientContracts_StubConnectionAndEventSinkTests
+--log_level=message --run_test=ClientContracts_ResponseStatusCrossesTheSinkTests
+--log_level=message --run_test=ClientContracts_NegotiatedAlpnReachesTheResponseTests
+--log_level=message --run_test=ClientContracts_ResponseCannotContradictItselfTests
+--log_level=message --run_test=ClientContracts_ConnectionKeyAndPoolTests
+--log_level=message --run_test=ClientContracts_DriverFactoryDispatchTests
+
+--log_level=message --run_test=CookieJar_DomainMatchRuleTests
+--log_level=message --run_test=CookieJar_PathMatchAndDefaultPathTests
+--log_level=message --run_test=CookieJar_DomainAttributeRejectionTests
+--log_level=message --run_test=CookieJar_SingleLabelDomainAttributeTests
+--log_level=message --run_test=CookieJar_AddressDomainAttributeTests
+--log_level=message --run_test=CookieJar_SecureAndHttpOnlyTests
+--log_level=message --run_test=CookieJar_ExpiryAndMaxAgePrecedenceTests
+--log_level=message --run_test=CookieJar_HostOnlyStorageAndOrderTests
+--log_level=message --run_test=CookieJar_CapsAndEvictionTests
+--log_level=message --run_test=CookieJar_RelativeRequestUriIsRefusedTests
+--log_level=message --run_test=CookieJar_ThreadSafetyTests
+
+--log_level=message --run_test=RedirectPolicy_OffByDefaultTests
+--log_level=message --run_test=RedirectPolicy_MethodRewriteMatrixTests
+--log_level=message --run_test=RedirectPolicy_CredentialDropIsCrossOriginTests
+--log_level=message --run_test=RedirectPolicy_DowngradeAndSchemeRefusalTests
+--log_level=message --run_test=RedirectPolicy_HopLimitAndBodyReplayTests
+--log_level=message --run_test=RedirectPolicy_TargetResolutionAndLocationTests
+
+--log_level=message --run_test=ContentDecoder_NoDecompressorShipsTests
+--log_level=message --run_test=ContentDecoder_RegistrationAndLookupTests
+--log_level=message --run_test=ContentDecoder_StreamingThroughTheSeamTests
+--log_level=message --run_test=ContentDecoder_BombCapsTripTests
+
+--log_level=message --run_test=Http1Codec_StatusLineHeadersAndBodyTests
+--log_level=message --run_test=Http1Codec_ChunkedAndTrailersTests
+--log_level=message --run_test=Http1Codec_ReadUntilCloseAndBodilessTests
+--log_level=message --run_test=Http1Codec_SmugglingDefencesTests
+--log_level=message --run_test=Http1Codec_LimitsTests
+--log_level=message --run_test=Http1Codec_RequestSerializerTests
+--log_level=message --run_test=Http1Codec_LocaleIndependenceTests
+
+# S5.1 - the request task (design 5.3, 5.7)
+--log_level=message --run_test=HttpClientRequestTask_BufferedCompletionTests
+--log_level=message --run_test=HttpClientRequestTask_InterimResponsesDoNotOverwriteTheStatusTests
+--log_level=message --run_test=HttpClientRequestTask_StreamingSinkCreditsOnlyWhatItTookTests
+--log_level=message --run_test=HttpClientRequestTask_UploadIsAnsweredOncePerPullTests
+--log_level=message --run_test=HttpClientRequestTask_TotalTimeoutCoversThePoolWaitTests
+--log_level=message --run_test=HttpClientRequestTask_HeadersTimeoutResetsTheStreamOnlyTests
+--log_level=message --run_test=HttpClientRequestTask_CancelResetsTheStreamTests
+--log_level=message --run_test=HttpClientRequestTask_ResponseBodyCapResetsTheStreamTests
+--log_level=message --run_test=HttpClientRequestTask_RefusedSubmitIsRetryableTests
+
+# L5 fix round - the pool pairing rule (review finding 1) and a source which throws (finding 2)
+--log_level=message --run_test=HttpClientRequestTask_RefusedSubmitReturnsTheSlotToTheRealPoolTests
+--log_level=message --run_test=HttpClientRequestTask_LatePoolAnswerStillReturnsTheSlotTests
+--log_level=message --run_test=HttpClientRequestTask_BodySourceWhichThrowsFailsTheRequestTests
+
+# L5 second pass - a refusal about the REQUEST does not retire the connection
+--log_level=message --run_test=HttpClientRequestTask_UnsuitableRequestKeepsTheConnectionPoolableTests
+
+# L6 fix round - the connection-loss outcome the retry knob feeds on (review finding 2), and the
+# establishment cause a bounced request used to lose (review finding 4b)
+--log_level=message --run_test=HttpClientRequestTask_ConnectionLostUnderTheStreamIsReportedUnusableTests
+--log_level=message --run_test=HttpClientRequestTask_BouncedRequestNamesTheConnectionFailureTests
+
+--log_level=message --run_test=Http1Codec_CloseBeforeAnyResponseOctetTests
+--log_level=message --run_test=Http1Codec_BodyIsUncappedByDefaultTests
+--log_level=message --run_test=HttpClientRequestTask_SinkWhichThrowsOnCompleteFailsTheRequestTests
+--log_level=message --run_test=HttpClientRequestTask_SinkWhichThrowsInTheCloseBatchFailsTheRequestTests
+--log_level=message --run_test=Http1Codec_InterimResponsesAreBoundedTests
+
+# S6R.4 - the timeout message renders a URL without its userinfo, query or fragment (astra H20)
+--log_level=message --run_test=HttpClientRequestTask_TimeoutMessageRedactsTheUrlTests
+
+# S6R.3 H06 - the close drains the sink, and a sink which will not drain fails the request
+--log_level=message --run_test=HttpClientRequestTask_StreamingSinkWhichWillNotDrainFailsTheRequestTests
+
+# D4 of astra's second review - a sink's count survives a later throw, and a sink which threw is
+# offered nothing more and is not replayed onto
+--log_level=message --run_test=HttpClientRequestTask_SinkWhichThrowsKeepsItsCountAndIsOfferedNothingMoreTests
+--log_level=message --run_test=ClientSession_SinkWhichThrewIsNotReplayedOntoTests
+
+# D3 of astra's second review - the cap on what a request holds of a body and has not handed on:
+# the mailbox, the per-block allowance, and no block for a request which has already failed
+--log_level=message --run_test=HttpClientRequestTask_OutstandingCapFailsAtTheMailboxTests
+--log_level=message --run_test=HttpClientRequestTask_OutstandingCapChargesEachBlockItsAllowanceTests
+--log_level=message --run_test=HttpClientRequestTask_ABlockAfterTheFailureIsNotOfferedTests
+
+# CS-4 (owed-list row I8) - D3's guard at applyData( )'s siblings: header blocks and trailers which
+# arrive after a cancel or a timeout change nothing, and an upload pull after one is not answered
+--log_level=message --run_test=HttpClientRequestTask_HeadersAndTrailersAfterTheFailureChangeNothingTests
+--log_level=message --run_test=HttpClientRequestTask_AnUploadPullAfterTheFailureIsNotAnsweredTests
+
+# CS-4 (owed-list row I5) - a request which failed on either body cap is not replayed by the session,
+# whatever connection loss lands in the same batch; and by the general rule the maintainer decided,
+# nor is one which timed out
+--log_level=message --run_test=ClientSession_AnOverflowedRequestIsNotReplayedTests
+--log_level=message --run_test=ClientSession_ATimedOutRequestIsNotReplayedTests
+
+# CS-4 checkpoint review (P3) - the rule's control: a failure which is the connection's is still
+# replayed under retryIdempotentOnConnectionLoss, and not without it
+--log_level=message --run_test=ClientSession_AConnectionLossIsReplayedUnderTheKnobTests
+
+# CS-7 (astra's third review, T01, decided as D1 (b')) - a close which arrives after a cancel or a
+# timeout changes neither isRetryable( ) nor outcome( ), and the pool still gets its verdict
+--log_level=message --run_test=HttpClientRequestTask_ACloseAfterTheFailureChangesNoStatusTests
+
+# CS-7 checkpoint review (F2) - the other half: a close drained in the same batch as the timeout
+# still sets both, since the freeze is at completion and not at the failure
+--log_level=message --run_test=HttpClientRequestTask_ACloseInTheFailuresBatchStillSetsTheStatusTests

@@ -1,0 +1,59 @@
+# each slice appends the recipes for the cases it lands here
+
+# L7-D - http2/Fingerprint.h, the HTTP/2 fingerprint of the frames a session produced (design 6.4, 6.6)
+--log_level=message --run_test=Http2Fingerprint_PaperExamplesRenderExactlyTests
+--log_level=message --run_test=Http2Fingerprint_SessionOpeningsRenderAsTheirProfilesSayTests
+--log_level=message --run_test=Http2Fingerprint_SessionOpeningEdgeShapesTests
+--log_level=message --run_test=Http2Fingerprint_ContinuationPaddingAndPriorityFlagsTests
+--log_level=message --run_test=Http2Fingerprint_FramesSplitAcrossReadsTests
+--log_level=message --run_test=Http2Fingerprint_WhichFramesAreReadTests
+--log_level=message --run_test=Http2Fingerprint_MalformedOpeningsAreRefusedTests
+--log_level=message --run_test=Http2Fingerprint_BoundsAreEnforcedAtTheirEdgesTests
+--log_level=message --run_test=Http2Fingerprint_TruncatedOpeningsAreRefusedTests
+--log_level=message --run_test=Http2Fingerprint_ReaderContractAndRenderingTests
+
+# CS-11 - what one HPACK header block may insert, and the work it may cost (its design note, 7)
+--log_level=message --run_test=HpackBlockBounds_InsertionHeavyBlocksDecodeTests
+--log_level=message --run_test=HpackBlockBounds_OverDecodedBoundWithinCapTests
+--log_level=message --run_test=HpackBlockBounds_EnormousCapacityTests
+--log_level=message --run_test=HpackBlockBounds_InsertionCapEdgesTests
+--log_level=message --run_test=HpackBlockBounds_RollbackOnRefusalTests
+--log_level=message --run_test=HpackBlockBounds_SessionConnectionErrorTests
+--log_level=message --run_test=HpackBlockBounds_FingerprintRefusalTests
+--log_level=message --run_test=HpackBlockBounds_PastTheBoundBehaviourTests
+--log_level=message --run_test=HpackBlockBounds_DroppedFieldsAreNotBuiltTests
+
+# The shared HTTP/2 error raiser - every raiser's message pinned (its consolidation record)
+--log_level=message --run_test=Http2ErrorRaisers_ConnectionErrorsTests
+--log_level=message --run_test=Http2ErrorRaisers_StreamErrorsTests
+
+# CS-12 - where a client's request streams start when its profile names streams (O-2; the L7-F note, 3.2)
+--log_level=message --run_test=Http2ProfileStreamIds_RequestsOpenAboveTheIdleStreamsTests
+--log_level=message --run_test=Http2ProfileStreamIds_EveryNamedIdentifierCountsTests
+--log_level=message --run_test=Http2ProfileStreamIds_ProfilesWithoutIdleStreamsStartAtOneTests
+--log_level=message --run_test=Http2ProfileStreamIds_TheBoundIsEnforcedTests
+--log_level=message --run_test=Http2ProfileStreamIds_RegistryOpensAboveAnIdentifierTests
+--log_level=message --run_test=Http2ProfileStreamIds_FramesOnSkippedIdentifiersTests
+
+# CS-26 of the full review of 2026-12-27 - rules of the engine
+# (notes/plans/http2-full-review-implementation-plan.md)
+--log_level=message --run_test=FlowControl_AWindowChangeBuildsNoTextTests
+--log_level=message --run_test=Session_CreditOwedSurvivesAWindowChangeTests
+--log_level=message --run_test=Session_ASmallTableIsAnnouncedWhenTheServerNeedsItTests
+--log_level=message --run_test=HpackEncoder_CredentialsAreNeverIndexedTests
+--log_level=message --run_test=Session_PingAndSettingsAreCountedApartTests
+--log_level=message --run_test=Session_ClosedStreamsAgeWithoutATimerTests
+--log_level=message --run_test=Session_ALaterErrorIsAnnouncedTests
+--log_level=message --run_test=Session_TheHeaderLimitIsTheLargerOneTests
+--log_level=message --run_test=Session_StatusAndTrailerRulesTests
+
+# CS-33 of notes/plans/http2-full-review-implementation-plan.md - a failed request says why
+--log_level=test_suite --run_test=Session_AClosedStreamSaysWhyTests
+--log_level=test_suite --run_test=PeerText_PrintableTests
+
+# CS-34 of the same plan - what every HTTP/2 profile is held to
+--log_level=test_suite --run_test=Session_AClientProfileIsCheckedWholeTests
+
+# CS-35 of notes/plans/http2-full-review-implementation-plan.md - a request's weight, and how its pseudo-headers go out
+--log_level=test_suite --run_test=HpackEncoder_PseudoHeadersTests
+--log_level=test_suite --run_test=Session_TheWeightFollowsTheRequestTests

@@ -1,7 +1,9 @@
 # Two baseline runs are not enough to classify a rarely-varying case as nondeterministic
 
 **Origin:** the G1 gate (slice **S0.5** of `notes/plans/http2-implementation-plan.md` §2), run on
-2026-09-18, gcc1520 debug. **Status:** OPEN - methodological, no code change proposed here.
+2026-09-18, gcc1520 debug. **Status:** CLOSED 2026-12-23 for this case. The maintainer took option 2, and CS-17
+makes `BaseLib_Base64UrlTests`' assertion count fixed (the options, below). The methodological point - that two runs
+cannot find a rarely-varying case - stands for any other.
 
 ## What happened
 
@@ -20,7 +22,7 @@ It is not deterministic. Running the **unchanged baseline binary** eight times, 
 The value the gate flagged as a change, 16396, is produced by the unchanged binary three times in
 eight. Every observed value is a multiple of 6 apart.
 
-## Why the case varies
+## Why the case varied, until CS-17
 
 `BaseLib_Base64UrlTests` (`src/utests/utf_baselib/TestBaselibDefault.h:8358`) draws 1024 random
 buffer sizes from `uniform_int_distribution( 0, 1025 )` and its assertions are **conditional on the
@@ -48,7 +50,7 @@ the time, and when it is, the next gate reports a false difference.
 The cost is not a wrong verdict - the difference is visible and can be investigated, as it was here -
 but the investigation is not cheap, and a gate which cries wolf is a gate which stops being read.
 
-## Options, none of them taken here
+## Options (none taken on 2026-09-18; option 2 taken on 2026-12-23)
 
 1. **More baseline runs.** Three or five instead of two, at the cost of a full suite run each. Raises
    the bar without removing the class of error.
@@ -60,6 +62,23 @@ but the investigation is not cheap, and a gate which cries wolf is a gate which 
    record's scope and would weaken the coverage random data is there to provide.
 4. **Record the case in the tool's own known-unstable list**, so it is always compared on outcome
    only regardless of what the sampling says.
+
+*Taken 2026-12-23 by the maintainer: option 2.* CS-16's review found the case reported by five of the six clang
+release gates since the TLS isolation, each time explained again by hand (its CS16-6).
+- **The fix (CS-17).** The case now asserts its three size-dependent properties on every iteration, an empty buffer
+  passing each by its first operand. So every run makes 16396 assertions.
+- **The evidence** (`http2-l0-state/logs/l7/cs17/`). Fifty runs of the case gave four counts before the change -
+  16396, 16390, 16384 and 16378 - and one after.
+- **The committed win-x86 list still names the case, and must until its passes are re-captured.** They hold
+  16372 and 16384 for it (`baseline/runlog.json`, `runlog-pass2.json`), so a list without the name would
+  report the case. The refresh which re-captures both over a tree containing CS-17 drops the name. A
+  derivation is merged into the list and never replaces it (`src/utests/AGENTS.md`), and while the name
+  stays, tier 3 compares the case on outcome alone there.
+- **The next Linux whole-suite gate takes `utf_baselib` into its base from a tree containing CS-17.** The
+  latest change captures, CS-16's, hold the case at 16384 at clang release, whose list does not name it. A
+  base taken whole from them would report the move to 16396 once, and that move is CS-17's own. CS-15's base
+  was composed the same way, for the modules L7-E changed
+  (`http2-l0-state/logs/l7/cs15/gate/base-compose.log`).
 
 ## What was concluded for the G1 gate
 

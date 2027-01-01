@@ -964,6 +964,70 @@ namespace bl
             return isAIX;
         }
 
+        /**
+         * @brief Whether this platform can report a peer ending the conversation as a connection
+         * ABORT rather than as an end of stream
+         *
+         * MEASURED on Windows 2026-09-24, against a peer which sends its FIN and then resets: a
+         * read or a send issued after both have arrived completes WSAECONNABORTED (system:10053) -
+         * raw sockets, 20 of 20, and through the HTTP/1.1 driver, whose read took it in place of
+         * the FIN it never saw. POSIX reserves ECONNABORTED for accept( ) and never hands it to a
+         * read or a send. A plain FIN completing an outstanding read does NOT produce it: Asio maps
+         * a stream-oriented receive completing with no error and zero bytes to eof
+         * (asio/detail/impl/socket_ops.ipp, the "Check for connection closed" branch).
+         *
+         * THE FIRST MEASUREMENT THIS COMMENT CITED WAS OUR OWN. The HTTP/2 driver's 10053, about one
+         * run in eight, and the control PeerCloseErrorCodes_ReaderSendsAfterPeerShutdownTests were
+         * both this library's shutdown_both resetting its own peers; bb53bdd made that
+         * shutdown_send, and the control asserts eof now. The code survives the correction because
+         * a genuine peer reset produces it as well - see
+         * notes/plans/issues/windows-peer-close-error-codes-record.md
+         *
+         * A RESET DISCARDS WHAT IS STILL UNREAD, and accepting the code does not recover it: a read
+         * with octets queued ahead of the RST is handed the reset instead of them.
+         *
+         * Prefer net::isPeerClosedErrorCode() to asking this directly - see core/NetUtils.h. The
+         * ORDERLY predicate stopped admitting this code on 2026-09-25, and with its other Windows
+         * arm went peerCloseWithUnreadDataIsReportedAsReset( ), the fact that arm stood on, whose
+         * premise had been withdrawn with the rest.
+         */
+
+        inline bool peerCloseCanBeReportedAsConnectionAborted() NOEXCEPT
+        {
+            return isWindows;
+        }
+
+        /**
+         * @brief Whether a RESET from the peer is reported to EVERY operation on the socket, rather
+         * than handed to whichever operation asks first
+         *
+         * MEASURED on Windows, through raw sockets and through this library. A receive and a send
+         * both pending when the peer resets both complete WSAECONNRESET (system:10054), 20 runs of
+         * 20; a receive issued after the send has failed gets it too; and a receive with octets
+         * still queued is handed the reset instead of the octets. Through the HTTP/1.1 driver, in
+         * the three reset cases of utf_baselib_httpclient7's TestHttp1DriverWritePeerClose.h on
+         * win-x64-vc143-debug - two of which make the WRITE take the reset first - the read then
+         * completed WSAECONNRESET itself in every run, 15 of 15, and never an end of stream.
+         *
+         * Linux is the other way, by the kernel's own rule: one pending error, taken with an
+         * exchange by the first syscall that asks, after which a recv( ) returns an ordinary end
+         * of stream and a send( ) EPIPE - see net::isPeerClosedOnWriteErrorCode( ). So on Linux a
+         * read can be left holding an eof whose only witness to the reset is the code the write
+         * took, and on Windows it cannot.
+         *
+         * Darwin and AIX are unmeasured and keep the Linux answer, which is the one that can only
+         * fail CONSERVATIVE: it keeps consulting the write's code, where the other answer would
+         * trust a read that a platform like Linux may have left holding an eof.
+         *
+         * Prefer net::isPeerResetOnWriteErrorCode( ) to asking this directly - see core/NetUtils.h,
+         * which is where this fact is turned into a decision about a write's code.
+         */
+
+        inline bool peerResetIsReportedToEveryOperation() NOEXCEPT
+        {
+            return isWindows;
+        }
+
         inline void sleep( SAA_in const time::time_duration& duration )
         {
             thread::sleep( get_system_time() + duration );

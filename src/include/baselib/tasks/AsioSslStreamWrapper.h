@@ -76,11 +76,30 @@ namespace bl
             const std::string                                                       m_hostName;
             const std::string                                                       m_serviceName;
             const cpp::ScalarTypeIniter< bool >                                     m_isServer;
+
+            /*
+             * The client context this stream was built on, when it is a context of the stream's
+             * own and not the process global one - see the strand constructor which takes it.
+             * Shared, so that it lives at least as long as the stream: a connected stream outlives
+             * the task which built it, which hands it on to a driver, so nothing else does. It is
+             * declared before m_sslStream and so destroyed after it. Empty for every other
+             * constructor
+             */
+
+            const std::shared_ptr< asio::ssl::context >                             m_clientContext;
             const cpp::SafeUniquePtr< sslstream_t >                                 m_sslStream;
 
             cpp::ScalarTypeIniter< bool >                                           m_hasHandshakeCompletedSuccessfully;
             cpp::ScalarTypeIniter< bool >                                           m_hasShutdownCompletedSuccessfully;
             cpp::ScalarTypeIniter< bool >                                           m_wasShutdownInvoked;
+
+            /*
+             * Whether a read on this stream has seen the peer's transport end with no close_notify.
+             * The TLS stream policy records it (TcpSslBaseTasks.h, isStreamTruncationError( ) and
+             * isExpectedException( )), and the shutdown reads it - see beginProtocolShutdown( )
+             */
+
+            cpp::ScalarTypeIniter< bool >                                           m_hasSeenTruncation;
 
             cpp::ScalarTypeIniter< bool >                                           m_verifyFailed;
             cpp::ScalarTypeIniter< int >                                            m_lastVerifyError;
@@ -330,6 +349,16 @@ namespace bl
 
                 m_hasShutdownCompletedSuccessfully = asio::error::eof == ec ? true : ! ec;
 
+                if( m_hasSeenTruncation )
+                {
+                    /*
+                     * The wait for the peer's close_notify was skipped (beginProtocolShutdown( )), so
+                     * whatever the code the closure did not complete - the peer's was never read
+                     */
+
+                    m_hasShutdownCompletedSuccessfully = false;
+                }
+
                 m_wasShutdownInvoked = true;
 
                 transferCallback( ec );
@@ -412,6 +441,20 @@ namespace bl
             bool hasNegotiatedSession() const NOEXCEPT
             {
                 return nullptr != ::SSL_get_current_cipher( getStream().native_handle() );
+            }
+
+            static auto chkClientContext( SAA_in const std::shared_ptr< asio::ssl::context >& sslClientContext )
+                -> asio::ssl::context&
+            {
+                BL_CHK_T(
+                    false,
+                    nullptr != sslClientContext.get(),
+                    ArgumentException(),
+                    BL_MSG()
+                        << "A stream built on a client context of its own requires that context"
+                    );
+
+                return *sslClientContext;
             }
 
         public:
@@ -506,6 +549,48 @@ namespace bl
             {
             }
 
+            #if ( ( BOOST_VERSION / 100 ) >= 1072 )
+
+            /**
+             * @brief The client role with a context of its own, and the stream bound to a strand
+             *
+             * The strand constructor's binding with the constructor above's role: what the
+             * stranded TLS policy builds a connection's stream with when the connection carries a
+             * context of its own, a browser profile's (TcpSslStrandedStreams.h). The context is
+             * taken SHARED rather than by reference, and kept in m_clientContext for as long as the
+             * stream exists, because the stream outlives the task which built it - the connection
+             * task hands a connected stream on to a driver - so a reference would leave the stream
+             * on a context whose owner may already have let it go. It must not be null. A literal
+             * nullptr matches this constructor and the strand one above alike, so it does not
+             * compile; pass the server context's pointer, a typed null among them, to that one
+             *
+             * The guard is the strand constructor's, for the same reason
+             */
+
+            AsioSslStreamWrapperT(
+                SAA_in          const asio::strand_t&                               strand,
+                SAA_in          const std::string&                                  hostName,
+                SAA_in          const std::string&                                  serviceName,
+                SAA_in          std::shared_ptr< asio::ssl::context >               sslClientContext
+                )
+                :
+                m_hostName( hostName ),
+                m_serviceName( serviceName ),
+                m_isServer( false ),
+                m_clientContext( BL_PARAM_FWD( sslClientContext ) ),
+                m_sslStream(
+                    cpp::SafeUniquePtr< sslstream_t >::attach(
+                        new sslstream_t(
+                            strand,
+                            chkClientContext( m_clientContext )
+                            )
+                        )
+                    )
+            {
+            }
+
+            #endif /* ( ( BOOST_VERSION / 100 ) >= 1072 ) */
+
             ~AsioSslStreamWrapperT() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
@@ -523,6 +608,29 @@ namespace bl
                 BL_NOEXCEPT_END()
             }
 
+            /*
+             * THE HANDLER IS TAKEN BY FORWARDING REFERENCE AND NEVER BY VALUE, as asio's own streams
+             * take it, and a by-value parameter here is a data-loss defect rather than a style
+             * choice. asio's composed operations call these two as
+             *
+             *     stream_.async_write_some( buffers_.prepare( max_size ), static_cast< write_op&& >( *this ) );
+             *
+             * (impl/write.hpp, and impl/read.hpp makes the same call for a read), where 'buffers_' is
+             * a member of the very handler being passed. A by-value parameter MOVE-CONSTRUCTS that
+             * handler while the call's arguments are evaluated, and the order in which they are
+             * evaluated is unspecified. MSVC and clang-cl on every target, and GCC on x86-64, move the
+             * handler first in this call - measured with asio's own async_write( ) over a mock stream -
+             * so prepare( ) reads a buffer sequence already moved out of it; clang on Linux and GCC on
+             * aarch64 evaluate prepare( ) first, which is why no aarch64 run ever showed it. A single
+             * buffer survives the move unchanged. A std::vector< const_buffer > is left empty, the TLS
+             * engine is handed zero octets, and the composed write completes SUCCESSFULLY having sent
+             * nothing - which every HTTP/1.1 request over TLS did on Windows and on x86-64 GCC, because
+             * the driver hands async_write( ) a vector, even a GET's holding the head alone
+             *
+             * Taken by reference, nothing is moved until the stream builds its own operation inside
+             * the call, by which time every argument - prepare( )'s included - has been evaluated
+             */
+
             template
             <
                 typename MutableBufferSequence,
@@ -530,10 +638,10 @@ namespace bl
             >
             void async_read_some(
                 SAA_in          const MutableBufferSequence&                        buffers,
-                SAA_in          ReadHandler                                         handler
+                SAA_in          ReadHandler&&                                       handler
                 )
             {
-                getStream().async_read_some( buffers, handler );
+                getStream().async_read_some( buffers, BL_PARAM_FWD( handler ) );
             }
 
             template
@@ -543,10 +651,10 @@ namespace bl
             >
             void async_write_some(
                 SAA_in          const ConstBufferSequence&                          buffers,
-                SAA_in          WriteHandler                                        handler
+                SAA_in          WriteHandler&&                                      handler
                 )
             {
-                getStream().async_write_some( buffers, handler );
+                getStream().async_write_some( buffers, BL_PARAM_FWD( handler ) );
             }
 
             bool isChannelOpen() const NOEXCEPT
@@ -596,6 +704,21 @@ namespace bl
             bool wasShutdownInvoked() const NOEXCEPT
             {
                 return m_wasShutdownInvoked;
+            }
+
+            /**
+             * @brief Records that a read on this stream has seen it truncated - the peer's transport
+             * ended with no close_notify - so that its shutdown does not wait for the peer's
+             */
+
+            void recordTruncation() NOEXCEPT
+            {
+                m_hasSeenTruncation = true;
+            }
+
+            bool hasSeenTruncation() const NOEXCEPT
+            {
+                return m_hasSeenTruncation;
             }
 
             void enhanceException( SAA_in eh::exception& exception ) const
@@ -650,6 +773,7 @@ namespace bl
                 m_hasHandshakeCompletedSuccessfully = false;
                 m_hasShutdownCompletedSuccessfully = false;
                 m_wasShutdownInvoked = false;
+                m_hasSeenTruncation = false;
 
                 m_verifyFailed = false;
                 m_lastVerifyError = 0;
@@ -729,6 +853,26 @@ namespace bl
                     BL_MSG()
                         << "Protocol shutdown should not be called more than once"
                     );
+
+                if( m_hasSeenTruncation )
+                {
+                    /*
+                     * A READ HAS SEEN THE PEER'S TRANSPORT END WITH NO close_notify, so the peer's
+                     * close_notify is never coming - and the read which saw that consumed the socket's
+                     * end of stream, so on Linux nothing but the protocol timer would wake a wait for
+                     * it (notes/plans/issues/astra2-cs6-tls-shutdown-after-truncation-design.md).
+                     * With SSL_RECEIVED_SHUTDOWN set, SSL_shutdown( ) sends our close_notify and
+                     * completes without reading, which RFC 5246 7.2.1 permits
+                     *
+                     * It is set here and not when the truncation was seen: once it is set, SSL_read( )
+                     * returns 0 at once, so a read issued after it would fail with a code no predicate
+                     * recognizes. Nothing reads a stream once its shutdown has begun
+                     */
+
+                    auto* const ssl = getStream().native_handle();
+
+                    ::SSL_set_shutdown( ssl, ::SSL_get_shutdown( ssl ) | SSL_RECEIVED_SHUTDOWN );
+                }
 
                 getStream().async_shutdown(
                     cpp::bind(

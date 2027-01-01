@@ -98,7 +98,7 @@ namespace bl
          * @brief How the HPACK encoder represents a header field it is not required to send literally
          *
          * The three representations of RFC 7541 section 6.2. This is a policy, not a per-header
-         * decision: a field whose value must never be indexed is the encoder's own business
+         * decision: which fields are never indexed whatever it says is HpackSensitiveFields, below
          */
 
         enum class HpackIndexingPolicy : std::uint8_t
@@ -106,6 +106,87 @@ namespace bl
             Incremental,
             WithoutIndexing,
             NeverIndexed,
+        };
+
+        /**
+         * @brief Which fields the HPACK encoder keeps out of both compression tables (RFC 7541 7.1.3),
+         * whatever HpackIndexingPolicy says: a credential which is in a table can be guessed by whoever
+         * can add fields of its own to the connection and sees the size of what is sent
+         */
+
+        enum class HpackSensitiveFields : std::uint8_t
+        {
+            /*
+             * authorization and cookie always go out never-indexed
+             */
+
+            NeverIndex,
+
+            /*
+             * authorization always, and a cookie, or a piece of one, of less than 20 octets: a short
+             * value is the one which can be guessed
+             */
+
+            NeverIndexShortCookies,
+
+            /*
+             * No field is treated differently
+             */
+
+            IndexAsAnyOther,
+        };
+
+        /**
+         * @brief How the HPACK encoder represents the pseudo-headers of a request. HpackSensitiveFields says
+         * nothing of them, so this is asked behind it and ahead of HpackIndexingPolicy
+         */
+
+        enum class HpackPseudoHeaders : std::uint8_t
+        {
+            /*
+             * As every other field
+             */
+
+            IndexAsAnyOther,
+
+            /*
+             * Only :authority enters the dynamic table, as in Chromium. One of the others goes out by its index
+             * where a table has it whole, and otherwise as a literal without indexing
+             */
+
+            OnlyAuthority,
+
+            /*
+             * :path is always a literal without indexing, as in Firefox, also where a table has it whole
+             */
+
+            PathIsLiteral,
+        };
+
+        /**
+         * @brief What a connection does once a request has timed out on it and nothing at all has come from
+         * the server since that request last heard of it
+         */
+
+        enum class LivenessCheck : std::uint8_t
+        {
+            /*
+             * It sends a PING whose octets count up, and takes no request until something is read
+             */
+
+            CountingPing,
+
+            /*
+             * The same with a PING of zeros
+             */
+
+            ZeroPing,
+
+            /*
+             * It sends nothing and takes no request any more
+             */
+
+            NoPing,
         };
 
         /**
@@ -135,12 +216,20 @@ namespace bl
 
             cpp::ScalarTypeIniter< std::uint32_t >                              hpackEncoderTableSize;
             cpp::ScalarTypeIniter< HpackIndexingPolicy >                        hpackIndexingPolicy;
+            cpp::ScalarTypeIniter< HpackSensitiveFields >                       hpackSensitiveFields;
+            cpp::ScalarTypeIniter< HpackPseudoHeaders >                         hpackPseudoHeaders;
 
             /*
              * Whether a cookie header is split into one field per crumb (RFC 9113 section 8.2.3)
              */
 
             cpp::ScalarTypeIniter< bool >                                       cookieCrumbling;
+
+            /*
+             * It says what the octets of a keepalive PING are, too
+             */
+
+            cpp::ScalarTypeIniter< LivenessCheck >                              livenessCheck;
 
             /*
              * NOT here, deliberately: the RFC 9218 'priority' header value by request kind, which

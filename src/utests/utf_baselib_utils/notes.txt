@@ -1,1 +1,18 @@
 --log_level=message --run_test=StringTemplateTests
+--log_level=message --run_test=StringUtilsAscii_FoldAndTrimTests
+--log_level=message --run_test=StringUtilsAscii_LocaleIndependenceTests
+--log_level=message --run_test=ProcessDisposables_RulesTests
+--log_level=message --run_test=ProcessDisposables_ProcessRegistryTests
+--log_level=message --run_test=SimpleHttpResponseRules_FieldTests
+--log_level=message --run_test=SimpleHttpResponseRules_ContentLengthTests
+--log_level=message --run_test=SimpleHttpResponseRules_CharsetAndDecodeTests
+--log_level=message --run_test=SimpleHttpResponseRules_RedirectUrlTests
+--log_level=message --run_test=SimpleHttpResponseRules_LocaleIndependenceTests
+--log_level=test_suite --run_test=BaseLib_LoggingLineLoggerSwapWhileLoggingTests
+--log_level=test_suite --run_test=BaseLib_LoggingAnEmptyLineLoggerDropsTheLineTests
+--log_level=test_suite --run_test=UtfOtherThreadsLinesStayOutOfBoostTestTests
+--log_level=test_suite --run_test=UtfDebugLineLoggerFromOtherThreadsTests
+--log_level=test_suite --run_test=UtfOtherThreadsWarningFailsTheCaseTests
+
+# CS-37 of notes/plans/http2-full-review-implementation-plan.md - the fields which bl-tool sends
+--log_level=test_suite --run_test=HttpCommandHelpers_HeadersTests

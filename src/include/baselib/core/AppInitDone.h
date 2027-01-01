@@ -18,6 +18,7 @@
 #define __BL_APPINITDONE_H_
 
 #include <baselib/core/FsUtils.h>
+#include <baselib/core/ProcessDisposables.h>
 #include <baselib/core/ThreadPoolImpl.h>
 #include <baselib/core/ThreadPool.h>
 #include <baselib/core/ObjModel.h>
@@ -194,6 +195,17 @@ namespace bl
                         ThreadPoolId::NonBlocking
                         );
                 }
+
+                /*
+                 * The process-default objects run on the pools made here, so this object
+                 * disposes them before it disposes those pools - see dispose( ) below and
+                 * ProcessDisposables. One given both pools leaves them to the pools' owner
+                 */
+
+                if( ! m_hasSharedGeneralPurposeThreadPool || ! m_hasSharedNonBlockingThreadPool )
+                {
+                    ProcessDisposables::process().open();
+                }
             }
 
             IMPL::phase2Init();
@@ -237,6 +249,17 @@ namespace bl
 
             if( m_hasThreadPool )
             {
+                /*
+                 * The process-default objects first, before the first pool of this object's own:
+                 * they run on the pools, and their disposal waits for their tasks, which needs the
+                 * pools' threads. A second call finds the registry closed and empty
+                 */
+
+                if( ! m_hasSharedGeneralPurposeThreadPool || ! m_hasSharedNonBlockingThreadPool )
+                {
+                    ProcessDisposables::process().disposeAll();
+                }
+
                 /*
                  * Note that the shared thread pools are not owned here and the global
                  * default pointers for them must not be cleared (see the note above)

@@ -6,3 +6,88 @@
 
 --log_level=message --run_test=Http2ErrorInfo_AttachAndReadTests
 --log_level=message --run_test=Http2ErrorInfo_DistinctTagsTests
+
+--log_level=message --run_test=FrameCodec_FrameHeaderTests
+--log_level=message --run_test=FrameCodec_IncrementalParseAcrossReadBoundariesTests
+--log_level=message --run_test=FrameCodec_PayloadParseVectorsTests
+--log_level=message --run_test=FrameCodec_SerializeVectorsTests
+--log_level=message --run_test=FrameCodec_SerializeAndParseRoundTripTests
+--log_level=message --run_test=FrameCodec_OversizeAndLengthRejectionTests
+--log_level=message --run_test=FrameCodec_PaddingRejectionTests
+--log_level=message --run_test=FrameCodec_StreamIdentifierRuleTests
+--log_level=message --run_test=FrameCodec_HeaderBlockContinuityTests
+--log_level=message --run_test=FrameCodec_ReaderContractTests
+
+--log_level=message --run_test=FlowControl_WindowArithmeticTests
+--log_level=message --run_test=FlowControl_WindowUpdateTests
+--log_level=message --run_test=FlowControl_InitialWindowSizeAdjustmentTests
+--log_level=message --run_test=FlowControl_NegativeWindowTests
+--log_level=message --run_test=FlowControl_ReceiveThresholdTests
+--log_level=message --run_test=FlowControl_ReceiveAccountingTests
+
+--log_level=message --run_test=StreamStates_TransitionTableTests
+--log_level=message --run_test=StreamStates_LifecycleTests
+--log_level=message --run_test=StreamStates_ReservedStatesTests
+--log_level=message --run_test=StreamStates_StreamIdentifierTests
+--log_level=message --run_test=StreamStates_ClosedStreamDataAccountingTests
+--log_level=message --run_test=StreamStates_RecentlyClosedSetTests
+--log_level=message --run_test=StreamStates_UnknownStreamIdentifierTests
+
+--log_level=message --run_test=Hpack_IntegerRepresentationTests
+--log_level=message --run_test=Hpack_HuffmanCodeTableTests
+--log_level=message --run_test=Hpack_HuffmanCodingAndPaddingTests
+--log_level=message --run_test=Hpack_StaticTableTests
+--log_level=message --run_test=Hpack_DynamicTableAccountingTests
+--log_level=message --run_test=Hpack_RepresentationVectorsTests
+--log_level=message --run_test=Hpack_RequestVectorsWithoutHuffmanTests
+--log_level=message --run_test=Hpack_RequestVectorsWithHuffmanTests
+--log_level=message --run_test=Hpack_ResponseVectorsWithoutHuffmanTests
+--log_level=message --run_test=Hpack_ResponseVectorsWithHuffmanTests
+--log_level=message --run_test=Hpack_CompressionErrorTests
+--log_level=message --run_test=Hpack_SizeUpdateTests
+--log_level=message --run_test=Hpack_DecodedSizeLimitTests
+--log_level=message --run_test=Hpack_DynamicTableAfterMidBlockFailureTests
+--log_level=message --run_test=Hpack_EncoderPolicyTests
+
+--log_level=message --run_test=Session_OpeningWriteTests
+--log_level=message --run_test=Session_RequestAndResponseTests
+--log_level=message --run_test=Session_HeaderBlockGranularityTests
+--log_level=message --run_test=Session_HpackDecoderCeilingTests
+--log_level=message --run_test=Session_LocalSettingsTakeEffectOnAckTests
+--log_level=message --run_test=Session_SettingsTimeoutTests
+--log_level=message --run_test=Session_StreamErrorOnClosedStreamTests
+--log_level=message --run_test=Session_MessageValidationTests
+--log_level=message --run_test=Session_DataPathValidationTests
+--log_level=message --run_test=Session_EarlyResponseTests
+--log_level=message --run_test=Session_FlowControlTests
+--log_level=message --run_test=Session_WriteSchedulingTests
+--log_level=message --run_test=Session_LimitsTests
+--log_level=message --run_test=Session_DecodedHeaderListBoundTests
+--log_level=message --run_test=Session_DuplicateProfileSettingTests
+--log_level=message --run_test=Session_PushPromiseAndPingTests
+--log_level=message --run_test=Session_GoAwayAndRetryTests
+--log_level=message --run_test=Session_GoAwayDropsQueuedHeaderBlockTests
+--log_level=message --run_test=Session_ProfileShapingTests
+
+--log_level=message --run_test=Http2TestPeer_RequestAndResponseTests
+--log_level=message --run_test=Http2TestPeer_ScriptedResponseStepsTests
+--log_level=message --run_test=Http2TestPeer_RefusedStreamAndGoAwayTests
+--log_level=message --run_test=Http2TestPeer_WindowStallTests
+--log_level=message --run_test=Http2TestPeer_RawFrameScriptTests
+
+# S5.2 - the draining reserve, from a pool policy to the stream registry (design 4.3, 5.4)
+--log_level=test_suite --run_test=H2Session_DrainingReserveFromLimitsTests
+
+--log_level=message --run_test=Session_InterimResponsesAreBoundedTests
+--log_level=message --run_test=Session_WindowUpdateThresholdFollowsTheWindowTests
+--log_level=message --run_test=Session_PeerPrefaceMustBeSettingsTests
+
+# S6R.3 H10 - where a SETTINGS acknowledgement of ours goes among the header blocks. The first two
+# are red before the fix; the third is a control, green on both sides, and is what separates the
+# position taken from deferring the ack past the whole queue
+--log_level=message --run_test=Session_StaleHeaderBlockPrecedesTheSettingsAckTests
+--log_level=message --run_test=Session_StaleFragmentSizePrecedesTheSettingsAckTests
+--log_level=message --run_test=Session_SettingsAckPrecedesABlockEncodedAfterItTests
+
+# Astra's second review D8 - HEAD is matched exactly, so a case variant's body is delivered
+--log_level=message --run_test=Session_HeadIsMatchedExactlyTests

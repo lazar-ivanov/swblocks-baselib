@@ -1,0 +1,19 @@
+# each slice appends the recipes for the cases it lands here
+
+# S8.2 - the bl-tool command over the HTTP client, over cleartext, apps/bl-tool/commands/HttpClient.h
+--log_level=message --run_test=HttpClient_CleartextGetOverHttp1Tests
+--log_level=message --run_test=HttpClient_CleartextH2cTests
+--log_level=message --run_test=HttpClient_StatusTests
+--log_level=message --run_test=HttpClient_RefusalsTests
+--log_level=message --run_test=HttpClient_RequestUrlTests
+--log_level=message --run_test=HttpClient_AlpnOfferTests
+--log_level=message --run_test=HttpClient_CmdLineTreeTests
+
+# S8.3 - the body written byte for byte, which the interop with nginx and nghttpd showed the line-by-line copy did not
+--log_level=message --run_test=HttpClient_BodyIsWrittenByteForByteTests
+
+# CS-21 - a root CA file which cannot be read or holds no certificate refused as the user's, and a failed request's
+# cause in one line
+--log_level=message --run_test=HttpClient_RootCaFileRefusalsTests
+--log_level=message --run_test=HttpClient_FailureCauseTests
+--log_level=message --run_test=HttpClient_FailureCauseRuleTests
