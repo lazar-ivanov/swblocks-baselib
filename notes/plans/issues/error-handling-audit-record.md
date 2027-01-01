@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-31, revised three times on 2027-01-01. **Status:** AUDIT of `7443a33`, made for
 [ISSUE-3](README.md#issue-3) and for [the implementation plan](../http2-branch-review-implementation-plan.md), which
-corrects what it found. The plan has a change-set for each defect. None of them has been corrected yet.
+corrects what it found. The plan has a change-set for each defect. A place which is corrected says so, with the day and
+the change-set.
 
 **What was judged.** The rules are those of "Error Handling" in the root `AGENTS.md`. A handler is broad when it
 catches `std::exception`, `eh::exception` or `...`.
@@ -146,8 +147,8 @@ into a failure which somebody still holds.
 **A condition which is told by the text of a message:** one place, `remapIncorrectValueTypeException( )` of the older
 JSON backend (`core/detail/JsonSpiritImpl.h:1033`). The text decides the wording of the new message, and also whether
 it is one for users, whose text a server shows to its client (`data/eh/ServerErrorHelpers.h:171`). The cause goes along
-either way, and json-spirit gives nothing but the text. The rule has no exception for that, so it is **open:** the
-maintainer allows it, or the type is asked for first. CS-53, step 13.
+either way, and json-spirit gives nothing but the text. The maintainer has allowed it on 2027-01-01, as the one
+exception from that rule (D12 of the plan). CS-53, step 13, says so at the code.
 
 **Broad handling written as a call.** `tryCatchLog( )` catches `std::exception` unless it is given a type, logs the
 failure whole, and then goes on, or answers with what its second callback gives. Its own handler (`core/Utils.h:412`)
@@ -206,7 +207,9 @@ Two more stand in callbacks, those of the broker above.
 Where there is none the client hears of a success: that its message was delivered, or that it is signed in (*tried*),
 or, by the code, that its chunk was stored. No script shows it, since the handler asks for `std::current_exception( )`
 and so looks like one which keeps the failure. The comment of a test had described it
-(`Test_AsyncDataChunkStorageStatsUncodedException`). **Defect.** CS-58.
+(`Test_AsyncDataChunkStorageStatsUncodedException`). **Defect.** *Done 2027-01-01, CS-58:* the client hears of each
+such failure. The code beside it is the failure's own where it has one. Otherwise it is `AuthorizationFailed` in
+messaging (P38 of the plan), and none where the server is a storage's.
 
 **Failures of which nobody hears.** Where two things fail and one failure goes on, the other one must be found
 somewhere. And where a task goes away with its queue, somebody must have asked for its failure, unless the task has a
@@ -284,7 +287,7 @@ by the maintainer on 2027-01-01 (D10 of the plan). But nothing tells the operato
 failure which the broker's continuation throws itself (`messaging/BrokerBackendProcessing.h:586`, `:593`) does not even
 get this code: the client's connection ends. **Defect.** Both: CS-54a, step 4. At a third place the broker gives no
 code at all (`messaging/BrokerDispatchingBackendProcessing.h:116`), and the block server then tells of a success
-(above). **Defect.** CS-58.
+(above). **Defect.** *Done 2027-01-01, CS-58:* the server itself gives this code now where a failure has none.
 
 **A failure which comes out as the wrong type:** `trySafeRemove( )` (`core/FsUtils.h:371`) answers with a code. But on
 Windows it throws an `UnexpectedException` for a file which has just gone. The storage of chunks relies on the code.

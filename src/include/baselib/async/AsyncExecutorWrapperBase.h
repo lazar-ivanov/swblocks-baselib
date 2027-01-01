@@ -289,6 +289,19 @@ namespace bl
             return true;
         }
 
+        /**
+         * @brief The code which the server tells its client of a failure which has none that means the same on every
+         * platform
+         *
+         * With eh::errc::success, the default, it only says that it has failed: any code would say something which
+         * nobody knows
+         */
+
+        virtual eh::errc::errc_t defaultServerError() const NOEXCEPT
+        {
+            return eh::errc::success;
+        }
+
         virtual void dispose() OVERRIDE
         {
             BL_NOEXCEPT_BEGIN()

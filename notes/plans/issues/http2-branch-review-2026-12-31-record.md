@@ -1,8 +1,9 @@
 # Review of the branch `http2`, 2026-12-31: record
 
 **Date:** 2026-12-31. **Status:** RECORD, revision 5, which takes in the reviews of Carbon and of Astra, and the answer
-of each to this record. Nothing in it is fixed yet. The implementation plan comes after the reviews. Two decisions on
-older code were added to §3 on 2027-01-01.
+of each to this record. Two decisions on older code were added to §3 on 2027-01-01. Since then the points are being
+corrected, by `../http2-branch-review-implementation-plan.md`. Each which is done says so, with the day and the
+change-set.
 
 **What was reviewed.** `2ccd3cf`, the tip of `http2`, against `4c7aea0`: 28 commits, with CS-23 to CS-45 of
 `../http2-full-review-implementation-plan.md`.

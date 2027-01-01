@@ -1,7 +1,7 @@
 # The review of the branch `http2` and the open issues: implementation plan
 
-**Status:** PLAN, 2026-12-31, revised three times on 2027-01-01. Nothing of it has been implemented. It waits for the
-maintainer's word to start (§5, question 1), and for nothing else.
+**Status:** PLAN, 2026-12-31, revised three times on 2027-01-01. The maintainer gave the word to start on the same day,
+for all of it (§5, question 1). The status column of §3 says what has landed.
 
 **The first revision.** Fable reviewed the plan beside the code, without a build, and had 24 findings. Each was checked
 at the source and is worked in. The maintainer took five decisions on them, D4 to D8 in §4, and then answered the two
@@ -78,17 +78,16 @@ which a program brings along CS-52 changes something as well, and says what.
 ### Who does the work
 
 One agent, in the main session, in the order of the table in §3, one change-set after another. **This plan authorizes
-no other agent.** The root `AGENTS.md` wants the maintainer's word for each task, and the one given for the last plan
-ended with it (§5, question 1).
+no other agent.** The root `AGENTS.md` wants the maintainer's word for each task. For this one it came on 2027-01-01,
+and it allows the reviewer below and nobody else (§5, question 1).
 
-The work orders are written for the workflow of the last plan, as the maintainer set it on 2026-12-29:
-- A change-set is one commit and the unit of review. Nothing is committed or pushed beyond what the word to start
-  allows.
+The work orders are written for the workflow of the last plan, which the maintainer set on 2026-12-29 and has given
+again for this one:
+- A change-set is one commit and the unit of review. It is committed once it is reviewed and its gate is green. Nothing
+  is pushed.
 - One reviewer agent reviews each change-set before its gate, again and again until nothing more is found, and is kept
   for the next one. Where the two agents cannot agree, the maintainer decides.
 - The gate has two cells, clang debug and gcc release.
-
-If the word to start says otherwise, it holds.
 
 ### The loop for one change-set
 
@@ -106,7 +105,8 @@ If the word to start says otherwise, it holds.
    - run `scripts/utests/check_split.sh` and explain each line which it reports. Cases which were added or changed need
      a new capture of `inventory.json` (`src/utests/AGENTS.md`). It goes into the commit of the change-set, as in the
      last plan, and not into one of its own;
-   - run each touched test module 50 times at clang debug.
+   - run each touched test module 50 times at clang debug. Where a module takes the machine's test lock, that would
+     take hours, so there the new and the changed cases are run 50 times, and the whole module once.
 6. **Review,** until both agents agree that nothing more has to change.
 7. **Gate** (below).
 8. **Records,** in the same change-set:
@@ -116,7 +116,7 @@ If the word to start says otherwise, it holds.
    - what the work order names under "Documents", and what it owes Windows, in `issues/windows-matrix-handoff.md`;
    - `issues/astra-remediation-owed-work.md`, read against what has landed;
    - a search of `notes/plans/` for the items' numbers. Every statement about the present is brought in line.
-9. **Report,** with what was decided on the way, and go on as far as the word to start reaches.
+9. **Report,** with what was decided on the way, and go on with the next one.
 
 On the host of this plan the scripts of the last plan are in `~/dev/github/http2-l0-state/logs/tools/`: `gate.sh`,
 `round.sh` (a round with its independent parts side by side), `quick.sh`, `gcccheck.sh`, `verify-gate.sh` and
@@ -198,11 +198,10 @@ These are over the target already, and take ten cases more between them, since n
 include: `utf_baselib_httpclient14` (45.0), `utf_baselib_h2client19` (39.0), `utf_baselib_h2client15` (51.0) and
 `utf_baselib_messaging2` (44.8). The reason stands in the mains of the first two. The two others get it with CS-48 and
 CS-58. `src/utests/AGENTS.md` says not to add to such a module. But a sibling would begin above the target too: the two
-cases of CS-58 by themselves are 39.0. So this needs the maintainer's yes (§5, question 1). `utf_baselib_h2client4` was
-29.8 when it was measured last. Rows in a case which a module has already are fine everywhere. No other module takes a
-new case. If one grows by more than 5
-MB, start a sibling: the next free numbers are `tasks6`, `messaging5`, `httpclient17`, `h2client20`, `h2profiles7`,
-`http6` and `rest4`.
+cases of CS-58 by themselves are 39.0. So the maintainer was asked, and said yes to the ten on 2027-01-01 (§5, question
+1). `utf_baselib_h2client4` was 29.8 when it was measured last. Rows in a case which a module has already are fine
+everywhere. No other module takes a new case. If one grows by more than 5 MB, start a sibling: the next free numbers
+are `tasks6`, `messaging5`, `httpclient17`, `h2client20`, `h2profiles7`, `http6` and `rest4`.
 
 A module which includes the new client needs the empty file `devenv7_only` in its directory. All of the above which
 need it have it.
@@ -226,9 +225,8 @@ before the move with one behind it, over all modules which take part:
 | 4 | when a command of `bl-tool` changed: the program itself, `make -k -j1 bl-tool` |
 | 5 | the Python tests, `make pytest`, when `scripts/` changed |
 
-The maintainer allowed for the last plan to build with `-j5` at clang debug and `-j3` at gcc release, and to run the
-tests with `-j8`. The last gate of the whole library took 45 minutes that way. Whether it holds here is a part of
-question 1 in §5. Without it the root `AGENTS.md` does: `-j1`, and five test modules side by side.
+The maintainer allows to build with `-j5` at clang debug and `-j3` at gcc release, and to run the tests with `-j8`, as
+for the last plan (§5, question 1). Its last gate of the whole library took 45 minutes that way.
 
 What each change-set owes Windows is in its last line, and together in §7.
 
@@ -243,11 +241,13 @@ What each change-set owes Windows is in its last line, and together in §7.
 | **Pointers.** With the word to start, the status line of the record names this plan, and so does the column "Planned for" of ISSUE-2 and ISSUE-3 in `issues/README.md` | a reader of either finds the work |
 | **The evidence of the review,** `logs/review-2026-12-31/analysis/` in the same place, with a `README.txt` | its probes are ready-made set-ups for the cases (Appendix B). They build against the worktree in about 8 seconds each |
 
+All of it was done on 2027-01-01. The whole suite was built at clang debug on `0e9b21e` and ran green.
+
 ## 3. The change-sets, in order
 
 | | Change-set | Items | Size | Gate | Needs | Status |
 |---|---|---|---|---|---|---|
-| CS-58 | A failure is not told as a success | **the first finding of Astra's second review** | S | library | – | |
+| CS-58 | A failure is not told as a success | **the first finding of Astra's second review** | S | library | – | done 2027-01-01 |
 | CS-46 | A request leaves with the cookies of its start, and a limit is a limit | **26**, 21, 25, 15, a sentence for Astra's 22 | M | client (24 modules) | – | |
 | CS-47 | The HTTP server, the gateway and the REST server | **17**, 7 (D1), 16, 32, 36, 37, 38, D4 | M | library | – | |
 | CS-48 | What a request may say | 2, 27, 31 | M | library | – | |
@@ -277,9 +277,9 @@ with a broker or a block server of its own can.
 
 ### The maintainer's
 
-Taken on 2027-01-01: D4 to D8 on the findings of Fable's review, D9 to D11 on the questions 2 to 4 of §5. The numbers
-go on from D1 to D3 of the record. As with D3, each which shows in the code goes there as well, in a comment which
-names it, so that no later review raises it again.
+Taken on 2027-01-01: D4 to D8 on the findings of Fable's review, D9 to D11 on the questions 2 to 4 of §5, and D12 with
+the word to start. The numbers go on from D1 to D3 of the record. As with D3, each which shows in the code goes there
+as well, in a comment which names it, so that no later review raises it again.
 
 | # | Decision | Reason | What would reverse it | In |
 |---|---|---|---|---|
@@ -289,8 +289,9 @@ names it, so that no later review raises it again.
 | D7 | The rule on polling in `src/utests/AGENTS.md` gets an exception, and says when a case may let time pass | for some of its states the library has no event which a case can wait for with a bound | such a loop makes a case fail without a defect | CS-55, step 7 |
 | D8 | When the authorization service cannot be asked, the broker logs it at `error`, once, and again only after a check has succeeded in between | everybody is told that the sign-in was refused, and today the broker's log has no word of the reason at any level | the wish to have each failed request in the log | CS-54a, step 4 |
 | D9 | The JSON reader of `core/` goes on writing a text which it cannot parse to the log at trace level. The rule "Keep secrets out" in the root `AGENTS.md` names that as its one exception, and nothing else may do it | the text is often the only trace of what the other side sent. Trace is off everywhere, so nobody meets it by accident | logs at trace level which leave the machine | CS-53, step 10 |
-| D10 | A failure of the broker's own which has no code stays `AuthorizationFailed` for the client, and the broker logs it whole at `error` | every client survives this code, while one of an older version ends its connection on a code which it does not know. And a failure while the sender is being checked must never let anybody in | brokers and clients which are always of the same version | CS-54a, step 4 |
+| D10 | A failure of the broker's own which has no code stays `AuthorizationFailed` for the client, and the broker logs it whole at `error` | every client survives this code, while one of an older version ends its connection on a code which it does not know. And a failure while the sender is being checked must never let anybody in | brokers and clients which are always of the same version | CS-58, and CS-54a, step 4 |
 | D11 | An answer of the authorization service which cannot be read is logged at `error`, by the rule of D8: once, and again only after an answer which has let somebody in | as long as the service answers so, everybody is refused, as with a service which cannot be asked. Only the debug log says why today | a service which often gives such answers in the ordinary course of things | CS-54a, step 6 |
+| D12 | The older JSON backend goes on telling a value of the wrong type by the text of an exception. That is the one exception from the rule "never detect a condition by the text of a message" | json-spirit gives nothing but the text. It decides the wording of the new message and whether a user sees it, and the cause goes along in either case. Only the toolchains before devenv7 build that backend | a version of json-spirit whose text differs, or one which gives a type | CS-53, step 13 |
 
 P28 below was put to the maintainer too, since ISSUE-2 leaves it open. It holds.
 
@@ -319,16 +320,17 @@ on from the last plan's P19.
 | P35 | Java goes on getting only the message of a failed callback. The log has the whole, at debug level | the failure does not end there. Java gets it as an exception, and whoever handles that decides | a Java program whose operators cannot switch debug on | CS-54b, step 7 |
 | P36 | The text for an HTTP/2 error code without a name is written plainly as well. The two functions which write a size and a percentage for people still follow the locale | D2 is about messages and the log | – | CS-49 |
 | P37 | Where several things fail together and one failure goes on, each of the others goes to the log, whole and at debug level. So does that of a task which a queue throws away before anybody has asked for it. No line is needed for a cancel with nothing behind it, for a failure which the task itself calls expected, for one which another try follows, and for that of a task with a name, which writes it itself. The text which a server has sent with its `GOAWAY` is left out of each such line | the rules on errors want each failure to stay diagnosable. A bare cancel is what the first failure brings about, but one with a reason behind it is the reason's only trace (CS-50). A failure which is tried again is handled, as the rules have it. And the design promises that the client never logs that text (`http2-design.md:1589`) | debug logs in which such lines get in the way | CS-54b, step 4 |
-| P38 | A failure for which the block server has no code goes to the client as the error bit alone. No code is made up for it | the protocol has this case (`messaging/TcpBlockTransferCommon.h:153`), and the client has read it since its first version. Any code would say something which nobody knows | a proxy which cannot be updated and stands in front of a newer server. It takes such an answer for a success, as it does today | CS-58 |
+| P38 | Where a failure has no code which a client can be told, the client of a messaging server hears `AuthorizationFailed`, and that of a storage hears only that the server has failed. *Changed while CS-58 was done:* no code was to be made up anywhere | in messaging one connection carries the messages of many, and a client ends it over a failure without a code. It is the reason of D10, and it holds just as well where the callback of a recipient fails. A storage's client has its connection for itself, and a code would say something which nobody knows | a proxy of chunks which cannot be updated and stands in front of a newer server. It takes a failure without a code for a success, as it does today | CS-58 |
 
 ## 5. Questions for the maintainer
 
-Only the first is open.
+All four are answered.
 
-1. **The word to start.**
+1. **The word to start.** *Given by the maintainer on 2027-01-01, as recommended: for all of it, by the workflow of the
+   last plan, on the branch `http2`, one commit for each change-set, with a fresh reviewer. The four permissions below
+   were asked for one by one, and each got a yes. The last one is D12.*
    - *What it is.* This plan allows nothing by itself. It needs the word for the work, for the reviewer agent, for
      commits, and for the branch.
-   - *What happens without it.* Nothing starts.
    - *Risk and reach.* None beyond the branch. Nothing is pushed. But the plan changes headers which every program with
      the library runs through. `core/CPP.h` and `core/ErrorHandling.h` have the widest reach: the last words of every
      such process change, and the function which writes out a failure no longer ends the process over a broken chain
@@ -338,7 +340,7 @@ Only the first is open.
    - *What a client of a program can notice,* beyond better texts. The sender of a message hears that its processing
      has failed, where it was told of a success (CS-58). And where the broker cannot dispatch a message, the sender
      hears `AuthorizationFailed` and keeps its connection, which it loses today (CS-54a, by D10).
-   - *What has to be decided.* Whether the workflow of the last plan holds here too (§1, "Who does the work"); which
+   - *What had to be decided.* Whether the workflow of the last plan holds here too (§1, "Who does the work"); which
      change-sets the word covers; whether it covers those headers; the branch, since `http2` and `lazari2` have the
      same code now; and whether the reviewer of the last plan goes on or a fresh one begins. And four things for
      which the rules of the repository want the maintainer's word:
@@ -352,11 +354,11 @@ Only the first is open.
        throws, and that library gives nothing else. The text decides the wording of the new message and whether a user
        gets to see it, and the cause goes along in either case. Without the exception the accessors of that backend
        have to check the type themselves (CS-53, step 13).
-   - *Recommendation.* The same workflow, for all of it, on the branch `http2` in its worktree, with one commit for
-     each change-set, its new `inventory.json` included, and a yes to the four. It gives those headers what the design
-     asks for its core base classes (`http2-design.md`, §3.8): each change lands with its tests, and the whole suite is
-     its gate. And a fresh reviewer, since the context of the old one is nearly used up. Reverse: you want to look at
-     each change-set before it is committed, or to have those headers by themselves.
+   - *What was recommended.* The same workflow, for all of it, on the branch `http2` in its worktree, with one commit
+     for each change-set, its new `inventory.json` included, and a yes to the four. It gives those headers what the
+     design asks for its core base classes (`http2-design.md`, §3.8): each change lands with its tests, and the whole
+     suite is its gate. And a fresh reviewer, since the context of the old one is nearly used up. Reverse: you want to
+     look at each change-set before it is committed, or to have those headers by themselves.
 2. **May a JSON text which cannot be parsed go to the log at trace level?** *Answered by the maintainer on 2027-01-01,
    as recommended: yes. It is D9.*
    - *What it was about.* Both JSON backends write such a text to the log, up to a limit, whatever is in it
@@ -405,8 +407,9 @@ Paths are relative to `src/include/baselib/`, unless they begin with `src/`. `�
 **Items:** the first finding of Astra's second review, which is on no list and belongs to ISSUE-3. **Size:** S.
 **Gate:** library. **Depends on:** nothing. Its number is the next free one, and it is done first.
 
-**Owns:** `chk4ServerErrors( )` in `messaging/TcpBlockTransferServer.h`; one call in
-`messaging/BrokerDispatchingBackendProcessing.h`. Tests: `utf_baselib_messaging2`, and a row in `utf_baselib_io`.
+**Owns:** `chk4ServerErrors( )` in `messaging/TcpBlockTransferServer.h`; one function each in
+`async/AsyncExecutorWrapperBase.h` and `messaging/AsyncMessageDispatcherWrapper.h`. Tests: `utf_baselib_messaging2`,
+and rows in `utf_baselib_io` and `utf_baselib_messaging`.
 
 **Read first:** `messaging/TcpBlockTransferServer.h:255-395`, `:1355-1385`;
 `messaging/TcpBlockTransferCommon.h:140-163`; `messaging/TcpBlockTransferClient.h:272-318`;
@@ -430,8 +433,9 @@ bit, and the client takes it for a success (*tried*, `logs/plan-review-astra2-20
   `Test_AsyncDataChunkStorageStatsUncodedException` describes that, and names the defect.
 - *A chunk,* by the code, where a storage of a program's own refuses it with such an exception.
 
-The library's own backends dispatch by themselves, and what they throw has a code. So a program is exposed only by a
-backend, a callback or a storage of its own. No program on the host of this plan has one.
+The broker's own backend dispatches by itself, and what it throws has a code. The one behind a messaging client hands
+on what the client's callback for incoming messages throws. So a program is exposed only by a backend, a callback or a
+storage of its own. No program on the host of this plan has one.
 
 **The change**
 
@@ -439,21 +443,28 @@ backend, a callback or a storage of its own. No program on the host of this plan
    caught. It is set at the top of that handler, and cleared where the failure is ignored on purpose
    (`IgnoreIfNotFound`, `messaging/TcpBlockTransferServer.h:313`). At the end `if( isFailed )` takes the place of
    `if( errorValue )`. The code goes along as now, and is zero where there is none. The protocol has that case, and the
-   client says "Unexpected server error has occurred" to it. The note at the top of the function says all this, and why
-   no code is made up (P38).
-2. **The third place of the broker gets its default code.** `DispatchingTaskT::continuationTask( )` calls
-   `chkToRemapToServerError( )` without one (`messaging/BrokerDispatchingBackendProcessing.h:116`). It passes
-   `BrokerErrorCodes::AuthorizationFailed`, as the two other calls of the broker do. So the sender hears a code which
-   every client survives (D10). CS-54a brings the line in the log for it, and the comment which names D10.
+   client says "Unexpected server error has occurred" to it. The note at the top of the function says all this.
+2. **In messaging each failure has a code (P38).** Where the exception has none which a client can be told,
+   `chk4ServerErrors( )` asks the async wrapper, which says already how its server treats failures
+   (`stopServerOnUnexpectedBackendError( )`). `defaultServerError( )` is new in `AsyncExecutorWrapperBase`, where it
+   answers `eh::errc::success` for "none". `AsyncMessageDispatcherWrapper` answers
+   `BrokerErrorCodes::AuthorizationFailed`.
+3. **A remove which ignores what is not there goes by the condition.** A storage can hand on the code of the operating
+   system. Until now the client was told of a success for every such code, also for "no such file", which it has asked
+   to ignore. So where there is no value to compare, the error code itself is compared with the condition.
+
+**What the implementation adds.** Step 2 was another one at first: the third place of the broker
+(`messaging/BrokerDispatchingBackendProcessing.h:116`) was to give the default code, and a `ServerErrorException`
+without one was to go out as the bit alone. The review of the change showed by runs what comes of that
+(`logs/reviewer/cs58/proxy.txt`, `peer.txt`). The messaging client which hears it ends its connection
+(`messaging/TcpBlockTransferClient.h:1646`), and fails all which waits in it with the same exception. Where that client
+belongs to a broker or a proxy of an older version, each of those senders is told of a success. So one message which
+fails would have cost others theirs. With the server itself giving the code, the third place needs none.
 
 **Traps**
-- A `ServerErrorException` which a program's backend throws itself goes on as it is through
-  `chkToRemapToServerError( )`. Without a code the sender hears of an unexpected error of the server. A messaging
-  client ends its connection then and makes a new one, as it does for each code which it does not know
-  (`messaging/TcpBlockTransferClient.h:1646`). That is right: the server cannot say what has happened.
-- A proxy of an older version stands between the two in some deployments. It takes an answer without a code for a
-  success, as it does today, since its own server has the same gap. So proxies have to be updated as well. The release
-  notes say so.
+- A proxy of an older version stands between a client and a storage in some deployments. It takes an answer without a
+  code for a success, as it does today, since its own server has the same gap. So these proxies have to be updated as
+  well. The release notes say so. In messaging nothing of the kind is needed.
 - Each code beside the bit goes out as it did, and so does the code for a chunk which is not there. Nothing changes for
   a failure which has one.
 - The cases use the fixed ports of the suite, so they take the machine's global test lock.
@@ -464,23 +475,27 @@ backend, a callback or a storage of its own. No program on the host of this plan
 
 | Case (module) | Set-up | Red today because |
 |---|---|---|
-| `Messaging_AFailedMessageIsNotAcknowledgedTests` (messaging2, a new file `TestBlockServerFailures.h`) | as the first part of `AckProbe.cpp`: the real broker over cleartext, with a backend whose task throws. Rows: with an errno; without a code; with a code of the system's; a `ServerErrorException` without one. For each, what the sender's transfer gives, and that a second message on the same connection gets an answer of its own | the last three have succeeded. The first is a control |
+| `Messaging_AFailedMessageIsNotAcknowledgedTests` (messaging2, a new file `TestBlockServerFailures.h`) | as the first part of `AckProbe.cpp`: the real broker over cleartext, with a backend whose task throws. Rows: with an errno; with a generic error code and no errno; without a code; with a code of the system's; a `ServerErrorException` without one. For each, what the sender's transfer gives, whether a messaging client goes on after it (`BrokerErrorCodes::isExpectedException( )`), and that a second message on the same connection gets an answer of its own | the last three have succeeded. The first two are controls |
 | `Messaging_AFailedCheckLetsNobodyInTests` (messaging2, the same file) | as its second part: a server which takes chunks only from a client who has signed in, and a callback which throws nothing, `permission_denied`, an exception without a code, a `ServerErrorException` without one, and one with a code of the system's. Whether the client is signed in, and what becomes of a chunk behind that | the last two are let in, and the chunk is stored. The others are controls |
-| `Test_AsyncDataChunkStorageStatsUncodedException` (messaging2), changed | its parts (1) and (2): the client gets a `ServerErrorException` which says "Unexpected server error has occurred", without an errno | it gets a failure of the transport |
-| `IO_BrokerDispatchingBackendTaskSelectionTests` (io), a row more | in its part (b) the failure has the errno of `AuthorizationFailed` | it has none |
+| `Test_AsyncDataChunkStorageStatsUncodedException` (messaging2), changed | its parts (1) and (2): the client gets a `ServerErrorException` which says "Unexpected server error has occurred", without an errno. And a part (2b), where the callback has written something before it fails | it gets a failure of the transport, and in (2b) what was written, as a success |
+| `IO_BlockTransferRemoveIgnoreIfNotFoundTests` (io), a part more | a storage whose `remove( )` fails with "no such file" of the generic category and of the system's, with another code of the system's, and without one | the last two are told as a success. The others are controls: the second one is red with step 1 alone |
+| `MessagingAsyncDispatcherWrapperContractTests` (messaging), two rows more | `defaultServerError( )` of both wrappers | new |
 
 **Existing tests which change:** the first two parts of `Test_AsyncDataChunkStorageStatsUncodedException`, with its
-note on the defect. The sketch was run with `utf_baselib_messaging`, `utf_baselib_messaging2`,
-`utf_baselib_messaging3`, `utf_baselib_io`, `utf_baselib_io2` and `utf_baselib_rest`, and no other case turned red.
+note on the defect. The sketch for steps 1 and 2, as the plan had them, was run with `utf_baselib_messaging`,
+`utf_baselib_messaging2`, `utf_baselib_messaging3`, `utf_baselib_io`, `utf_baselib_io2` and `utf_baselib_rest`, and no
+other case turned red.
 
-The main of `utf_baselib_messaging2` has no word on its size yet. It gets one: 44.8 MB at clang debug (a64), for the
-broker, a block server and their client together, and a sibling with these two cases alone would have 39.
+The main of `utf_baselib_messaging2` has no word on its size yet. It gets one: 48.3 MB at clang debug (a64) with the
+two cases, 44.8 without them, for the broker, a block server and their client together. A sibling with these two cases
+alone would have 39.
 
 **Documents:** the audit; a new section of the release notes: who is concerned, what the sender of a message hears now,
 that a client without a valid sign-in is not let in any more, and the proxies.
 
-**Windows:** run `utf_baselib_messaging2`. Nearly every error of the operating system is one without a generic code
-there, so more failures take this way than on Linux.
+**Windows:** run `utf_baselib_messaging2` and `utf_baselib_io`. Nearly every error of the operating system is one without
+a generic code there, so more failures take this way than on Linux. And the second one relies on how Windows maps its
+codes 2 and 5.
 
 ### CS-46 — a request leaves with the cookies of its start, and a limit is a limit
 
@@ -1679,12 +1694,9 @@ header, `utf_baselib_utils`, `utf_baselib2`, and rows in `utf_baselib`, `utf_bas
 13. **A value of the wrong type in the older JSON backend** (`remapIncorrectValueTypeException( )`,
     `core/detail/JsonSpiritImpl.h:1033`) is told by the text of json-spirit's exception. That decides more than the
     wording: only a text which fits makes the new exception one for users, and a server shows such a text to its client
-    where it says "unexpected error" otherwise (`data/eh/ServerErrorHelpers.h:171`). This is a part of question 1 in
-    §5. With a yes it stays, and the comment there names the decision and says that json-spirit gives nothing but the
-    text. Without one the accessors of `value_wrapper` (`core/detail/JsonSpiritImpl.h:114`) ask for the type first and
-    throw the library's own `JsonException`, to which `rethrowWithContext( )` adds the property already
-    (`data/DataModelObjectDefs.h:953`). The expression goes then, and `JsonExceptionRemappingAndContext` (data) catches
-    that type for this backend.
+    where it says "unexpected error" otherwise (`data/eh/ServerErrorHelpers.h:171`). It stays, by D12. The comment
+    there names the decision and says that json-spirit gives nothing but the text. What was not taken: accessors of
+    `value_wrapper` (`core/detail/JsonSpiritImpl.h:114`) which ask for the type first.
 
 **Traps**
 - *Step 1.* The macro is used in headers which come ahead of `ErrorHandling.h` (`MessageBuffer.h`, `Logging.h`,
@@ -1748,21 +1760,23 @@ there and open no dialog; and `FsUtils_TestSafeRemove`, which shows the first ha
 
 **Items:** 13, D8, D10, D11, and ISSUE-3: what is left of `messaging/`, and two places in `security/`. **Size:** M.
 **Gate:** library. **Depends on:** CS-50, which makes the test module; CS-53, on whose step 12 the storage counts; and
-CS-58, which changes one of the files.
+CS-58, since when the server gives the code of a failure without one.
 
 **Owns:** in `messaging/`: `BrokerBackendProcessing.h`, `BackendProcessingBase.h`,
-`BrokerDispatchingBackendProcessing.h`, `ProxyDataChunkStorageImpl.h`, `DataChunkStorageFilesystem.h` and
-`asyncrpc/ConversationProcessingBaseImpl.h`; in `security/`: `AuthorizationCacheImpl.h`, `AuthorizationServiceRest.h`,
-and a comment in `SecurityInterfaces.h`. Tests: `utf_baselib_tasks5`, and rows in `utf_baselib_messaging`,
-`utf_baselib_data`, `utf_baselib_io` and `utf_baselib_security3`.
+`BrokerDispatchingBackendProcessing.h`, `ProxyDataChunkStorageImpl.h`, `DataChunkStorageFilesystem.h`,
+`checkToPrintExceptionInfo( )` in `TcpBlockTransferServer.h` and `asyncrpc/ConversationProcessingBaseImpl.h`; in
+`security/`: `AuthorizationCacheImpl.h`, `AuthorizationServiceRest.h`, and a comment in `SecurityInterfaces.h`. Tests:
+`utf_baselib_tasks5`, and rows in `utf_baselib_messaging`, `utf_baselib_messaging2`, `utf_baselib_data`,
+`utf_baselib_io`, `utf_baselib_io2` and `utf_baselib_security3`.
 
 **Read first:** "Error Handling" in the root `AGENTS.md`; the audit; each place with its callers;
 `messaging/TcpBlockTransferServer.h:165-365`; the probes `AuthServiceProbe.cpp` and `BrokerContinuationProbe.cpp` with
 what they printed (Appendix B).
 
 **What becomes of a message which fails.** The block server tells two kinds of failure apart (`chk4ServerErrors( )`,
-`messaging/TcpBlockTransferServer.h:255`). A `ServerErrorException` goes to the client, with its errno or, since CS-58,
-as a failure without a number, and the server's connection goes on. Any other one ends it, and a storage's server too
+`messaging/TcpBlockTransferServer.h:255`). A `ServerErrorException` goes to the client, and the server's connection goes
+on. Where it has no code for the client, a messaging server says `AuthorizationFailed` since CS-58, and a storage's
+server only that it has failed. Any other exception ends the connection, and a storage's server too
 (`async/AsyncExecutorWrapperBase.h:287`). A broker's goes on (`messaging/AsyncMessageDispatcherWrapper.h:245`). Both
 kinds go to the server's log, whole and at debug level (`messaging/TcpBlockTransferServer.h:230`), but for those which
 are marked as expected or which are the ordinary end of a socket.
@@ -1820,9 +1834,20 @@ ends.
      unless it is given: whether a failure of the broker's own is logged, whole and at level `error`, before it gets
      the default code. Its own is one which is no `ServerErrorException` and has neither an errno nor an error code.
      One with a code is an ordinary end, such as a cancel or a peer which has gone. The dispatching backend says
-     `true` in both of its places (`messaging/BrokerDispatchingBackendProcessing.h:384`, and `:116`, which has its
-     default code since CS-58), and so does `continuationTask( )` (`BrokerBackendProcessing.h:517`) but for the state
-     `Authorization`.
+     `true` in both of its places (`messaging/BrokerDispatchingBackendProcessing.h:384`, and `:116`, which gives no
+     default code: the server does, since CS-58), and so does `continuationTask( )` (`BrokerBackendProcessing.h:517`)
+     but for the state `Authorization`.
+   - *A failure which is marked as expected* has no line in the broker's log at any level today, since the server
+     leaves it out. One with the code of a socket gets that mark (`isExpectedSocketException( )`, in
+     `wrapInServerError( )`). So when a backend of a program's own loses a connection, the sender hears
+     `AuthorizationFailed` and nothing says why. So `checkToPrintExceptionInfo( )`
+     (`messaging/TcpBlockTransferServer.h:198`) is told whether the client hears the failure's own code. Where it does
+     not, the failure goes to the log, whole and at debug level, whatever its mark. Only a cancel with nothing behind
+     it is left out, as P37 has it. *Found by the review of CS-58.*
+   - *Two codes which contradict each other.* Where a failure has an errno and no error code, and the call gives a
+     default, `wrapInServerError( )` adds the error code of the default (`messaging/BackendProcessingBase.h:192`). The
+     log then has "errno 16" beside "Permission denied", and `isExpectedException( )` takes the failure for one of the
+     broker's own. The error code is made from the errno there. *Found by the review of CS-58.*
    - *What the continuation throws itself* passes by all of that today. Where there is no dispatcher (`:586`), or the
      dispatcher throws (`:593`), the exception leaves `continuationTask( )` as it is, without an errno (*tried*,
      `logs/plan-review-astra-2027-01-01/broker-continuation.txt`). So the client is told nothing and loses its
@@ -1844,9 +1869,9 @@ ends.
      the flag back, although the service has answered: a client with a bad token could bring the line back again and
      again, while the service answers only now and then. And a sender who is in the cache says nothing about the
      service.
-   - The comments at the three default codes (`messaging/BrokerBackendProcessing.h:526`,
-     `messaging/BrokerDispatchingBackendProcessing.h:384` and `:116`) say why it is `AuthorizationFailed` whatever has
-     failed, and name D10. The one at the flag names D8.
+   - The comments at the two default codes (`messaging/BrokerBackendProcessing.h:526`,
+     `messaging/BrokerDispatchingBackendProcessing.h:384`) say why it is `AuthorizationFailed` whatever has failed, and
+     name D10. The one at `defaultServerError( )` does so since CS-58. The one at the flag names D8.
 5. **`tryUpdate( )` of the authorization cache** (`security/AuthorizationCacheImpl.h:254`) answers null to every
    failure of the authorization task, also where the service cannot be asked, and nobody hears why. To answer null is
    its contract (`security/SecurityInterfaces.h:215`), and stays. But it writes the failure to the log first, whole and
@@ -1910,6 +1935,8 @@ ends.
 |---|---|---|
 | `BackendTests` (messaging), rows more | the "invalid json test" and the invalid UUIDs: what comes back for the first has the `JsonException` behind it. The UUIDs are controls. Neither block fails today when nothing is thrown (`TestMessagingDefault.h:1107`, `:1131`): add the `UTF_FAIL( )`. An identifier with a space in front of it: `ProtocolValidationFailed`. And a text which is JSON and has no `messageId`: the same, with the `UserMessageException` behind it | nothing is behind the first. The one with the space is accepted. The last one is `AuthorizationFailed` |
 | `TestDataChunkStorageFilesystemMultiFiles` (data), a part more | a directory stands where the file of a chunk belongs (`getChunkPath( )`), and `load( )` asks for that chunk. A chunk which was never saved is a control | "the chunk does not exist" in both |
+| `Messaging_AFailedMessageIsNotAcknowledgedTests` (messaging2), its row "a code of the system's" | the log has the failure, whole and at debug level | no line |
+| `IO_MessagingBackendProcessingHelpers` (io2), a part more | a failure with an errno and no error code, wrapped with a default: the error code is that of the errno | it is that of the default |
 | `Tasks_TheBrokerTellsItsFailureFromARefusalTests` (tasks5, a new file) | the broker's own task, as in `AuthServiceProbe.cpp` and `BrokerContinuationProbe.cpp` (Appendix B), with a stub for the service, the cache or the dispatcher. *Refused:* in the cache; in making the authorization task; in that task, by a `SecurityException` and by an `HttpException` with 401; in reading the answer. *Cancelled:* the authorization task. *The broker's own:* no dispatcher, a dispatcher which throws, and one which returns no task. Each has the errno of `AuthorizationFailed`, and the code of the cancel says `operation_aborted`. Only the last three have a line at `error` | the last three: the first two have no errno and no line, and the third ends the process, so show that red once by hand. The others are controls, which catch a check by state |
 | `Tasks_AnOutageOfTheAuthorizationIsLoggedOnceTests` (tasks5) | the same with an authorization task which fails by a refused connection, by a `TimeoutException` and by an `HttpException` with 503. Three messages each, and between them one whose answer refuses the sender. Then one which is let in, and one more which fails | no line at any level. Afterwards two at `error`: the refusal in between does not bring a third |
 | `AuthorizationCacheImplFullTests` and `AuthorizationCacheRestImplFullTests` (security3), a part more in the `fullTests( )` which both run | behind the task which has failed (`TestAuthorizationCacheImplUtils.h:375`): `tryUpdate( )` answers null as before, and the log has the failure, whole | it has nothing |
@@ -2266,9 +2293,8 @@ Paths are relative to `src/utests/`, and those without a directory are in `inclu
    mailbox was posted for before, so the request has been looked at by that time. The case asks for 1, and for no
    stream at the peer.
 7. **The other loops stay (P32), and the rule says when one may (D7).** In `src/utests/AGENTS.md`, behind "Wait for the
-   thing the assertion is about", in these words. The maintainer has approved them, but for "a span which it measures",
-   which was added for `TestHttpClientRequestTaskLife.h:308` below. That part is in question 1 of §5. Without a yes it
-   goes, and the row on `:308` is divided, so that each of its parts lets a deadline go by:
+   thing the assertion is about", in these words. The maintainer has approved them, and "a span which it measures"
+   with the word to start. That part is there for `TestHttpClientRequestTaskLife.h:308` below:
 
    > Where the state is the library's own, and the library has no event for it which a case can wait for with a bound,
    > a case may wait for it in a loop, if the loop asks for exactly what the case then asserts, has a bound, and the
@@ -2410,8 +2436,8 @@ No code changes. What the sweep finds in the code goes back to the change-set it
    and no work for another agent.
 8. **This plan:** its status, the column in §3, and a paragraph "What the implementation adds" in each work order which
    has something.
-9. A search of `notes/plans/` for the identifiers of the record, D1 to D11, ISSUE-2, ISSUE-3, CS-46 to CS-56 and CS-58.
-   Every statement about the present says what landed, or is dated history. And a search of `src` for D1 to D11: each
+9. A search of `notes/plans/` for the identifiers of the record, D1 to D12, ISSUE-2, ISSUE-3, CS-46 to CS-56 and CS-58.
+   Every statement about the present says what landed, or is dated history. And a search of `src` for D1 to D12: each
    has its comment in the code, but for D6, which only takes functions away, and D7, which is a rule.
 
 **Tests:** none. Read each changed paragraph beside the code which it describes.
@@ -2424,7 +2450,7 @@ be run together.
 
 | Change-set | What has to be looked at there |
 |---|---|
-| CS-58 | that a failure with an error of the operating system reaches the client as one: `utf_baselib_messaging2`. Few of these errors have a generic code there |
+| CS-58 | that a failure with an error of the operating system reaches the client as one: `utf_baselib_messaging2`. Few of these errors have a generic code there. And that "no such file" in the system's own code is ignored where a client asks for that: `utf_baselib_io` |
 | CS-49 | the cases on the global locale: three in `utf_baselib2`, and a row in `utf_baselib_h2core` |
 | CS-50 | that a deadline's reason stands behind the failure, whatever code the forced shutdown gives: `utf_baselib_http4`, `utf_baselib_http2`, `utf_baselib_h2client19` |
 | CS-51 | the one thing which Linux cannot show: a cancel which fails. Look for its line, at level `error`, in the logs of every module which has sockets. Where it is a server's acceptor, the server has to end all the same. Such a line in the log of a driver whose connection hangs reverses P27, and such lines at all decide whether D5 stays |

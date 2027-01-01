@@ -906,3 +906,40 @@ default of `timeout( )`.
 **Who is affected:** only who gives `ConversationProcessingTaskT` a conversation which does not derive from
 `ConversationProcessingBaseImpl`. It needs a `messagesToTake( )` now, which says how many messages there are for its
 `onProcessing( )` to take.
+
+---
+
+## 21. A block server no longer tells a client that a failure was a success (2027-01-01)
+
+**Presents as:** a runtime behaviour change. A client hears of a failure where it heard of a success.
+
+`messaging/TcpBlockTransferServer.h`, `messaging/AsyncMessageDispatcherWrapper.h`, `async/AsyncExecutorWrapperBase.h`
+
+**Before:** a server of blocks, which every broker is too, tells its client of a `ServerErrorException`. But it did so
+only where the exception had an errno, or an error code of the generic category. Of any other one it told the client
+that all had gone well. That has been so since the first version of the library.
+
+| What fails without such a code | What the client heard | Now |
+|---|---|---|
+| The processing of a message, in a backend which leaves the dispatching to the broker, whatever it throws. Or the sending behind it, where the connection to the recipient breaks | that the message was delivered | `permission_denied`, which is `BrokerErrorCodes::AuthorizationFailed` |
+| The same in a backend which dispatches by itself, and the callback of a messaging client for the messages which come in, with a `ServerErrorException` | the same | the same |
+| The callback which checks a client when it signs in to a storage's server, with a `ServerErrorException` | **that it is signed in, and the server took its chunks** | "Unexpected server error has occurred", a `ServerErrorException` without an errno, and the client is not let in |
+| The callback for the state of a storage's server | a broken connection and no reason, or what the callback had written before it failed | the same as in the row above, as an answer |
+| A storage which stores or removes a chunk, with a `ServerErrorException` | that it was stored or removed | the same |
+| A storage which loads a chunk, with a `ServerErrorException` | a broken connection, or a chunk with whatever was in the block, if the storage had set the size before it failed | the same |
+
+A code of the operating system's own is not one of the generic category. On Windows nearly every error is of that kind.
+A messaging server with such a callback for the sign-in or for its state answers `permission_denied`. One exception
+stays: a client which removes a chunk asks the server to ignore that it is not there, and the server does, also where a
+storage says so with the operating system's own code.
+
+**Who is affected:** a program with a processing backend, a storage or one of these callbacks of its own. It need not
+throw such an exception itself. What the library throws on its way can be one, such as the HTTP client's when a SOCKS5
+proxy refuses. The backends, the storages and the checks of the library give their failures a code. A messaging client
+goes on after `AuthorizationFailed`, in every version.
+
+**Update proxies of chunks as well.** One of an older version which stands between a client and a storage takes an
+answer without a code for a success, and passes that on.
+
+**A program with an async wrapper of its own** (`AsyncExecutorWrapperBase`) can say which code its clients hear of such
+a failure: `defaultServerError( )`, which is `eh::errc::success` for none unless it is overridden.

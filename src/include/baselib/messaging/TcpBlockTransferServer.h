@@ -264,9 +264,21 @@ namespace bl
                  * will require to take down the server so the client
                  * can re-connect to a different one in the case
                  * the error situation is transient and / or node specific
+                 *
+                 * The client is told of each ServerErrorException by the error
+                 * bit, but for the one which it has asked to ignore. Without the
+                 * bit it takes the answer for a success. A code goes along where
+                 * the exception has an errno or a code of the generic category.
+                 * Other codes do not mean the same on every platform. Where
+                 * there is none, the async wrapper says what the client is told
+                 * ( defaultServerError( ) ): a code which a messaging client
+                 * survives, or nothing. Then the bit goes alone, and the client
+                 * reports an unexpected error of the server
+                 * ( CommandBlock::ErrBit )
                  */
 
                 std::uint32_t errorValue = 0U;
+                bool isFailed = false;
 
                 try
                 {
@@ -278,6 +290,8 @@ namespace bl
                      * Exception is benign from server perspective, but fatal from client
                      * perspective -- propagate to the client
                      */
+
+                    isFailed = true;
 
                     const int* errorNo = eh::get_error_info< eh::errinfo_errno >( e );
 
@@ -300,17 +314,31 @@ namespace bl
 
                     /*
                      * Check for some specific server errors to be ignored
+                     *
+                     * Without a value it can still be this error, as a code of the operating system's. So the
+                     * code is compared by its condition
                      */
 
+                    const auto notFound =
+                        eh::errc::make_error_condition( eh::errc::no_such_file_or_directory );
+
+                    const bool isNotFound =
+                        errorValue ?
+                            eh::error_code( errorValue, eh::generic_category() ) == notFound :
+                            ( errorCode && *errorCode == notFound );
+
                     if(
-                        errorValue &&
+                        isNotFound &&
                         CommandBlock::CntrlCodeRemoveDataBlock == m_cmdBuffer.cntrlCode &&
-                        ( CommandBlock::IgnoreIfNotFound & m_cmdBuffer.data.blockInfo.flags ) &&
-                        eh::errc::make_error_code( eh::errc::no_such_file_or_directory ) ==
-                            eh::error_code( errorValue, eh::generic_category() )
+                        ( CommandBlock::IgnoreIfNotFound & m_cmdBuffer.data.blockInfo.flags )
                         )
                     {
                         errorValue = 0U;
+                        isFailed = false;
+                    }
+                    else if( ! errorValue )
+                    {
+                        errorValue = m_serverState -> asyncWrapper() -> defaultServerError();
                     }
                 }
                 catch( eh::system_error& e )
@@ -345,7 +373,7 @@ namespace bl
                     throw;
                 }
 
-                if( errorValue )
+                if( isFailed )
                 {
                     /*
                      * An error was encountered which needs to be propagated to the client

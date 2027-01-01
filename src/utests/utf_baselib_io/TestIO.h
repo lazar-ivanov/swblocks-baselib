@@ -5272,12 +5272,47 @@ UTF_AUTO_TEST_CASE( IO_BlockTransferClientCommandStateTests )
 /************************************************************************
  * RemoveChunk + IgnoreIfNotFound - the ENOENT suppression and its without-flag contrast arm
  *
- * chk4ServerErrors() resets errorValue to zero for exactly one combination - the control
- * code is CntrlCodeRemoveDataBlock, the peer set IgnoreIfNotFound, and the errno is
+ * chk4ServerErrors() takes a failure back for exactly one combination - the control code is
+ * CntrlCodeRemoveDataBlock, the peer set IgnoreIfNotFound, and the failure is
  * no_such_file_or_directory - so a delete which finds nothing reports success. The shipped
  * client sets that flag unconditionally in scheduleRemoveData(), which is why the
  * complementary half needs a hand built command block on a raw socket
  */
+
+namespace
+{
+    /**
+     * @brief A storage of a program's own whose remove( ) fails as the case says
+     */
+
+    class RemoveFailsStorage : public utest::BackendImplTestT<>
+    {
+    protected:
+
+        const std::exception_ptr                                                            m_failure;
+
+        explicit RemoveFailsStorage( SAA_in const std::exception_ptr& failure )
+            :
+            m_failure( failure )
+        {
+        }
+
+    public:
+
+        virtual void remove(
+            SAA_in                  const bl::uuid_t&                                       sessionId,
+            SAA_in                  const bl::uuid_t&                                       chunkId
+            ) OVERRIDE
+        {
+            BL_UNUSED( sessionId );
+            BL_UNUSED( chunkId );
+
+            bl::cpp::safeRethrowException( m_failure );
+        }
+    };
+
+    typedef bl::om::ObjectImpl< RemoveFailsStorage >                                        RemoveFailsStorageImpl;
+}
 
 UTF_AUTO_TEST_CASE( IO_BlockTransferRemoveIgnoreIfNotFoundTests )
 {
@@ -5540,6 +5575,84 @@ UTF_AUTO_TEST_CASE( IO_BlockTransferRemoveIgnoreIfNotFoundTests )
         "localhost",
         28100
         );
+
+    /*
+     * (e) a storage of a program's own can say "not found" with the code of the operating system.
+     * What counts is the condition, and every other failure is told
+     */
+
+    const auto isRemoved = [ & ]( SAA_in const std::exception_ptr& failure ) -> bool
+    {
+        const auto storage = om::lockDisposable( RemoveFailsStorageImpl::createInstance( failure ) );
+
+        bool result = false;
+
+        TestTaskUtils::createAcceptorAndExecute< acceptor_t >(
+            SimpleTaskControlTokenImpl::createInstance< TaskControlTokenRW >(),
+            [ & ]() -> void
+            {
+                const auto eq = om::lockDisposable(
+                    ExecutionQueueImpl::createInstance< ExecutionQueue >( ExecutionQueue::OptionKeepAll )
+                    );
+
+                const auto connector = connector_t::createInstance< connector_t >( "localhost", 28100 );
+                const auto taskConnector = om::qi< tasks::Task >( connector.get() );
+
+                eq -> push_back( taskConnector );
+                eq -> waitForSuccess( taskConnector );
+
+                const auto transfer = connection_t::createInstance(
+                    connection_t::CommandId::RemoveChunk,
+                    uuids::create()                         /* peerId */,
+                    dataBlocksPool
+                    );
+
+                transfer -> attachStream( connector -> detachStream() );
+                transfer -> setCommandInfo( connection_t::CommandId::RemoveChunk, uuids::create() );
+
+                const auto taskTransfer = om::qi< tasks::Task >( transfer );
+
+                eq -> push_back( taskTransfer );
+                eq -> wait( taskTransfer );
+
+                result = ! taskTransfer -> isFailed();
+
+                if( ! result )
+                {
+                    UTF_CHECK_THROW(
+                        cpp::safeRethrowException( taskTransfer -> exception() ),
+                        ServerErrorException
+                        );
+                }
+
+                eq -> forceFlushNoThrow();
+            },
+            dataBlocksPool,
+            AsyncDataChunkStorage::createInstance(
+                om::copy< data::DataChunkStorage >( storage )   /* writeStorage */,
+                om::copy< data::DataChunkStorage >( storage )   /* readStorage */,
+                test::UtfArgsParser::threadsCount(),
+                nullptr                                     /* controlToken */,
+                0U                                          /* maxConcurrentTasks */,
+                dataBlocksPool
+                )
+            );
+
+        return result;
+    };
+
+    const auto withCode = []( SAA_in const eh::error_code& code ) -> std::exception_ptr
+    {
+        return std::make_exception_ptr( ServerErrorException() << eh::errinfo_error_code( code ) );
+    };
+
+    const int notFoundOfTheSystem = 2 /* ENOENT, and ERROR_FILE_NOT_FOUND */;
+    const int anotherOfTheSystem = 5 /* EIO, and ERROR_ACCESS_DENIED */;
+
+    UTF_CHECK( isRemoved( withCode( eh::errc::make_error_code( eh::errc::no_such_file_or_directory ) ) ) );
+    UTF_CHECK( isRemoved( withCode( eh::error_code( notFoundOfTheSystem, eh::system_category() ) ) ) );
+    UTF_CHECK( ! isRemoved( withCode( eh::error_code( anotherOfTheSystem, eh::system_category() ) ) ) );
+    UTF_CHECK( ! isRemoved( std::make_exception_ptr( ServerErrorException() ) ) );
 }
 
 /************************************************************************
@@ -5626,9 +5739,8 @@ UTF_AUTO_TEST_CASE( IO_BrokerDispatchingBackendTaskSelectionTests )
         /*
          * (a) arm 1 - anything which is not a Put / None pair is not a dispatching concern
          *
-         * LocalBackendProcessingImpl is the only implementation in the repository which
-         * inherits the base's autoBlockDispatching() == true, so it is also what makes arm 3
-         * reachable at all
+         * LocalBackendProcessingImpl inherits the base's autoBlockDispatching() == true, which is
+         * what makes arm 3 reachable
          */
 
         const auto processingBackend = LocalBackendProcessingImpl::createInstance< BackendProcessing >(

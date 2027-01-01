@@ -239,26 +239,17 @@ UTF_AUTO_TEST_CASE( Test_AsyncDataChunkStorageStatsException )
 UTF_AUTO_TEST_CASE( Test_AsyncDataChunkStorageStatsUncodedException )
 {
     /*
-     * Uncoded and non-generic-category backend errors are narrowed away on the wire
+     * A backend error without a code, or with one which is not of the generic category, reaches
+     * the client as an error without a code
      *
      * TcpBlockTransferServerConnection::chk4ServerErrors() turns a backend failure into a
      * single std::uint32_t - errinfo_errno if present, else errinfo_error_code but only
-     * when its category is generic. If neither yields a non-zero value the ErrBit is never
-     * set, chkAsyncResult() returns true and the server carries on as if the operation had
-     * succeeded; execution then reaches detail::chkChunkSize(...), which fails because the
-     * callback never set a size, and the client is left with a dropped connection carrying
-     * a transport error instead of the server's reason
+     * when its category is generic. Where neither yields a non-zero value the ErrBit of a
+     * blob server goes alone, and the client says that an unexpected server error has occurred
+     * (CS-58 of notes/plans/http2-branch-review-implementation-plan.md)
      *
      * Every Windows OS error (system_category) and every OpenSSL-category error takes that
-     * branch. The intended fixes are either to give GetServerState a 'defaultError' the way
-     * AuthenticateClient has one, one line above it in AsyncExecutorWrapperBlocks.h, or to
-     * make chk4ServerErrors fall back on a non-zero sentinel (eh::errc::io_error, say) when
-     * it cannot narrow the code, so that 'a server error occurred' is never silently
-     * promoted to success
-     *
-     * Note that the exact transport error the client observes (asio::error::eof,
-     * connection_reset or the chunk size message) is platform and timing dependent, so only
-     * the stable negative facts are asserted below
+     * branch
      */
 
     const auto cbRunWithServerStateCallback = [](
@@ -296,33 +287,22 @@ UTF_AUTO_TEST_CASE( Test_AsyncDataChunkStorageStatsUncodedException )
     };
 
     /*
-     * The assertion oracle is shared between the two narrowed-away sub-cases, so a change
+     * The assertion oracle is shared between the two sub-cases without a code, so a change
      * which makes only one of them work is caught
      */
 
-    const auto cbMakeNarrowedAwayCallback = []( SAA_in std::string&& serverMessage ) -> error_callback_t
+    const auto chkErrorWithoutCode = []( SAA_in std::exception& e ) -> int
     {
-        const std::string messageAbsent( BL_PARAM_FWD( serverMessage ) );
+        UTF_REQUIRE( nullptr != dynamic_cast< bl::ServerErrorException* >( &e ) );
+        UTF_REQUIRE( nullptr == bl::eh::get_error_info< bl::eh::errinfo_errno >( e ) );
 
-        return [ messageAbsent ]( std::exception& e ) -> int
-        {
-            /*
-             * Guarded, unlike Test_AsyncDataChunkStorageStatsException which dereferences
-             * the errno unconditionally - here there is none to dereference
-             */
+        /*
+         * The message is the client's own - the server's does not cross the wire
+         */
 
-            UTF_REQUIRE( nullptr == bl::eh::get_error_info< bl::eh::errinfo_errno >( e ) );
-            UTF_REQUIRE( nullptr == dynamic_cast< bl::ServerErrorException* >( &e ) );
+        UTF_REQUIRE_EQUAL( std::string( e.what() ), std::string( "Unexpected server error has occurred" ) );
 
-            /*
-             * The server's own reason never reached the client - this is the assertion
-             * which states the defect and the one a fix would flip
-             */
-
-            UTF_REQUIRE( std::string::npos == std::string( e.what() ).find( messageAbsent ) );
-
-            return 2;
-        };
+        return 2;
     };
 
     {
@@ -337,7 +317,7 @@ UTF_AUTO_TEST_CASE( Test_AsyncDataChunkStorageStatsUncodedException )
 
                 BL_THROW( bl::UnexpectedException(), "Simulated uncoded exception" );
             },
-            cbMakeNarrowedAwayCallback( "Simulated uncoded exception" )
+            chkErrorWithoutCode
             );
 
         /*
@@ -363,7 +343,26 @@ UTF_AUTO_TEST_CASE( Test_AsyncDataChunkStorageStatsUncodedException )
                     "Simulated system-category exception"
                     );
             },
-            cbMakeNarrowedAwayCallback( "Simulated system-category exception" )
+            chkErrorWithoutCode
+            );
+
+        UTF_CHECK_EQUAL( 2, returnValue );
+    }
+
+    {
+        /*
+         * (2b) The same where the callback has written something before it fails - the client must
+         * not get what is there as the state of the server
+         */
+
+        const int returnValue = cbRunWithServerStateCallback(
+            []( SAA_in const bl::om::ObjPtr< bl::data::DataBlock >& data ) -> void
+            {
+                data -> setSize( 16U );
+
+                BL_THROW( bl::UnexpectedException(), "Simulated uncoded exception" );
+            },
+            chkErrorWithoutCode
             );
 
         UTF_CHECK_EQUAL( 2, returnValue );
@@ -1002,9 +1001,9 @@ UTF_AUTO_TEST_CASE( Test_BlobServerFacadeStartStop )
     {
         /*
          * (a) The plain TCP facade with dataBlocksPoolIn == nullptr - the defaulting arm - and a
-         *     non-empty isAuthenticationRequiredCallback, which is the only in-repo
-         *     instantiation point of TcpBlockServerDataChunkStorageImpl's
-         *     isauthenticationrequired_callback_t parameter
+         *     non-empty isAuthenticationRequiredCallback, which the facade hands to
+         *     TcpBlockServerDataChunkStorageImpl as its isauthenticationrequired_callback_t
+         *     parameter
          */
 
         test::MachineGlobalTestLock lock;

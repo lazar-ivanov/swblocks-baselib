@@ -209,6 +209,12 @@ carrying anything richer - an exception type, a message, an error category which
 document carries - arrives at the client as a bare number, and the client cannot tell two different
 failures with the same numeric value apart.
 
+*Added 2027-01-01, with CS-58 of `../http2-branch-review-implementation-plan.md`:* a failure without such
+a number did not even arrive as a failure. The client was told of a success. Now a messaging server sends
+`AuthorizationFailed` for it, which every version knows, and a storage's server the error bit alone. The
+protocol always had that, but a proxy of chunks of an older version takes it for a success, as before. The
+narrowing itself stays.
+
 Widening it means adding a field to `CommandBlock`, i.e. a V1/V2 protocol change with exactly the
 compatibility constraints described above for the peer identity work: both ends have to negotiate
 the version, and an old peer must keep working against a new one. It is therefore not worth doing on

@@ -1650,3 +1650,25 @@ A line of tier 3 which names a case that neither of these two lists nor an earli
 It ends no connection in a new way, so nothing is owed beyond the matrix, but for:
 - **AM1. The size** of `utf_baselib_tasks2` on both x86 debug flavors. It is about 34 MiB at a64 clang debug, which
   makes 39 to 42 there by the ratio measured so far, so it may be over the 40 MB target.
+
+## The review of the branch `http2`, 2026-12-31 — what its change-sets owe Windows
+
+**Run only from a tip the maintainer has pushed** that contains the change-set in question, and record the tip in the
+result. The change-sets are those of `../http2-branch-review-implementation-plan.md`, CS-46 to CS-58, and CS-58 is the
+first of them. A part is added here as each one lands. Where a part and that plan's §7 differ, the part counts.
+
+### CS-58, 2027-01-01 — a failure is not told as a success
+
+- **AN1. That a failure with an error of the operating system reaches the client as one:** `utf_baselib_messaging2`,
+  with `Messaging_AFailedMessageIsNotAcknowledgedTests`, `Messaging_AFailedCheckLetsNobodyInTests` and
+  `Test_AsyncDataChunkStorageStatsUncodedException`. Few of these errors have a generic code there, so more failures
+  take this way than on Linux. A client which is told of a success is the defect. And
+  `IO_BlockTransferRemoveIgnoreIfNotFoundTests` (`utf_baselib_io`), whose part (e) relies on how Windows maps its codes
+  2 and 5: the first one is "no such file" and is ignored, the second one is not.
+- **AN2. The size** of `utf_baselib_messaging2` on both x86 debug flavors. It is 48.3 MB at a64 clang debug, which
+  makes 56 to 60 there by the ratio measured so far. The maintainer has allowed the two new cases in it, and the
+  ceiling of 75 is what counts.
+- **AN3. Tier 3** reports the two `Messaging_…` cases as added, and other counts of checks for three cases:
+  `Test_AsyncDataChunkStorageStatsUncodedException` makes 23, where the committed passes hold 18,
+  `IO_BlockTransferRemoveIgnoreIfNotFoundTests` (`utf_baselib_io`) 25, where they hold 15, and
+  `MessagingAsyncDispatcherWrapperContractTests` (`utf_baselib_messaging`) 10, where they hold 8.

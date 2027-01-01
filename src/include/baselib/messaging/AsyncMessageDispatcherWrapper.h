@@ -18,6 +18,7 @@
 #define __BL_MESSAGING_ASYNCMESSAGEDISPATCHERWRAPPER_H_
 
 #include <baselib/messaging/AsyncExecutorWrapperBlocks.h>
+#include <baselib/messaging/BrokerErrorCodes.h>
 
 namespace bl
 {
@@ -245,6 +246,17 @@ namespace bl
         virtual bool stopServerOnUnexpectedBackendError() const NOEXCEPT OVERRIDE
         {
             return false;
+        }
+
+        /*
+         * In messaging a client sends the messages of many over one connection. Over a failure without a code, or with
+         * one which it does not know, it ends the connection, and all which waits in it is lost. Every version goes on
+         * after this one (decisions D10 and P38 in notes/plans/http2-branch-review-implementation-plan.md)
+         */
+
+        virtual eh::errc::errc_t defaultServerError() const NOEXCEPT OVERRIDE
+        {
+            return messaging::BrokerErrorCodes::AuthorizationFailed;
         }
 
         template

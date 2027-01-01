@@ -7156,10 +7156,10 @@ UTF_AUTO_TEST_CASE( MessagingAsyncDispatcherWrapperContractTests )
     using namespace bl::messaging;
 
     /*
-     * Three contracts of AsyncMessageDispatcherWrapper, none of which is asserted anywhere
+     * Four contracts of AsyncMessageDispatcherWrapper, none of which is asserted anywhere
      * else, and no broker or socket needed for any of them
      *
-     * The most valuable of the three is stopServerOnUnexpectedBackendError(): the base
+     * The most valuable of the four is stopServerOnUnexpectedBackendError(): the base
      * AsyncExecutorWrapperBase returns true and only this wrapper overrides it to false, which
      * TcpBlockTransferServer::onTaskTerminated() consults - with true, one connection's fatal
      * error requestCancelInternal()s the whole acceptor. A one line flip therefore turns any
@@ -7249,6 +7249,14 @@ UTF_AUTO_TEST_CASE( MessagingAsyncDispatcherWrapperContractTests )
 
     UTF_REQUIRE( ! wrapper -> stopServerOnUnexpectedBackendError() );
 
+    /*
+     * What a client is told of a failure without a code must be one which it survives, since it sends the messages of
+     * others over the same connection. Messaging_AFailedMessageIsNotAcknowledgedTests (utf_baselib_messaging2) has what
+     * comes of it
+     */
+
+    UTF_REQUIRE( BrokerErrorCodes::AuthorizationFailed == wrapper -> defaultServerError() );
+
     {
         /*
          * The opposite polarity, inherited from AsyncExecutorWrapperBase - flipping the broker's
@@ -7270,6 +7278,7 @@ UTF_AUTO_TEST_CASE( MessagingAsyncDispatcherWrapperContractTests )
             );
 
         UTF_REQUIRE( asyncStorage -> stopServerOnUnexpectedBackendError() );
+        UTF_REQUIRE( eh::errc::success == asyncStorage -> defaultServerError() );
     }
 
     {

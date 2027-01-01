@@ -10763,13 +10763,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "6b0eea7bb83576eb3b75db6692e525b5",
-   "doc_sha": "fd4e2080bf9a4069e787b5a8b3fefdd3",
+   "body_sha": "1bdb548874e17e73c3235fd7ca8ff962",
+   "doc_sha": null,
    "file": "utf_baselib_io/TestIO.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5282,
+   "line": 5317,
    "module": "utf_baselib_io",
    "name": "IO_BlockTransferRemoveIgnoreIfNotFoundTests",
    "namespaces": []
@@ -10811,13 +10811,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "96789095840c2e972eb13bc769fbda67",
+   "body_sha": "32a7ac9a7d4e8449b267dffa34d703a6",
    "doc_sha": "9a135e9440d336c1c2dbce2db6d0a8f8",
    "file": "utf_baselib_io/TestIO.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5559,
+   "line": 5672,
    "module": "utf_baselib_io",
    "name": "IO_BrokerDispatchingBackendTaskSelectionTests",
    "namespaces": []
@@ -11153,7 +11153,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5865,
+   "line": 5977,
    "module": "utf_baselib_io",
    "name": "IO_OutgoingAcceptorNotifyRejectionTests",
    "namespaces": []
@@ -11333,7 +11333,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6118,
+   "line": 6230,
    "module": "utf_baselib_io",
    "name": "IO_TraceTierSmokeTests",
    "namespaces": []
@@ -12383,7 +12383,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "353a3c5bd29e817ca8744b36d99df7b6",
+   "body_sha": "8ededb2a1ac524079901a786677b6659",
    "doc_sha": null,
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "fixture": null,
@@ -12440,6 +12440,30 @@
    "line": 3202,
    "module": "utf_baselib_messaging",
    "name": "MessagingUtils_TokenTypeConcurrencyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "622d4f148b5a8815d179e6b45f300fc9",
+   "doc_sha": null,
+   "file": "utf_baselib_messaging2/TestBlockServerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 332,
+   "module": "utf_baselib_messaging2",
+   "name": "Messaging_AFailedCheckLetsNobodyInTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "f93fba65cb04777dd5e958f8e2cdd2ce",
+   "doc_sha": null,
+   "file": "utf_baselib_messaging2/TestBlockServerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 202,
+   "module": "utf_baselib_messaging2",
+   "name": "Messaging_AFailedMessageIsNotAcknowledgedTests",
    "namespaces": []
   },
   {
@@ -17679,7 +17703,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "2b6e92069b07c36e701b9c450bd94d07",
+   "body_sha": "58257ffd0d61e6b0c40fe0bcaf5cccdf",
    "doc_sha": null,
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "fixture": null,
@@ -17691,13 +17715,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "5da4edaff8b8d5583999a221f206f9e4",
+   "body_sha": "9569a0ebe46e517a91f2319151630a98",
    "doc_sha": null,
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 956,
+   "line": 955,
    "module": "utf_baselib_messaging2",
    "name": "Test_BlobServerFacadeStartStop",
    "namespaces": []
@@ -17709,7 +17733,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 549,
+   "line": 548,
    "module": "utf_baselib_messaging2",
    "name": "Test_BlobServerFatalBackendErrorBlastRadius",
    "namespaces": []
@@ -25830,6 +25854,36 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_io/TestIO.h",
+   "guards": [],
+   "label": "/**",
+   "line": 5284,
+   "module": "utf_baselib_io",
+   "ns": "<anonymous>",
+   "sha": "9171baa86947e3fd6f8747b72b151342"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io/TestIO.h",
+   "guards": [],
+   "label": "class RemoveFailsStorage : public utest::BackendImplTestT<>",
+   "line": 5288,
+   "module": "utf_baselib_io",
+   "ns": "<anonymous>",
+   "sha": "7fbc8b153a6f67d8984a44f570ecb212"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io/TestIO.h",
+   "guards": [],
+   "label": "typedef bl::om::ObjectImpl< RemoveFailsStorage >            ",
+   "line": 5314,
+   "module": "utf_baselib_io",
+   "ns": "<anonymous>",
+   "sha": "0c9365a2dbb17a29e483c60e3f65dc34"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_io2/TestIO2.h",
    "guards": [],
    "label": "typedef bl::tasks::TcpConnectionEstablisherConnectorImpl< bl",
@@ -26140,6 +26194,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_messaging2/TestBlockServerFailures.h",
+   "guards": [],
+   "label": "namespace serverfailures",
+   "line": 50,
+   "module": "utf_baselib_messaging2",
+   "ns": "utest",
+   "sha": "cc1ebfeae74af01db6cc1e4ccdeb1a2d"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "guards": [],
    "label": "typedef bl::tasks::TcpBlockTransferClientConnectionImpl< bl:",
@@ -26203,7 +26267,7 @@
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "guards": [],
    "label": "/**",
-   "line": 443,
+   "line": 442,
    "module": "utf_baselib_messaging2",
    "ns": "<anonymous>",
    "sha": "36b6c9e00067238578dd7da8273dbd57"
@@ -26213,7 +26277,7 @@
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "guards": [],
    "label": "class ThrowingMessagingBackend : public bl::messaging::Backe",
-   "line": 451,
+   "line": 450,
    "module": "utf_baselib_messaging2",
    "ns": "<anonymous>",
    "sha": "40a86ab3bfd581959d4f4b132f16904f"
@@ -26223,7 +26287,7 @@
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< ThrowingMessagingBackend > Throw",
-   "line": 516,
+   "line": 515,
    "module": "utf_baselib_messaging2",
    "ns": "<anonymous>",
    "sha": "c42ae041486f8a74bd8b3167e78876b2"
@@ -26233,7 +26297,7 @@
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "guards": [],
    "label": "/**",
-   "line": 518,
+   "line": 517,
    "module": "utf_baselib_messaging2",
    "ns": "<anonymous>",
    "sha": "75989bc28a18afca909907c9a0dcaf72"
@@ -26243,7 +26307,7 @@
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "guards": [],
    "label": "auto pollAcceptorState(",
-   "line": 523,
+   "line": 522,
    "module": "utf_baselib_messaging2",
    "ns": "<anonymous>",
    "sha": "a348c5654d31c1e9aa378495909d77c6"
@@ -34318,6 +34382,24 @@
     },
     {
      "includes": [
+      "<baselib/messaging/BackendProcessingBase.h>",
+      "<baselib/messaging/BlobServerFacade.h>",
+      "<baselib/messaging/BrokerErrorCodes.h>",
+      "<baselib/messaging/BrokerFacade.h>",
+      "<baselib/messaging/TcpBlockServerMessageDispatcher.h>",
+      "<baselib/messaging/TcpBlockTransferClient.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstdint>",
+      "<string>",
+      "<utests/baselib/MachineGlobalTestLock.h>",
+      "<utests/baselib/TestTaskUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_messaging2/TestBlockServerFailures.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/TestTaskUtils.h>",
       "<utests/baselib/MachineGlobalTestLock.h>",
       "<utests/baselib/UtfCrypto.h>",
@@ -34331,7 +34413,8 @@
      "includes": [
       "<utests/baselib/UtfMain.h>",
       "\"TestServerMonitoring.h\"",
-      "\"TestAsyncRpcDataModel.h\""
+      "\"TestAsyncRpcDataModel.h\"",
+      "\"TestBlockServerFailures.h\""
      ],
      "path": "utf_baselib_messaging2/UtfBaselibMessaging2Main.cpp"
     }
@@ -37442,6 +37525,13 @@
    "sha": "e79675ca458aa9ff2b40c5cc14ccceca"
   },
   {
+   "file": "utf_baselib_io/TestIO.h",
+   "line": 5282,
+   "module": "utf_baselib_io",
+   "name": "<anonymous>",
+   "sha": "5318e644c842eb5e56e93a604f9932bd"
+  },
+  {
    "file": "utf_baselib_io2/TestIO2.h",
    "line": 29,
    "module": "utf_baselib_io2",
@@ -37484,6 +37574,13 @@
    "sha": "c47dded0f0d3da3d030b70f66d936d83"
   },
   {
+   "file": "utf_baselib_messaging2/TestBlockServerFailures.h",
+   "line": 48,
+   "module": "utf_baselib_messaging2",
+   "name": "utest",
+   "sha": "0ab6236d0e2571c9ce11a2b8218b4d36"
+  },
+  {
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
    "line": 26,
    "module": "utf_baselib_messaging2",
@@ -37492,7 +37589,7 @@
   },
   {
    "file": "utf_baselib_messaging2/TestServerMonitoring.h",
-   "line": 441,
+   "line": 440,
    "module": "utf_baselib_messaging2",
    "name": "<anonymous>",
    "sha": "6f2eef1469c6c4b7759f0ecff03b16a4"

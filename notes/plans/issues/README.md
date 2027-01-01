@@ -7,8 +7,8 @@ rules, each item has a section with its details.
 
 | Item | Type | Title | Planned for |
 |---|---|---|---|
-| [ISSUE-2](#issue-2) | Improvement | The browser profile's fidelity report fills the debug log, and a program cannot turn it off | Not chosen yet |
-| [ISSUE-3](#issue-3) | Bug | Error handling that hides a failure, or gives a wrong reason for it: to be found and fixed in the whole code base, the HTTP/2 code first | Not chosen yet |
+| [ISSUE-2](#issue-2) | Improvement | The browser profile's fidelity report fills the debug log, and a program cannot turn it off | Now: CS-52 of [the plan for the branch review](../http2-branch-review-implementation-plan.md) |
+| [ISSUE-3](#issue-3) | Bug | Error handling that hides a failure, or gives a wrong reason for it: to be found and fixed in the whole code base, the HTTP/2 code first | Now: CS-47 to CS-58 of [the same plan](../http2-branch-review-implementation-plan.md) |
 
 ## Closed issues
 
