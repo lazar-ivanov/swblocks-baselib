@@ -1,6 +1,6 @@
 # Error handling in the code base: audit for ISSUE-3
 
-**Date:** 2026-12-31, revised three times on 2027-01-01. **Status:** AUDIT of `7443a33`, made for
+**Date:** 2026-12-31, revised four times on 2027-01-01. **Status:** AUDIT of `7443a33`, made for
 [ISSUE-3](README.md#issue-3) and for [the implementation plan](../http2-branch-review-implementation-plan.md), which
 corrects what it found. The plan has a change-set for each defect. A place which is corrected says so, with the day and
 the change-set.
@@ -213,7 +213,7 @@ messaging (P38 of the plan), and none where the server is a storage's.
 
 **Failures of which nobody hears.** Where two things fail and one failure goes on, the other one must be found
 somewhere. And where a task goes away with its queue, somebody must have asked for its failure, unless the task has a
-name and has written it to the log itself. At twelve places that is not so, whatever the level of the log. The names
+name and has written it to the log itself. At fifteen places that is not so, whatever the level of the log. The names
 are those of the functions:
 
 | Place | What is lost |
@@ -225,11 +225,14 @@ are those of the functions:
 | `chk2WaitAllEvents2Flush( )` and `dispatchException( )` (`reactive/ObservableBase.h:1040`, `:1258`) | **defect:** the failure of an observer, or one which is dispatched, where the observable has one already or has ended |
 | `continuationTask( )` of the HTTP server (`httpserver/HttpServer.h:749`, `:766`) and of the facade (`httpclient/SimpleHttp2Task.h:1080`) | **defect:** the failure of the processing, that of a response which cannot be sent, and that of the last try |
 | `ForwardingBackendProcessingFactory.h:194` in `messaging/` | **defect:** of several endpoints which cannot be reached all failures but one |
+| `stop( )` of `SimpleTimerT` (`tasks/TasksUtils.h:165`) | **defect:** that of the timer's own task, which stands still from then on. *Found by Astra's third review of the plan, 2027-01-01,* as the two below |
+| `startAcceptor( )` (`tasks/TasksUtils.h:336`), `waitOnForwardingBackend( )` (`rest/BaseRestServerProcessingContext.h:613`) | **defect:** that of the task which waits for the signals. In the second one the server goes down with it, and does not say why |
 | `scheduleIncomingRequest( )` of the REST server (`rest/BaseRestServerProcessingContext.h:547`) | **defect:** that of a request whose message cannot be read, and that of a reply which cannot be sent (*tried*). *Done 2027-01-01, CS-47:* the log has both, and the failure of a processing for which not even an answer can be made |
 
 All but the last one: CS-54b, step 4. These are right:
-- *the tasks which have a name write their own failure to the log,* whole (`tasks/TaskBase.h:617-692`). So nothing is
-  lost where the connector of a transfer, of a proxy or of a server fails (`transfer/ChunksSendRecvBase.h:472`,
+- *the tasks which have a name write their own failure to the log,* whole (`tasks/TaskBase.h:617-692`), unless they
+  call it expected, as that of a cancel or of a peer which has gone. So nothing is lost where the connector of a
+  transfer, of a proxy or of a server fails (`transfer/ChunksSendRecvBase.h:472`,
   `messaging/ProxyDataChunkStorageImpl.h:282`, `tasks/TcpBaseTasks.h:2195`);
 - *a failure which another try follows is handled,* as the rules have it: `RetryableWrapperTaskT`
   (`tasks/TaskBase.h:2274`), a TLS handshake which is started over (`tasks/TcpBaseTasks.h:1599`), a request of the
@@ -237,8 +240,9 @@ All but the last one: CS-54b, step 4. These are right:
 - `messaging/MessagingClientImpl.h:245`, `messaging/TcpBlockTransferClient.h:2024` and
   `messaging/ProxyBrokerBackendProcessingFactory.h:493` ask for the failure and keep it or log it;
 - *the other queues which keep no task* (`OptionKeepNone`) have tasks with a name in them, or somebody who asks each
-  task. One of these leaves a failure out on purpose: the messaging client logs a broker which is out of reach once for
-  each error, and not at each attempt (`messaging/MessagingClientImpl.h:283`).
+  task. They were gone through again on 2027-01-01. One of these leaves a failure out on purpose: the messaging client
+  logs a broker which is out of reach once for each error, and not at each attempt
+  (`messaging/MessagingClientImpl.h:283`).
 
 **One exception which two threads hold.** Whoever writes a failure out, or adds to it, writes into the exception. So
 each thread needs one of its own. `OwnFailure` makes such a copy, and three places go without: the two of
@@ -284,10 +288,11 @@ The other `try…` functions answer `false` for the one thing which they ask, an
 One code stands for every failure which has none: the broker tells its client `AuthorizationFailed`
 (`messaging/BrokerBackendProcessing.h:526`, `messaging/BrokerDispatchingBackendProcessing.h:384`). That stays, decided
 by the maintainer on 2027-01-01 (D10 of the plan). But nothing tells the operator what has failed. **Defect.** And a
-failure which the broker's continuation throws itself (`messaging/BrokerBackendProcessing.h:586`, `:593`) does not even
-get this code: the client's connection ends. **Defect.** Both: CS-54a, step 4. At a third place the broker gives no
-code at all (`messaging/BrokerDispatchingBackendProcessing.h:116`), and the block server then tells of a success
-(above). **Defect.** *Done 2027-01-01, CS-58:* the server itself gives this code now where a failure has none.
+failure which the broker's continuation throws itself (`messaging/BrokerBackendProcessing.h:586`, `:593`, and that of a
+backend's own task at `messaging/BrokerDispatchingBackendProcessing.h:106`) does not even get this code: the client's
+connection ends. **Defect.** Both: CS-54a, step 4. At a third place the broker gives no code at all
+(`messaging/BrokerDispatchingBackendProcessing.h:116`), and the block server then tells of a success (above).
+**Defect.** *Done 2027-01-01, CS-58:* the server itself gives this code now where a failure has none.
 
 **A failure which comes out as the wrong type:** `trySafeRemove( )` (`core/FsUtils.h:371`) answers with a code. But on
 Windows it throws an `UnexpectedException` for a file which has just gone. The storage of chunks relies on the code.
@@ -457,11 +462,11 @@ handler names the type which its case expects, and any other failure fails the c
 - Of the nine calls of `tryCatchLog( )`, eight are in the case on that function. Behind the ninth,
   `TestAuthorizationCacheImplUtils.h:396`, the case asks for the type and the text of the same failure.
 - 81 cleanups only warn. Nearly all of them end a session or a peer. A warning fails the test case, so none is lost.
-- Of 216 variables for an error code 71 are not read by the rest of their block. 13 are members. 50 belong to a close,
-  a shutdown or a cancel with which a peer or a probe ends. Three are cancels which hold a bound, and only they end a
-  wait: `utf_baselib_h2core/TestHttp2TestPeer.h:231`, `utf_baselib_http/TestHttpServer.h:1913` and
-  `utf_baselib_h2client/TestTcpStrandedStreams.h:786`. **Defect.** CS-55, step 8. The five others are right: three
-  writes of a peer, which fail where the client has gone, and the case looks at what the client got
+- Of 216 variables for an error code 71 are not read by the rest of their block. 13 are members. 42 belong to a close,
+  a shutdown or a cancel with which a peer or a probe ends. Eleven are for the thirteen cancels which hold a bound, and
+  only they end a wait. **Defect.** CS-55, step 8, which names them. This record had three of them first, and took the
+  ten others for a teardown, until Astra's third review of the plan found them. The five others are right: three writes
+  of a peer, which fail where the client has gone, and the case looks at what the client got
   (`Http1DriverTestUtils.h:656`, `Http1DriverTlsTestUtils.h:319`, `TlsWirePeer.h:561`); a read whose count is checked
   (`utf_baselib_httpclient6/TestClientSessionIdle.h:146`); and an option which is put back
   (`utf_baselib_http/TestHttpServer.h:1990`). Of 20 functions which are given a code one does not look at it, and the
