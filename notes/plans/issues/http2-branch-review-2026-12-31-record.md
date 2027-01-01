@@ -1,7 +1,8 @@
 # Review of the branch `http2`, 2026-12-31: record
 
 **Date:** 2026-12-31. **Status:** RECORD, revision 5, which takes in the reviews of Carbon and of Astra, and the answer
-of each to this record. Nothing in it is fixed yet. The implementation plan comes after the reviews.
+of each to this record. Nothing in it is fixed yet. The implementation plan comes after the reviews. Two decisions on
+older code were added to §3 on 2027-01-01.
 
 **What was reviewed.** `2ccd3cf`, the tip of `http2`, against `4c7aea0`: 28 commits, with CS-23 to CS-45 of
 `../http2-full-review-implementation-plan.md`.
@@ -521,16 +522,20 @@ From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
   outside the `try` there, such as the set-up of the buffers, ends the Java process.
 - **A JSON text which cannot be parsed goes to the log at trace level** (`core/detail/BoostJsonImpl.h:367`, and the
   older backend). It may have a credential in it, as its comment says. That was decided so on 2026-09-04. The rules on
-  errors, which are newer, allow no credential in a log of any level. When ISSUE-3 is worked on, the maintainer decides
-  which of the two holds. The same question goes for a conversation, which writes each message that it sends to the log
-  at trace level (`messaging/asyncrpc/ConversationProcessingBaseImpl.h:329`).
+  errors, which are newer, allow no credential in a log of any level. *Decided by the maintainer, 2027-01-01, as
+  recommended:* it stays, and the rule names it as its one exception (D9 of
+  `../http2-branch-review-implementation-plan.md`). This record had put the same question for a conversation, which
+  writes each message that it sends to the log at trace level
+  (`messaging/asyncrpc/ConversationProcessingBaseImpl.h:329`). It does not arise there: what is written leaves out the
+  sender's identity, which has the token, and the payload (`messaging/MessagingUtils.h:1287-1345`).
 
 From Astra's review, checked at the source, and not in ISSUE-3's list yet either:
 
 - **An internal failure of the broker reads as a refused authorization.** A failure which has no code of its own gets
   `AuthorizationFailed` (`messaging/BrokerBackendProcessing.h:526`,
   `messaging/BrokerDispatchingBackendProcessing.h:384`), and a client of the gateway sees a 401. A comment says that it
-  is meant so. When ISSUE-3 is worked on, the maintainer decides whether it stays.
+  is meant so. *Decided by the maintainer, 2027-01-01, as recommended:* it stays, and the broker logs such a failure
+  whole at level `error` (D10 of the same plan).
 - **The storage which keeps chunks as files** answers "the chunk does not exist" to every error of `file_size( )`, and
   asks the file system a second time to find out what another failure was
   (`messaging/DataChunkStorageFilesystem.h:233`, `:257`, `:309`).
