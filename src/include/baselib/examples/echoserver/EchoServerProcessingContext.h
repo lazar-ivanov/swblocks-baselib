@@ -60,7 +60,7 @@ namespace bl
             >
             base_type;
 
-            using base_type::getResponseBrokerProtocolString;
+            using base_type::createResponseBrokerProtocol;
 
             const bool                                                      m_isQuietMode;
             const unsigned long                                             m_maxProcessingDelayInMicroseconds;
@@ -446,8 +446,16 @@ namespace bl
                 {
                     if( responseMetadataRequested )
                     {
-                        responseBody =
-                            getResponseBrokerProtocolString( brokerProtocolIn, om::copy( responseMetadata ) );
+                        /*
+                         * It goes out to whoever asks, so without the credential of this server
+                         */
+
+                        const auto brokerProtocol =
+                            createResponseBrokerProtocol( brokerProtocolIn, om::copy( responseMetadata ) );
+
+                        brokerProtocol -> principalIdentityInfo( nullptr );
+
+                        responseBody = dm::DataModelUtils::getDocAsPackedJsonString( brokerProtocol );
                     }
 
                     if( responseBody.empty() )

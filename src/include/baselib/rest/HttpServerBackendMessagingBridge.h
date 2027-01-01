@@ -330,7 +330,30 @@ namespace bl
                         );
                 }
 
-                static void cancelRequestsNoThrow( SAA_inout requests_map_t&& requests ) NOEXCEPT
+                /**
+                 * @brief What a request fails with whose time is over. The server answers a 504 to it, as to one which
+                 * is cancelled. It is a function for the reason which makeCancelFailure( ) gives
+                 */
+
+                auto makeTimeoutFailure() const -> std::exception_ptr
+                {
+                    const auto message = resolveMessage(
+                        BL_MSG()
+                            << "The backend did not answer within "
+                            << m_requestTimeout
+                        );
+
+                    return std::make_exception_ptr( SystemException::create( asio::error::timed_out, message ) );
+                }
+
+                /**
+                 * @brief Ends the requests, each with a failure of its own, which makeFailure makes
+                 */
+
+                static void cancelRequestsNoThrow(
+                    SAA_inout           requests_map_t&&                                        requests,
+                    SAA_in              const cpp::function< std::exception_ptr () >&           makeFailure
+                    ) NOEXCEPT
                 {
                     BL_NOEXCEPT_BEGIN()
 
@@ -345,7 +368,7 @@ namespace bl
 
                         if( info.callback )
                         {
-                            info.callback( makeCancelFailure() );
+                            info.callback( makeFailure() );
                         }
 
                         info.response.reset();
@@ -470,7 +493,7 @@ namespace bl
                             );
                     }
 
-                    cancelRequestsNoThrow( getRequestsToDisposeInternal() );
+                    cancelRequestsNoThrow( getRequestsToDisposeInternal(), &this_type::makeCancelFailure );
 
                     BL_NOEXCEPT_END()
                 }
@@ -517,7 +540,7 @@ namespace bl
 
                     m_messagingBackend -> dispose();
 
-                    cancelRequestsNoThrow( std::move( requestsInFlight ) );
+                    cancelRequestsNoThrow( std::move( requestsInFlight ), &this_type::makeCancelFailure );
 
                     BL_NOEXCEPT_END()
                 }
@@ -700,7 +723,13 @@ namespace bl
 
                 auto onTimer() -> time::time_duration
                 {
-                    cancelRequestsNoThrow( getExpiredRequestsInternal() );
+                    cancelRequestsNoThrow(
+                        getExpiredRequestsInternal(),
+                        [ this ]() -> std::exception_ptr
+                        {
+                            return makeTimeoutFailure();
+                        }
+                        );
 
                     /*
                      * If the messaging backend gets disconnected we should
@@ -739,6 +768,46 @@ namespace bl
                     return time::milliseconds( TIMEOUT_CANCEL_REQUESTS_TIMER_IN_MILLISECONDS );
                 }
 
+                /**
+                 * @brief What the log shows of a message which is refused: who has sent it, and what for
+                 *
+                 * The fields are named one by one and go into a message of their own. A copy with something taken out
+                 * would not do: the data model keeps each property which it does not know and writes it out again, and
+                 * anybody can send such a message. What is left out can have credentials in it, such as the cookies of
+                 * a reply and the token of its sender (point 32 of
+                 * notes/plans/issues/http2-branch-review-2026-12-31-record.md)
+                 */
+
+                static auto brokerProtocolForLog(
+                    SAA_in              const om::ObjPtr< dm::messaging::BrokerProtocol >&      brokerProtocol
+                    )
+                    -> std::string
+                {
+                    const auto shown = dm::messaging::BrokerProtocol::createInstance();
+
+                    shown -> messageType( cpp::copy( brokerProtocol -> messageType() ) );
+                    shown -> messageId( cpp::copy( brokerProtocol -> messageId() ) );
+                    shown -> conversationId( cpp::copy( brokerProtocol -> conversationId() ) );
+                    shown -> sourcePeerId( cpp::copy( brokerProtocol -> sourcePeerId() ) );
+                    shown -> targetPeerId( cpp::copy( brokerProtocol -> targetPeerId() ) );
+
+                    const auto& identity = brokerProtocol -> principalIdentityInfo();
+
+                    if( identity && identity -> securityPrincipal() )
+                    {
+                        auto shownPrincipal = dm::messaging::SecurityPrincipal::createInstance();
+
+                        shownPrincipal -> sid( cpp::copy( identity -> securityPrincipal() -> sid() ) );
+
+                        auto shownIdentity = dm::messaging::PrincipalIdentityInfo::createInstance();
+
+                        shownIdentity -> securityPrincipal( std::move( shownPrincipal ) );
+                        shown -> principalIdentityInfo( std::move( shownIdentity ) );
+                    }
+
+                    return dm::DataModelUtils::getDocAsPrettyJsonString( shown );
+                }
+
                 void processIncomingMessage( SAA_in const om::ObjPtrCopyable< data::DataBlock >& data )
                 {
                     const auto pair =
@@ -762,8 +831,8 @@ namespace bl
                                     BL_MSG()
                                         << "\n**********************************************\n\n"
                                         << "Unauthenticated message received from peer"
-                                        << "\n\nBroker protocol message:\n"
-                                        << dm::DataModelUtils::getDocAsPrettyJsonString( brokerProtocol )
+                                        << "\n\nBroker protocol message, without what may be secret:\n"
+                                        << brokerProtocolForLog( brokerProtocol )
                                         << "\n\nPayload message size is: "
                                         << data -> offset1()
                                         << "\n\n"
@@ -793,8 +862,8 @@ namespace bl
                                         << "\n**********************************************\n\n"
                                         << "Authenticated message received from peer but not match the expected security id "
                                         << str::quoteString( m_expectedSecurityId )
-                                        << "\n\nBroker protocol message:\n"
-                                        << dm::DataModelUtils::getDocAsPrettyJsonString( brokerProtocol )
+                                        << "\n\nBroker protocol message, without what may be secret:\n"
+                                        << brokerProtocolForLog( brokerProtocol )
                                         << "\n\nPayload message size is: "
                                         << data -> offset1()
                                         << "\n\n"
@@ -1178,8 +1247,14 @@ namespace bl
 
                 if( ! fault.empty() )
                 {
+                    /*
+                     * The client hears only that there is a fault behind the gateway, so whoever runs it has to find
+                     * the reason in the log - see the HTTP server's scheduleStdErrorResponse( ), which names the
+                     * decision
+                     */
+
                     BL_LOG_MULTILINE(
-                        Logging::debug(),
+                        Logging::error(),
                         BL_MSG()
                             << "The reply for conversation id "
                             << taskImpl -> conversationId()

@@ -23,3 +23,6 @@
 --log_level=test_suite --run_test=HttpServer_HeadIsAnsweredWithoutABodyTests
 --log_level=test_suite --run_test=HttpServer_AThrowingBackendIsAnsweredTests
 --log_level=test_suite --run_test=HttpServer_AFailureIsLoggedWholeTests
+
+# CS-47 of notes/plans/http2-branch-review-implementation-plan.md - at which level the server logs a failure
+--log_level=test_suite --run_test=HttpServer_TheLevelSaysWhoseFailureItIsTests

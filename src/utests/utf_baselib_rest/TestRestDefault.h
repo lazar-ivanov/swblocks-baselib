@@ -34,7 +34,7 @@ UTF_AUTO_TEST_CASE( RestUtils_HttpStatusMappingTests )
 
     /*
      * The error codes alone. What a REST server answers for the other exceptions is RestUtils's
-     * httpStatusFromException( ), which utf_baselib_rest2 tests
+     * httpStatusFromException( ), which utf_baselib_rest3 tests
      */
 
     const auto mapStatus = [](
@@ -94,7 +94,7 @@ UTF_AUTO_TEST_CASE( RestUtils_HttpStatusMappingTests )
 
     UTF_REQUIRE_EQUAL(
         mapStatus( targetPeerQueueFullEptr, badRequest ),
-        http::Parameters::HTTP_SERVER_ERROR_INTERNAL
+        http::Parameters::HTTP_SERVER_ERROR_SERVICE_UNAVAILABLE
         );
 
     UTF_REQUIRE_EQUAL(
@@ -659,24 +659,11 @@ UTF_AUTO_TEST_CASE( RestServiceSslBackendAssortedTests )
                                 );
                         }
 
-                        {
-                            const auto& principalIdentityInfo = brokerProtocol -> principalIdentityInfo();
-                            UTF_REQUIRE( principalIdentityInfo );
+                        /*
+                         * The server has a token of its own, and shows nobody what it is
+                         */
 
-                            const auto& authenticationToken = principalIdentityInfo -> authenticationToken();
-                            UTF_REQUIRE( authenticationToken );
-                            UTF_REQUIRE( nullptr == principalIdentityInfo -> securityPrincipal() );
-
-                            UTF_REQUIRE_EQUAL(
-                                authenticationToken -> type(),
-                                utest::DummyAuthorizationCache::dummyTokenType()
-                                );
-
-                            UTF_REQUIRE_EQUAL(
-                                authenticationToken -> data(),
-                                utest::DummyAuthorizationCache::dummyTokenData()
-                                );
-                        }
+                        UTF_REQUIRE( nullptr == brokerProtocol -> principalIdentityInfo() );
 
                         /*
                          * All of the above reads the broker protocol document which the

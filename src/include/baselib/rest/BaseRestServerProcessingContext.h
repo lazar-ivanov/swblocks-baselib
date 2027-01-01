@@ -64,6 +64,87 @@ namespace bl
 
             typedef dm::messaging::BrokerProtocol                                   BrokerProtocol;
 
+            /**
+             * @brief One request, from its message to its reply: the tasks which read the message, process it and send
+             * the reply, one after the other
+             *
+             * None of them has a name, their queue keeps none, and nobody asks for their failure, so this one writes it
+             * to the log. It is an error where the processing has failed so that not even an answer could be made, as a
+             * 500 is ( processingImpl( ) ). Everything else is ordinary: anybody can send a message which cannot be
+             * read, whoever waits for a reply which cannot be sent is told of a timeout, and a request which still
+             * waits when the server stops is cancelled
+             */
+
+            template
+            <
+                typename E = void
+            >
+            class RequestTaskT : public tasks::WrapperTaskBase
+            {
+                BL_DECLARE_OBJECT_IMPL( RequestTaskT )
+
+            protected:
+
+                typedef tasks::WrapperTaskBase                                      base_type;
+
+                enum class Step
+                {
+                    Reading,
+                    Processing,
+                    Replying,
+                };
+
+                Step                                                                m_step;
+
+                RequestTaskT( SAA_in om::ObjPtr< tasks::Task >&& firstTask )
+                    :
+                    base_type( BL_PARAM_FWD( firstTask ) ),
+                    m_step( Step::Reading )
+                {
+                }
+
+                static const char* failureText( SAA_in const Step step ) NOEXCEPT
+                {
+                    return
+                        Step::Reading == step ? "A request cannot be read" :
+                        Step::Processing == step ? "A request gets no reply, since its processing has failed" :
+                        "The reply to a request cannot be sent";
+                }
+
+                virtual om::ObjPtr< tasks::Task > continuationTask() OVERRIDE
+                {
+                    auto task = base_type::handleContinuationForward();
+
+                    if( task )
+                    {
+                        m_step = Step::Reading == m_step ? Step::Processing : Step::Replying;
+
+                        return task;
+                    }
+
+                    const auto eptr = base_type::exception();
+
+                    if( eptr )
+                    {
+                        const bool isError =
+                            Step::Processing == m_step &&
+                            asio::error::operation_aborted != eh::errorCodeFromExceptionPtr( eptr );
+
+                        BL_LOG_MULTILINE(
+                            ( isError ? Logging::error() : Logging::debug() ),
+                            BL_MSG()
+                                << failureText( m_step )
+                                << ":\n"
+                                << eh::diagnostic_information( eptr )
+                            );
+                    }
+
+                    return nullptr;
+                }
+            };
+
+            typedef om::ObjectImpl< RequestTaskT<> >                                RequestTask;
+
             static const std::string                                                g_healthCheckUri;
 
             const bool                                                              m_isGraphQLServer;
@@ -283,13 +364,17 @@ namespace bl
                 }
             }
 
-            auto getResponseBrokerProtocolString(
+            /**
+             * @brief The protocol part of a reply. It has the credential of this server in it, if there is one
+             */
+
+            auto createResponseBrokerProtocol(
                 SAA_in      const om::ObjPtr< BrokerProtocol >&                 brokerProtocolIn,
                 SAA_in_opt  om::ObjPtr< dm::http::HttpResponseMetadata >&&      responseMetadata = nullptr
                 )
-                -> std::string
+                -> om::ObjPtr< BrokerProtocol >
             {
-                const auto brokerProtocol = messaging::MessagingUtils::createBrokerProtocolMessage(
+                auto brokerProtocol = messaging::MessagingUtils::createBrokerProtocolMessage(
                     messaging::MessageType::AsyncRpcDispatch,
                     uuids::string2uuid( brokerProtocolIn -> conversationId() ),
                     m_tokenType,
@@ -316,7 +401,18 @@ namespace bl
                     dm::DataModelUtils::castTo< dm::Payload >( responseMetadataPayload )
                     );
 
-                return dm::DataModelUtils::getDocAsPackedJsonString( brokerProtocol );
+                return brokerProtocol;
+            }
+
+            auto getResponseBrokerProtocolString(
+                SAA_in      const om::ObjPtr< BrokerProtocol >&                 brokerProtocolIn,
+                SAA_in_opt  om::ObjPtr< dm::http::HttpResponseMetadata >&&      responseMetadata = nullptr
+                )
+                -> std::string
+            {
+                return dm::DataModelUtils::getDocAsPackedJsonString(
+                    createResponseBrokerProtocol( brokerProtocolIn, BL_PARAM_FWD( responseMetadata ) )
+                    );
             }
 
             /**
@@ -457,8 +553,16 @@ namespace bl
                 }
                 catch( std::exception& exception )
                 {
+                    const auto httpStatusCode = RestUtils::httpStatusFromException( exception );
+
+                    /*
+                     * A 500 is an error of the server's own, and everything else is ordinary - see the HTTP server's
+                     * scheduleStdErrorResponse( ), which names the decision
+                     */
+
                     BL_LOG_MULTILINE(
-                        Logging::debug(),
+                        ( http::Parameters::HTTP_SERVER_ERROR_INTERNAL == httpStatusCode ?
+                            Logging::error() : Logging::debug() ),
                         BL_MSG()
                             << "Request failed with the following exception:\n"
                             << eh::diagnostic_information( exception )
@@ -467,7 +571,7 @@ namespace bl
                     protocolDataString = writeErrorResponse(
                         brokerProtocolIn,
                         std::current_exception(),
-                        RestUtils::httpStatusFromException( exception ),
+                        httpStatusCode,
                         data
                         );
                 }
@@ -527,9 +631,12 @@ namespace bl
                 processingTask -> setContinuationCallback(
                     [ = ]( SAA_inout tasks::Task* finishedTask ) -> om::ObjPtr< tasks::Task >
                     {
-                        BL_UNUSED( finishedTask );
+                        /*
+                         * Where the processing has failed there is no reply in the block: not even an answer could be
+                         * made, or the server stops and the request was cancelled. RequestTaskT logs it
+                         */
 
-                        return om::copy( messageResponseTask );
+                        return finishedTask -> isFailed() ? nullptr : om::copy( messageResponseTask );
                     }
                     );
 
@@ -545,11 +652,13 @@ namespace bl
                 const auto dataCopy = data::DataBlock::copy( data, m_dataBlocksPool );
 
                 m_eqProcessingQueue -> push_back(
-                    tasks::SimpleTaskWithContinuation::createInstance< tasks::Task >(
-                        cpp::bind(
-                            &this_type::createProcessingAndResponseTask,
-                            om::ObjPtrCopyable< this_type, om::Disposable >::acquireRef( this ),
-                            om::ObjPtrCopyable< data::DataBlock >( dataCopy )
+                    RequestTask::template createInstance< tasks::Task >(
+                        tasks::SimpleTaskWithContinuation::createInstance< tasks::Task >(
+                            cpp::bind(
+                                &this_type::createProcessingAndResponseTask,
+                                om::ObjPtrCopyable< this_type, om::Disposable >::acquireRef( this ),
+                                om::ObjPtrCopyable< data::DataBlock >( dataCopy )
+                                )
                             )
                         )
                     );

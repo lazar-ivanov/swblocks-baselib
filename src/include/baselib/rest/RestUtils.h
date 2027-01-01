@@ -71,12 +71,45 @@ namespace bl
                 BROKER_RESERVED_SIZE = 1024U,
             };
 
+            /**
+             * @brief Whether an HttpServerException names the status of the answer, from 400 to 599, and which
+             *
+             * Any other exception with a status got it from a server which was asked, and that says nothing here
+             */
+
+            static bool tryGetNamedStatus(
+                SAA_in              const std::exception&           exception,
+                SAA_inout           HttpStatusCode&                 httpStatusCode
+                )
+            {
+                const auto* const serverException = dynamic_cast< const HttpServerException* >( &exception );
+                const auto* const status = serverException ? serverException -> httpStatusCode() : nullptr;
+
+                if( ! status || *status < 400 || *status > 599 )
+                {
+                    return false;
+                }
+
+                httpStatusCode = static_cast< HttpStatusCode >( *status );
+
+                return true;
+            }
+
             static void updateHttpStatusFromException(
                 SAA_inout           std::exception&                 exception,
                 SAA_inout           HttpStatusCode&                 httpStatusCode
                 )
             {
                 using namespace bl::messaging;
+
+                if( tryGetNamedStatus( exception, httpStatusCode /* INOUT */ ) )
+                {
+                    /*
+                     * Whoever names the status means it, whatever error code goes along
+                     */
+
+                    return;
+                }
 
                 /*
                  * Try to map the generic error codes to meaningful HTTP statuses
@@ -111,11 +144,20 @@ namespace bl
                             httpStatusCode = http::Parameters::HTTP_CLIENT_ERROR_UNAUTHORIZED;
                             break;
 
+                        /*
+                         * Both are a state of the other side which passes, so another try is worth it, and a full
+                         * queue is an overload (decision D4 in notes/plans/http2-branch-review-implementation-plan.md)
+                         */
+
                         case BrokerErrorCodes::TargetPeerNotFound:
+                        case BrokerErrorCodes::TargetPeerQueueFull:
                             httpStatusCode = http::Parameters::HTTP_SERVER_ERROR_SERVICE_UNAVAILABLE;
                             break;
 
-                        case BrokerErrorCodes::TargetPeerQueueFull:
+                        /*
+                         * The server has written the message which the broker cannot read, so the fault is its own
+                         */
+
                         case BrokerErrorCodes::ProtocolValidationFailed:
                             httpStatusCode = http::Parameters::HTTP_SERVER_ERROR_INTERNAL;
                             break;
@@ -141,8 +183,8 @@ namespace bl
              *
              * In this order:
              *
-             *  - the status from 400 to 599 which an HttpServerException carries, so that a processor can name it. Any
-             *    other exception with a status got it from a server which was asked, and that says nothing here
+             *  - the status which an HttpServerException names, so that a processor can choose it - see
+             *    tryGetNamedStatus( )
              *  - what updateHttpStatusFromException( ) makes of the error codes it knows
              *  - a 400 for the types which this library throws when it reads or checks input. In a processor that is
              *    mostly the request. The type does not prove it: one which reads a broken file of its own answers 400
@@ -152,16 +194,6 @@ namespace bl
 
             static auto httpStatusFromException( SAA_inout std::exception& exception ) -> HttpStatusCode
             {
-                if( const auto* const serverException = dynamic_cast< const HttpServerException* >( &exception ) )
-                {
-                    const auto* const status = serverException -> httpStatusCode();
-
-                    if( status && *status >= 400 && *status <= 599 )
-                    {
-                        return static_cast< HttpStatusCode >( *status );
-                    }
-                }
-
                 const bool isAboutInput =
                     dynamic_cast< const JsonException* >( &exception ) ||
                     dynamic_cast< const UserMessageException* >( &exception ) ||

@@ -43,6 +43,8 @@
 #include <vector>
 
 #include <utests/baselib/LocaleTestUtils.h>
+#include <utests/baselib/LogCollector.h>
+#include <utests/baselib/LoggerUtils.h>
 #include <utests/baselib/Utf.h>
 
 #include "TestHttpServerReceiveTimer.h"
@@ -99,12 +101,19 @@ namespace utest
 
                 Parameters::HttpStatusCode                                      status;
 
+                /**
+                 * @brief The status of the answer to a failure, or zero for the one which the server has worked out
+                 */
+
+                int                                                             stdErrorStatus;
+
                 Script()
                     :
                     isWithoutTask( false ),
                     isWithoutResponse( false ),
                     isWithoutStdErrorResponse( false ),
-                    status( Parameters::HTTP_SUCCESS_OK )
+                    status( Parameters::HTTP_SUCCESS_OK ),
+                    stdErrorStatus( 0 )
                 {
                 }
             };
@@ -214,7 +223,11 @@ namespace utest
                     return nullptr;
                 }
 
-                return Response::createInstance( httpStatusCode, std::string( "the error" ) );
+                return Response::createInstance(
+                    m_script.stdErrorStatus ?
+                        static_cast< HttpStatusCode >( m_script.stdErrorStatus ) : httpStatusCode,
+                    std::string( "the error" )
+                    );
             }
         };
 
@@ -467,6 +480,34 @@ UTF_AUTO_TEST_CASE( HttpServerResponse_NoBodyWhereNoneMayBeTests )
 
         UTF_CHECK_EQUAL( contentOf( Response::createInstance( status ) -> getSerialized() ).empty(), ! hasContent );
     }
+
+    /*
+     * A client does not know of a 205 that no content follows (RFC 9112 6.3), so it says so itself
+     */
+
+    const auto reset = static_cast< Parameters::HttpStatusCode >( 205 );
+
+    for( const auto& response :
+        {
+            Response::createInstance( reset ),
+            Response::createInstance(
+                reset,
+                std::string( "the content" ),
+                cpp::copy( HttpHeader::g_contentTypePlainText )
+                ),
+        } )
+    {
+        const auto& serialized = response -> getSerialized();
+
+        UTF_CHECK_EQUAL( contentOf( serialized ), "" );
+        UTF_CHECK_EQUAL( response -> headSize(), serialized.size() );
+        UTF_CHECK_EQUAL( response -> headers().count( HttpHeader::g_contentType ), 0U );
+
+        const auto pos = serialized.find( "Content-Length: " );
+
+        UTF_CHECK_EQUAL( serialized.compare( pos, 19U, "Content-Length: 0\r\n" ), 0 );
+        UTF_CHECK_EQUAL( serialized.find( "Content-Length: ", pos + 1U ), std::string::npos );
+    }
 }
 
 /**
@@ -481,6 +522,12 @@ UTF_AUTO_TEST_CASE( HttpServer_HeadIsAnsweredWithoutABodyTests )
     ScriptedBackend::Script failing;
 
     failing.inTheTask = throwing( std::make_exception_ptr( UnexpectedException() ) );
+
+    /*
+     * The server logs a 500 as an error
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     for( const auto isFailing : { false, true } )
     {
@@ -546,6 +593,12 @@ UTF_AUTO_TEST_CASE( HttpServer_AThrowingBackendIsAnsweredTests )
             "HTTP/1.0 500 "
         },
     };
+
+    /*
+     * The server logs a 500 as an error, and a failure without an answer too
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     for( const auto& row : rows )
     {
@@ -667,6 +720,79 @@ UTF_AUTO_TEST_CASE( HttpServer_AFailureIsLoggedWholeTests )
         UTF_CHECK( has( log -> text, "the reason of the failure" ) );
         UTF_CHECK( has( log -> text, "what is behind it" ) );
         UTF_CHECK( has( log -> text, "bl::UnexpectedException" ) );
+    }
+}
+
+/**
+ * @brief A 500 is an error of the server's own, and every other answer is ordinary. What counts is the status which
+ * goes out. A failure which gets no answer is an error too
+ */
+
+UTF_AUTO_TEST_CASE( HttpServer_TheLevelSaysWhoseFailureItIsTests )
+{
+    using namespace bl;
+    using namespace utest::httpserveranswers;
+
+    const std::string reason( "the reason of the failure" );
+
+    struct Row
+    {
+        std::exception_ptr                                                      thrown;
+        int                                                                     stdErrorStatus;
+        bool                                                                    isAnswerFailing;
+        std::string                                                             answer;
+        Logging::Level                                                          level;
+    };
+
+    const auto unexpected = BL_MAKE_EXCEPTION_PTR( UnexpectedException(), BL_MSG() << reason );
+
+    const Row rows[] =
+    {
+        { unexpected, 0, false, "HTTP/1.0 500 ", Logging::LL_ERROR },
+        { unexpected, 404, false, "HTTP/1.0 404 ", Logging::LL_DEBUG },
+        {
+            BL_MAKE_EXCEPTION_PTR(
+                HttpServerException() << eh::errinfo_http_status_code( 429 ),
+                BL_MSG()
+                    << reason
+                ),
+            0,
+            false,
+            "HTTP/1.0 429 ",
+            Logging::LL_DEBUG
+        },
+        {
+            std::make_exception_ptr( SystemException::create( asio::error::timed_out, reason ) ),
+            0,
+            false,
+            "HTTP/1.0 504 ",
+            Logging::LL_DEBUG
+        },
+        { unexpected, 0, true, "", Logging::LL_ERROR },
+    };
+
+    for( const auto& row : rows )
+    {
+        ScriptedBackend::Script script;
+
+        script.inTheTask = throwing( row.thrown );
+        script.stdErrorStatus = row.stdErrorStatus;
+
+        if( row.isAnswerFailing )
+        {
+            script.inGetStdErrorResponse = throwing( std::make_exception_ptr( UnexpectedException() ) );
+        }
+
+        const utest::LogCollector log;
+
+        const auto answer = answerTo( "GET /page HTTP/1.0\r\n\r\n", script );
+
+        UTF_CHECK_EQUAL( answer.substr( 0U, row.answer.size() ), row.answer );
+        UTF_CHECK_EQUAL( answer.empty(), row.answer.empty() );
+
+        UTF_CHECK_EQUAL( log.levelOf( "An HTTP request failed from the following endpoint" ), row.level );
+        UTF_CHECK_EQUAL( log.count( "An HTTP request failed from the following endpoint" ), 1U );
+        UTF_CHECK_EQUAL( log.levelOf( reason ), row.level );
     }
 }
 

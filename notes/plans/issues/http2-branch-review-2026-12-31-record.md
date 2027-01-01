@@ -223,6 +223,8 @@ answer was a 400, and the log was the same.
 
 At which level these belong is D1.
 
+*Done 2027-01-01, CS-47,* at all three places. What counts is the status which goes out.
+
 ### 8. Two tests compare a transport code by hand
 
 **The first holds.** The test peer's `shutdownSend( )` (`src/utests/include/utests/baselib/Http2DirectedPeer.h:930`)
@@ -342,6 +344,10 @@ if nothing were sent.
 
 **The fix.** The continuation returns nothing when the task before it has failed.
 
+*Done 2027-01-01, CS-47.* There was more to it. A request which was cancelled while it waited, as when the server
+stops, sent the request itself back. And nobody heard of a request which could not be read, or of a reply which could
+not be sent. The log has each of them now.
+
 ### 17. The echo example shows its own token
 
 *Confirmed.* To `GET /responseMetadata` and `GET /cookie/...` the echo server answers with the protocol part of its own
@@ -354,6 +360,8 @@ command line. This is older than the branch. But CS-40 took the credentials out 
 (`protocolForLog( )`, `:123`), and should have seen this.
 
 **The fix.** What is shown is made without the identity of the sender.
+
+*Done 2027-01-01, CS-47.*
 
 ### 21. A timeout of less than a millisecond is no limit at all
 
@@ -461,6 +469,9 @@ here.
 **The fix.** `protocolForLog( )` moves from the echo example to `rest/RestUtils.h`, takes out a reply's `Set-Cookie` as
 well, and both use it.
 
+*Done 2027-01-01, CS-47,* in another way. Whoever sends such a message can put anything into it, and the data model
+writes out again what it does not know. So the gateway's line has a few fields by their names, and nothing else.
+
 ### 36. The gateway's time limit ends a request with "Operation canceled"
 
 *Confirmed.* When a backend does not answer in time, the gateway fails the request with the same exception as when it
@@ -474,6 +485,8 @@ point 4 in another place: only the code which cancels can say why.
 **The fix.** The time limit fails the request with `timed_out`, and with a text which names the limit. The server makes
 a 504 of this code already (`httpserver/HttpServer.h:612`).
 
+*Done 2027-01-01, CS-47.*
+
 ### 37. An error code changes the status which a backend names
 
 *Confirmed.* Since CS-39 an `HttpServerException` with a status from 400 to 599 says by itself what the answer is. But
@@ -483,6 +496,8 @@ with a 404. A REST server behind the gateway answers the same exception with the
 
 **The fix.** Both functions leave the status alone when such an exception names it.
 
+*Done 2027-01-01, CS-47.*
+
 ### 38. A 205 goes out with content
 
 *Confirmed.* RFC 9110 15.3.6 says that "a server MUST NOT generate content in a 205 response". CS-39 took the content
@@ -491,6 +506,8 @@ given, or `{"statusCode" : 205}`.
 
 **The fix.** A 205 goes out without content. But it keeps its `Content-Length`, with a zero, since a client does not
 know from this status that no content follows (RFC 9112 6.3).
+
+*Done 2027-01-01, CS-47.*
 
 ### 41. With a header profile of one's own, the length of a streamed body can be lost
 
@@ -580,6 +597,8 @@ at debug: the 4xx, and the 504 of a backend which is too slow.
 - **What stays at debug as well:** the answer itself, which the HTTP server logs beside the failure
   (`httpserver/HttpServer.h:695`). It can have header fields in it, when a program formats its errors by itself.
 - *Reverse:* a server on which such failures are ordinary. Then one line at `error`, and the rest at debug.
+- *Done 2027-01-01, CS-47.* The comment in `scheduleStdErrorResponse( )` of `httpserver/HttpServer.h` names this
+  decision, and the two other places point to it.
 
 ### D2. Whether the library's texts follow the locale of the program (point 5)
 

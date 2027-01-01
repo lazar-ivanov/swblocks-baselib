@@ -45,9 +45,9 @@
 #include <string>
 #include <utility>
 
+#include <utests/baselib/LoggerUtils.h>
+#include <utests/baselib/RestBridgeTestUtils.h>
 #include <utests/baselib/Utf.h>
-
-#include "RestBridgeTestUtils.h"
 
 /************************************************************************
  * WHAT A REST SERVER BEHIND THE GATEWAY REPLIES, without a broker - findings 37 and 38 and N24 of
@@ -135,12 +135,17 @@ namespace utest
             return block_t( block );
         }
 
-        inline auto requestWith( SAA_in const bl::http::HeadersMap& headers ) -> bl::om::ObjPtr< BrokerProtocol >
+        inline auto requestWith(
+            SAA_in          const bl::http::HeadersMap&                         headers,
+            SAA_in_opt      const std::string&                                  urlPath = "/page",
+            SAA_in_opt      const std::string&                                  method = "POST"
+            )
+            -> bl::om::ObjPtr< BrokerProtocol >
         {
             const auto metadata = bl::dm::http::HttpRequestMetadata::createInstance();
 
-            metadata -> method( "POST" );
-            metadata -> urlPath( "/page" );
+            metadata -> method( bl::cpp::copy( method ) );
+            metadata -> urlPath( bl::cpp::copy( urlPath ) );
 
             for( const auto& header : headers )
             {
@@ -286,6 +291,12 @@ UTF_AUTO_TEST_CASE( RestServer_AReplyWhichDoesNotFitTests )
         return metadata;
     };
 
+    /*
+     * A server logs a 500 as an error
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
+
     for( const auto isGraphQLServer : { false, true } )
     {
         for( const auto& reply :
@@ -374,8 +385,10 @@ UTF_AUTO_TEST_CASE( RestServer_AFailureWhichDoesNotFitTests )
     }
 
     /*
-     * And the dump, where the answers are not redacted
+     * And the dump, where the answers are not redacted. A server logs a 500 as an error
      */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     const auto reply = replyOf(
         [ capacity ]( SAA_in const block_t& ) -> om::ObjPtr< HttpResponseMetadata >
@@ -426,6 +439,12 @@ UTF_AUTO_TEST_CASE( RestServer_AReplyWhichCannotBeSentTests )
             return metadata;
         };
     };
+
+    /*
+     * A server logs a 500 as an error
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     for( const auto isGraphQLServer : { false, true } )
     {
@@ -591,7 +610,7 @@ UTF_AUTO_TEST_CASE( RestServer_TheStatusSaysWhoseFaultItIsTests )
 
         { "AuthorizationFailed", withCode( BrokerErrorCodes::AuthorizationFailed ), 401 },
         { "TargetPeerNotFound", withCode( BrokerErrorCodes::TargetPeerNotFound ), 503 },
-        { "TargetPeerQueueFull", withCode( BrokerErrorCodes::TargetPeerQueueFull ), 500 },
+        { "TargetPeerQueueFull", withCode( BrokerErrorCodes::TargetPeerQueueFull ), 503 },
         { "ProtocolValidationFailed", withCode( BrokerErrorCodes::ProtocolValidationFailed ), 500 },
         { "no_such_file_or_directory", withCode( eh::errc::no_such_file_or_directory ), 404 },
         { "operation_not_supported", withCode( eh::errc::operation_not_supported ), 501 },
@@ -628,6 +647,12 @@ UTF_AUTO_TEST_CASE( RestServer_TheStatusSaysWhoseFaultItIsTests )
             500
         },
     };
+
+    /*
+     * A server logs a 500 as an error
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     for( const auto isGraphQLServer : { false, true } )
     {

@@ -26,6 +26,7 @@
  * header.
  */
 
+#include <utests/baselib/LoggerUtils.h>
 #include <utests/baselib/TestRestUtils.h>
 /************************************************************************
  * The clamp on a peer supplied HTTP status code, the 'unset means 0' semantics and the
@@ -45,6 +46,12 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
     using namespace bl;
     using namespace bl::tasks;
     using namespace bl::messaging;
+
+    /*
+     * The gateway logs a reply which it cannot use as an error
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     const std::string statusPathPrefix( "/status/" );
 
@@ -72,7 +79,7 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayResponseMetadataTests )
             {
                 /*
                  * A null response metadata is what makes processingImpl fall through to the
-                 * default metadata arm of getResponseBrokerProtocolString
+                 * default metadata arm of createResponseBrokerProtocol
                  */
 
                 return nullptr;
@@ -1212,7 +1219,7 @@ UTF_AUTO_TEST_CASE( EchoServerContentTypeHeaderLookupTests )
      * The other half of what RestServiceSslBackendAssortedTests holds at the gateway level: the
      * gateway lower cases every request header name, and another producer spells it as it likes.
      * The echo server refuses a content type without a content in both spellings. The quiet mode
-     * and more of it are in EchoServer_ContentTypeWithoutContentTests (utf_baselib_rest2)
+     * and more of it are in EchoServer_ContentTypeWithoutContentTests (utf_baselib_rest3)
      */
 
     const auto dataBlocksPool = data::datablocks_pool_type::createInstance();

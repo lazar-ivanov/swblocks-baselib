@@ -16,12 +16,6 @@
 --log_level=test_suite --run_test=RestBridge_TheFirstReplyCountsTests
 --log_level=test_suite --run_test=RestBridge_ARequestCanBeAskedAtAnyTimeTests
 
-# CS-40 as well - the REST server behind it, and the echo example
---log_level=test_suite --run_test=RestServer_AReplyWhichDoesNotFitTests
---log_level=test_suite --run_test=RestServer_AFailureWhichDoesNotFitTests
---log_level=test_suite --run_test=RestServer_AReplyWhichCannotBeSentTests
---log_level=test_suite --run_test=RestServer_ARequestWithoutItsMetadataTests
---log_level=test_suite --run_test=RestServer_TheStatusSaysWhoseFaultItIsTests
---log_level=test_suite --run_test=RestServer_TheRequiredContentTypeTests
---log_level=test_suite --run_test=EchoServer_ContentTypeWithoutContentTests
---log_level=test_suite --run_test=EchoServer_NoCredentialReachesTheLogTests
+# CS-47 of notes/plans/http2-branch-review-implementation-plan.md - what the gateway says of a failure
+--log_level=test_suite --run_test=RestBridge_ARejectedReplyIsLoggedWithoutCookiesTests
+--log_level=test_suite --run_test=RestBridge_TheTimeLimitSaysSoTests

@@ -36,9 +36,10 @@ namespace bl
         /**
          * @brief class HttpResponse
          *
-         * A 204 and a 304 have no content, whatever they were given: they go out without it, and without the headers
-         * which describe one (RFC 9110 15.3.5 and 15.4.5). An answer to HEAD goes out without its content as well,
-         * but with the headers it would have. That is for whoever sends it, by headSize( )
+         * A 204, a 205 and a 304 have no content, whatever they were given: they go out without it, and without the
+         * headers which describe one (RFC 9110 15.3.5, 15.3.6 and 15.4.5), but a 205 says that its length is zero. An
+         * answer to HEAD goes out without its content as well, but with the headers it would have. That is for whoever
+         * sends it, by headSize( )
          */
 
         template
@@ -55,6 +56,15 @@ namespace bl
 
         private:
 
+            enum : int
+            {
+                /*
+                 * The status which asks the client to start over (RFC 9110 15.3.6). It has no name in http/Globals.h
+                 */
+
+                HTTP_SUCCESS_RESET_CONTENT = 205,
+            };
+
             const HttpStatusCode                                                m_status;
 
             const std::string                                                   m_content;
@@ -68,7 +78,13 @@ namespace bl
             {
                 return
                     HttpStatusCode::HTTP_SUCCESS_NO_CONTENT != status &&
-                    HttpStatusCode::HTTP_REDIRECT_NOT_MODIFIED != status;
+                    HttpStatusCode::HTTP_REDIRECT_NOT_MODIFIED != status &&
+                    ! isResetContent( status );
+            }
+
+            static bool isResetContent( SAA_in const HttpStatusCode status ) NOEXCEPT
+            {
+                return HTTP_SUCCESS_RESET_CONTENT == static_cast< int >( status );
             }
 
             static auto getRequiredHeaders(
@@ -102,6 +118,14 @@ namespace bl
                         HttpHeader::g_contentLength,
                         std::to_string( content.size() )
                         );
+                }
+                else if( isResetContent( status ) )
+                {
+                    /*
+                     * A client knows of a 204 and of a 304 that no content follows, but not of this one (RFC 9112 6.3)
+                     */
+
+                    headers.emplace( HttpHeader::g_contentLength, "0" );
                 }
 
                 /*

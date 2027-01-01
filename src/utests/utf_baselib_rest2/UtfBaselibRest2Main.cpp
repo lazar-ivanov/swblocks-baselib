@@ -22,6 +22,8 @@
  * CS-39 of notes/plans/http2-full-review-implementation-plan.md for the gateway and the REST backend without a
  * broker: the cases speak to the bridge directly, with a messaging backend of their own
  *
+ * The REST server behind the gateway has its cases in utf_baselib_rest3
+ *
  * WHAT THIS MODULE PAYS FOR: the bridge and the data model of its messages, 28.3 MB clang debug (a64) with its
  * first three cases. It does not include utests/baselib/TestRestUtils.h, which stands a broker and a gateway up and
  * needs ImplTestMessagingUtils.cpp
@@ -39,4 +41,4 @@
 
 #include "TestRestBridgeRequests.h"
 #include "TestRestBridgeTable.h"
-#include "TestRestServerReplies.h"
+#include "TestRestBridgeFailures.h"

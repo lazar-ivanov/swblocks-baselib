@@ -23,6 +23,7 @@
 #include <baselib/core/BaseIncludes.h>
 
 #include <utests/baselib/HttpServerHelpers.h>
+#include <utests/baselib/LoggerUtils.h>
 #include <utests/baselib/UtfArgsParser.h>
 #include <utests/baselib/Utf.h>
 
@@ -441,6 +442,12 @@ UTF_AUTO_TEST_CASE( AuthorizationCacheRestImplFullTests )
     using namespace utest;
     using namespace utest::http;
     using namespace utest::security;
+
+    /*
+     * The service of this case is a server of the library's, which logs a 500 as an error
+     */
+
+    const bl::Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     typedef bl::om::ObjectImpl
     <

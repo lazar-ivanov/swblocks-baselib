@@ -15,6 +15,7 @@
  */
 
 #include <utests/baselib/HttpServerHelpers.h>
+#include <utests/baselib/LoggerUtils.h>
 
 #include <baselib/core/NetUtils.h>
 
@@ -2861,7 +2862,11 @@ UTF_AUTO_TEST_CASE( BaseLib_HttpServerBackendFailureStatusTest )
      * backend is broken" from "the backend was slow"
      *
      * All four requests share one server start so the acceptor warm up is paid once
+     *
+     * The server logs a 500 as an error
      */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     HttpServerHelpers::startHttpServerAndExecuteCallback(
         []() -> void
@@ -2927,7 +2932,11 @@ UTF_AUTO_TEST_CASE( BaseLib_HttpServerBackendResponseHeadersTest )
      * to a running server and nothing asserted what the client actually receives
      *
      * Both halves share one server start
+     *
+     * The server logs a 500 as an error
      */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     HttpServerHelpers::startHttpServerAndExecuteCallback(
         []() -> void

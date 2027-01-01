@@ -405,19 +405,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 187,
+   "line": 188,
    "module": "utf_baselib_security3",
    "name": "AuthorizationCacheRestImplBasicTests",
    "namespaces": []
   },
   {
-   "body_sha": "f7a2cdf249d545e255adf5d4d82b2bf8",
+   "body_sha": "ef1a98b2b3f10fedecb50e99c5395074",
    "doc_sha": null,
    "file": "utf_baselib_security3/TestAuthorizationCacheRestImpl.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 438,
+   "line": 439,
    "module": "utf_baselib_security3",
    "name": "AuthorizationCacheRestImplFullTests",
    "namespaces": []
@@ -429,7 +429,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 518,
+   "line": 525,
    "module": "utf_baselib_security3",
    "name": "AuthorizationCacheRestImplManualInvoke",
    "namespaces": []
@@ -903,25 +903,25 @@
    "namespaces": []
   },
   {
-   "body_sha": "d66a045d9ff1715e3853a33e9a02e38d",
+   "body_sha": "7c4c126e31155d7d3df274128c092478",
    "doc_sha": null,
    "file": "utf_baselib_http/TestHttpServer.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2847,
+   "line": 2848,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerBackendFailureStatusTest",
    "namespaces": []
   },
   {
-   "body_sha": "e9e46ec009236719ee7bc1c74fa93f64",
+   "body_sha": "f331f001b87a1fc747dddbbafd43bc62",
    "doc_sha": null,
    "file": "utf_baselib_http/TestHttpServer.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2917,
+   "line": 2922,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerBackendResponseHeadersTest",
    "namespaces": []
@@ -933,7 +933,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3105,
+   "line": 3114,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerCancelBeforeStartTest",
    "namespaces": []
@@ -945,7 +945,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2440,
+   "line": 2441,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerConnectionTimeoutAndCapTest",
    "namespaces": []
@@ -957,7 +957,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2553,
+   "line": 2554,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerConnectionTimeoutDisabledTest",
    "namespaces": []
@@ -969,7 +969,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3010,
+   "line": 3019,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerDefaultBackendTest",
    "namespaces": []
@@ -981,7 +981,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2331,
+   "line": 2332,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerDerivedConnectionCapTest",
    "namespaces": []
@@ -993,7 +993,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3156,
+   "line": 3165,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerImplTest",
    "namespaces": []
@@ -1005,7 +1005,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3178,
+   "line": 3187,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerPerfTest",
    "namespaces": []
@@ -1017,7 +1017,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1215,
+   "line": 1216,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpServerStdErrorResponseRedactionTest",
    "namespaces": []
@@ -1029,7 +1029,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2733,
+   "line": 2734,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpSslServerConnectionCapTest",
    "namespaces": []
@@ -1041,7 +1041,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2611,
+   "line": 2612,
    "module": "utf_baselib_http",
    "name": "BaseLib_HttpSslServerProtocolHandshakeTimeoutTest",
    "namespaces": []
@@ -1943,7 +1943,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 888,
+   "line": 889,
    "module": "utf_baselib_http",
    "name": "BaseLib_ParserHeaderStrictnessTest",
    "namespaces": []
@@ -1955,7 +1955,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 580,
+   "line": 581,
    "module": "utf_baselib_http",
    "name": "BaseLib_ParserHelpersParseHeader",
    "namespaces": []
@@ -1967,7 +1967,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 375,
+   "line": 376,
    "module": "utf_baselib_http",
    "name": "BaseLib_ParserHelpersTestMethodURIProtocol",
    "namespaces": []
@@ -1979,7 +1979,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1318,
+   "line": 1319,
    "module": "utf_baselib_http",
    "name": "BaseLib_ParserTest",
    "namespaces": []
@@ -2075,7 +2075,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 321,
+   "line": 322,
    "module": "utf_baselib_http",
    "name": "BaseLib_RequestTest",
    "namespaces": []
@@ -2087,7 +2087,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1078,
+   "line": 1079,
    "module": "utf_baselib_http",
    "name": "BaseLib_ResponseHeaderValidationTest",
    "namespaces": []
@@ -2099,7 +2099,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 157,
+   "line": 158,
    "module": "utf_baselib_http",
    "name": "BaseLib_ResponseTest",
    "namespaces": []
@@ -2207,7 +2207,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 21,
+   "line": 22,
    "module": "utf_baselib_http",
    "name": "BaseLib_StatusStringsTest",
    "namespaces": []
@@ -2401,7 +2401,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2272,
+   "line": 2273,
    "module": "utf_baselib_http",
    "name": "BaseLib_TcpServerPolicySmoothHysteresisTest",
    "namespaces": []
@@ -6149,13 +6149,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "2c6b752f7f7eb651f408b0b69c06c997",
+   "body_sha": "a6e570265d006e3f2d8c1488ed4afcfe",
    "doc_sha": null,
    "file": "utf_baselib_rest/TestRestDefault2.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1206,
+   "line": 1213,
    "module": "utf_baselib_rest",
    "name": "EchoServerContentTypeHeaderLookupTests",
    "namespaces": []
@@ -6163,25 +6163,37 @@
   {
    "body_sha": "43ed9048c7ae632f0a00b37b1282ef85",
    "doc_sha": "87704de26d7b607622592838b7360c17",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 714,
-   "module": "utf_baselib_rest2",
+   "line": 739,
+   "module": "utf_baselib_rest3",
    "name": "EchoServer_ContentTypeWithoutContentTests",
    "namespaces": []
   },
   {
    "body_sha": "3920151fe4aaad158644faca39150a5d",
    "doc_sha": "724818911b13548c65dd8b37856d0084",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 785,
-   "module": "utf_baselib_rest2",
+   "line": 810,
+   "module": "utf_baselib_rest3",
    "name": "EchoServer_NoCredentialReachesTheLogTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "18e62a886d985c288dbeeae7f3afa772",
+   "doc_sha": "5d2febfc23a2c4708f9ddb37152247e4",
+   "file": "utf_baselib_rest3/TestRestServerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 584,
+   "module": "utf_baselib_rest3",
+   "name": "EchoServer_ShowsNoCredentialOfItsOwnTests",
    "namespaces": []
   },
   {
@@ -10697,19 +10709,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 325,
+   "line": 338,
    "module": "utf_baselib_http4",
    "name": "HttpServerResponse_ContentTypeIsCheckedTests",
    "namespaces": []
   },
   {
-   "body_sha": "c5bbb5089011dfccc1692fc5eae45892",
+   "body_sha": "0f3c91fef31ae11d40e15584b6778896",
    "doc_sha": "25b41f36d3980151013557a9ab273cfa",
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 429,
+   "line": 442,
    "module": "utf_baselib_http4",
    "name": "HttpServerResponse_NoBodyWhereNoneMayBeTests",
    "namespaces": []
@@ -10721,7 +10733,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 400,
+   "line": 413,
    "module": "utf_baselib_http4",
    "name": "HttpServerResponse_TheStatusIsPlainDigitsTests",
    "namespaces": []
@@ -10757,7 +10769,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 608,
+   "line": 661,
    "module": "utf_baselib_http4",
    "name": "HttpServer_AFailureIsLoggedWholeTests",
    "namespaces": []
@@ -10775,27 +10787,39 @@
    "namespaces": []
   },
   {
-   "body_sha": "c2e4552b42bc6d13a2ea2fd776bc4de5",
+   "body_sha": "e246be68daa65cdbf6af03ff58fe0d4c",
    "doc_sha": "cd85ed91a4158353ac413ceabcde57c0",
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 514,
+   "line": 561,
    "module": "utf_baselib_http4",
    "name": "HttpServer_AThrowingBackendIsAnsweredTests",
    "namespaces": []
   },
   {
-   "body_sha": "308584e588c2250565d4902585f29769",
+   "body_sha": "4b1c809955f0a88721a6675c4d878841",
    "doc_sha": "4685f96a8e4e9626de0221aa0c184076",
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 476,
+   "line": 517,
    "module": "utf_baselib_http4",
    "name": "HttpServer_HeadIsAnsweredWithoutABodyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "e8ce2355a8a1af67f26b22621bb84e2f",
+   "doc_sha": "4e68ab2f508adcc852020d8c9b49d1f3",
+   "file": "utf_baselib_http4/TestHttpServerAnswers.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 731,
+   "module": "utf_baselib_http4",
+   "name": "HttpServer_TheLevelSaysWhoseFailureItIsTests",
    "namespaces": []
   },
   {
@@ -13453,13 +13477,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "ef0dba0de93909dd38a476f6b2ef8783",
-   "doc_sha": "dbb9a829d40340fc8188e0d2207228d2",
+   "body_sha": "e6f896bfab1a7bec11e461e3511db919",
+   "doc_sha": "c49bbdc8ad798b9415f9820c302b8b75",
    "file": "utf_baselib_rest2/TestRestBridgeTable.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 44,
+   "line": 43,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_ABadReplyIsABadGatewayTests",
    "namespaces": []
@@ -13471,9 +13495,21 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 463,
+   "line": 440,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_APlaceComesBackTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "a818ff5605d9418ec736784190f7bf6a",
+   "doc_sha": "d477a03f833ded1e9e1e632ebc166af4",
+   "file": "utf_baselib_rest2/TestRestBridgeFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 128,
+   "module": "utf_baselib_rest2",
+   "name": "RestBridge_ARejectedReplyIsLoggedWithoutCookiesTests",
    "namespaces": []
   },
   {
@@ -13483,7 +13519,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 713,
+   "line": 690,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_ARequestCanBeAskedAtAnyTimeTests",
    "namespaces": []
@@ -13495,7 +13531,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 207,
+   "line": 184,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_ARequestWhichDoesNotFitTests",
    "namespaces": []
@@ -13519,7 +13555,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 405,
+   "line": 382,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_AnEarlyReplyIsKeptTests",
    "namespaces": []
@@ -13531,7 +13567,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 567,
+   "line": 544,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_DisposalAndASecondCleanupTests",
    "namespaces": []
@@ -13567,7 +13603,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 339,
+   "line": 316,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_NothingIsKeptForAnUnknownIdTests",
    "namespaces": []
@@ -13579,7 +13615,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 632,
+   "line": 609,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_TheFirstReplyCountsTests",
    "namespaces": []
@@ -13591,9 +13627,21 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 276,
+   "line": 253,
    "module": "utf_baselib_rest2",
    "name": "RestBridge_TheTableHasOneLimitTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "d8832ed590210c2c0a28497c11393c73",
+   "doc_sha": "4cd1bfc91147e897615a0a228421cc21",
+   "file": "utf_baselib_rest2/TestRestBridgeFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 233,
+   "module": "utf_baselib_rest2",
+   "name": "RestBridge_TheTimeLimitSaysSoTests",
    "namespaces": []
   },
   {
@@ -13603,80 +13651,116 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1133,
+   "line": 1140,
    "module": "utf_baselib_rest",
    "name": "RestServerProcessingContextDisposeTests",
    "namespaces": []
   },
   {
-   "body_sha": "3ec339ca5d0b310054c03c065bd4ff01",
+   "body_sha": "e223b81711ef0901a3dd9ab8e5257e48",
    "doc_sha": "37af7f328ad7c58c9a6b0a49e1c14e87",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 342,
-   "module": "utf_baselib_rest2",
+   "line": 353,
+   "module": "utf_baselib_rest3",
    "name": "RestServer_AFailureWhichDoesNotFitTests",
    "namespaces": []
   },
   {
-   "body_sha": "9fe0743bbe2c1ee4fc32fb5fa420c0f7",
+   "body_sha": "db107e6f1537c98e99e2bd353b2c85b3",
    "doc_sha": "9118528dc905c6b2eaa14a449054e5a8",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 402,
-   "module": "utf_baselib_rest2",
+   "line": 415,
+   "module": "utf_baselib_rest3",
    "name": "RestServer_AReplyWhichCannotBeSentTests",
    "namespaces": []
   },
   {
-   "body_sha": "6a860d3bae390e100b00c9c1db02c090",
+   "body_sha": "f342e4b8af4413615d7bdb557dc889e2",
    "doc_sha": "a025482fdc294b84e3a0693947bb8b1c",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 254,
-   "module": "utf_baselib_rest2",
+   "line": 259,
+   "module": "utf_baselib_rest3",
    "name": "RestServer_AReplyWhichDoesNotFitTests",
    "namespaces": []
   },
   {
    "body_sha": "e7bedec7b0522c6399f30b2581a0c465",
    "doc_sha": "f9f1889d873fa5755be4007dbf935d40",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 467,
-   "module": "utf_baselib_rest2",
+   "line": 486,
+   "module": "utf_baselib_rest3",
    "name": "RestServer_ARequestWithoutItsMetadataTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "14613742be2cce8656a6d90cf2769f2f",
+   "doc_sha": "bf1840fc1ef249c359f29aaa451f4e86",
+   "file": "utf_baselib_rest3/TestRestServerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 362,
+   "module": "utf_baselib_rest3",
+   "name": "RestServer_EachFailureOfARequestIsLoggedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "a2ddfe2a6e0d952213f0a436308ed536",
+   "doc_sha": "cad9e2e22f8de9edf8d5214d1a919047",
+   "file": "utf_baselib_rest3/TestRestServerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 319,
+   "module": "utf_baselib_rest3",
+   "name": "RestServer_NoReplyIsSentWhereNoneCanBeMadeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "d0f2bf3076c422f21d31ccbaea782717",
+   "doc_sha": "c6a893ca909d209430f3431fe815eae6",
+   "file": "utf_baselib_rest3/TestRestServerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 267,
+   "module": "utf_baselib_rest3",
+   "name": "RestServer_TheLevelSaysWhoseFailureItIsTests",
    "namespaces": []
   },
   {
    "body_sha": "ef6638aa6eec050aa26d92665aaad66a",
    "doc_sha": "c0aee5e4e03378de9d2e349c52fa6208",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 665,
-   "module": "utf_baselib_rest2",
+   "line": 690,
+   "module": "utf_baselib_rest3",
    "name": "RestServer_TheRequiredContentTypeTests",
    "namespaces": []
   },
   {
-   "body_sha": "a592af2ba5d8929a6bff61df3dd88e95",
+   "body_sha": "e14558e7762a2fe3260f468756f77c8c",
    "doc_sha": "63a073659894a16f0921284329df0618",
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 513,
-   "module": "utf_baselib_rest2",
+   "line": 532,
+   "module": "utf_baselib_rest3",
    "name": "RestServer_TheStatusSaysWhoseFaultItIsTests",
    "namespaces": []
   },
@@ -13687,13 +13771,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 892,
+   "line": 899,
    "module": "utf_baselib_rest",
    "name": "RestServiceGatewayShutsDownWhenBackendDisconnectedTests",
    "namespaces": []
   },
   {
-   "body_sha": "8cd549560b2ebf61f8031055ca8150c8",
+   "body_sha": "751e79a17e179f9ff04156b6d35ae01c",
    "doc_sha": null,
    "file": "utf_baselib_rest/TestRestDefault.h",
    "fixture": null,
@@ -13711,7 +13795,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1113,
+   "line": 1120,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslBackendHttpOnlyTests",
    "namespaces": []
@@ -13723,7 +13807,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1051,
+   "line": 1058,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslBackendPerfTests",
    "namespaces": []
@@ -13735,7 +13819,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1276,
+   "line": 1263,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslBackendRequestValidationTests",
    "namespaces": []
@@ -13759,7 +13843,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1992,
+   "line": 1979,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslGatewayGraphQLErrorRenderingTests",
    "namespaces": []
@@ -13771,19 +13855,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1756,
+   "line": 1743,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslGatewayInboundFilterTests",
    "namespaces": []
   },
   {
-   "body_sha": "9b645c9c4653c9a081eacd7edb4fca1d",
+   "body_sha": "89b50e2429411fbb91f68b5b55f22629",
    "doc_sha": "1d6ead010856b1f3ae4b1b1fd6a7ff4e",
    "file": "utf_baselib_rest/TestRestDefault2.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 43,
+   "line": 44,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslGatewayResponseMetadataTests",
    "namespaces": []
@@ -13795,7 +13879,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 651,
+   "line": 658,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslGatewayTargetPeerNotFoundTests",
    "namespaces": []
@@ -13807,7 +13891,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1084,
+   "line": 1091,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslHttpGatewayOnlyTests",
    "namespaces": []
@@ -13819,13 +13903,25 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 344,
+   "line": 351,
    "module": "utf_baselib_rest",
    "name": "RestServiceSslRequestSizeEnvelopeTests",
    "namespaces": []
   },
   {
-   "body_sha": "5653d008d88bfd406403aaef8e5dd64d",
+   "body_sha": "db653ab5c230592512b13c1b6cff29b2",
+   "doc_sha": "60571cd77a279c0d866bd886ad576703",
+   "file": "utf_baselib_rest3/TestRestServerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 503,
+   "module": "utf_baselib_rest3",
+   "name": "RestUtils_ANamedStatusStaysTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "12d1e88b1f8e8b16fce5a1f88f8a5055",
    "doc_sha": "c843c49adbfbb6c6615010e6845a23cc",
    "file": "utf_baselib_rest/TestRestDefault.h",
    "fixture": null,
@@ -19994,6 +20090,16 @@
   },
   {
    "conditional_only": false,
+   "file": "include/utests/baselib/RestBridgeTestUtils.h",
+   "guards": [],
+   "label": "namespace restbridge",
+   "line": 60,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "e8711e05250508c0cc3cb446b22c4fd3"
+  },
+  {
+   "conditional_only": false,
    "file": "include/utests/baselib/SimpleHttp2TestUtils.h",
    "guards": [],
    "label": "namespace facade",
@@ -24851,7 +24957,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "/**",
-   "line": 1818,
+   "line": 1819,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "cf211f911f9151ba6360ef803c1fa80d"
@@ -24861,7 +24967,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "class RawTestConnection",
-   "line": 1822,
+   "line": 1823,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "a0ecc3f17d7c93cf466f6032e9c4c949"
@@ -24871,7 +24977,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "/**",
-   "line": 2033,
+   "line": 2034,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "6f4c07760cfab9c6dadb6e91cd5ae2dc"
@@ -24881,7 +24987,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "template",
-   "line": 2040,
+   "line": 2041,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "cfbab619f98fcfc24439a20278632e1e"
@@ -24891,7 +24997,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< TimeoutHttpSslServerT<> > Timeou",
-   "line": 2088,
+   "line": 2089,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "b40472fbe3f971c9252232ab0ccc7c86"
@@ -24901,7 +25007,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "/**",
-   "line": 2090,
+   "line": 2091,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "388b4d98a6d0e441c02dd10997aa54b8"
@@ -24911,7 +25017,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "template",
-   "line": 2098,
+   "line": 2099,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "8ba0ef387e42d99a4189ca601d9fbc0f"
@@ -24921,7 +25027,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl",
-   "line": 2178,
+   "line": 2179,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "c92635eff18b8b0182d53837ac7d8fe0"
@@ -24931,7 +25037,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "/**",
-   "line": 2188,
+   "line": 2189,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "8a0013168c4ccd155cb38f7d1af8c899"
@@ -24941,7 +25047,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "template",
-   "line": 2192,
+   "line": 2193,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "0d5d7a62b7058678ea08520ef60390d2"
@@ -24951,7 +25057,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl",
-   "line": 2238,
+   "line": 2239,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "e4dcd5a114e4916eb0aa096da0246542"
@@ -24961,7 +25067,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "/**",
-   "line": 2248,
+   "line": 2249,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "171698e78344f0a27932ec6999ffdfba"
@@ -24971,7 +25077,7 @@
    "file": "utf_baselib_http/TestHttpServer.h",
    "guards": [],
    "label": "class SmoothPolicyProbe : public bl::tasks::TcpServerPolicyS",
-   "line": 2257,
+   "line": 2258,
    "module": "utf_baselib_http",
    "ns": "<anonymous>",
    "sha": "234d55fc3c42252eb6f7b2639575b6f1"
@@ -25115,10 +25221,10 @@
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
    "guards": [],
    "label": "namespace httpserveranswers",
-   "line": 58,
+   "line": 60,
    "module": "utf_baselib_http4",
    "ns": "utest",
-   "sha": "60691980efdbe6b4c958091f83b37b9a"
+   "sha": "312ba21be4fa9c50917aacbd984ac05d"
   },
   {
    "conditional_only": false,
@@ -26625,7 +26731,7 @@
    "file": "utf_baselib_rest/TestRestDefault2.h",
    "guards": [],
    "label": "/**",
-   "line": 817,
+   "line": 824,
    "module": "utf_baselib_rest",
    "ns": "<anonymous>",
    "sha": "28b7f0387885e2fac7dd2e87e317b098"
@@ -26635,7 +26741,7 @@
    "file": "utf_baselib_rest/TestRestDefault2.h",
    "guards": [],
    "label": "class DisconnectedBackend : public bl::messaging::BackendPro",
-   "line": 825,
+   "line": 832,
    "module": "utf_baselib_rest",
    "ns": "<anonymous>",
    "sha": "e122a890360e19874dd4a906aabcb656"
@@ -26645,7 +26751,7 @@
    "file": "utf_baselib_rest/TestRestDefault2.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< DisconnectedBackend > Disconnect",
-   "line": 874,
+   "line": 881,
    "module": "utf_baselib_rest",
    "ns": "<anonymous>",
    "sha": "0b6570a968982b932a56a4c65290716f"
@@ -26702,13 +26808,13 @@
   },
   {
    "conditional_only": false,
-   "file": "utf_baselib_rest2/RestBridgeTestUtils.h",
+   "file": "utf_baselib_rest2/TestRestBridgeFailures.h",
    "guards": [],
    "label": "namespace restbridge",
-   "line": 60,
+   "line": 50,
    "module": "utf_baselib_rest2",
    "ns": "utest",
-   "sha": "e1690582ed7c9ed4477a4c39ea05a815"
+   "sha": "6d537f7bdf65147092d268cd4f01af07"
   },
   {
    "conditional_only": false,
@@ -26722,13 +26828,23 @@
   },
   {
    "conditional_only": false,
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
+   "file": "utf_baselib_rest3/TestRestServerFailures.h",
+   "guards": [],
+   "label": "namespace restfailures",
+   "line": 63,
+   "module": "utf_baselib_rest3",
+   "ns": "utest",
+   "sha": "cf2ea3b950a03bf01d089f71ba6a149a"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
    "guards": [],
    "label": "namespace restserver",
    "line": 60,
-   "module": "utf_baselib_rest2",
+   "module": "utf_baselib_rest3",
    "ns": "utest",
-   "sha": "2a4653ccefd18cd265b4403d74000aba"
+   "sha": "45f9c000b2bde7920a3aad70ca0ce819"
   },
   {
    "conditional_only": false,
@@ -26915,7 +27031,7 @@
    "file": "utf_baselib_security3/TestAuthorizationCacheRestImpl.h",
    "guards": [],
    "label": "namespace security",
-   "line": 31,
+   "line": 32,
    "module": "utf_baselib_security3",
    "ns": "utest",
    "sha": "662cf36115c45bdf3f29d1512eeef33b"
@@ -32074,6 +32190,7 @@
     {
      "includes": [
       "<utests/baselib/HttpServerHelpers.h>",
+      "<utests/baselib/LoggerUtils.h>",
       "<baselib/core/NetUtils.h>"
      ],
      "path": "utf_baselib_http/TestHttpServer.h"
@@ -32474,6 +32591,8 @@
       "<string>",
       "<vector>",
       "<utests/baselib/LocaleTestUtils.h>",
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/LoggerUtils.h>",
       "<utests/baselib/Utf.h>",
       "\"TestHttpServerReceiveTimer.h\""
      ],
@@ -32567,6 +32686,7 @@
     "HttpServer_ALateReceiveExpiryIsIgnoredTests",
     "HttpServer_AThrowingBackendIsAnsweredTests",
     "HttpServer_HeadIsAnsweredWithoutABodyTests",
+    "HttpServer_TheLevelSaysWhoseFailureItIsTests",
     "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests"
    ],
    "notes_index": true
@@ -34807,6 +34927,7 @@
     },
     {
      "includes": [
+      "<utests/baselib/LoggerUtils.h>",
       "<utests/baselib/TestRestUtils.h>"
      ],
      "path": "utf_baselib_rest/TestRestDefault2.h"
@@ -34844,31 +34965,22 @@
      "includes": [
       "<baselib/rest/HttpServerBackendMessagingBridge.h>",
       "<baselib/messaging/BackendProcessing.h>",
-      "<baselib/messaging/BackendProcessingBase.h>",
       "<baselib/messaging/MessagingUtils.h>",
-      "<baselib/httpserver/Request.h>",
-      "<baselib/httpserver/Response.h>",
-      "<baselib/tasks/ExecutionQueue.h>",
-      "<baselib/tasks/ExecutionQueueImpl.h>",
-      "<baselib/tasks/Task.h>",
-      "<baselib/tasks/TaskBase.h>",
       "<baselib/data/models/JsonMessaging.h>",
       "<baselib/data/DataBlock.h>",
+      "<baselib/data/DataModelObject.h>",
       "<baselib/core/ErrorHandling.h>",
       "<baselib/core/ObjModel.h>",
-      "<baselib/core/OS.h>",
       "<baselib/core/TimeUtils.h>",
       "<baselib/core/Uuid.h>",
       "<baselib/core/BaseIncludes.h>",
-      "<atomic>",
-      "<cstddef>",
-      "<functional>",
       "<string>",
       "<unordered_set>",
-      "<utility>",
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/RestBridgeTestUtils.h>",
       "<utests/baselib/Utf.h>"
      ],
-     "path": "utf_baselib_rest2/RestBridgeTestUtils.h"
+     "path": "utf_baselib_rest2/TestRestBridgeFailures.h"
     },
     {
      "includes": [
@@ -34899,16 +35011,79 @@
     {
      "includes": [
       "<baselib/core/Logging.h>",
-      "<baselib/core/OS.h>",
       "<baselib/core/BaseIncludes.h>",
       "<atomic>",
       "<cstddef>",
       "<functional>",
       "<string>",
-      "<utests/baselib/Utf.h>",
-      "\"RestBridgeTestUtils.h\""
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/RestBridgeTestUtils.h>",
+      "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_rest2/TestRestBridgeTable.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestRestBridgeRequests.h\"",
+      "\"TestRestBridgeTable.h\"",
+      "\"TestRestBridgeFailures.h\""
+     ],
+     "path": "utf_baselib_rest2/UtfBaselibRest2Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "RestBridge_ABadReplyIsABadGatewayTests",
+    "RestBridge_APlaceComesBackTests",
+    "RestBridge_ARejectedReplyIsLoggedWithoutCookiesTests",
+    "RestBridge_ARequestCanBeAskedAtAnyTimeTests",
+    "RestBridge_ARequestWhichDoesNotFitTests",
+    "RestBridge_AValueWhichIsNotUtf8Tests",
+    "RestBridge_AnEarlyReplyIsKeptTests",
+    "RestBridge_DisposalAndASecondCleanupTests",
+    "RestBridge_EachCancelledRequestHasItsOwnFailureTests",
+    "RestBridge_NoLocaleReachesTheTokenTests",
+    "RestBridge_NothingIsKeptForAnUnknownIdTests",
+    "RestBridge_TheFirstReplyCountsTests",
+    "RestBridge_TheTableHasOneLimitTests",
+    "RestBridge_TheTimeLimitSaysSoTests"
+   ],
+   "notes_index": true
+  },
+  "utf_baselib_rest3": {
+   "data_files": {},
+   "data_literals": [],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/examples/echoserver/EchoServerProcessingContext.h>",
+      "<baselib/rest/BaseRestServerProcessingContext.h>",
+      "<baselib/rest/RestUtils.h>",
+      "<baselib/httpserver/Response.h>",
+      "<baselib/messaging/BackendProcessing.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/data/models/Http.h>",
+      "<baselib/data/models/JsonMessaging.h>",
+      "<baselib/data/DataBlock.h>",
+      "<baselib/data/DataModelObject.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/Uuid.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<exception>",
+      "<string>",
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/LoggerUtils.h>",
+      "<utests/baselib/RestBridgeTestUtils.h>",
+      "<utests/baselib/Utf.h>",
+      "\"TestRestServerReplies.h\""
+     ],
+     "path": "utf_baselib_rest3/TestRestServerFailures.h"
     },
     {
      "includes": [
@@ -34934,42 +35109,35 @@
       "<new>",
       "<string>",
       "<utility>",
-      "<utests/baselib/Utf.h>",
-      "\"RestBridgeTestUtils.h\""
+      "<utests/baselib/LoggerUtils.h>",
+      "<utests/baselib/RestBridgeTestUtils.h>",
+      "<utests/baselib/Utf.h>"
      ],
-     "path": "utf_baselib_rest2/TestRestServerReplies.h"
+     "path": "utf_baselib_rest3/TestRestServerReplies.h"
     },
     {
      "includes": [
       "<utests/baselib/UtfMain.h>",
-      "\"TestRestBridgeRequests.h\"",
-      "\"TestRestBridgeTable.h\"",
-      "\"TestRestServerReplies.h\""
+      "\"TestRestServerReplies.h\"",
+      "\"TestRestServerFailures.h\""
      ],
-     "path": "utf_baselib_rest2/UtfBaselibRest2Main.cpp"
+     "path": "utf_baselib_rest3/UtfBaselibRest3Main.cpp"
     }
    ],
    "notes_cases": [
     "EchoServer_ContentTypeWithoutContentTests",
     "EchoServer_NoCredentialReachesTheLogTests",
-    "RestBridge_ABadReplyIsABadGatewayTests",
-    "RestBridge_APlaceComesBackTests",
-    "RestBridge_ARequestCanBeAskedAtAnyTimeTests",
-    "RestBridge_ARequestWhichDoesNotFitTests",
-    "RestBridge_AValueWhichIsNotUtf8Tests",
-    "RestBridge_AnEarlyReplyIsKeptTests",
-    "RestBridge_DisposalAndASecondCleanupTests",
-    "RestBridge_EachCancelledRequestHasItsOwnFailureTests",
-    "RestBridge_NoLocaleReachesTheTokenTests",
-    "RestBridge_NothingIsKeptForAnUnknownIdTests",
-    "RestBridge_TheFirstReplyCountsTests",
-    "RestBridge_TheTableHasOneLimitTests",
+    "EchoServer_ShowsNoCredentialOfItsOwnTests",
     "RestServer_AFailureWhichDoesNotFitTests",
     "RestServer_AReplyWhichCannotBeSentTests",
     "RestServer_AReplyWhichDoesNotFitTests",
     "RestServer_ARequestWithoutItsMetadataTests",
+    "RestServer_EachFailureOfARequestIsLoggedTests",
+    "RestServer_NoReplyIsSentWhereNoneCanBeMadeTests",
+    "RestServer_TheLevelSaysWhoseFailureItIsTests",
     "RestServer_TheRequiredContentTypeTests",
-    "RestServer_TheStatusSaysWhoseFaultItIsTests"
+    "RestServer_TheStatusSaysWhoseFaultItIsTests",
+    "RestUtils_ANamedStatusStaysTests"
    ],
    "notes_index": true
   },
@@ -35165,6 +35333,7 @@
       "<baselib/crypto/HashCalculator.h>",
       "<baselib/core/BaseIncludes.h>",
       "<utests/baselib/HttpServerHelpers.h>",
+      "<utests/baselib/LoggerUtils.h>",
       "<utests/baselib/UtfArgsParser.h>",
       "<utests/baselib/Utf.h>"
      ],
@@ -36184,6 +36353,13 @@
    "module": "<shared>",
    "name": "utest",
    "sha": "dddbeb9a40176fc09b92c8550fd15235"
+  },
+  {
+   "file": "include/utests/baselib/RestBridgeTestUtils.h",
+   "line": 58,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "ab8ca06cb8630deaebdcd0b552a9ff35"
   },
   {
    "file": "include/utests/baselib/SimpleHttp2TestUtils.h",
@@ -37258,7 +37434,7 @@
   },
   {
    "file": "utf_baselib_http/TestHttpServer.h",
-   "line": 1816,
+   "line": 1817,
    "module": "utf_baselib_http",
    "name": "<anonymous>",
    "sha": "094832260d875e7e5a94d499e2248425"
@@ -37356,10 +37532,10 @@
   },
   {
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
-   "line": 56,
+   "line": 58,
    "module": "utf_baselib_http4",
    "name": "utest",
-   "sha": "4f3502635d70f06654c919a5cbcbc9c3"
+   "sha": "8a7c1b4f96ac63874629856f8e3770d5"
   },
   {
    "file": "utf_baselib_http4/TestHttpServerParserRules.h",
@@ -37881,7 +38057,7 @@
   },
   {
    "file": "utf_baselib_rest/TestRestDefault2.h",
-   "line": 815,
+   "line": 822,
    "module": "utf_baselib_rest",
    "name": "<anonymous>",
    "sha": "7167d49c59c712fc48734b234e023d7f"
@@ -37894,11 +38070,11 @@
    "sha": "0eb1cd7f3df0800895ccc6873703c79a"
   },
   {
-   "file": "utf_baselib_rest2/RestBridgeTestUtils.h",
-   "line": 58,
+   "file": "utf_baselib_rest2/TestRestBridgeFailures.h",
+   "line": 48,
    "module": "utf_baselib_rest2",
    "name": "utest",
-   "sha": "8e23436669dfdde30756c40561efef63"
+   "sha": "7bbd70808fb752455ce69d7332cb946a"
   },
   {
    "file": "utf_baselib_rest2/TestRestBridgeRequests.h",
@@ -37908,11 +38084,18 @@
    "sha": "43f943b6b623e8e7eb9ac8d142ddd549"
   },
   {
-   "file": "utf_baselib_rest2/TestRestServerReplies.h",
-   "line": 58,
-   "module": "utf_baselib_rest2",
+   "file": "utf_baselib_rest3/TestRestServerFailures.h",
+   "line": 61,
+   "module": "utf_baselib_rest3",
    "name": "utest",
-   "sha": "74854b43e3b57da851e29154b6dabdf2"
+   "sha": "1f392347d039b1b3375b46ae40f4963f"
+  },
+  {
+   "file": "utf_baselib_rest3/TestRestServerReplies.h",
+   "line": 58,
+   "module": "utf_baselib_rest3",
+   "name": "utest",
+   "sha": "619000be2bf013ffa27c1ee029d2ca3d"
   },
   {
    "file": "utf_baselib_security/TestRsaSignVerify.h",
@@ -37951,7 +38134,7 @@
   },
   {
    "file": "utf_baselib_security3/TestAuthorizationCacheRestImpl.h",
-   "line": 29,
+   "line": 30,
    "module": "utf_baselib_security3",
    "name": "utest",
    "sha": "db37a0530e17ceea3f63268311005a9c"
@@ -38729,6 +38912,36 @@
      "<vector>"
     ],
     "path": "include/utests/baselib/RawHttpResponder.h"
+   },
+   {
+    "includes": [
+     "<baselib/rest/HttpServerBackendMessagingBridge.h>",
+     "<baselib/messaging/BackendProcessing.h>",
+     "<baselib/messaging/BackendProcessingBase.h>",
+     "<baselib/messaging/MessagingUtils.h>",
+     "<baselib/httpserver/Request.h>",
+     "<baselib/httpserver/Response.h>",
+     "<baselib/tasks/ExecutionQueue.h>",
+     "<baselib/tasks/ExecutionQueueImpl.h>",
+     "<baselib/tasks/Task.h>",
+     "<baselib/tasks/TaskBase.h>",
+     "<baselib/data/models/JsonMessaging.h>",
+     "<baselib/data/DataBlock.h>",
+     "<baselib/core/ErrorHandling.h>",
+     "<baselib/core/ObjModel.h>",
+     "<baselib/core/OS.h>",
+     "<baselib/core/TimeUtils.h>",
+     "<baselib/core/Uuid.h>",
+     "<baselib/core/BaseIncludes.h>",
+     "<atomic>",
+     "<cstddef>",
+     "<functional>",
+     "<string>",
+     "<unordered_set>",
+     "<utility>",
+     "<utests/baselib/Utf.h>"
+    ],
+    "path": "include/utests/baselib/RestBridgeTestUtils.h"
    },
    {
     "includes": [

@@ -225,7 +225,7 @@ are those of the functions:
 | `chk2WaitAllEvents2Flush( )` and `dispatchException( )` (`reactive/ObservableBase.h:1040`, `:1258`) | **defect:** the failure of an observer, or one which is dispatched, where the observable has one already or has ended |
 | `continuationTask( )` of the HTTP server (`httpserver/HttpServer.h:749`, `:766`) and of the facade (`httpclient/SimpleHttp2Task.h:1080`) | **defect:** the failure of the processing, that of a response which cannot be sent, and that of the last try |
 | `ForwardingBackendProcessingFactory.h:194` in `messaging/` | **defect:** of several endpoints which cannot be reached all failures but one |
-| `scheduleIncomingRequest( )` of the REST server (`rest/BaseRestServerProcessingContext.h:547`) | **defect:** that of a request whose message cannot be read, and that of a reply which cannot be sent (*tried*). CS-47, step 4 |
+| `scheduleIncomingRequest( )` of the REST server (`rest/BaseRestServerProcessingContext.h:547`) | **defect:** that of a request whose message cannot be read, and that of a reply which cannot be sent (*tried*). *Done 2027-01-01, CS-47:* the log has both, and the failure of a processing for which not even an answer can be made |
 
 All but the last one: CS-54b, step 4. These are right:
 - *the tasks which have a name write their own failure to the log,* whole (`tasks/TaskBase.h:617-692`). So nothing is
@@ -421,7 +421,7 @@ Paths are relative to `src/utests/`, and those without a directory are in `src/u
 | `utf_baselib_rest/TestRestDefault.h:1905` | `RestServiceSslGatewayInboundFilterTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
 | `utf_baselib_rest/TestRestDefault.h:2137` | `RestServiceSslGatewayGraphQLErrorRenderingTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
 | `utf_baselib_rest/TestRestDefault2.h:1003` | `RestServiceGatewayShutsDownWhenBackendDisconnectedTests` | right: keeps it |
-| `utf_baselib_rest2/TestRestServerReplies.h:525` | `RestServer_TheStatusSaysWhoseFaultItIsTests` | right: keeps it |
+| `utf_baselib_rest2/TestRestServerReplies.h:525`, in `utf_baselib_rest3` since CS-47 | `RestServer_TheStatusSaysWhoseFaultItIsTests` | right: keeps it |
 | `utf_baselib_tasks/TestTasks.h:724` | `completeNext( )` | right: keeps it |
 | `utf_baselib_tasks/TestTasks.h:878` | `onEvent( )` | right: keeps it |
 | `utf_baselib_tasks/TestTasks.h:3143` | `runReactiveTest( )` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |

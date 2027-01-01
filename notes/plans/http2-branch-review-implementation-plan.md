@@ -250,7 +250,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 |---|---|---|---|---|---|---|
 | CS-58 | A failure is not told as a success | **the first finding of Astra's second review** | S | library | – | done 2027-01-01 |
 | CS-46 | A request leaves with the cookies of its start, and a limit is a limit | **26**, 21, 25, 15, a sentence for Astra's 22 | M | client (24 modules) | – | done 2027-01-01 |
-| CS-47 | The HTTP server, the gateway and the REST server | **17**, 7 (D1), 16, 32, 36, 37, 38, D4 | M | library | – | |
+| CS-47 | The HTTP server, the gateway and the REST server | **17**, 7 (D1), 16, 32, 36, 37, 38, D4 | M | library | – | done 2027-01-01 |
 | CS-48 | What a request may say | 2, 27, 31 | M | library | – | |
 | CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | |
 | CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | |
@@ -817,7 +817,7 @@ has it:
 | `RestServer_TheLevelSaysWhoseFailureItIsTests` (rest3) | `processingSync( )` throws an `UnexpectedException`, a `UserMessageException` and an `HttpServerException` with 503 | the first is at debug level. The others are controls |
 | `RestBridge_ABadReplyIsABadGatewayTests` (rest2), a row more | the level of the line which says why | debug |
 | `RestServer_NoReplyIsSentWhereNoneCanBeMadeTests` (rest3) | as probe A16: a block with no room, and one with plenty as a control. And a processing which is cancelled before it is scheduled: a probe of the server takes its task from `createProcessingAndResponseTask( )`. Count what the scripted backend sends | for the first an empty message goes out, and for the cancelled one the request itself |
-| `RestServer_EachFailureOfARequestIsLoggedTests` (rest3) | as `RestProbe.cpp` (Appendix B), through `scheduleIncomingRequest( )`: a message which is no protocol, a processing for whose failure the block has no room, a reply whose sending fails, and a good request as a control. One line for each of the first three, whole, and its level | the log has no word of any of them |
+| `RestServer_EachFailureOfARequestIsLoggedTests` (rest3) | as `RestProbe.cpp` (Appendix B), through `scheduleIncomingRequest( )`: a message which is no protocol, a processing for whose failure the block has no room, a reply whose sending fails, a request which is cancelled ahead of its processing, and a good request as a control. One line for each of the first four, whole, and its level | the log has no word of any of them |
 | `RestUtils_ANamedStatusStaysTests` (rest3) | as probe A37: 429 with and without `no_such_file_or_directory`, through both formatters | with the code it is a 404 in both. Without it, a control |
 | `RestServer_TheStatusSaysWhoseFaultItIsTests` (rest3) and `RestUtils_HttpStatusMappingTests` (rest), a row changed in each | `TargetPeerQueueFull`. The row with `ProtocolValidationFailed` beside it is a control | 500 |
 | `EchoServer_ShowsNoCredentialOfItsOwnTests` (rest3) | as probe A17: an echo server with a token, asked for `/responseMetadata`, `/cookie/a=b`, `/requestMetadata` and `/other` | the first two have the token |
@@ -831,6 +831,8 @@ has it:
   over, as its note says. So it takes `timed_out` beside `operation_aborted`. Without that
   `RestBridge_NothingIsKeptForAnUnknownIdTests` and `RestBridge_APlaceComesBackTests` fail, in which the time runs out.
 - The two rows on a full queue: `TestRestServerReplies.h:594` and `utf_baselib_rest/TestRestDefault.h:95`.
+- `RestServiceSslBackendAssortedTests` (rest) asked for the server's own token in what the echo server shows. It asks
+  now that no identity is there.
 
 `RestServiceSslGatewayInboundFilterTests` (rest) stays as it is. It asks for the 504 and for the type of the exception
 in the document, `bl::SystemException`, and both stay.

@@ -590,8 +590,8 @@ namespace bl
              * @brief Maps a failure of the backend processing task to an HTTP status code
              *
              * A failure of the processing stage is a failure of the server or of the backend
-             * behind it, not a bad request; the request timeout of the backend bridge cancels
-             * the request, which is reported as a gateway timeout
+             * behind it, not a bad request; a request whose time is over at the backend bridge,
+             * or which is cancelled, is reported as a gateway timeout
              *
              * An HttpServerException which carries a status from 400 to 599 says itself what the
              * answer is. Any other exception with a status got it from a server which the backend
@@ -670,16 +670,29 @@ namespace bl
 
                 /*
                  * The failure ends here, and the answer tells the client little of it, so the log keeps it
-                 * whole. That comes first, since the answer is made by the backend's code, which may fail too
+                 * whole
                  */
 
-                BL_LOG_MULTILINE(
-                    Logging::debug(),
-                    BL_MSG()
-                        << "An HTTP request failed from the following endpoint: "
-                        << remoteEndpointId
-                        << "; the failure is:\n"
-                        << eh::diagnostic_information( eptr )
+                const auto logFailure = [ & ]( SAA_in Logging::Channel& channel ) -> void
+                {
+                    BL_LOG_MULTILINE(
+                        channel,
+                        BL_MSG()
+                            << "An HTTP request failed from the following endpoint: "
+                            << remoteEndpointId
+                            << "; the failure is:\n"
+                            << eh::diagnostic_information( eptr )
+                        );
+                };
+
+                /*
+                 * The answer is made by the backend's code, which may fail too
+                 */
+
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        logFailure( Logging::error() );
+                    }
                     );
 
                 auto response = m_backend -> getStdErrorResponse(
@@ -688,6 +701,21 @@ namespace bl
                     );
 
                 chkReturned( response );
+
+                guard.dismiss();
+
+                /*
+                 * A 500 says that the server has failed and nobody knows why, so whoever runs it has to find the
+                 * reason in the log as it is by default. Any other answer is ordinary: the request is at fault,
+                 * or something behind the server is slow or busy. What counts is the status which goes out, since
+                 * the backend may have chosen another one than it was given. That is decision D1 in
+                 * notes/plans/issues/http2-branch-review-2026-12-31-record.md
+                 */
+
+                logFailure(
+                    http::Parameters::HTTP_SERVER_ERROR_INTERNAL == response -> status() ?
+                        Logging::error() : Logging::debug()
+                    );
 
                 BL_LOG_MULTILINE(
                     Logging::debug(),

@@ -1672,3 +1672,13 @@ first of them. A part is added here as each one lands. Where a part and that pla
   `Test_AsyncDataChunkStorageStatsUncodedException` makes 23, where the committed passes hold 18,
   `IO_BlockTransferRemoveIgnoreIfNotFoundTests` (`utf_baselib_io`) 25, where they hold 15, and
   `MessagingAsyncDispatcherWrapperContractTests` (`utf_baselib_messaging`) 10, where they hold 8.
+
+### CS-47, 2027-01-01 — the HTTP server, the gateway and the REST server
+
+It does not change how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AP1. The size** of `utf_baselib_rest3`, which is new, and of `utf_baselib_rest2` on both x86 debug flavors. They are
+  28.9 and 30.4 MB at a64 clang debug.
+- **AP2. Tier 3** reports another count for one case. `RestServiceSslBackendAssortedTests` (`utf_baselib_rest`) makes
+  239 checks, where the committed passes hold 245 and CS-40 had 247. That is expected until the baseline is captured
+  again. Every other case which it covers counts as before, and `utf_baselib_rest2` and `utf_baselib_rest3` are not
+  among its modules.

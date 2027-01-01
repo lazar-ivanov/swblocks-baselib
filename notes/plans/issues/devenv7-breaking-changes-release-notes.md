@@ -819,7 +819,8 @@ broker's and the gateway's endpoints, takes a port of digits alone. Before, `hos
   response is answered in the same way, where it ended the process;
 - an `HttpServerException` with an `errinfo_http_status_code` from 400 to 599 is answered with that status;
 - `httpserver::Response` refuses a content type with a control character or an octet above 127;
-- the text of a 400 says what is wrong, and no longer shows the line. The log has each failure whole, at debug level.
+- the text of a 400 says what is wrong, and no longer shows the line. The log has each failure whole, at debug level,
+  and that of a 500 at level `error` (section 22).
 
 **Who is affected:** a client which speaks HTTP/1.1 by hand and leaves `Host` out, and a backend which reads a header
 that may now hold several values or octets above 127.
@@ -943,3 +944,39 @@ answer without a code for a success, and passes that on.
 
 **A program with an async wrapper of its own** (`AsyncExecutorWrapperBase`) can say which code its clients hear of such
 a failure: `defaultServerError( )`, which is `eh::errc::success` for none unless it is overridden.
+
+---
+
+## 22. The servers log their own failures as errors, and no credentials (2027-01-01)
+
+**Presents as:** more lines at level `error` in the log of a server, and a wire change on some responses.
+
+`httpserver/HttpServer.h`, `httpserver/Response.h`, `rest/RestUtils.h`, `rest/BaseRestServerProcessingContext.h`,
+`rest/HttpServerBackendMessagingBridge.h`, `examples/echoserver/EchoServerProcessingContext.h`
+
+**What the log says**
+
+| What happens | Before | Now |
+|---|---|---|
+| The HTTP server or a REST server answers 500 | the failure, at debug level | the failure whole, at level `error` |
+| The gateway answers 502, since it cannot use a backend's reply | the reason, at debug level | the same, at level `error` |
+| The processing of a request fails in a REST server so that not even an answer can be made | nothing | the failure, at level `error` |
+| A REST server cannot read a message, or cannot send its reply | nothing | the failure, at debug level |
+| The gateway refuses a message, with `--log-unauthorized-messages` | the whole protocol part, cookies included | its type, its ids, both peers and the `sid` of its sender |
+
+Every other answer stays at debug level, such as a 4xx, a 503 and a 504. What counts is the status which goes out.
+
+**What goes over the wire**
+
+| What happens | Before | Now |
+|---|---|---|
+| A backend throws an `HttpServerException` which names a status from 400 to 599, with an error code as well, such as `no_such_file_or_directory` | the status of the error code, here 404 | **the status which it names** |
+| The broker's queue for the backend is full | 500 | **503** |
+| A response with status 205 | the content which it was given, or the stock one | no content, and `Content-Length: 0` |
+| A backend does not answer the gateway in time | 504, and the document has the code of a cancel, "Operation canceled" | 504, and it has the code of a timeout, "Connection timed out" on Linux. How long the gateway has waited is in its log, and in a document which is not redacted |
+| A REST server cannot make an answer, or stops while a request waits | an empty message, or the request itself | nothing. The gateway answers 504 when its time is over |
+| `GET /responseMetadata` and `GET /cookie/...` of the echo example | with the token of the server | without it |
+
+**Who is affected:** whoever watches the log of a server for errors. Each 500 adds about a page, and a client which can
+provoke one can repeat it. What an application puts into its exceptions stands in the ordinary log then. And a client
+which tells a 500 from a 503, for a busy backend.

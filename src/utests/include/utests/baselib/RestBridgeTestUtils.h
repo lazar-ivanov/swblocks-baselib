@@ -456,7 +456,7 @@ namespace utest
                 }
                 catch( bl::SystemException& e )
                 {
-                    if( bl::asio::error::operation_aborted != e.code() )
+                    if( bl::asio::error::operation_aborted != e.code() && bl::asio::error::timed_out != e.code() )
                     {
                         throw;
                     }

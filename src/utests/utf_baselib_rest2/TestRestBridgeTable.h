@@ -18,7 +18,6 @@
 #define __UTEST_TESTRESTBRIDGETABLE_H_
 
 #include <baselib/core/Logging.h>
-#include <baselib/core/OS.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <atomic>
@@ -26,9 +25,9 @@
 #include <functional>
 #include <string>
 
+#include <utests/baselib/LogCollector.h>
+#include <utests/baselib/RestBridgeTestUtils.h>
 #include <utests/baselib/Utf.h>
-
-#include "RestBridgeTestUtils.h"
 
 /************************************************************************
  * WHAT THE GATEWAY MAKES OF A REPLY, AND THE TABLE OF ITS REQUESTS - findings 23 and 37 and N23 of
@@ -38,7 +37,7 @@
 
 /**
  * @brief A reply which cannot be read, or may not be sent, becomes a 502 with nothing of the backend's in it. The log
- * says why
+ * says why, as an error
  */
 
 UTF_AUTO_TEST_CASE( RestBridge_ABadReplyIsABadGatewayTests )
@@ -136,40 +135,18 @@ UTF_AUTO_TEST_CASE( RestBridge_ABadReplyIsABadGatewayTests )
 
     for( const auto& row : rows )
     {
-        os::mutex lock;
-        std::string logged;
+        const utest::LogCollector log;
 
-        om::ObjPtr< httpserver::Response > response;
-
-        {
-            const Logging::LineLoggerPusher logger(
-                [ & ](
-                    SAA_in      const std::string&                              /* prefix */,
-                    SAA_in      const std::string&                              text,
-                    SAA_in      const bool                                      /* enableTimestamp */,
-                    SAA_in      const Logging::Level                            /* level */
-                    )
-                    -> void
-                {
-                    BL_MUTEX_GUARD( lock );
-
-                    logged += text + "\n";
-                }
-                );
-
-            response = exchange( row.metadata );
-        }
+        const auto response = exchange( row.metadata );
 
         if( response -> getSerialized() != stock -> getSerialized() )
         {
             UTF_ERROR_MESSAGE( "For " + row.metadata + " the answer is " + response -> getSerialized() );
         }
 
-        BL_MUTEX_GUARD( lock );
-
-        if( std::string::npos == logged.find( row.reason ) )
+        if( Logging::LL_ERROR != log.levelOf( row.reason ) )
         {
-            UTF_ERROR_MESSAGE( "For " + row.metadata + " the log does not say why:\n" + logged );
+            UTF_ERROR_MESSAGE( "For " + row.metadata + " the log does not say why, as an error:\n" + log.text() );
         }
     }
 
