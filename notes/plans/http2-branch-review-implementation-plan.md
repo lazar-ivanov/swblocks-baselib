@@ -194,14 +194,15 @@ a64, so about 33 MB here correspond to it. Measured at `7443a33`, in MB at clang
   and some of its cases count on that. Nothing which makes a queue of its own can run there, and no task with a socket.
 - *Why `rest3`.* `utf_baselib_rest2` has 32.9 now. With the six cases of CS-47 it would be at the target.
 
-These are over the target already, and take ten cases more between them, since no other module pays for what they
+These are over the target already, and take eleven cases more between them, since no other module pays for what they
 include: `utf_baselib_httpclient14` (45.0), `utf_baselib_h2client19` (39.0), `utf_baselib_h2client15` (51.0) and
 `utf_baselib_messaging2` (44.8). The reason stands in the mains of the first two. The two others get it with CS-48 and
 CS-58. `src/utests/AGENTS.md` says not to add to such a module. But a sibling would begin above the target too: the two
-cases of CS-58 by themselves are 39.0. So the maintainer was asked, and said yes to the ten on 2027-01-01 (§5, question
-1). `utf_baselib_h2client4` was 29.8 when it was measured last. Rows in a case which a module has already are fine
-everywhere. No other module takes a new case. If one grows by more than 5 MB, start a sibling: the next free numbers
-are `tasks6`, `messaging5`, `httpclient17`, `h2client20`, `h2profiles7`, `http6` and `rest4`.
+cases of CS-58 by themselves are 39.0. So the maintainer was asked, and said yes on 2027-01-01 (§5, question 1). The
+question spoke of ten: one which CS-46 had as a part of another case became a case of its own. `utf_baselib_h2client4`
+was 29.8 when it was measured last. Rows in a case which a module has already are fine everywhere. No other module
+takes a new case. If one grows by more than 5 MB, start a sibling: the next free numbers are `tasks6`, `messaging5`,
+`httpclient17`, `h2client20`, `h2profiles7`, `http6` and `rest4`.
 
 A module which includes the new client needs the empty file `devenv7_only` in its directory. All of the above which
 need it have it.
@@ -248,7 +249,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | | Change-set | Items | Size | Gate | Needs | Status |
 |---|---|---|---|---|---|---|
 | CS-58 | A failure is not told as a success | **the first finding of Astra's second review** | S | library | – | done 2027-01-01 |
-| CS-46 | A request leaves with the cookies of its start, and a limit is a limit | **26**, 21, 25, 15, a sentence for Astra's 22 | M | client (24 modules) | – | |
+| CS-46 | A request leaves with the cookies of its start, and a limit is a limit | **26**, 21, 25, 15, a sentence for Astra's 22 | M | client (24 modules) | – | done 2027-01-01 |
 | CS-47 | The HTTP server, the gateway and the REST server | **17**, 7 (D1), 16, 32, 36, 37, 38, D4 | M | library | – | |
 | CS-48 | What a request may say | 2, 27, 31 | M | library | – | |
 | CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | |
@@ -644,7 +645,7 @@ place, and everything else, stays. `utf_baselib_h2profiles5` and `utf_baselib_h2
 | Case (module) | Set-up | Red today because |
 |---|---|---|
 | `ClientSession_TheCookiesAreThoseOfTheStartTests` (httpclient14) | an `Http1Peer` which answers `/login` with `Set-Cookie: login=1; Path=/`. Two requests are made first and then run, one after the other: `/login` and `/behind-the-login`. Two more are made while the jar has the cookie: one runs at once, the other after `cookieJar( ).clear( )`. Read the `cookie` fields which the peer received | `/behind-the-login` has none, and the one behind the `clear( )` still has it. The one which runs at once is a control |
-| the same, over a retry | a `DirectedPeer` which refuses the first stream (`REFUSED_STREAM`), and a jar which changes before it does | a control: each try has read the jar for itself |
+| `ClientSession_EachTryReadsTheJarTests` (httpclient14) | a `DirectedPeer` which refuses the first stream (`REFUSED_STREAM`), and a jar which changes before it does | a control: each try has read the jar for itself |
 | `ClientSession_ARequestWhichDoesNotRunLeavesTheJarAloneTests` (httpclient14) | a jar with `maxCookiesPerDomain( 2U )` and the cookies `a` for `/a`, ten seconds old, and `b` for `/b`, five seconds old (`setCookie( )` takes the time). Make a request to `/a` and do not run it. Add `c` | `b` is gone and `a` is there, since making the request had used `a` |
 | `ClientSession_ARefusedRequestHasFourTriesTests` (httpclient14) | a `DirectedPeer` which answers each request with `RST_STREAM( REFUSED_STREAM )`, and the default policy. Count the requests which reach it | a control, which catches the second trap: four |
 | `ClientSession_ACancelAheadOfTheStartTests` (httpclient14) | `requestCancel( )`, then the run | a control, which catches the first trap: the task fails with `operation_aborted`, and the peer hears nothing |

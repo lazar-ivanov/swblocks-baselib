@@ -215,6 +215,10 @@ namespace bl
                 ADOPTED_DRIVER_KEPT_IN_MILLISECONDS         = 10L * 1000L,
             };
 
+            /*
+             * The four limits. A zero does not mean "no limit", and the pool's constructor refuses it
+             */
+
             cpp::ScalarTypeIniter< std::size_t >                                maxConnectionsPerKey;
             cpp::ScalarTypeIniter< std::size_t >                                maxConnectionsPerKeyHttp11;
             cpp::ScalarTypeIniter< std::size_t >                                maxTotalConnections;
@@ -415,7 +419,8 @@ namespace bl
 
             /**
              * Reads the task's connection( ) - the driver the ALPN fallback built, or nullptr.
-             * May itself be empty for a factory which cannot fall back
+             * May itself be empty for a factory which cannot fall back. The pool calls it under its
+             * own lock, so it may neither throw nor call the pool
              */
 
             cpp::function< om::ObjPtr< ClientConnection > () >                  driver;
@@ -562,7 +567,8 @@ namespace bl
          * findDispatchable( ), capacityOf( ) and effectiveMaxConnectionsPerKey( ) read a connection -
          * state( ), freeStreamSlots( ), streamLimit( ), negotiated( ) - and a task - getState( ),
          * exception( ) - and answerWaitersWhichAreOver( ) reads isCanceled( ) of a caller's token, of
-         * which ConnectionPool::acquire( ) asks the same. For the h2
+         * which ConnectionPool::acquire( ) asks the same. resolveDriver( ) calls the accessor of an
+         * attempt, of which ConnectionAttempt::driver asks it too. For the h2
          * driver the connection reads are atomic loads and a reference; for the h1 driver state( )
          * and freeStreamSlots( ) take that driver's own state lock, and TaskBase::exception( )
          * takes the task's. So the real order is POOL LOCK, then a driver's or a task's lock, and
@@ -999,6 +1005,19 @@ namespace bl
                         << "implementing it requires"
                     );
 
+                BL_CHK_T(
+                    false,
+                    0U != m_policy.maxConnectionsPerKey &&
+                    0U != m_policy.maxConnectionsPerKeyHttp11 &&
+                    0U != m_policy.maxTotalConnections &&
+                    0U != m_policy.maxStreamsPerConnection,
+                    ArgumentException(),
+                    BL_MSG()
+                        << "None of a connection pool's limits maxConnectionsPerKey, maxConnectionsPerKeyHttp11, "
+                        << "maxTotalConnections and maxStreamsPerConnection can be zero, which does not mean "
+                        << "'no limit'"
+                    );
+
                 m_maintenanceIntervalMs =
                     ConnectionPoolPolicy::MIN_MAINTENANCE_INTERVAL_IN_MILLISECONDS;
 
@@ -1034,7 +1053,7 @@ namespace bl
 
             static bool isEnabled( SAA_in const time::time_duration& duration ) NOEXCEPT
             {
-                return ! duration.is_special() && duration.total_milliseconds() > 0;
+                return ! duration.is_special() && duration > time::time_duration();
             }
 
             template

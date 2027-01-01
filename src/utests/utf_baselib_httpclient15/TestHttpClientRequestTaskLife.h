@@ -429,8 +429,7 @@ namespace utest
 } // utest
 
 /**
- * @brief How long it is until a deadline. A rest too small for a timer is rounded up, so that neither the limit is lost
- * nor the request ends ahead of it, and "nothing left" is told from "no deadline"
+ * @brief How long it is until a deadline, however little that is, and "nothing left" is told from "no deadline"
  */
 
 UTF_AUTO_TEST_CASE( HttpClientRequestTask_WhatIsLeftTests )
@@ -446,13 +445,12 @@ UTF_AUTO_TEST_CASE( HttpClientRequestTask_WhatIsLeftTests )
     };
 
     const time::time_duration none( time::milliseconds( 0 ) );
-    const time::time_duration least( time::milliseconds( 1 ) );
 
     UTF_CHECK_EQUAL( left( time::milliseconds( 5 ) ), time::time_duration( time::milliseconds( 5 ) ) );
     UTF_CHECK_EQUAL( left( time::microseconds( 1001 ) ), time::time_duration( time::microseconds( 1001 ) ) );
-    UTF_CHECK_EQUAL( left( time::milliseconds( 1 ) ), least );
-    UTF_CHECK_EQUAL( left( time::microseconds( 999 ) ), least );
-    UTF_CHECK_EQUAL( left( time::microseconds( 1 ) ), least );
+    UTF_CHECK_EQUAL( left( time::milliseconds( 1 ) ), time::time_duration( time::milliseconds( 1 ) ) );
+    UTF_CHECK_EQUAL( left( time::microseconds( 999 ) ), time::time_duration( time::microseconds( 999 ) ) );
+    UTF_CHECK_EQUAL( left( time::microseconds( 1 ) ), time::time_duration( time::microseconds( 1 ) ) );
     UTF_CHECK_EQUAL( left( none ), none );
     UTF_CHECK_EQUAL( left( time::seconds( -1 ) ), none );
 

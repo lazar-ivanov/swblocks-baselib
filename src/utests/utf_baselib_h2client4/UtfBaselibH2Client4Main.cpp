@@ -80,3 +80,4 @@
 #include "TestConnectionPoolRetiredEntry.h"
 #include "TestConnectionPoolRequestTask.h"
 #include "TestConnectionPoolWaiters.h"
+#include "TestConnectionPoolLimits.h"

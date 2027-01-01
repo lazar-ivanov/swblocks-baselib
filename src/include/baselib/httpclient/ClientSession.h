@@ -158,6 +158,9 @@ namespace bl
             /**
              * @brief The request as it was finally sent - after any redirect, with the session's
              * own headers on it
+             *
+             * Until the task starts it is the first request without a cookie of the jar, which is read then. So it
+             * is not to be read while another thread may be starting the task
              */
 
             virtual const ClientRequest& request() const NOEXCEPT = 0;
@@ -192,6 +195,11 @@ namespace bl
              * @brief Makes the task for one request; it is not scheduled
              *
              * The task runs once: a second run fails with an UnexpectedException, whatever became of the first
+             *
+             * The refusals below are made here. What a connection refuses, such as a method which no protocol may
+             * carry, fails the task when it runs. The cookies which the request is sent with are those which the jar
+             * has when the task starts, and the time limit begins then too. A request which is never run leaves the
+             * jar alone
              *
              * @throw ArgumentException when the URL is not an absolute http or https URL, or when a
              * request with a streamed body has more than one Content-Length
@@ -1522,6 +1530,10 @@ namespace bl
          * decision - with the credentials dropped on a cross-origin hop and the Cookie field
          * recomputed for the new target
          *
+         * THE FIRST HOP IS MADE TWICE: by the constructor, for the refusals of createRequestTask( ) and
+         * without the jar, and for good when the task is scheduled, with the cookies of that moment. The
+         * task needs a hop before it runs, since every question about its state goes to the hop
+         *
          * A CALLER'S BodySink AND A REDIRECT ARE MUTUALLY EXCLUSIVE, deliberately. BodySink
          * carries no status (ClientTypes.h: onData and onComplete, and nothing else), so a hop's
          * body cannot be told from the final one on the way through, and a streamed 302 body
@@ -1577,7 +1589,7 @@ namespace bl
 
             /**
              * @brief How many attempts THIS hop has already spent - the dispatched half of the
-             * retry of design 5.4
+             * retry of design 5.4. The hop which the constructor makes is none: see scheduleNothrow( )
              */
 
             cpp::ScalarTypeIniter< std::size_t >                                m_attempts;
@@ -1663,7 +1675,13 @@ namespace bl
                     }
                 }
 
-                startHop( m_budget );
+                /*
+                 * This is the rest of what createRequestTask( ) refuses, and it gives the questions about the
+                 * state of this task a hop to go to. The hop never runs: scheduleNothrow( ) makes the one which
+                 * does. The jar is not read for it, since each read counts as a use of the cookies which it gives
+                 */
+
+                startHop( m_budget, false /* isJarRead */ );
             }
 
             /**
@@ -1752,10 +1770,15 @@ namespace bl
             }
 
             /**
-             * @brief Builds the request which actually goes out for one hop
+             * @brief Builds the request which actually goes out for one hop, with this value of the jar for its
+             * Cookie field
              */
 
-            auto prepareRequest( SAA_in const ClientRequest& next ) const -> ClientRequest
+            auto prepareRequest(
+                SAA_in          const ClientRequest&                            next,
+                SAA_in          const std::string&                              jarCookieValue
+                ) const
+                -> ClientRequest
             {
                 ClientRequest request( next );
 
@@ -1767,14 +1790,6 @@ namespace bl
                 {
                     kindProfile = &pos -> second;
                 }
-
-                /*
-                 * isHttpApi is TRUE from this client and there is no second answer to give - see
-                 * the note at ClientSessionT on RFC 6265 5.3 step 11
-                 */
-
-                const auto jarCookieValue =
-                    m_plan.state -> cookieJar.cookieHeaderValue( next.url() );
 
                 /*
                  * What a profile's computed names get, for this hop: the hop's own authority, the
@@ -1889,13 +1904,27 @@ namespace bl
              * asks chkRemainingBudget( ) for it FIRST, because that can throw and nothing of this task's state may
              * have moved when it does - the queue turns a throw out of continuationTask( ) into this task's
              * failure, and a half started hop would be observed by whatever looks at it afterwards
+             *
+             * @param isJarRead whether the hop gets the cookies of the jar: all but the one which the constructor
+             * makes, which never runs
              */
 
-            void startHop( SAA_in const time::time_duration& remaining )
+            void startHop(
+                SAA_in          const time::time_duration&                      remaining,
+                SAA_in          const bool                                      isJarRead
+                )
             {
                 advanceFetchSite( m_next.url() );
 
-                m_request = prepareRequest( m_next );
+                /*
+                 * isHttpApi is TRUE from this client and there is no second answer to give - see
+                 * the note at ClientSessionT on RFC 6265 5.3 step 11
+                 */
+
+                m_request = prepareRequest(
+                    m_next,
+                    isJarRead ? m_plan.state -> cookieJar.cookieHeaderValue( m_next.url() ) : std::string()
+                    );
 
                 if( HttpClientRequestConfig::isArmed( remaining ) )
                 {
@@ -2439,10 +2468,31 @@ namespace bl
                     );
             }
 
+            /**
+             * @brief Ends the chain ahead of its next hop: a task which fails with this exception takes the place of
+             * the hop. To be called under the wrapper's lock
+             */
+
+            void failInPlaceOfTheHop( SAA_in const std::exception_ptr& eptr )
+            {
+                m_isChainOver = true;
+
+                base_type::m_wrappedTask = tasks::SimpleTaskImpl::createInstance< tasks::Task >(
+                    [ eptr ]() -> void
+                    {
+                        cpp::safeRethrowException( eptr );
+                    }
+                    );
+            }
+
         public:
 
             /**
-             * @brief The first call starts the clock of the budget, and one behind the chain's end is refused
+             * @brief The first call starts the clock of the budget and reads the jar, and one behind the chain's end
+             * is refused
+             *
+             * A caller may make a request long before it is run, and the jar can change in between: a login behind
+             * which it is to go, or a logout. So the first hop is made again here, with the cookies of this moment
              *
              * It is called once for each hop, because this task goes back to its queue with each. A second RUN is
              * something else: the hop which it would run again has completed, and the response's cookies would be
@@ -2466,15 +2516,12 @@ namespace bl
 
                     if( m_isChainOver )
                     {
-                        base_type::m_wrappedTask = tasks::SimpleTaskImpl::createInstance< tasks::Task >(
-                            []() -> void
-                            {
-                                BL_THROW(
-                                    UnexpectedException(),
-                                    BL_MSG()
-                                        << "An HTTP client request can be executed only once"
-                                    );
-                            }
+                        failInPlaceOfTheHop(
+                            BL_MAKE_EXCEPTION_PTR(
+                                UnexpectedException(),
+                                BL_MSG()
+                                    << "An HTTP client request can be executed only once"
+                                )
                             );
                     }
                     else if( ! m_wasScheduled )
@@ -2486,7 +2533,34 @@ namespace bl
                             m_deadline = time::microsec_clock::universal_time() + m_budget;
                         }
 
-                        m_hop -> deadline( m_deadline );
+                        try
+                        {
+                            /*
+                             * The hop which the constructor made has stood in until now. It is no attempt
+                             */
+
+                            m_attempts = 0U;
+
+                            startHop( m_budget, true /* isJarRead */ );
+
+                            if( m_cancelRequested )
+                            {
+                                /*
+                                 * A cancel which came ahead of this has reached only the hop which stood in. One
+                                 * which comes now waits for the lock, and reaches this one
+                                 */
+
+                                base_type::m_wrappedTask -> requestCancel();
+                            }
+                        }
+                        catch( std::exception& )
+                        {
+                            /*
+                             * Nothing may be thrown from here, so the task fails with it
+                             */
+
+                            failInPlaceOfTheHop( std::current_exception() );
+                        }
                     }
                 }
 
@@ -2521,7 +2595,7 @@ namespace bl
                 if( m_isChainOver )
                 {
                     /*
-                     * The end of a second run - see scheduleNothrow( )
+                     * The end of a second run, or of a first one which got no hop - see scheduleNothrow( )
                      */
 
                     return nullptr;
@@ -2559,7 +2633,7 @@ namespace bl
                         return nullptr;
                     }
 
-                    startHop( chkRemainingBudget() );
+                    startHop( chkRemainingBudget(), true /* isJarRead */ );
 
                     chainIsOver.dismiss();
 
@@ -2626,7 +2700,7 @@ namespace bl
 
                 m_attempts = 0U;
 
-                startHop( chkRemainingBudget() );
+                startHop( chkRemainingBudget(), true /* isJarRead */ );
 
                 chainIsOver.dismiss();
 

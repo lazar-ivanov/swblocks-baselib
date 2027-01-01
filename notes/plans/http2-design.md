@@ -1353,6 +1353,12 @@ overwrite a `Secure` cookie - is **not** implemented. The last is a session-fixa
 session which speaks both schemes to one host, and it is left as a decision for a later slice rather
 than added silently.
 
+*Since CS-46 (2027-01-01)* the jar is read when a request starts, and not when it is made, as a browser does it. So a
+request which was made ahead of a login, or of a logout, and runs behind it has the cookies which are right then. Each
+hop and each further try reads the jar for itself, as before. `createRequestTask` refuses what it did, and leaves the
+jar alone. So does a request which is never run: each read counts as a use of the cookies which it gives out, and a full
+jar drops the one which was used least recently.
+
 **Decoder seam.** `httpclient::ContentDecoder` is a streaming transform interface keyed by
 content-coding token, with an output-size cap and an expansion-ratio cap as decompression-bomb
 defenses. A registry per session. No decoder ships (D9). The consequences, and the interaction with
@@ -1443,6 +1449,11 @@ deadline too, from its own start. When nothing is left the pool is not asked, an
 not used. A task runs once: a second run fails with an `UnexpectedException`, whatever became of the first. The
 response-headers row runs from the submission to the connection, so it counts the upload. The expiry of any of the
 three timers which stands in the task's mailbox behind the event it waited for does nothing.
+
+*Since CS-46 (2027-01-01)* every duration above zero is a limit in the request task and in the pool, also one of less
+than a millisecond, such as the rest of a limit which a program keeps itself. Before, such a one counted as none. The
+rows which a connection enforces (connect, TLS, `PING`, drain and idle) still count whole milliseconds: those are
+settings, and nobody hands the rest of a limit to them.
 
 **The connect row said "resolve through preface" until the L4 review and bounded neither end of
 it.** Both ends were corrected there, one in the code and one here.

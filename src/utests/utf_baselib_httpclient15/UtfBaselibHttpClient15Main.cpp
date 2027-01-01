@@ -24,8 +24,8 @@
  * size target, and the stubs which both use are in utests/baselib/HttpClientRequestTaskTestUtils.h
  *
  * WHAT THIS MODULE PAYS FOR. The request task, the session's own task around it and the stubs: 28.4 MB
- * clang debug (a64) with its first three cases, and 29.1 MB with ten. No driver and no socket, so these cases do
- * not take the machine global test lock
+ * clang debug (a64) with its first three cases, 29.1 MB with ten, and 30.2 MB with 14. No driver and no socket, so
+ * these cases do not take the machine global test lock
  *
  * The module is devenv7+ only: the devenv7_only marker next to this file is what keeps it out of
  * the build on devenv2-6 (projects/make/common.mk). Headers never test BL_DEVENV_VERSION; they
@@ -49,3 +49,4 @@
 #include "TestHttpClientRequestTaskLife.h"
 #include "TestHttpClientRequestTaskCause.h"
 #include "TestOwnFailure.h"
+#include "TestHttpClientRequestTaskLimits.h"

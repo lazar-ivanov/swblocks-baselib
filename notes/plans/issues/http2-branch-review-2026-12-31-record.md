@@ -328,6 +328,8 @@ One which goes on failing ends the request there, with its own failure.
 
 **The fix.** What `failWith( )` cannot take goes to the log whole, as in `runDeferred( )`.
 
+*Done 2027-01-01, CS-46.* But for a cancel or a timeout, which says nothing new behind the end of a request.
+
 ### 16. A REST server sends an empty message when it cannot make its answer
 
 *Confirmed,* with a block which is too small. When `processingImpl( )` throws, the reply is sent all the same, because
@@ -371,6 +373,8 @@ none (`httpclient/HttpClientRequestTask.h:923`). So now nothing ends that wait.
 **The fix.** `isArmed( )` asks whether the duration is above zero, and so does the pool's `isEnabled( )`
 (`httpclient/ConnectionPool.h:1037`). The timers can take microseconds.
 
+*Done 2027-01-01, CS-46.* What is left of a deadline is no longer rounded up to a millisecond either.
+
 ### 25. With a zero among the pool's limits, requests wait until their time is over
 
 *Confirmed* for `maxTotalConnections`. The pool accepts the zero, never opens a connection, and each request fails with
@@ -380,6 +384,8 @@ limit" by a zero, and nothing tells it that this is not so.
 
 **The fix.** The constructor refuses a zero in the four limits, beside its two other checks
 (`httpclient/ConnectionPool.h:984`).
+
+*Done 2027-01-01, CS-46.*
 
 ### 26. A request has the cookies of the moment when it was made
 
@@ -410,6 +416,8 @@ That the jar is left alone, and the third trap, come from Astra's answer.
 
 *Reverse:* a program which relies on a request keeping the cookies of the moment when it was made. Then the
 documentation of `createRequestTask( )` says so instead.
+
+*Done 2027-01-01, CS-46.*
 
 ### 27. A `TRACE` goes out with content, and with the cookies of the jar
 
@@ -713,7 +721,7 @@ nothing else can bring it about. Such cases were left out by M10 of the record o
 | 19 Two threads change the numbers of the timers | High, exceptional | No memory: it takes a post to the strand which throws. Nothing waits for a timer then, so the numbers decide nothing. Astra still counts it as Low, since a race is undefined behaviour whatever comes of it. That is so, and M10 left such cases out all the same: they are real, and not planned. The comment at that place (`http2/Http2ConnectionTask.h:874`) names what the two threads share, and can name these two numbers too |
 | 20 The gateway's sweep loses the callbacks | Medium-High | No memory |
 | 21 A timeout of less than a millisecond | Medium | Point 21. Low: it takes a rest which happens to be that short, and a server which does not answer |
-| 22 The pool calls the factory's accessor under its lock | Medium | No effect. The session's accessor only returns a member of the connection's task, and outside the tests there is no other factory. A sentence at `ConnectionAttempt::driver` (`httpclient/ConnectionPool.h:417`) can say that it must neither throw nor call the pool |
+| 22 The pool calls the factory's accessor under its lock | Medium | No effect. The session's accessor only returns a member of the connection's task, and outside the tests there is no other factory. A sentence at `ConnectionAttempt::driver` (`httpclient/ConnectionPool.h:417`) can say that it must neither throw nor call the pool. *It does since 2027-01-01, CS-46* |
 | 23 The HTTP/1.1 driver copies the request ahead of its `try` | Medium | No memory |
 | 24 A late expiry of the idle time | Low-Medium | No effect, and CS-27 left it out for that reason. It takes a request which comes and is cancelled while the expiry stands in the queue. The connection then closes as it was about to, and the next request opens another |
 | 25 A pool with a capacity of zero | Medium | Point 25 |

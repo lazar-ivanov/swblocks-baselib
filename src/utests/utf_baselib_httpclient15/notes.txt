@@ -19,3 +19,7 @@
 # CS-33 of the same plan - a failed request says why
 --log_level=test_suite --run_test=HttpClientRequestTask_TheStreamsReasonIsChainedTests
 --log_level=test_suite --run_test=OwnFailure_ACopyIsWholeAndApartTests
+
+# CS-46 of notes/plans/http2-branch-review-implementation-plan.md - a limit below a millisecond, and a failure behind the first one
+--log_level=test_suite --run_test=HttpClientRequestTask_ATimeoutBelowAMillisecondTests
+--log_level=test_suite --run_test=HttpClientRequestTask_ALaterFailureIsLoggedTests

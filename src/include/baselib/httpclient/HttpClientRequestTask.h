@@ -143,7 +143,7 @@ namespace bl
 
             static bool isArmed( SAA_in const time::time_duration& duration ) NOEXCEPT
             {
-                return ! duration.is_special() && duration.total_milliseconds() > 0;
+                return ! duration.is_special() && duration > time::time_duration();
             }
         };
 
@@ -2160,13 +2160,23 @@ namespace bl
                  * pending success loses to any failure
                  */
 
-                if( m_isCompleted )
+                if( m_isCompleted || ( m_isCompletionPending && m_completionException ) )
                 {
-                    return;
-                }
+                    if( ! isExpected )
+                    {
+                        /*
+                         * The request fails with the first failure, or has ended, so nobody else hears of this one.
+                         * A cancel or a timeout says nothing new then
+                         */
 
-                if( m_isCompletionPending && m_completionException )
-                {
+                        BL_LOG_MULTILINE(
+                            Logging::debug(),
+                            BL_MSG()
+                                << "An HTTP request which has ended or failed already has failed again:\n"
+                                << eh::diagnostic_information( eptr )
+                            );
+                    }
+
                     return;
                 }
 
@@ -2588,11 +2598,7 @@ namespace bl
             }
 
             /**
-             * @brief How long it is until a deadline: neg_infin where there is none, zero where nothing is left, and
-             * at least a millisecond where anything is
-             *
-             * A timer is not armed for less than a millisecond, so a smaller rest would leave the request without
-             * any limit; and cut down to zero, it would end the request ahead of its deadline
+             * @brief How long it is until a deadline: neg_infin where there is none, and zero where nothing is left
              */
 
             static auto timeLeft(
@@ -2611,7 +2617,7 @@ namespace bl
                     return time::milliseconds( 0 );
                 }
 
-                return std::max< time::time_duration >( deadline - now, time::milliseconds( 1 ) );
+                return deadline - now;
             }
 
             /*************************************************************************************

@@ -853,7 +853,7 @@ namespace bl
 
             /**
              * @brief Whether the timeout is over before anything can happen: the old task's timer fires at once then.
-             * The session's would not be armed for less than a millisecond, and the request would run without a limit
+             * The session takes a zero for no limit, and the request would run without one
              */
 
             bool isTimedOutAtOnce() const
