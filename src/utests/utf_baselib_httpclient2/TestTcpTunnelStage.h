@@ -25,6 +25,7 @@
 #include <baselib/tasks/Task.h>
 #include <baselib/tasks/TaskBase.h>
 
+#include <baselib/core/NetUtils.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
 #include <baselib/core/TimeUtils.h>
@@ -35,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/RawHttpResponder.h>
 #include <utests/baselib/Utf.h>
 
 /*
@@ -79,7 +81,7 @@ namespace utest
          * by ending the stream, which the peer sees as EOF - including on the cancel path, where
          * cancelTask() shuts the socket down. The one case which could hang is an accept nobody
          * ever connects to, and the destructor unblocks that with a throwaway connection before
-         * joining, exactly as RawHttpResponder does in utf_baselib_http
+         * joining, exactly as utest::RawHttpResponder does
          *
          * NOTHING IS ASSERTED ON THE WORKER THREAD. The Boost.Test assertion macros are not safe
          * to call from two threads, so the handler records what it saw and the case asserts on the
@@ -238,6 +240,8 @@ namespace utest
                 const auto transferred =
                     bl::asio::read( socket, bl::asio::buffer( &buffer[ 0 ], count ), ec );
 
+                ( void ) isClientGone( ec );
+
                 buffer.resize( transferred );
 
                 return buffer;
@@ -250,6 +254,8 @@ namespace utest
                 bl::eh::error_code ec;
 
                 bl::asio::read_until( socket, streamBuffer, "\r\n\r\n", ec );
+
+                ( void ) isClientGone( ec );
 
                 if( 0U == streamBuffer.size() )
                 {
@@ -277,6 +283,8 @@ namespace utest
                 bl::eh::error_code ec;
 
                 ( void ) bl::asio::write( socket, bl::asio::buffer( data ), ec );
+
+                ( void ) isClientGone( ec );
             }
 
             /**
@@ -289,10 +297,9 @@ namespace utest
 
                 bl::eh::error_code ec;
 
-                const auto transferred =
-                    socket.read_some( bl::asio::buffer( buffer, sizeof( buffer ) ), ec );
+                ( void ) socket.read_some( bl::asio::buffer( buffer, sizeof( buffer ) ), ec );
 
-                return 0U == transferred && ec;
+                return isClientGone( ec );
             }
 
         private:
@@ -303,30 +310,34 @@ namespace utest
 
                 for( std::size_t i = 0U; i < m_connections; ++i )
                 {
-                    bl::eh::error_code ec;
-
                     bl::asio::ip::tcp::socket socket( m_ioService );
-
-                    m_acceptor.accept( socket, ec );
-
-                    if( ec || m_stopRequested )
-                    {
-                        break;
-                    }
 
                     try
                     {
+                        m_acceptor.accept( socket );
+
+                        if( m_stopRequested )
+                        {
+                            break;
+                        }
+
                         m_handler( *this, socket );
                     }
                     catch( std::exception& e )
                     {
+                        /*
+                         * It ends here, so it is kept whole, for the case which looks at failure( )
+                         */
+
                         BL_MUTEX_GUARD( m_lock );
 
                         if( m_failure.empty() )
                         {
-                            m_failure = e.what();
+                            m_failure = bl::eh::diagnostic_information( e );
                         }
                     }
+
+                    bl::eh::error_code ec;
 
                     socket.close( ec );
                 }
@@ -428,6 +439,9 @@ namespace utest
             bl::cpp::ScalarTypeIniter< std::size_t >                            m_retriesTaken;
             bl::cpp::ScalarTypeIniter< bool >                                   m_wasExpectedExceptionAtStop;
 
+            bl::cpp::ScalarTypeIniter< std::size_t >                            m_tunnelOctetsWanted;
+            std::string                                                         m_tunnelOctets;
+
             TunnelProbeT(
                 SAA_in                  std::string                             originHost,
                 SAA_in                  const bl::os::port_t                    originPort,
@@ -470,6 +484,30 @@ namespace utest
             virtual bool continueAfterConnected() OVERRIDE
             {
                 record( "handshakePathReached" );
+
+                if( m_tunnelOctetsWanted )
+                {
+                    m_tunnelOctets.resize( m_tunnelOctetsWanted );
+
+                    bl::eh::error_code ec;
+
+                    m_tunnelOctets.resize(
+                        bl::asio::read(
+                            base_type::getStream(),
+                            bl::asio::buffer( &m_tunnelOctets[ 0U ], m_tunnelOctets.size() ),
+                            ec
+                            )
+                        );
+
+                    /*
+                     * The end of the stream is one of the two things it waits for
+                     */
+
+                    if( ec && ! bl::net::isPeerClosedErrorCode( ec ) )
+                    {
+                        BL_CHK_EC_NM( ec );
+                    }
+                }
 
                 return false;
             }
@@ -558,6 +596,21 @@ namespace utest
             void allowRetries( SAA_in const std::size_t count ) NOEXCEPT
             {
                 m_retriesAllowed = count;
+            }
+
+            /**
+             * @brief Lets the probe read what comes through the tunnel, where a handshake would begin. It waits for
+             * that many octets, or for the end of the stream
+             */
+
+            void readFromTunnel( SAA_in const std::size_t count ) NOEXCEPT
+            {
+                m_tunnelOctetsWanted = count;
+            }
+
+            auto tunnelOctets() const -> const std::string&
+            {
+                return m_tunnelOctets;
             }
 
             bool wasExpectedExceptionAtStop() const NOEXCEPT
@@ -1012,9 +1065,8 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     }
 
     /*
-     * A 1xx is a failure and not an interim response to wait past: a CONNECT has no body to be
-     * continued, and guessing what a proxy meant by one is how a reader ends up disagreeing with
-     * its peer about where the response ended
+     * A 1xx is an interim response, and the final one is still to come -
+     * TcpTunnelStage_InterimAnswersTests
      */
 
     {
@@ -1028,9 +1080,9 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
 
         const std::string response( "HTTP/1.1 100 Continue\r\n\r\n" );
 
-        UTF_REQUIRE_THROW(
-            ( void ) negotiation.onDataRead( response.c_str(), response.size() ),
-            HttpException
+        UTF_REQUIRE(
+            TunnelStep::Action::ReadSome ==
+                negotiation.onDataRead( response.c_str(), response.size() ).action()
             );
     }
 
@@ -1061,7 +1113,8 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     /*
      * Everything past CRLF CRLF on an established tunnel belongs to the ORIGIN, and those bytes
      * are already off the socket with nowhere to be put back for the handshake about to read them.
-     * They also cannot be legitimate, since the client has said nothing to the origin yet
+     * The negotiation never asks for one - TcpTunnelStage_TheReadsAreExactTests - so whoever hands it
+     * some is at fault, and is told
      */
 
     {
@@ -1082,13 +1135,10 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     }
 
     /*
-     * ...but that refusal is for a 2xx only. A proxy which says no is entitled to a body, and
-     * because the reader asks for at most READ_CHUNK_SIZE octets at a time the read which
-     * completes the header section normally carries the first bytes of that HTML explanation with
-     * it. None of the reasoning above applies: no tunnel was established, nothing is about to
-     * handshake. So what must come out is the HttpException carrying 407 - the thing which lets a
-     * caller ask for credentials - and not the framing error the trailing body would otherwise
-     * produce
+     * ...but that refusal is for a 2xx only. A proxy which says no is entitled to a body, and none
+     * of the reasoning above applies: no tunnel was established, nothing is about to handshake. So
+     * what must come out is the HttpException carrying 407 - the thing which lets a caller ask for
+     * credentials - and not a framing error, however much of the body is there
      */
 
     {
@@ -1165,9 +1215,8 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
     }
 
     /*
-     * The 64KB bound of design 3.6, and the read length shrinking as the budget is consumed, so a
-     * proxy which never terminates its header section cannot make the client allocate without
-     * limit
+     * The 64KB bound of design 3.6, and no read for more than is left of it, so a proxy which never
+     * terminates its header section cannot make the client allocate without limit
      */
 
     {

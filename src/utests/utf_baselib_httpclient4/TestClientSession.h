@@ -1195,8 +1195,7 @@ UTF_AUTO_TEST_CASE( ClientSession_RedirectIsFollowedWhenEnabledTests )
  *
  * Every hop and every retry is a fresh HttpClientRequestTaskT which arms its own FULL total timer,
  * so left alone a session request has no deadline at all: four attempts of twenty hops is thirty
- * minutes times eighty. The session therefore computes the deadline once and gives each hop what
- * is left of it
+ * minutes times eighty. The session therefore computes the deadline once and gives it to every hop
  *
  * HOW THE NUMBERS DISCRIMINATE, which is the whole of this case. The peer takes HOP_DELAY to
  * answer EITHER path, and the caller budgets the request at BUDGET, with HOP_DELAY < BUDGET <
@@ -1284,6 +1283,13 @@ UTF_AUTO_TEST_CASE( ClientSession_RequestBudgetIsChainedAcrossHopsTests )
              */
 
             UTF_REQUIRE_EQUAL( requestTask -> redirectHops(), 1U );
+
+            /*
+             * What the second hop's request says is what was left when the hop was made
+             */
+
+            UTF_REQUIRE( requestTask -> request().totalTimeout() > time::milliseconds( 0 ) );
+            UTF_REQUIRE( requestTask -> request().totalTimeout() < time::milliseconds( BUDGET_IN_MILLISECONDS ) );
 
             UTF_REQUIRE( peer -> recorder().failure().empty() );
         }

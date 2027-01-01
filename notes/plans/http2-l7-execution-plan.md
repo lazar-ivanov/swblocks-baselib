@@ -303,6 +303,10 @@ gated on the whole suite.
   options only supply what a recording lacks. *Firefox's platform and Safari's version were refined later
   the same day by the maintainer, from the files themselves: (a) had named Firefox as Linux and Safari as
   26.0, and 26.0.1 is Safari's newest full recording.*
+- *Extended 2026-12-28 by the maintainer* (decision D of `issues/http2-full-review-2026-12-27-record.md`): where
+  curl-impersonate's data has nothing, a browser's own source at the release which the profile names counts as a source.
+  The profiles use it since CS-35 of `http2-full-review-implementation-plan.md` (2026-12-30), whose Appendix B cites the
+  files and lines.
 
 ### D-L7-2 — where the capture endpoint lives
 
@@ -753,7 +757,7 @@ code doesn't need to know anything about browser impersonation?"
 5. **The HTTP/1.1 case map.** The HTTP/1.1 driver passes the profile to `Http1Codec::renderName( )`,
    **for the casing only**; the order is the session's. `orderHeaders( )` has no caller and stays
    unused (F6). *Landed in L7-F in P-1's shape: the session renders each name as it builds the headers, and
-   the HTTP/1.1 driver does not change (the note's §3.5).*
+   the HTTP/1.1 driver does not change (the note's §3.5). CS-32 took `orderHeaders( )` out on 2026-12-30.*
 6. **The API.**
    - `profile( BrowserProfile )` stays beside `profile( HeaderProfile )`.
    - It throws `NotSupportedException` below 3.5, through `isTlsClientProfileSupportedOnOpenSslVersion( )`

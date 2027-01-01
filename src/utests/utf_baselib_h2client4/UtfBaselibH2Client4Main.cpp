@@ -45,8 +45,8 @@
  * already instantiated and they cost nothing.
  *
  * THE ONE EXCEPTION IS A CONSTANT. H2Pool_PolicyDefaultsTests static_asserts the pool's
- * unconfirmed concurrency limit against the h2 driver's, which the pool's inference depends on and
- * which nothing else can check - the driver does not include the pool, and the pool must not
+ * unconfirmed concurrency limit against the h2 driver's: the two are one rule kept in two places, which
+ * nothing else can check - the driver does not include the pool, and the pool must not
  * include the driver, which is what keeps it protocol agnostic. Reading that enum instantiates the
  * driver class and no object of it: measured at 0.01 MB of object and about six seconds of compile
  * time. No other case here may touch the driver.
@@ -79,3 +79,4 @@
 #include "TestConnectionPool.h"
 #include "TestConnectionPoolRetiredEntry.h"
 #include "TestConnectionPoolRequestTask.h"
+#include "TestConnectionPoolWaiters.h"

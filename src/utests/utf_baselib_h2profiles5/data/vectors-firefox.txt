@@ -26,7 +26,7 @@ t13d1713h2_5b57614c22b0_6427e7c4fb54
 flags: END_STREAM, END_HEADERS, PRIORITY
 priority: not exclusive, stream dependency 0, weight octet 41
 indexed field, index 2
-literal with incremental indexing: name index 4, value huffman
+literal without indexing: name index 4, value huffman
 literal with incremental indexing: name index 1, value huffman
 indexed field, index 7
 literal with incremental indexing: name index 58, value huffman
@@ -44,7 +44,7 @@ literal with incremental indexing: name literal huffman, value huffman
 flags: END_STREAM, END_HEADERS, PRIORITY
 priority: not exclusive, stream dependency 0, weight octet 41
 indexed field, index 2
-literal with incremental indexing: name index 4, value huffman
+literal without indexing: name index 4, value huffman
 literal with incremental indexing: name index 1, value huffman
 indexed field, index 7
 literal with incremental indexing: name index 58, value huffman
@@ -86,7 +86,7 @@ accept-language: en-US,en;q=0.5
 sec-fetch-dest: empty
 sec-fetch-mode: cors
 sec-fetch-site: same-origin
-priority: u=0, i
+priority: u=4
 te: trailers
 
 [headers.http2.subresource.no-decoders]
@@ -95,12 +95,12 @@ te: trailers
 :authority: localhost:{port}
 :scheme: https
 user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
-accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+accept: image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
 accept-language: en-US,en;q=0.5
 sec-fetch-dest: image
 sec-fetch-mode: no-cors
 sec-fetch-site: same-origin
-priority: u=0, i
+priority: u=5, i
 te: trailers
 
 [headers.http2.navigation.decoders]
@@ -132,7 +132,7 @@ accept-encoding: gzip, deflate, br, zstd
 sec-fetch-dest: empty
 sec-fetch-mode: cors
 sec-fetch-site: same-origin
-priority: u=0, i
+priority: u=4
 te: trailers
 
 [headers.http2.subresource.decoders]
@@ -141,21 +141,21 @@ te: trailers
 :authority: localhost:{port}
 :scheme: https
 user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
-accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+accept: image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
 accept-language: en-US,en;q=0.5
 accept-encoding: gzip, deflate, br, zstd
 sec-fetch-dest: image
 sec-fetch-mode: no-cors
 sec-fetch-site: same-origin
-priority: u=0, i
+priority: u=5, i
 te: trailers
 
 [headers.http11.navigation.no-decoders]
 Host: localhost:{port}
-Connection: keep-alive
 User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
 Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
 Accept-Language: en-US,en;q=0.5
+Connection: keep-alive
 Upgrade-Insecure-Requests: 1
 Sec-Fetch-Dest: document
 Sec-Fetch-Mode: navigate
@@ -165,33 +165,33 @@ Priority: u=0, i
 
 [headers.http11.fetch.no-decoders]
 Host: localhost:{port}
-Connection: keep-alive
 User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
 Accept: */*
 Accept-Language: en-US,en;q=0.5
+Connection: keep-alive
 Sec-Fetch-Dest: empty
 Sec-Fetch-Mode: cors
 Sec-Fetch-Site: same-origin
-Priority: u=0, i
+Priority: u=4
 
 [headers.http11.subresource.no-decoders]
 Host: localhost:{port}
-Connection: keep-alive
 User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
-Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Accept: image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
 Accept-Language: en-US,en;q=0.5
+Connection: keep-alive
 Sec-Fetch-Dest: image
 Sec-Fetch-Mode: no-cors
 Sec-Fetch-Site: same-origin
-Priority: u=0, i
+Priority: u=5, i
 
 [headers.http11.navigation.decoders]
 Host: localhost:{port}
-Connection: keep-alive
 User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
 Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
 Accept-Language: en-US,en;q=0.5
 Accept-Encoding: gzip, deflate, br, zstd
+Connection: keep-alive
 Upgrade-Insecure-Requests: 1
 Sec-Fetch-Dest: document
 Sec-Fetch-Mode: navigate
@@ -201,24 +201,24 @@ Priority: u=0, i
 
 [headers.http11.fetch.decoders]
 Host: localhost:{port}
-Connection: keep-alive
 User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
 Accept: */*
 Accept-Language: en-US,en;q=0.5
 Accept-Encoding: gzip, deflate, br, zstd
+Connection: keep-alive
 Sec-Fetch-Dest: empty
 Sec-Fetch-Mode: cors
 Sec-Fetch-Site: same-origin
-Priority: u=0, i
+Priority: u=4
 
 [headers.http11.subresource.decoders]
 Host: localhost:{port}
-Connection: keep-alive
 User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0
-Accept: image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
+Accept: image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5
 Accept-Language: en-US,en;q=0.5
 Accept-Encoding: gzip, deflate, br, zstd
+Connection: keep-alive
 Sec-Fetch-Dest: image
 Sec-Fetch-Mode: no-cors
 Sec-Fetch-Site: same-origin
-Priority: u=0, i
+Priority: u=5, i

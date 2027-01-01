@@ -20,7 +20,7 @@
 
 # L5 finding 5 - the peer's limit is not the driver's assumption of it
 --log_level=test_suite --run_test=H2Pool_AssumedLimitIsNotDispatchedAgainstTests
---log_level=test_suite --run_test=H2Pool_PeerLimitLearnedFromACompletedResponseTests
+--log_level=test_suite --run_test=H2Pool_ASilentConnectionCarriesOneRequestAtATimeTests
 
 # L5 second pass - the sentinel's reading goes when the peer's number arrives
 --log_level=test_suite --run_test=H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests
@@ -49,3 +49,19 @@
 # task over the real pool fails the request unretried and keeps the connection
 # (notes/plans/issues/cs13-rider-host-refusal-design.md, section 6)
 --log_level=test_suite --run_test=H2Pool_ASubmitWhichThrowsFailsTheRequestAndKeepsTheConnectionTests
+
+# CS-25 of the full review of 2026-12-27 - the pool dispatches by the limit which the driver states, and
+# looks after its waiters (notes/plans/http2-full-review-implementation-plan.md)
+--log_level=test_suite --run_test=H2Pool_DispatchesByTheStatedLimitTests
+--log_level=test_suite --run_test=H2Pool_AnIdleConnectionMakesRoomTests
+--log_level=test_suite --run_test=H2Pool_ACancelledWaiterLeavesTheQueueTests
+--log_level=test_suite --run_test=H2Pool_ACancelWhichMeetsTheDispatchTests
+--log_level=test_suite --run_test=H2Pool_OneWaiterStartsOneConnectionTests
+--log_level=test_suite --run_test=H2Pool_SeveralRequestsOpenConnectionsSideBySideTests
+--log_level=test_suite --run_test=H2Pool_AnExpiredWaiterLeavesAtOnceTests
+--log_level=test_suite --run_test=H2Pool_CanRewindIsAskedOnceTests
+--log_level=test_suite --run_test=H2Pool_AFactoryWhichReturnsLateTests
+--log_level=test_suite --run_test=H2Pool_AFactoryWhichThrowsChargesNobodyWithALiveSiblingTests
+--log_level=test_suite --run_test=H2Pool_AnUnchargedFailureWaitsForTheTickTests
+--log_level=test_suite --run_test=H2Pool_AFallbackDriverWaitsForItsRequestTests
+--log_level=test_suite --run_test=H2Pool_DisposalReachesAnAdoptedDriverTests

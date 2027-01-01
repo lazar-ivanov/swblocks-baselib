@@ -16,6 +16,8 @@
 
 #include <utests/baselib/HttpServerHelpers.h>
 
+#include <baselib/core/NetUtils.h>
+
 UTF_AUTO_TEST_CASE( BaseLib_StatusStringsTest )
 {
     using namespace bl;
@@ -815,11 +817,11 @@ UTF_AUTO_TEST_CASE( BaseLib_ParserHelpersParseHeader )
 
     {
         /*
-         * HTAB is the only control character isValidValue() lets through, and it does so by
-         * design (RFC 7230 section 3.2) - the carve-out reads like an oversight, so deleting
-         * the 'continue' would look like a tightening while it silently started rejecting
-         * legitimate headers. Only the leading white space is trimmed; the interior HTABs
-         * are part of the value and must survive
+         * HTAB is the only control character isValidReceivedValue() lets through, and it does
+         * so by design (RFC 9110 5.5) - the carve-out reads like an oversight, so deleting it
+         * would look like a tightening while it silently started rejecting legitimate headers.
+         * Only the leading white space is trimmed; the interior HTABs are part of the value
+         * and must survive
          */
 
         const std::string request( "X-Tabbed:\tvalue\twith\ttabs" );
@@ -842,10 +844,9 @@ UTF_AUTO_TEST_CASE( BaseLib_ParserHelpersParseHeader )
 
     {
         /*
-         * isChar() tests 'ch >= 0' and char is signed on the supported platforms, so a byte
-         * in the 0x80-0xFF range arrives as a negative int and is rejected. A change of the
-         * parameter or of the comparison to unsigned char would silently start accepting
-         * high bytes into both the request and the response header values
+         * A byte in the 0x80-0xFF range is opaque data in a header which is received
+         * (RFC 9110 5.5), so it is kept as it came. What the server sends is ASCII alone,
+         * which BaseLib_ResponseHeaderValidationTest holds
          */
 
         const std::string request = std::string( "X-High: caf" ) + static_cast< char >( 0xE9 );
@@ -856,13 +857,18 @@ UTF_AUTO_TEST_CASE( BaseLib_ParserHelpersParseHeader )
 
         const auto result = ParserHelpers::parseHeader( context.m_buffer, context );
 
-        UTF_REQUIRE_EQUAL( result.first, HttpParserResult::PARSING_ERROR );
-        UTF_REQUIRE( result.second != nullptr );
+        UTF_REQUIRE_EQUAL( result.first, HttpParserResult::PARSED );
+        UTF_REQUIRE( result.second == nullptr );
+
+        const auto pos = context.m_headers.find( "x-high" );
+
+        UTF_REQUIRE( pos != context.m_headers.end() );
+        UTF_REQUIRE_EQUAL( pos -> second, std::string( "caf" ) + static_cast< char >( 0xE9 ) );
     }
 
     {
         /*
-         * The negative control for the carve-out above - a control character which is not
+         * The negative control for the two above - a control character which is not
          * HTAB is still rejected
          */
 
@@ -1153,9 +1159,9 @@ UTF_AUTO_TEST_CASE( BaseLib_ResponseHeaderValidationTest )
 
     {
         /*
-         * A high byte must be rejected on the response path too - chkCustomHeader and the
-         * request side parseHeader share isValidValue(), and asserting both directions is
-         * what pins that they cannot diverge
+         * A high byte is rejected on the response path, although a request may have one: the
+         * two directions differ on purpose since CS-39 of
+         * notes/plans/http2-full-review-implementation-plan.md
          */
 
         http::HeadersMap headers;
@@ -1923,10 +1929,20 @@ namespace
                 {
                     /*
                      * operation_aborted means the deadline fired and cancelled the read, so
-                     * the connection is still open; anything else is the peer going away
+                     * the connection is still open
                      */
 
-                    return bl::asio::error::operation_aborted != readEc;
+                    if( bl::asio::error::operation_aborted == readEc )
+                    {
+                        return false;
+                    }
+
+                    if( bl::net::isPeerClosedErrorCode( readEc ) )
+                    {
+                        return true;
+                    }
+
+                    BL_CHK_EC_NM( readEc );
                 }
 
                 if( received )
@@ -1989,13 +2005,14 @@ namespace
 
                 BL_UNUSED( size );
 
-                if(
-                    ec &&
-                    bl::asio::error::would_block != ec &&
-                    bl::asio::error::try_again != ec
-                    )
+                if( bl::net::isPeerClosedErrorCode( ec ) )
                 {
                     return false;
+                }
+
+                if( bl::asio::error::would_block != ec && bl::asio::error::try_again != ec )
+                {
+                    BL_CHK_EC_NM( ec );
                 }
 
                 if( ( bl::time::microsec_clock::universal_time() - started ) > duration )
@@ -2836,9 +2853,10 @@ UTF_AUTO_TEST_CASE( BaseLib_HttpServerBackendFailureStatusTest )
     /*
      * A failure of the processing stage is a failure of the server or of the backend behind
      * it, not a bad request: continuationTask() maps a cancelled or a timed out backend to a
-     * gateway timeout and everything else to an internal server error. The shared test
-     * processing task never throws, so that whole half of continuationTask() is dead in this
-     * module - and collapsing the mapper to a single status, or losing its
+     * gateway timeout and everything else to an internal server error, but for an
+     * HttpServerException which says its status (utf_baselib_http4 tests that one). The shared
+     * test processing task never throws, so that whole half of continuationTask() is dead in
+     * this module - and collapsing the mapper to a single status, or losing its
      * catch( eh::system_error& ) arm, would leave a REST gateway client unable to tell "the
      * backend is broken" from "the backend was slow"
      *
@@ -2915,11 +2933,9 @@ UTF_AUTO_TEST_CASE( BaseLib_HttpServerBackendResponseHeadersTest )
         []() -> void
         {
             /*
-             * (a) The injected bytes must never reach the wire. Today the rejection
-             *     propagates out of continuationTask(), the execution queue attaches it to
-             *     the connection task as a normal task failure and no response is written at
-             *     all - so this asserts on the absence of the injected bytes rather than on a
-             *     status code, which is a product decision this test must not freeze
+             * (a) The injected bytes must never reach the wire. The rejection comes out of
+             *     getResponse(), and the client gets a 500 for it as for any other failure of
+             *     the backend's
              */
 
             {
@@ -2934,13 +2950,14 @@ UTF_AUTO_TEST_CASE( BaseLib_HttpServerBackendResponseHeadersTest )
 
                 const auto elapsed = time::microsec_clock::universal_time() - started;
 
+                UTF_REQUIRE_EQUAL( 0U, bytes.find( "HTTP/1.0 500 " ) );
                 UTF_REQUIRE( bytes.find( "injected=1" ) == std::string::npos );
                 UTF_REQUIRE( bytes.find( "Set-Cookie" ) == std::string::npos );
 
                 /*
-                 * The connection is dropped rather than left hanging - a hang here is the
-                 * regression, so returning only when the thirty second bound expired is a
-                 * failure and not a pass
+                 * The connection is closed behind the answer rather than left hanging - a hang
+                 * here is the regression, so returning only when the thirty second bound expired
+                 * is a failure and not a pass
                  */
 
                 UTF_REQUIRE( elapsed < time::seconds( 20 ) );

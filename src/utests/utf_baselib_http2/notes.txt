@@ -43,3 +43,12 @@
 --log_level=message --run_test=PeerCloseErrorCodes_ReaderSendsAfterPeerShutdownTests
 
 --log_level=message --run_test=PeerCloseErrorCodes_CleanEndOfStreamSetTests
+
+--log_level=message --run_test=TcpBaseTasks_TheResolverGetsAPlainPortTests
+
+--log_level=message --run_test=TimerArming_OnlyTheLastOneCountsTests
+--log_level=message --run_test=TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests
+
+--log_level=message --run_test=HostSpelling_IPv4Tests
+--log_level=message --run_test=TlsPeerVerification_NamesWhichMatchNothingTests
+--log_level=message --run_test=TcpSslTask_WhichServerNameIsSentTests

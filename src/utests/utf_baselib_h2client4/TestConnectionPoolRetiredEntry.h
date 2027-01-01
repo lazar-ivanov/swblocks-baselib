@@ -45,7 +45,7 @@
  *     and again, by the Completed arm - one establishment, several charges, and a queued request
  *     failed before its retry, with the cancelled task's exception in place of the bound's;
  *   - an entry which SERVED a request, and which the Closed arm therefore retired without a charge
- *     ( the second witness, isPeerLimitKnown ), was charged by the Completed arm anyway - the origin
+ *     ( the second witness, hasServed ), was charged by the Completed arm anyway - the origin
  *     which answers one request per connection and closes, charged for behaving normally.
  *
  * Both need no live connection to be left, which a pool at maxTotalConnections produces: a retired
@@ -279,7 +279,7 @@ UTF_AUTO_TEST_CASE( H2Pool_WithRoomAWaiterGetsItsRetryWhileTheRiderIsOutTests )
  * @brief A connection which SERVED a request is not charged when its task ends - the second hole
  *
  * A rides the one connection and completes, which is the second witness of a usable connection
- * ( releaseStream( )'s Completed arm marks the peer's limit known ); C rides it next and holds its
+ * ( releaseStream( )'s Completed arm notes that it has served ); C rides it next and holds its
  * slot; B is queued. The connection closes, and the Closed arm retires it WITHOUT a charge, which is
  * that arm's rule: a clean close of a connection which carried a response is not a failed attempt.
  * Then its task ends, and the case examines.

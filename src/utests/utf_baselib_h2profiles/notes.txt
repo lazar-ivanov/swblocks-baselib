@@ -41,3 +41,4 @@
 --log_level=message --run_test=BrowserProfiles_StringsAreBoundedTests
 --log_level=message --run_test=BrowserProfiles_UnknownBuiltInIdIsNotFoundTests
 --log_level=message --run_test=BrowserProfiles_BuiltInProfilesLoadByIdAndByFamilyTests
+--log_level=message --run_test=FidelityReport_AFailureIsLoggedWholeAndFailsNobodyTests

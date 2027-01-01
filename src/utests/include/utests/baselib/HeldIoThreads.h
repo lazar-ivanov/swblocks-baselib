@@ -25,9 +25,10 @@
 #include <cstddef>
 
 /*
- * Holding all but one thread of the I/O thread pool, so that the handlers of a case run in the order
- * they were queued - how the CS-6 cases make the order of a cancel certain without a delay. Shared by
- * utf_baselib_tasks3, where it was written, and utf_baselib_tasks4
+ * Holding the threads of a thread pool. With all but one of them held, the handlers of a case run in the
+ * order they were queued - how the CS-6 cases make the order of a cancel certain without a delay. With all
+ * of them held, nothing runs until the case lets it. Shared by utf_baselib_tasks3, where it was written,
+ * utf_baselib_tasks4 and utf_baselib_httpclient15
  */
 
 namespace utest
@@ -44,20 +45,22 @@ namespace utest
         };
 
         /**
-         * @brief Holds all but one thread of the I/O thread pool, so that the one left runs every
-         * handler of the case in the order they were queued
+         * @brief Holds the threads of a thread pool, but for the ones it is told to leave
          *
-         * Each held thread runs a handler which blocks until the destructor releases it. The
+         * Each held thread runs a handler which blocks until release( ) or the destructor. The
          * destructor also waits for each to return, because each refers to this object
          */
 
-        class HeldIoThreads
+        class HeldThreads
         {
-            BL_NO_COPY_OR_MOVE( HeldIoThreads )
+            BL_NO_COPY_OR_MOVE( HeldThreads )
 
         public:
 
-            HeldIoThreads()
+            HeldThreads(
+                SAA_in          const bl::ThreadPoolId                          poolId,
+                SAA_in          const std::size_t                               toLeave
+                )
                 :
                 m_toHold( 0U ),
                 m_holding( 0U ),
@@ -65,16 +68,16 @@ namespace utest
                 m_isReleased( false ),
                 m_isHeld( false )
             {
-                const auto pool = bl::ThreadPoolDefault::getDefault( bl::ThreadPoolId::NonBlocking );
+                const auto pool = bl::ThreadPoolDefault::getDefault( poolId );
 
                 BL_CHK(
                     false,
-                    nullptr != pool && pool -> size() >= 1U,
+                    nullptr != pool && pool -> size() >= 1U && pool -> size() >= toLeave,
                     BL_MSG()
-                        << "The I/O thread pool is not available"
+                        << "The thread pool is not available"
                     );
 
-                m_toHold = pool -> size() - 1U;
+                m_toHold = pool -> size() - toLeave;
 
                 for( std::size_t i = 0U; i < m_toHold; ++i )
                 {
@@ -98,15 +101,13 @@ namespace utest
                     );
             }
 
-            ~HeldIoThreads() NOEXCEPT
+            ~HeldThreads() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
+                release();
+
                 bl::os::mutex_unique_lock guard( m_lock );
-
-                m_isReleased = true;
-
-                m_cv.notify_all();
 
                 ( void ) m_cv.wait_for(
                     guard,
@@ -118,6 +119,15 @@ namespace utest
                     );
 
                 BL_NOEXCEPT_END()
+            }
+
+            void release()
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                m_isReleased = true;
+
+                m_cv.notify_all();
             }
 
             bool isHeld() const
@@ -157,6 +167,24 @@ namespace utest
             std::size_t                                                         m_returned;
             bool                                                                m_isReleased;
             bool                                                                m_isHeld;
+        };
+
+        /**
+         * @brief Holds all but one thread of the I/O thread pool, so that the one left runs every
+         * handler of the case in the order they were queued
+         */
+
+        class HeldIoThreads : public HeldThreads
+        {
+            BL_NO_COPY_OR_MOVE( HeldIoThreads )
+
+        public:
+
+            HeldIoThreads()
+                :
+                HeldThreads( bl::ThreadPoolId::NonBlocking, 1U /* toLeave */ )
+            {
+            }
         };
 
     } // heldiothreads

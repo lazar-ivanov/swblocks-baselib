@@ -102,7 +102,10 @@ namespace
         "        \"pseudoHeaderOrder\": [ \"method\", \"authority\", \"scheme\", \"path\" ],"
         "        \"hpackEncoderTableSize\": 555,"
         "        \"hpackIndexingPolicy\": \"Incremental\","
-        "        \"cookieCrumbling\": true"
+        "        \"hpackSensitiveFields\": \"NeverIndexShortCookies\","
+        "        \"hpackPseudoHeaders\": \"OnlyAuthority\","
+        "        \"cookieCrumbling\": true,"
+        "        \"livenessCheck\": \"ZeroPing\""
         "    },"
         "    \"headers\":"
         "    {"
@@ -119,9 +122,16 @@ namespace
         "        },"
         "        \"fetch\":"
         "        {"
-        "            \"defaultHeaders\": [ { \"name\": \"test-third\", \"value\": \"three\" } ],"
+        "            \"defaultHeaders\":"
+        "            ["
+        "                { \"name\": \"test-third\", \"value\": \"three\" },"
+        "                { \"name\": \"test-mark\", \"place\": \"field\" }"
+        "            ],"
         "            \"callerHeaderPlacement\": \"Appended\","
         "            \"callerHeaderAnchor\": \"\","
+        "            \"headerMap\": [ \"test-second\", \"test-first\" ],"
+        "            \"http2HeadersWeight\": 77,"
+        "            \"isEmptyBodySentAsData\": true,"
         "            \"http1CaseMap\": {}"
         "        },"
         "        \"subresource\":"
@@ -202,7 +212,9 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_ShapeTypesDefaultToDefinedValuesTests )
     UTF_REQUIRE( h2.idleStreamPriorities.empty() );
     UTF_REQUIRE( h2.pseudoHeaderOrder.empty() );
     UTF_REQUIRE_EQUAL( h2.hpackEncoderTableSize.value(), 0U );
+    UTF_REQUIRE( h2.hpackSensitiveFields.value() == http2::HpackSensitiveFields::NeverIndex );
     UTF_REQUIRE_EQUAL( h2.cookieCrumbling.value(), false );
+    UTF_REQUIRE( h2.livenessCheck.value() == http2::LivenessCheck::CountingPing );
 
     /*
      * A default Http2HeadersPriority is 'not set' rather than 'set, all zero'. Those are different
@@ -380,7 +392,10 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
         UTF_REQUIRE_EQUAL( h2 -> headersPriority() -> weight(), 33 );
 
         UTF_REQUIRE_EQUAL( h2 -> hpackIndexingPolicy(), "Incremental" );
+        UTF_REQUIRE_EQUAL( h2 -> hpackSensitiveFields(), "NeverIndexShortCookies" );
+        UTF_REQUIRE_EQUAL( h2 -> hpackPseudoHeaders(), "OnlyAuthority" );
         UTF_REQUIRE_EQUAL( h2 -> cookieCrumbling(), true );
+        UTF_REQUIRE_EQUAL( h2 -> livenessCheck(), "ZeroPing" );
     }
 
     {
@@ -401,6 +416,19 @@ UTF_AUTO_TEST_CASE( HttpClientProfiles_BrowserProfileRoundTripTests )
 
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().size(), 1U );
         UTF_REQUIRE_EQUAL( navigation -> http1CaseMap().at( "test-first" ), "Test-First" );
+
+        const auto& fetch = headers -> fetch();
+
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders().size(), 2U );
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders()[ 0 ] -> place(), "" );
+        UTF_REQUIRE_EQUAL( fetch -> defaultHeaders()[ 1 ] -> place(), "field" );
+        UTF_REQUIRE_EQUAL( fetch -> headerMap().size(), 2U );
+        UTF_REQUIRE_EQUAL( fetch -> headerMap()[ 0 ], "test-second" );
+        UTF_REQUIRE_EQUAL( fetch -> http2HeadersWeight(), 77 );
+        UTF_REQUIRE_EQUAL( fetch -> isEmptyBodySentAsData(), true );
+
+        UTF_REQUIRE_EQUAL( navigation -> http2HeadersWeight(), 0 );
+        UTF_REQUIRE_EQUAL( navigation -> isEmptyBodySentAsData(), false );
 
         UTF_REQUIRE_EQUAL( headers -> acceptEncoding().size(), 2U );
 

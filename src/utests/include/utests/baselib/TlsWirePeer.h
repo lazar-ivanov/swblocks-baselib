@@ -19,21 +19,28 @@
 
 #include <baselib/httpclient/impersonation/TlsClientHello.h>
 
+#include <baselib/http2/HpackDecoder.h>
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/Globals.h>
+
+#include <baselib/tasks/TcpSslBaseTasks.h>
 
 #include <baselib/crypto/CryptoBase.h>
 
 #include <baselib/core/AsioSSL.h>
+#include <baselib/core/NetUtils.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/StringUtils.h>
 #include <baselib/core/Utils.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <utests/baselib/RawFrameScriptPeer.h>
@@ -50,12 +57,17 @@
  * byte for byte without changing a peer every HTTP/2 module runs. Over HTTP/1.1 the peer records
  * each request head as the bytes it read, which is where casing and order are observable.
  *
- * It answers every request it reads, and nothing else is scripted: over HTTP/2 a HEADERS frame of
- * ":status 200" ending the stream, once the request's own stream has ended; over HTTP/1.1 what the
- * case's responder returns for the head, by default an empty 200. It is the only one of its kind,
- * and it lives in the shared tree because two modules use it: utf_baselib_h2profiles2, whose cases
- * see a profile's layers through it, and utf_baselib_h2profiles4, whose composing case puts each
- * built-in profile through a session (notes/plans/issues/l7-e-builtin-profiles-design.md 3.9).
+ * It answers every request it reads to its end, and nothing else is scripted: over HTTP/2 a HEADERS
+ * frame of ":status 200" ending the stream; over HTTP/1.1 what the case's head responder returns for
+ * the head, by default an empty 200. A case which needs more gives a request responder, which is
+ * asked on both protocols and by a request's method and path: an empty 200, a 303, or no answer at
+ * all. The peer also says how each connection ended, as far as our side said goodbye.
+ *
+ * It is the only one of its kind, and it lives in the shared tree because several modules use it:
+ * utf_baselib_h2profiles2, whose cases see a profile's layers through it; utf_baselib_h2profiles4,
+ * whose composing case puts each built-in profile through a session
+ * (notes/plans/issues/l7-e-builtin-profiles-design.md 3.9); utf_baselib_h2profiles5 and 6, which hold
+ * what each profile sends to committed files; and utf_baselib_h2client13, for a connection's opening.
  *
  * The host is "localhost" because the client verifies the peer name: UtfMain registers the dev root
  * CA for every test binary, the test server certificate is issued for that name, and a profile's
@@ -101,24 +113,124 @@ namespace utest
             std::vector< unsigned char >                                        clientHello;
 
             /*
+             * The server name which it carried, or empty
+             */
+
+            std::string                                                         serverName;
+
+            /*
              * What the peer selected - empty when the client offered nothing it prefers
              */
 
             std::string                                                         alpn;
 
             /*
-             * HTTP/2: every frame after the preface, in order; HTTP/1.1: every request head
+             * HTTP/2: every frame after the preface, in order; HTTP/1.1: every request head, and
+             * for each head the body its Content-Length announced, empty where it announced none
              */
 
             std::vector< WireFrame >                                            frames;
             std::vector< std::string >                                          heads;
+            std::vector< std::string >                                          bodies;
+
+            /*
+             * Once the connection has ended: what endingOf( ) says of the code its last read ended
+             * with, and that code
+             */
+
+            bl::cpp::ScalarTypeIniter< bool >                                   isEnded;
+            std::string                                                         ending;
+            bl::eh::error_code                                                  endCode;
         };
+
+        /**
+         * @brief Whether our side said goodbye before the connection ended, from the code with
+         * which a peer's last read ended: "close_notify" when it did, "none" when it did not, and
+         * empty for a code which is no ending of a connection by our side
+         *
+         * Nothing more is told apart, because a data file holds the two values and which of the
+         * codes behind "none" arrives depends on the platform and on timing. The clean end is asked
+         * about first, since net::isPeerClosedErrorCode( ) says yes to it too. Which code is a
+         * truncated TLS stream is the stream policy's to say
+         *
+         * On Windows "none" is no proof when it stands for a reset: a reset discards there what the
+         * reader has not read yet, which can be a close_notify (core/NetUtils.h)
+         */
+
+        inline auto endingOf( SAA_in const bl::eh::error_code& ec ) -> std::string
+        {
+            if( bl::net::isCleanEndOfStreamErrorCode( ec ) )
+            {
+                return "close_notify";
+            }
+
+            const bool isTruncated = bl::tasks::TcpSslSocketAsyncBase::isExpectedSslErrorCode( ec );
+
+            return isTruncated || bl::net::isPeerClosedErrorCode( ec ) ? "none" : "";
+        }
+
+        /**
+         * @brief What the wire peer answers a request with: an empty 200, a 303 to 'location', or
+         * nothing at all
+         */
+
+        enum class WireAnswerKind : std::uint8_t
+        {
+            Ok,
+            SeeOther,
+            None,
+        };
+
+        struct WireAnswer
+        {
+            bl::cpp::ScalarTypeIniter< WireAnswerKind >                         kind;
+
+            std::string                                                         location;
+        };
+
+        typedef bl::cpp::function
+            <
+                WireAnswer (
+                    SAA_in          const std::string&                          method,
+                    SAA_in          const std::string&                          path
+                    )
+            >
+            request_responder_t;
 
         typedef bl::cpp::function
             <
                 std::string ( SAA_in const std::string& head )
             >
             head_responder_t;
+
+        /**
+         * @brief The field lines of an HTTP/1.1 request head - the request line and the blank
+         * line left out
+         */
+
+        inline auto fieldLinesOf( SAA_in const std::string& head ) -> std::vector< std::string >
+        {
+            std::vector< std::string > lines;
+
+            auto pos = head.find( "\r\n" );
+
+            while( std::string::npos != pos )
+            {
+                const auto start = pos + 2U;
+                const auto end = head.find( "\r\n", start );
+
+                if( std::string::npos == end || end == start )
+                {
+                    break;
+                }
+
+                lines.push_back( head.substr( start, end - start ) );
+
+                pos = end;
+            }
+
+            return lines;
+        }
 
         /**
          * @brief class WirePeer - a loopback TLS server which records a client's ClientHello, its
@@ -156,11 +268,19 @@ namespace utest
                 FLAG_END_STREAM                 = 0x01U,
                 FLAG_ACK                        = 0x01U,
                 FLAG_END_HEADERS                = 0x04U,
+                FLAG_PADDED                     = 0x08U,
+                FLAG_PRIORITY                   = 0x20U,
             };
+
+            /**
+             * @param requestResponder asked for each request on either protocol, in place of the
+             * head responder, once the request has been read to its end
+             */
 
             WirePeer(
                 SAA_in          const std::vector< std::string >&               preference,
-                SAA_in_opt      head_responder_t                                headResponder = head_responder_t()
+                SAA_in_opt      head_responder_t                                headResponder = head_responder_t(),
+                SAA_in_opt      request_responder_t                             requestResponder = request_responder_t()
                 )
                 :
                 m_serverContext(
@@ -172,7 +292,9 @@ namespace utest
                 m_acceptor( m_ioService ),
                 m_port( 0U ),
                 m_headResponder( BL_PARAM_FWD( headResponder ) ),
+                m_requestResponder( BL_PARAM_FWD( requestResponder ) ),
                 m_isStopRequested( false ),
+                m_read( 0U ),
                 m_answered( 0U )
             {
                 bl::crypto::CryptoBase::setAlpnServerPreference( *m_serverContext, preference );
@@ -279,6 +401,45 @@ namespace utest
                     );
             }
 
+            /**
+             * @brief Blocks until the peer has read 'count' requests to their end, over all its
+             * connections, or the bound expires. Signalled before the last of them is answered, so
+             * it is what a case waits for when a request gets no answer
+             */
+
+            bool waitForRead( SAA_in const std::size_t count ) const
+            {
+                bl::os::mutex_unique_lock guard( m_lock );
+
+                return m_cv.wait_for(
+                    guard,
+                    bl::os::chrono::milliseconds( static_cast< std::size_t >( WAIT_IN_MILLISECONDS ) ),
+                    [ this, count ]() -> bool
+                    {
+                        return m_read >= count || ! m_failure.empty();
+                    }
+                    );
+            }
+
+            /**
+             * @brief Blocks until the connection 'index' has ended, or the bound expires. How it
+             * ended is in its WireConnection
+             */
+
+            bool waitForEnded( SAA_in const std::size_t index ) const
+            {
+                bl::os::mutex_unique_lock guard( m_lock );
+
+                return m_cv.wait_for(
+                    guard,
+                    bl::os::chrono::milliseconds( static_cast< std::size_t >( WAIT_IN_MILLISECONDS ) ),
+                    [ this, index ]() -> bool
+                    {
+                        return index < m_connections.size() && m_connections[ index ].isEnded.value();
+                    }
+                    );
+            }
+
             auto connections() const -> std::vector< WireConnection >
             {
                 BL_MUTEX_GUARD( m_lock );
@@ -299,6 +460,12 @@ namespace utest
             }
 
         private:
+
+            /**
+             * @brief A request's method and its path
+             */
+
+            typedef std::pair< std::string, std::string >                       request_line_t;
 
             /**
              * @brief One connection being served, on a thread of its own: the pool may hold one
@@ -366,7 +533,8 @@ namespace utest
 
             static auto readExactly(
                 SAA_inout       sslstream_t&                                    stream,
-                SAA_in          const std::size_t                               count
+                SAA_in          const std::size_t                               count,
+                SAA_inout       bl::eh::error_code&                             ec
                 )
                 -> std::string
             {
@@ -376,8 +544,6 @@ namespace utest
                 {
                     return buffer;
                 }
-
-                bl::eh::error_code ec;
 
                 const auto transferred =
                     bl::asio::read( stream, bl::asio::buffer( &buffer[ 0 ], count ), ec );
@@ -405,6 +571,15 @@ namespace utest
                 {
                     m_failure = BL_PARAM_FWD( what );
                 }
+
+                m_cv.notify_all();
+            }
+
+            void countRead()
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                ++m_read;
 
                 m_cv.notify_all();
             }
@@ -473,9 +648,11 @@ namespace utest
                     stream = m_live[ index ].stream;
                 }
 
+                bl::eh::error_code endCode;
+
                 try
                 {
-                    serve( *stream, index );
+                    serve( *stream, index, endCode );
                 }
                 catch( std::exception& e )
                 {
@@ -489,15 +666,27 @@ namespace utest
                 bl::eh::error_code ec;
 
                 stream -> next_layer().close( ec );
+
+                auto& connection = m_connections[ index ];
+
+                connection.isEnded = true;
+                connection.ending = endingOf( endCode );
+                connection.endCode = endCode;
+
+                m_cv.notify_all();
             }
+
+            /**
+             * @brief Serves one connection until it ends, leaving in 'ec' the code with which its
+             * handshake or its last read ended
+             */
 
             void serve(
                 SAA_inout       sslstream_t&                                    stream,
-                SAA_in          const std::size_t                               index
+                SAA_in          const std::size_t                               index,
+                SAA_inout       bl::eh::error_code&                             ec
                 )
             {
-                bl::eh::error_code ec;
-
                 stream.handshake( bl::asio::ssl::stream_base::server, ec );
 
                 if( ec )
@@ -520,30 +709,136 @@ namespace utest
                         std::string() :
                         std::string( reinterpret_cast< const char* >( selected ), selectedLength );
 
+                const auto* const serverName =
+                    ::SSL_get_servername( stream.native_handle(), TLSEXT_NAMETYPE_host_name );
+
                 {
                     BL_MUTEX_GUARD( m_lock );
 
                     m_connections[ index ].alpn = alpn;
+                    m_connections[ index ].serverName = nullptr == serverName ? "" : serverName;
                 }
 
                 if( "h2" == alpn )
                 {
-                    serveHttp2( stream, index );
+                    serveHttp2( stream, index, ec );
                 }
                 else
                 {
-                    serveHttp1( stream, index );
+                    serveHttp1( stream, index, ec );
                 }
+            }
+
+            /**
+             * @brief The method and the path of the request whose HEADERS frame this is
+             */
+
+            static auto readRequestLine(
+                SAA_inout       bl::http2::HpackDecoder&                        decoder,
+                SAA_in          const WireFrame&                                frame
+                )
+                -> request_line_t
+            {
+                using namespace bl;
+
+                /*
+                 * One block a frame, and no padding: what this client sends
+                 */
+
+                BL_CHK_T(
+                    false,
+                    0U != ( frame.flags & FLAG_END_HEADERS ) && 0U == ( frame.flags & FLAG_PADDED ),
+                    UnexpectedException(),
+                    BL_MSG()
+                        << "The wire peer reads a header block of one frame, without padding"
+                    );
+
+                const std::size_t offset = 0U != ( frame.flags & FLAG_PRIORITY ) ? 5U : 0U;
+
+                BL_CHK_T(
+                    false,
+                    frame.payload.size() >= offset,
+                    UnexpectedException(),
+                    BL_MSG()
+                        << "The client sent a HEADERS frame shorter than its priority fields"
+                    );
+
+                http2::HpackFieldList fields;
+
+                ( void ) decoder.decode(
+                    frame.payload.data() + offset,
+                    frame.payload.size() - offset,
+                    std::numeric_limits< std::size_t >::max(),
+                    fields
+                    );
+
+                request_line_t line;
+
+                for( const auto& field : fields )
+                {
+                    if( ":method" == field.name() )
+                    {
+                        line.first = field.value();
+                    }
+                    else if( ":path" == field.name() )
+                    {
+                        line.second = field.value();
+                    }
+                }
+
+                return line;
+            }
+
+            /**
+             * @brief The header block of an answer, written by hand
+             *
+             * ":status 200" is entry 8 of HPACK's static table (RFC 7541 appendix A), so the whole
+             * block of a 200 is the one octet of an indexed field. A 303 is two literals without
+             * indexing, their names by the static table's index: ":status" by 8 and "location" by
+             * 46, which is 15 in the prefix of four bits and 31 in the octet behind it
+             */
+
+            static auto http2AnswerBlock( SAA_in const WireAnswer& answer ) -> std::string
+            {
+                using namespace bl;
+
+                if( WireAnswerKind::Ok == answer.kind.value() )
+                {
+                    return h2peer::rawOctets( { 0x88 } );
+                }
+
+                BL_CHK_T(
+                    false,
+                    answer.location.size() < 127U,
+                    UnexpectedException(),
+                    BL_MSG()
+                        << "The wire peer writes a location whose length fits one octet"
+                    );
+
+                return
+                    h2peer::rawOctets( { 0x08, 0x03, '3', '0', '3', 0x0F, 0x1F } ) +
+                    h2peer::rawOctets( { static_cast< int >( answer.location.size() ) } ) +
+                    answer.location;
             }
 
             void serveHttp2(
                 SAA_inout       sslstream_t&                                    stream,
-                SAA_in          const std::size_t                               index
+                SAA_in          const std::size_t                               index,
+                SAA_inout       bl::eh::error_code&                             ec
                 )
             {
                 using namespace bl;
 
-                const auto preface = readExactly( stream, http2::Globals::g_connectionPreface.size() );
+                /*
+                 * For a request responder: the one decoder a connection's blocks share (RFC 7541
+                 * 2.2), and the request line of each stream which has not ended yet
+                 */
+
+                http2::HpackDecoder decoder;
+
+                std::map< std::uint32_t, request_line_t > requestLines;
+
+                const auto preface = readExactly( stream, http2::Globals::g_connectionPreface.size(), ec );
 
                 if( preface != http2::Globals::g_connectionPreface )
                 {
@@ -556,7 +851,7 @@ namespace utest
 
                 for( ;; )
                 {
-                    const auto header = readExactly( stream, 9U );
+                    const auto header = readExactly( stream, 9U, ec );
 
                     if( header.size() != 9U )
                     {
@@ -578,7 +873,7 @@ namespace utest
                         ( ( octet( 5U ) << 24 ) | ( octet( 6U ) << 16 ) | ( octet( 7U ) << 8 ) | octet( 8U ) ) &
                         0x7FFFFFFFU;
 
-                    frame.payload = readExactly( stream, length );
+                    frame.payload = readExactly( stream, length, ec );
 
                     if( frame.payload.size() != length )
                     {
@@ -589,6 +884,11 @@ namespace utest
                         BL_MUTEX_GUARD( m_lock );
 
                         m_connections[ index ].frames.push_back( frame );
+                    }
+
+                    if( m_requestResponder && FRAME_HEADERS == frame.type )
+                    {
+                        requestLines[ frame.streamId ] = readRequestLine( decoder, frame );
                     }
 
                     const bool isAck = 0U != ( frame.flags & FLAG_ACK );
@@ -606,10 +906,23 @@ namespace utest
                         0U != ( frame.flags & FLAG_END_STREAM )
                         )
                     {
-                        /*
-                         * ":status 200" is entry 8 of HPACK's static table (RFC 7541 appendix A),
-                         * so the whole header block is the one octet of an indexed field
-                         */
+                        countRead();
+
+                        WireAnswer answer;
+
+                        if( m_requestResponder )
+                        {
+                            const auto& line = requestLines[ frame.streamId ];
+
+                            answer = m_requestResponder( line.first, line.second );
+
+                            requestLines.erase( frame.streamId );
+                        }
+
+                        if( WireAnswerKind::None == answer.kind.value() )
+                        {
+                            continue;
+                        }
 
                         send(
                             stream,
@@ -617,7 +930,7 @@ namespace utest
                                 FRAME_HEADERS,
                                 static_cast< std::uint8_t >( FLAG_END_STREAM | FLAG_END_HEADERS ),
                                 frame.streamId,
-                                h2peer::rawOctets( { 0x88 } )
+                                http2AnswerBlock( answer )
                                 )
                             );
 
@@ -626,39 +939,133 @@ namespace utest
                 }
             }
 
+            /**
+             * @brief The length of the body a request head announces, 0 where it announces none
+             */
+
+            static std::size_t contentLengthOf( SAA_in const std::string& head )
+            {
+                static const std::string name( "content-length:" );
+
+                for( const auto& line : fieldLinesOf( head ) )
+                {
+                    if( 0U == bl::str::ascii::to_lower_copy( line ).find( name ) )
+                    {
+                        return bl::utils::lexical_cast< std::size_t >(
+                            bl::str::ascii::trim_ws_copy( line.substr( name.size() ) )
+                            );
+                    }
+                }
+
+                return 0U;
+            }
+
+            /**
+             * @brief The answer to a request head: the request responder's, asked by the method and
+             * the path of the request line, or else the head responder's. Empty when the request
+             * responder gives no answer
+             */
+
+            auto http1Answer( SAA_in const std::string& head ) const -> std::string
+            {
+                if( ! m_requestResponder )
+                {
+                    return m_headResponder ? m_headResponder( head ) : okResponse();
+                }
+
+                const auto methodEnd = head.find( ' ' );
+                const auto pathEnd = head.find( ' ', methodEnd + 1U );
+
+                const auto answer = m_requestResponder(
+                    head.substr( 0U, methodEnd ),
+                    head.substr( methodEnd + 1U, pathEnd - methodEnd - 1U )
+                    );
+
+                switch( answer.kind.value() )
+                {
+                    case WireAnswerKind::Ok:
+                        return okResponse();
+
+                    case WireAnswerKind::SeeOther:
+                        return
+                            "HTTP/1.1 303 See Other\r\nLocation: " + answer.location +
+                            "\r\nContent-Length: 0\r\n\r\n";
+
+                    case WireAnswerKind::None:
+                        break;
+                }
+
+                return std::string();
+            }
+
             void serveHttp1(
                 SAA_inout       sslstream_t&                                    stream,
-                SAA_in          const std::size_t                               index
+                SAA_in          const std::size_t                               index,
+                SAA_inout       bl::eh::error_code&                             ec
                 )
             {
-                for( ;; )
-                {
-                    std::string head;
+                /*
+                 * What has been read and not yet taken: a request's body may come with its head, and
+                 * the next request with either
+                 */
 
+                std::string unread;
+
+                const auto readSome = [ &stream, &ec, &unread ]() -> bool
+                {
                     char buffer[ 1024 ];
 
-                    while( std::string::npos == head.find( "\r\n\r\n" ) )
+                    const auto transferred =
+                        stream.read_some( bl::asio::buffer( buffer, sizeof( buffer ) ), ec );
+
+                    unread.append( buffer, transferred );
+
+                    return ! ec && 0U != transferred;
+                };
+
+                for( ;; )
+                {
+                    static const std::string headEnd( "\r\n\r\n" );
+
+                    while( std::string::npos == unread.find( headEnd ) )
                     {
-                        bl::eh::error_code ec;
-
-                        const auto transferred =
-                            stream.read_some( bl::asio::buffer( buffer, sizeof( buffer ) ), ec );
-
-                        if( ec || 0U == transferred )
+                        if( ! readSome() )
                         {
                             return;
                         }
+                    }
 
-                        head.append( buffer, transferred );
+                    const auto headSize = unread.find( headEnd ) + headEnd.size();
+                    const auto head = unread.substr( 0U, headSize );
+                    const auto bodySize = contentLengthOf( head );
+
+                    while( unread.size() - headSize < bodySize )
+                    {
+                        if( ! readSome() )
+                        {
+                            return;
+                        }
                     }
 
                     {
                         BL_MUTEX_GUARD( m_lock );
 
                         m_connections[ index ].heads.push_back( head );
+                        m_connections[ index ].bodies.push_back( unread.substr( headSize, bodySize ) );
                     }
 
-                    send( stream, m_headResponder ? m_headResponder( head ) : okResponse() );
+                    unread.erase( 0U, headSize + bodySize );
+
+                    countRead();
+
+                    const auto answer = http1Answer( head );
+
+                    if( m_requestResponder && answer.empty() )
+                    {
+                        continue;
+                    }
+
+                    send( stream, answer );
 
                     countAnswered();
                 }
@@ -670,11 +1077,13 @@ namespace utest
             bl::asio::ip::tcp::acceptor                                         m_acceptor;
             bl::os::port_t                                                      m_port;
             const head_responder_t                                              m_headResponder;
+            const request_responder_t                                           m_requestResponder;
 
             mutable bl::os::mutex                                               m_lock;
             mutable bl::os::condition_variable                                  m_cv;
 
             bool                                                                m_isStopRequested;
+            std::size_t                                                         m_read;
             std::size_t                                                         m_answered;
             std::vector< WireConnection >                                       m_connections;
             std::map< const ::SSL*, std::size_t >                               m_indexBySsl;
@@ -814,35 +1223,6 @@ namespace utest
             }
 
             return text;
-        }
-
-        /**
-         * @brief The field lines of an HTTP/1.1 request head - the request line and the blank
-         * line left out
-         */
-
-        inline auto fieldLinesOf( SAA_in const std::string& head ) -> std::vector< std::string >
-        {
-            std::vector< std::string > lines;
-
-            auto pos = head.find( "\r\n" );
-
-            while( std::string::npos != pos )
-            {
-                const auto start = pos + 2U;
-                const auto end = head.find( "\r\n", start );
-
-                if( std::string::npos == end || end == start )
-                {
-                    break;
-                }
-
-                lines.push_back( head.substr( start, end - start ) );
-
-                pos = end;
-            }
-
-            return lines;
         }
 
     } // sessionprofile

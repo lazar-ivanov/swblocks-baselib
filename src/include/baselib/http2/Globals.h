@@ -312,10 +312,13 @@ namespace bl
                 MAX_QUEUED_CONTROL_FRAME_BYTES_DEFAULT          = 64U * 1024U,
 
                 /*
-                 * Inbound PING and SETTINGS frames per second; exceeding it is a connection error
+                 * Inbound SETTINGS and PING frames per second; exceeding either is a connection error.
+                 * A SETTINGS frame can cost work for each open stream, and a PING costs 17 octets each
+                 * way, which some servers send often to measure the round trip
                  */
 
-                MAX_INBOUND_PING_AND_SETTINGS_PER_SECOND_DEFAULT = 100U,
+                MAX_INBOUND_SETTINGS_PER_SECOND_DEFAULT         = 100U,
+                MAX_INBOUND_PINGS_PER_SECOND_DEFAULT            = 10000U,
 
                 /*
                  * Recently closed streams are remembered so that frames arriving on a stream we

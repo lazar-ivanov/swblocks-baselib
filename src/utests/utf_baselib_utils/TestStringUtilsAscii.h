@@ -21,10 +21,10 @@
 #include <baselib/core/BaseIncludes.h>
 
 #include <cstddef>
-#include <locale>
 #include <string>
 #include <vector>
 
+#include <utests/baselib/LocaleTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /*
@@ -38,110 +38,6 @@ namespace utest
 {
     namespace ascii
     {
-        /**
-         * @brief A std::ctype facet which is wrong on purpose, the way the codec's and the URI
-         * parser's cases build theirs (utf_baselib_httpclient/TestHttp1Codec.h,
-         * utf_baselib2/TestUri.h)
-         *
-         * ',' is classified as whitespace, which a trim through std::locale( ) then strips, and
-         * 'I' lowers to a dotless i, which is what a Turkish locale really does. ',' is chosen
-         * over an obs-text octet because libc++ short-circuits ctype< char >::is( ... ) to false
-         * for every non-ASCII octet, so only an ASCII octet is reachable through the table on
-         * both standard libraries
-         */
-
-        class HostileCtype FINAL : public std::ctype< char >
-        {
-        public:
-
-            enum : unsigned char
-            {
-                g_spaceChar         = static_cast< unsigned char >( ',' ),
-                g_dotlessI          = 0xFDU,
-            };
-
-            HostileCtype()
-                :
-                std::ctype< char >( hostileTable(), false /* del */, 0U /* refs */ )
-            {
-            }
-
-        protected:
-
-            char do_tolower( char ch ) const OVERRIDE
-            {
-                return 'I' == ch ?
-                    static_cast< char >( g_dotlessI ) : std::ctype< char >::do_tolower( ch );
-            }
-
-            const char* do_tolower( char* low, const char* high ) const OVERRIDE
-            {
-                for( ; low != high; ++low )
-                {
-                    *low = do_tolower( *low );
-                }
-
-                return high;
-            }
-
-        private:
-
-            static const mask* hostileTable()
-            {
-                static std::vector< mask > g_table = makeTable();
-
-                return &g_table[ 0 ];
-            }
-
-            static std::vector< mask > makeTable()
-            {
-                std::vector< mask > table( classic_table(), classic_table() + table_size );
-
-                table[ g_spaceChar ] =
-                    static_cast< mask >( table[ g_spaceChar ] | std::ctype_base::space );
-
-                return table;
-            }
-        };
-
-        inline std::locale hostileLocale()
-        {
-            return std::locale( std::locale::classic(), new HostileCtype() );
-        }
-
-        /**
-         * @brief Installs a global locale for the life of the object and puts the old one back
-         *
-         * std::locale::global is process-wide, so the window it is installed for is kept as small
-         * as it can be and nothing inside it formats anything
-         */
-
-        class GlobalLocaleGuard FINAL
-        {
-            BL_NO_COPY_OR_MOVE( GlobalLocaleGuard )
-
-        public:
-
-            explicit GlobalLocaleGuard( const std::locale& installed )
-                :
-                m_saved( std::locale::global( installed ) )
-            {
-            }
-
-            ~GlobalLocaleGuard() NOEXCEPT
-            {
-                BL_NOEXCEPT_BEGIN()
-
-                std::locale::global( m_saved );
-
-                BL_NOEXCEPT_END()
-            }
-
-        private:
-
-            const std::locale                                                   m_saved;
-        };
-
         /**
          * @brief Every octet once, 0x00 to 0xFF, in order
          */

@@ -25,8 +25,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace bl
@@ -101,7 +102,8 @@ namespace bl
             Removed,
 
             /**
-             * Not a well formed set-cookie-string: no '=' in the name-value pair, or an empty name
+             * Not a well formed set-cookie-string: no '=' in the name-value pair, or an empty name, or a
+             * control character other than a tab anywhere in it
              */
 
             RejectedMalformed,
@@ -120,6 +122,19 @@ namespace bl
              */
 
             RejectedHttpOnly,
+
+            /**
+             * The name and the value together are longer than CookieJarT::MAX_NAME_AND_VALUE_SIZE
+             */
+
+            RejectedSize,
+
+            /**
+             * The name begins with "__Secure-", "__Host-", "__Http-" or "__Host-Http-", and the cookie is not
+             * what this promises (RFC 6265bis section 4.1.3, and see isPrefixKept( ))
+             */
+
+            RejectedPrefix,
         };
 
         /**
@@ -175,6 +190,12 @@ namespace bl
          * different global locale can change what a security check compares. A host name is an
          * A-label and a cookie name is a token, so both are ASCII by construction.
          *
+         * WHAT RFC 6265bis ADDS, the draft which browsers follow (its sections are numbered here as in draft 22), is
+         * taken where it keeps a cookie from being more than its name says or larger than a server may expect: the
+         * name prefixes, the limits on the size, and the refusal of control characters. The rest is not: a
+         * response over http may set and replace a cookie which is Secure (design 5.6), SameSite is passed over, a
+         * cookie may live for longer than 400 days, and one which has a value but no name is refused.
+         *
          * THE LOOKUPS ARE LINEAR. A jar holds tens to a few hundred cookies and every operation
          * has to consider all of them anyway - a match is over the domain suffix and the path
          * prefix, not over an equal key - so an index would buy nothing and would have to be kept
@@ -200,6 +221,14 @@ namespace bl
 
                 DEFAULT_MAX_PER_DOMAIN              = 50U,
                 DEFAULT_MAX_TOTAL                   = 3000U,
+
+                /**
+                 * RFC 6265bis section 5.6: a cookie with more octets in its name and its value is refused, and
+                 * an attribute with a longer value is ignored
+                 */
+
+                MAX_NAME_AND_VALUE_SIZE             = 4096U,
+                MAX_ATTRIBUTE_VALUE_SIZE            = 1024U,
             };
 
             enum : std::int64_t
@@ -301,7 +330,19 @@ namespace bl
                     ++digits;
                 }
 
-                return digits >= minDigits;
+                return digits >= minDigits && ! isDigitAt( token, digits );
+            }
+
+            /**
+             * @brief Whether a further digit follows, with which a number is longer than the grammar allows
+             */
+
+            static bool isDigitAt(
+                SAA_in          const std::string&                              token,
+                SAA_in          const std::size_t                               pos
+                ) NOEXCEPT
+            {
+                return pos < token.size() && isDigit( token[ pos ] );
             }
 
             static bool tryParseTimeToken(
@@ -342,6 +383,11 @@ namespace bl
                     {
                         return false;
                     }
+                }
+
+                if( isDigitAt( token, pos ) )
+                {
+                    return false;
                 }
 
                 hour = parts[ 0 ];
@@ -490,29 +536,24 @@ namespace bl
                     return false;
                 }
 
-                try
-                {
-                    result = time::ptime(
-                        time::date(
-                            static_cast< unsigned short >( year ),
-                            static_cast< unsigned short >( month ),
-                            static_cast< unsigned short >( day )
-                            ),
-                        time::hours( static_cast< long >( hour ) ) +
-                            time::minutes( static_cast< long >( minute ) ) +
-                            time::seconds( static_cast< long >( second ) )
-                        );
-                }
-                catch( std::exception& )
+                const auto yearOfDate = static_cast< unsigned short >( year );
+                const auto monthOfDate = static_cast< unsigned short >( month );
+
+                if( day > time::date( yearOfDate, monthOfDate, 1U ).end_of_month().day() )
                 {
                     /*
-                     * A day which does not exist in that month - 31 February - reaches here rather
-                     * than being range checked above, because the number of days in a month is not
-                     * a constant
+                     * A day which this month does not have, such as 31 February
                      */
 
                     return false;
                 }
+
+                result = time::ptime(
+                    time::date( yearOfDate, monthOfDate, static_cast< unsigned short >( day ) ),
+                    time::hours( static_cast< long >( hour ) ) +
+                        time::minutes( static_cast< long >( minute ) ) +
+                        time::seconds( static_cast< long >( second ) )
+                    );
 
                 return true;
             }
@@ -663,24 +704,51 @@ namespace bl
                 m_maxTotal = DEFAULT_MAX_TOTAL;
             }
 
-            std::size_t maxCookiesPerDomain() const NOEXCEPT
+            std::size_t maxCookiesPerDomain() const
             {
+                BL_MUTEX_GUARD( m_lock );
+
                 return m_maxPerDomain;
             }
 
-            void maxCookiesPerDomain( SAA_in const std::size_t value ) NOEXCEPT
+            /**
+             * @brief Sets the limit and applies it at once, to every domain: expired cookies go first, and then
+             * the least recently used
+             */
+
+            void maxCookiesPerDomain(
+                SAA_in          const std::size_t                               value,
+                SAA_in_opt      const time::ptime&                              now = time::ptime()
+                )
             {
+                BL_MUTEX_GUARD( m_lock );
+
                 m_maxPerDomain = value;
+
+                enforceAllCaps( effectiveNow( now ) );
             }
 
-            std::size_t maxCookiesTotal() const NOEXCEPT
+            std::size_t maxCookiesTotal() const
             {
+                BL_MUTEX_GUARD( m_lock );
+
                 return m_maxTotal;
             }
 
-            void maxCookiesTotal( SAA_in const std::size_t value ) NOEXCEPT
+            /**
+             * @brief Sets the limit and applies it at once, as the one for a domain. With zero the jar keeps nothing
+             */
+
+            void maxCookiesTotal(
+                SAA_in          const std::size_t                               value,
+                SAA_in_opt      const time::ptime&                              now = time::ptime()
+                )
             {
+                BL_MUTEX_GUARD( m_lock );
+
                 m_maxTotal = value;
+
+                enforceAllCaps( effectiveNow( now ) );
             }
 
             std::size_t size() const
@@ -765,6 +833,20 @@ namespace bl
                     return CookieStoreResult::RejectedMalformed;
                 }
 
+                if( cookie.name.size() + cookie.value.size() > MAX_NAME_AND_VALUE_SIZE )
+                {
+                    return CookieStoreResult::RejectedSize;
+                }
+
+                /*
+                 * On the attributes as they came: a path which the cookie gets by default is none that it named
+                 */
+
+                if( ! isPrefixKept( requestUri, cookie, domainAttribute, pathAttribute ) )
+                {
+                    return CookieStoreResult::RejectedPrefix;
+                }
+
                 if( cookie.isHttpOnly && ! isHttpApi )
                 {
                     return CookieStoreResult::RejectedHttpOnly;
@@ -835,6 +917,13 @@ namespace bl
 
                 BL_MUTEX_GUARD( m_lock );
 
+                /*
+                 * An expired cookie is gone, whether or not somebody has asked for it since: it keeps no other one
+                 * out, and hands on no creation time
+                 */
+
+                ( void ) removeExpiredLocked( when );
+
                 const auto existing = indexOf(
                     cookie.name,
                     cookie.domain,
@@ -886,7 +975,7 @@ namespace bl
 
                 m_cookies.push_back( cookie );
 
-                enforceCaps( cookie.domain, when );
+                enforceCaps( cookie.domain );
 
                 return CookieStoreResult::Stored;
             }
@@ -1019,6 +1108,72 @@ namespace bl
             }
 
         private:
+
+            static bool hasPrefix(
+                SAA_in          const std::string&                              name,
+                SAA_in          const std::string&                              prefix
+                )
+            {
+                return
+                    name.size() >= prefix.size() &&
+                    equalsIgnoreCaseAscii( name.substr( 0U, prefix.size() ), prefix );
+            }
+
+            /**
+             * @brief Whether a cookie is what a prefix of its name promises - RFC 6265bis sections 5.4 and 5.7,
+             * which compare the prefix without case
+             *
+             * "__Http-" and "__Host-Http-" are newer: they come from the draft which is to replace that one
+             * (draft-ietf-httpbis-layered-cookies section 4.1.3), and browsers refuse a cookie which breaks them
+             *
+             * A server which finds "__Host-id" in a request knows by the name alone that no other host, and nobody
+             * on a plain connection, has put it there
+             */
+
+            static bool isPrefixKept(
+                SAA_in          const net::Uri&                                 requestUri,
+                SAA_in          const Cookie&                                   cookie,
+                SAA_in          const std::string&                              domainAttribute,
+                SAA_in          const std::string&                              pathAttribute
+                )
+            {
+                const bool isHostPrefix = hasPrefix( cookie.name, "__Host-" );
+
+                const bool isHttpPrefix =
+                    hasPrefix( cookie.name, "__Http-" ) || hasPrefix( cookie.name, "__Host-Http-" );
+
+                if( ! isHostPrefix && ! isHttpPrefix && ! hasPrefix( cookie.name, "__Secure-" ) )
+                {
+                    return true;
+                }
+
+                if( ! cookie.isSecure || "https" != requestUri.scheme() )
+                {
+                    return false;
+                }
+
+                if( isHttpPrefix && ! cookie.isHttpOnly )
+                {
+                    return false;
+                }
+
+                return ! isHostPrefix || ( domainAttribute.empty() && "/" == pathAttribute );
+            }
+
+            static bool hasControlCharacter( SAA_in const std::string& text ) NOEXCEPT
+            {
+                for( const auto ch : text )
+                {
+                    const auto octet = static_cast< unsigned char >( ch );
+
+                    if( ( octet < 0x20U && '\t' != ch ) || 0x7FU == octet )
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
 
             static time::ptime effectiveNow( SAA_in const time::ptime& now )
             {
@@ -1156,6 +1311,11 @@ namespace bl
                 SAA_inout       std::int64_t&                                   maxAge
                 )
             {
+                if( hasControlCharacter( text ) )
+                {
+                    return false;
+                }
+
                 const auto semicolon = text.find( ';' );
 
                 const auto pair = ( std::string::npos == semicolon )
@@ -1244,6 +1404,11 @@ namespace bl
                 SAA_inout       std::int64_t&                                   maxAge
                 )
             {
+                if( value.size() > MAX_ATTRIBUTE_VALUE_SIZE )
+                {
+                    return;
+                }
+
                 if( equalsIgnoreCaseAscii( name, "Expires" ) )
                 {
                     time::ptime parsed;
@@ -1340,19 +1505,15 @@ namespace bl
                         return false;
                     }
 
-                    if( value > ( ( std::numeric_limits< std::int64_t >::max() - 9 ) / 10 ) )
+                    /*
+                     * Saturate rather than overflow; a Max-Age this large is "forever" by any reading and
+                     * an overflow would wrap it into the past. The rest still has to be digits
+                     */
+
+                    if( value < MAX_MAX_AGE_SECONDS )
                     {
-                        /*
-                         * Saturate rather than overflow; a Max-Age this large is "forever" by any
-                         * reading and an overflow would wrap it into the past
-                         */
-
-                        value = MAX_MAX_AGE_SECONDS;
-
-                        break;
+                        value = ( value * 10 ) + static_cast< std::int64_t >( text[ pos ] - '0' );
                     }
-
-                    value = ( value * 10 ) + static_cast< std::int64_t >( text[ pos ] - '0' );
                 }
 
                 result = isNegative ? -value : value;
@@ -1364,7 +1525,7 @@ namespace bl
              * @brief The stored cookie one Set-Cookie replaces, if any
              *
              * The identity is name, domain, path AND the host-only flag. RFC 6265 section 5.3
-             * step 11 lists only the first three; RFC 6265bis section 5.6 adds the fourth, and
+             * step 11 lists only the first three; RFC 6265bis section 5.7 adds the fourth, and
              * that correction is followed here for two reasons. A host-only cookie and a domain
              * cookie of the same name are different cookies - the first goes to one host, the
              * second to every host beneath it - so keying without the flag lets a page WIDEN the
@@ -1411,7 +1572,12 @@ namespace bl
                     {
                         if( kept != pos )
                         {
-                            m_cookies[ kept ] = m_cookies[ pos ];
+                            /*
+                             * Moved, which needs no memory: a copy which fails halfway would leave the value of one
+                             * cookie under the domain of another
+                             */
+
+                            m_cookies[ kept ] = std::move( m_cookies[ pos ] );
                         }
 
                         ++kept;
@@ -1429,15 +1595,41 @@ namespace bl
              * Expired cookies go first, then the least recently used - which is the RFC's own
              * order, and which matters because the alternative, evicting the newest, would let a
              * flood of junk cookies from one path push out the session cookie that was just set
+             *
+             * The caller has dropped the expired ones by now
              */
 
-            void enforceCaps(
-                SAA_in          const std::string&                              domain,
-                SAA_in          const time::ptime&                              when
-                )
+            void enforceCaps( SAA_in const std::string& domain )
+            {
+                enforceDomainCap( domain );
+                enforceTotalCap();
+            }
+
+            /**
+             * @brief The same where a limit has changed: for every domain, and it drops the expired ones itself
+             */
+
+            void enforceAllCaps( SAA_in const time::ptime& when )
             {
                 ( void ) removeExpiredLocked( when );
 
+                std::set< std::string > domains;
+
+                for( const auto& cookie : m_cookies )
+                {
+                    domains.insert( cookie.domain );
+                }
+
+                for( const auto& domain : domains )
+                {
+                    enforceDomainCap( domain );
+                }
+
+                enforceTotalCap();
+            }
+
+            void enforceDomainCap( SAA_in const std::string& domain )
+            {
                 while( countForDomain( domain ) > m_maxPerDomain )
                 {
                     if( ! evictLeastRecentlyUsed( &domain ) )
@@ -1445,7 +1637,10 @@ namespace bl
                         break;
                     }
                 }
+            }
 
+            void enforceTotalCap()
+            {
                 while( m_cookies.size() > m_maxTotal )
                 {
                     if( ! evictLeastRecentlyUsed( nullptr ) )

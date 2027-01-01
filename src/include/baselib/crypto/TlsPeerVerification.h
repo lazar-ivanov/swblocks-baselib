@@ -20,9 +20,13 @@
 #include <baselib/crypto/ErrorHandling.h>
 
 #include <baselib/core/AsioSSL.h>
+#include <baselib/core/HostSpelling.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <openssl/x509v3.h>
+
+#include <cstddef>
+#include <string>
 
 namespace bl
 {
@@ -53,20 +57,36 @@ namespace bl
              * exists so that the dispatch, the matching flags and the RFC 6125 rule below are
              * owned by this library and identical across every supported Boost (devenv2 to 7)
              * rather than being a property of whichever Asio matcher a build happens to pick up,
-             * and so that they can be asserted by the tests in utf_baselib_http.
+             * and so that they can be asserted by the tests in utf_baselib_http2.
              *
              * HOW THE DISPATCH WORKS
              *
-             * ::X509_check_ip_asc() parses the supplied string before it compares anything, and
-             * returns -2 when the string is not a valid address literal. That makes OpenSSL's own
-             * parser the arbiter of whether a name is an address, so no separate literal test - and
-             * no dependency on a particular Boost address parser - is needed here.
+             * Whether a name is an address is decided by net::isAddressLiteral( ), and neither by a
+             * Boost address parser nor by OpenSSL's, which depends on the version: up to 1.1.1l it
+             * takes 10.0.0.1.example.com for 10.0.0.1. It would accept the certificate of that address
+             * for this host, and refuse the host's own.
              *
              * Note that when the peer name IS an address literal the IP result is FINAL: a literal
              * which does not match the certificate's iPAddress entries must not then be matched
              * against its DNS names. RFC 6125 section 6.4 is explicit that an address literal is
              * not a domain name, and falling through would let a certificate for the DNS name
              * "10.0.0.1" authenticate the host at 10.0.0.1.
+             *
+             * WHAT IS DECIDED BEFORE OPENSSL SEES THE NAME
+             *
+             * A name with a zero octet in it matches nothing. OpenSSL reads an address up to the
+             * first one, and passes over one at the end of a DNS name.
+             *
+             * An IPv4 address which is not written in the usual way ( net::IPv4Spelling ) matches
+             * nothing either. Not every reader takes it for the same address: OpenSSL 3.0 and older
+             * read 010.0.0.1 as 10.0.0.1, where the resolver connects to 8.0.0.1.
+             *
+             * A name which begins with a dot is no host's, and matches nothing. OpenSSL takes it for a
+             * pattern, which every name below it fits: .com would match the certificate of
+             * www.example.com.
+             *
+             * One dot at the end of a DNS name is not compared: with it the name is written in full,
+             * and a certificate never has it. A second dot is no part of any name, and is refused.
              */
 
             template
@@ -78,15 +98,6 @@ namespace bl
                 BL_DECLARE_STATIC( TlsPeerVerificationT )
 
             public:
-
-                enum : int
-                {
-                    /**
-                     * @brief What ::X509_check_ip_asc() returns when the name is not an address
-                     */
-
-                    NotAnAddressLiteral = -2,
-                };
 
                 /**
                  * @brief Does 'peerName' identify the peer which presented 'certificate'?
@@ -102,22 +113,32 @@ namespace bl
                     SAA_in          const std::string&                          peerName
                     ) NOEXCEPT
                 {
-                    if( nullptr == certificate || peerName.empty() )
+                    if(
+                        nullptr == certificate ||
+                        peerName.empty() ||
+                        '.' == peerName.front() ||
+                        std::string::npos != peerName.find( '\0' ) ||
+                        net::isUnusualIPv4Spelling( peerName )
+                        )
                     {
                         return false;
                     }
 
-                    const int ipResult = ::X509_check_ip_asc( certificate, peerName.c_str(), 0U );
-
-                    if( NotAnAddressLiteral != ipResult )
+                    if( net::isAddressLiteral( peerName ) )
                     {
                         /*
                          * The name is an address literal, so the address comparison is the answer -
                          * see the note on RFC 6125 above for why this does not fall through
                          */
 
-                        return 1 == ipResult;
+                        return 1 == ::X509_check_ip_asc( certificate, peerName.c_str(), 0U );
                     }
+
+                    /*
+                     * The name without the dot of one which is written in full
+                     */
+
+                    const std::size_t size = '.' == peerName.back() ? peerName.size() - 1U : peerName.size();
 
                     /*
                      * X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS refuses the 'f*.example.com' shapes,
@@ -141,7 +162,7 @@ namespace bl
                     return 1 == ::X509_check_host(
                         certificate,
                         peerName.c_str(),
-                        peerName.size(),
+                        size,
                         X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS | X509_CHECK_FLAG_NEVER_CHECK_SUBJECT,
                         nullptr                                 /* peername */
                         );

@@ -29,10 +29,9 @@
  * 634fd4a as utf_objsize.py counts it ( 36,786,320 bytes ), which by the ratio win-x86 debug has
  * shown over a64 clang debug on this family ( 1.13 to 1.17, row 5c of
  * notes/plans/issues/astra-remediation-owed-work.md ) is about 39.6 to 41 MB on x86 - at the
- * target; inferred, not measured, and the Windows handoff measures it. The request task's cases
- * stay here because its probes are TestHttpClientRequestTask.h's and the headers after it build on
- * them: a sibling would pay the ~21 MB floor again. A case which needs none of the probes goes to a
- * numbered sibling
+ * target; inferred, not measured, and the Windows handoff measures it. So it takes no new case: one
+ * for the request task goes to utf_baselib_httpclient15, which has the same probes from
+ * utests/baselib/HttpClientRequestTaskTestUtils.h, and any other one to a numbered sibling
  *
  * The module is devenv7+ only: the devenv7_only marker next to this file is what keeps it out of
  * the build on devenv2-6 (projects/make/common.mk). Headers never test BL_DEVENV_VERSION; they

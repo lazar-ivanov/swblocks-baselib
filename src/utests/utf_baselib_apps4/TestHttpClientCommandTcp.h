@@ -59,6 +59,28 @@ namespace utest
         }
 
         /**
+         * @brief What is behind the message with which a command line is refused, or null
+         */
+
+        inline auto behindTheMessage( SAA_in std::vector< std::string > commandLine ) -> std::exception_ptr
+        {
+            using namespace bl;
+
+            try
+            {
+                run( std::move( commandLine ) );
+            }
+            catch( UserMessageException& e )
+            {
+                const auto* const cause = eh::get_error_info< eh::errinfo_nested_exception_ptr >( e );
+
+                return cause ? *cause : std::exception_ptr();
+            }
+
+            return std::exception_ptr();
+        }
+
+        /**
          * @brief A cleartext HTTP/1.1 peer's script: it records the request it is sent and answers it as given
          */
 
@@ -341,11 +363,37 @@ UTF_AUTO_TEST_CASE( HttpClient_RefusalsTests )
         run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/", "--headers", "x@y=1" } ) ),
         UserMessageException
         );
+
+    /*
+     * What was wrong stays behind the message
+     */
+
+    const auto ofTheHeader = behindTheMessage(
+        args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/", "--headers", "x@y=1" } )
+        );
+
+    UTF_REQUIRE( ofTheHeader );
+    UTF_CHECK_THROW( cpp::safeRethrowException( ofTheHeader ), InvalidDataFormatException );
+
+    TestDirectory dir;
+
+    const auto ofTheFile = behindTheMessage(
+        args(
+            {
+                "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/",
+                "--in", dir.testFile( "missing.txt" ).string()
+            }
+            )
+        );
+
+    UTF_REQUIRE( ofTheFile );
+    UTF_CHECK_THROW( cpp::safeRethrowException( ofTheFile ), eh::system_error );
 }
 
 /**
  * @brief The request's URL, as the facade builds its own: the default port left out, any other kept, an IPv6
- * literal in brackets, and a path which does not begin with '/' refused
+ * literal in brackets, and a path which does not begin with '/' refused, as is a host which is none. And the
+ * endpoint which a failure names
  */
 
 UTF_AUTO_TEST_CASE( HttpClient_RequestUrlTests )
@@ -359,9 +407,24 @@ UTF_AUTO_TEST_CASE( HttpClient_RequestUrlTests )
     UTF_REQUIRE_EQUAL( command_t::requestUrl( false, "example.com", 443U, "/" ).toString(), "http://example.com:443/" );
     UTF_REQUIRE_EQUAL( command_t::requestUrl( false, "::1", 80U, "/" ).toString(), "http://[::1]/" );
     UTF_REQUIRE_EQUAL( command_t::requestUrl( true, "::1", 8443U, "/" ).toString(), "https://[::1]:8443/" );
+    UTF_REQUIRE_EQUAL( command_t::requestUrl( true, "[::1]", 8443U, "/" ).toString(), "https://[::1]:8443/" );
 
     UTF_CHECK_THROW( command_t::requestUrl( true, "example.com", 443U, "x" ), UserMessageException );
     UTF_CHECK_THROW( command_t::requestUrl( true, "example.com", 443U, "" ), UserMessageException );
+    UTF_CHECK_THROW( command_t::requestUrl( true, "h/x", 443U, "/" ), UserMessageException );
+
+    UTF_CHECK_EQUAL(
+        command_t::endpointText( command_t::requestUrl( true, "example.com", 443U, "/" ) ),
+        std::string( "example.com:443" )
+        );
+
+    for( const std::string host : { "::1", "[::1]" } )
+    {
+        UTF_CHECK_EQUAL(
+            command_t::endpointText( command_t::requestUrl( false, host, 8080U, "/" ) ),
+            std::string( "[::1]:8080" )
+            );
+    }
 }
 
 /**
@@ -626,6 +689,18 @@ UTF_AUTO_TEST_CASE( HttpClient_RootCaFileRefusalsTests )
         "The root CA file \"" + missing.string() + "\" cannot be read: "
         );
 
+    const auto cause = behindTheMessage(
+        args(
+            {
+                "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/",
+                "--verify-root-ca", missing.string()
+            }
+            )
+        );
+
+    UTF_REQUIRE( cause );
+    UTF_CHECK_THROW( cpp::safeRethrowException( cause ), eh::system_error );
+
     UTF_CHECK_THROW_MESSAGE(
         runWith( dir.path() ),
         UserMessageException,
@@ -719,6 +794,23 @@ UTF_AUTO_TEST_CASE( HttpClient_FailureCauseRuleTests )
     outer << eh::errinfo_nested_exception_ptr( std::make_exception_ptr( inner ) );
 
     UTF_REQUIRE_EQUAL( command_t::causeOf( outer ), refused.message() );
+
+    /*
+     * A GOAWAY is said by its code. What the server wrote into it can be sensitive (RFC 9113 6.8), and is not
+     * in the line
+     */
+
+    Http2ProtocolException goAway;
+
+    goAway << eh::errinfo_http2_debug_data( "the server's text" );
+
+    HttpException ended;
+
+    ended << eh::errinfo_nested_exception_ptr(
+        std::make_exception_ptr( BL_EXCEPTION( goAway, "The server ended the connection" ) )
+        );
+
+    UTF_REQUIRE_EQUAL( command_t::causeOf( ended ), std::string( "The server ended the connection" ) );
 
     /*
      * An HttpException which chains nothing is said by the code the connection closed the request with, since its

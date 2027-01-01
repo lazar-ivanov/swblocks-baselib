@@ -548,14 +548,16 @@ namespace utest
          * issued, and the response to a request comes after that request's HEADERS went out; the sink is
          * signalled under its own lock, so the read after waitForClosed( ) is ordered after the
          * publication. 'isSubmittedLate' holds the request back until the first write was scheduled,
-         * so that write carries no HEADERS and the opening ends in a later one
+         * so that write carries no HEADERS and the opening ends in a later one. 'behind' is one more
+         * request, submitted right behind the first one and so opened with it
          */
 
         inline auto runOneRequest(
             SAA_in          const WirePeer&                                     peer,
             SAA_in          const bool                                          isOpeningCaptured,
             SAA_in          const bl::httpclient::ClientRequest&                request,
-            SAA_in_opt      const bool                                          isSubmittedLate = false
+            SAA_in_opt      const bool                                          isSubmittedLate = false,
+            SAA_in_opt      const bl::httpclient::ClientRequest*                behind = nullptr
             )
             -> OneRun
         {
@@ -575,6 +577,7 @@ namespace utest
             const auto source = om::qi< ConnectionOpeningSource >( driver );
             const auto task = om::qi< Task >( driver );
             const auto sink = RecordingSinkImpl::createInstance();
+            const auto sinkBehind = RecordingSinkImpl::createInstance();
 
             scheduleAndExecuteInParallel(
                 [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
@@ -584,6 +587,11 @@ namespace utest
                     if( ! isSubmittedLate )
                     {
                         ( void ) connection -> submit( request, om::qi< ClientStreamEventSink >( sink ) );
+                    }
+
+                    if( behind )
+                    {
+                        ( void ) connection -> submit( *behind, om::qi< ClientStreamEventSink >( sinkBehind ) );
                     }
 
                     eq -> push_back( task );
@@ -600,7 +608,7 @@ namespace utest
                         ( void ) connection -> submit( request, om::qi< ClientStreamEventSink >( sink ) );
                     }
 
-                    run.isClosed = sink -> waitForClosed();
+                    run.isClosed = sink -> waitForClosed() && ( ! behind || sinkBehind -> waitForClosed() );
 
                     if( run.isClosed )
                     {
@@ -938,9 +946,12 @@ namespace utest
             virtual void acquire(
                 SAA_in          const bl::httpclient::ConnectionKey&            key,
                 SAA_in          const bl::httpclient::ClientRequest&            request,
-                SAA_in          on_ready_callback_t&&                           onReady
+                SAA_in          on_ready_callback_t&&                           onReady,
+                SAA_in_opt      const bl::om::ObjPtrCopyable< bl::tasks::TaskControlToken >&
+                                                                                controlToken = nullptr
                 ) OVERRIDE
             {
+                BL_UNUSED( controlToken );
                 BL_UNUSED( key );
                 BL_UNUSED( request );
 
@@ -1005,8 +1016,32 @@ UTF_AUTO_TEST_CASE( ConnectionOpening_ACapturingConnectionRecordsTheClientHelloI
     UTF_REQUIRE( ! run.opening -> tlsCipher.empty() );
     UTF_REQUIRE( Http2Opening::Captured == run.opening -> http2State.value() );
     UTF_REQUIRE( ! run.opening -> http2Opening.empty() );
+    UTF_REQUIRE_EQUAL( 0U, static_cast< unsigned >( run.opening -> askedHeadersWeight.value() ) );
 
     UTF_REQUIRE( run.isStopped );
+
+    /*
+     * The weight which the first request asked for is in the record, also when another one was opened with it
+     */
+
+    {
+        WirePeer another( std::vector< std::string >( 1U, "h2" ) );
+
+        auto first = makeRequest( another.port() );
+        auto second = first;
+
+        first.http2HeadersWeight( 219U );
+        second.http2HeadersWeight( 146U );
+
+        const auto both =
+            runOneRequest( another, true /* isOpeningCaptured */, first, false /* isSubmittedLate */, &second );
+
+        chkOrFail( both.isClosed && 200U == both.status, "the requests were not answered; " + both.describe() );
+        chkOrFail( nullptr != both.opening, "the capturing connection published no record; " + both.describe() );
+
+        UTF_REQUIRE_EQUAL( another.connections().size(), 1U );
+        UTF_REQUIRE_EQUAL( 219U, static_cast< unsigned >( both.opening -> askedHeadersWeight.value() ) );
+    }
 }
 
 /**

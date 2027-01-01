@@ -27,7 +27,6 @@
 #include <baselib/httpclient/ClientTypes.h>
 
 #include <baselib/http2/Fingerprint.h>
-#include <baselib/http2/HpackDecoder.h>
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/Globals.h>
 
@@ -44,13 +43,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <utests/baselib/HttpClientSessionTlsTestUtils.h>
+#include <utests/baselib/ProfileVectorTestUtils.h>
 #include <utests/baselib/TlsRegistryNames.h>
 #include <utests/baselib/TlsWirePeer.h>
 #include <utests/baselib/Utf.h>
@@ -83,8 +82,6 @@ namespace utest
         using bl::httpclient::impersonation::KnobSource;
         using bl::httpclient::impersonation::KnobStatus;
 
-        typedef std::vector< std::pair< std::string, std::string > >        fields_t;
-
         /*
          * The deviations whose text the session or the connection adds, as the report words them
          */
@@ -104,14 +101,14 @@ namespace utest
         inline auto contentLengthDeviation() -> std::string
         {
             return
-                "headers: over HTTP/1.1, Content-Length goes where the driver sets it - in the caller's own field, "
-                "or last - since a profile does not place it (the L7-F note's Q8)";
+                "headers: content-length goes where the driver sets it - in the caller's own field, or last - since "
+                "the header layer does not place it (the L7-F note's Q8)";
         }
 
         inline auto hostDeviation() -> std::string
         {
             return
-                "headers: over HTTP/1.1, Host goes last, where the driver adds it, since the header layer has no "
+                "headers: over HTTP/1.1, Host goes first, where the driver puts it, since the header layer has no "
                 "host marker (the L7-F note, 3.5)";
         }
 
@@ -149,22 +146,6 @@ namespace utest
                 "tls: the ALPN offer left out " + dropped + ", which the profile lists: the session narrows a "
                 "profile's offer to its own (the L7-F note's Q3 (B)), and to h2 alone on the key a streaming body "
                 "takes (F11)";
-        }
-
-        inline auto joined(
-            SAA_in      const std::vector< std::string >&                       items,
-            SAA_in_opt  const std::string&                                      separator = ", "
-            )
-            -> std::string
-        {
-            std::string result;
-
-            for( std::size_t i = 0U; i < items.size(); ++i )
-            {
-                result += ( i == 0U ? std::string() : separator ) + items[ i ];
-            }
-
-            return result;
         }
 
         inline bool contains(
@@ -389,7 +370,10 @@ namespace utest
                 "http2.windowUpdateThreshold: Honored, by rule\n"
                 "http2.hpackEncoderTableSize: Honored, by rule\n"
                 "http2.hpackIndexingPolicy: Honored, by rule\n"
-                "http2.cookieCrumbling: Honored, by rule\n";
+                "http2.hpackSensitiveFields: Honored, by rule\n"
+                "http2.hpackPseudoHeaders: Honored, by rule\n"
+                "http2.cookieCrumbling: Honored, by rule\n"
+                "http2.livenessCheck: Honored, by rule\n";
         }
 
         /**
@@ -494,149 +478,6 @@ namespace utest
             text += "headers.layer: Honored, by rule\n";
 
             return text;
-        }
-
-        /**
-         * @brief The opening as the peer received it: the preface, then every frame up to the one
-         * which ends the first header block - the bytes L7-D's reader is given by the report
-         */
-
-        inline auto openingOf( SAA_in const sessionprofile::WireConnection& connection )
-            -> std::vector< std::uint8_t >
-        {
-            enum : std::uint8_t
-            {
-                FRAME_CONTINUATION              = 0x09U,
-            };
-
-            const auto& preface = bl::http2::Globals::g_connectionPreface;
-
-            std::vector< std::uint8_t > bytes( preface.begin(), preface.end() );
-
-            for( const auto& frame : connection.frames )
-            {
-                const auto length = static_cast< std::uint32_t >( frame.payload.size() );
-                const auto streamId = frame.streamId.value();
-
-                const std::uint8_t header[ 9 ] =
-                {
-                    static_cast< std::uint8_t >( ( length >> 16 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( ( length >> 8 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( length & 0xFFU ),
-                    frame.type.value(),
-                    frame.flags.value(),
-                    static_cast< std::uint8_t >( ( streamId >> 24 ) & 0x7FU ),
-                    static_cast< std::uint8_t >( ( streamId >> 16 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( ( streamId >> 8 ) & 0xFFU ),
-                    static_cast< std::uint8_t >( streamId & 0xFFU ),
-                };
-
-                bytes.insert( bytes.end(), header, header + sizeof( header ) );
-                bytes.insert( bytes.end(), frame.payload.begin(), frame.payload.end() );
-
-                const bool isHeaderBlock =
-                    sessionprofile::WirePeer::FRAME_HEADERS == frame.type.value() ||
-                    FRAME_CONTINUATION == frame.type.value();
-
-                if( isHeaderBlock && 0U != ( frame.flags.value() & sessionprofile::WirePeer::FLAG_END_HEADERS ) )
-                {
-                    break;
-                }
-            }
-
-            return bytes;
-        }
-
-        /**
-         * @brief Each request's fields, decoded from the HEADERS frames the peer read, with the one
-         * decoder a connection's blocks share (RFC 7541 2.2) - a block a frame, as this client sends
-         */
-
-        inline auto fieldsOf( SAA_in const sessionprofile::WireConnection& connection ) -> std::vector< fields_t >
-        {
-            enum : std::uint8_t
-            {
-                FLAG_PADDED                     = 0x08U,
-                FLAG_PRIORITY                   = 0x20U,
-            };
-
-            bl::http2::HpackDecoder decoder;
-
-            std::vector< fields_t > result;
-
-            for( const auto& frame : connection.frames )
-            {
-                if( frame.type.value() != sessionprofile::WirePeer::FRAME_HEADERS )
-                {
-                    continue;
-                }
-
-                UTF_REQUIRE( 0U != ( frame.flags.value() & sessionprofile::WirePeer::FLAG_END_HEADERS ) );
-                UTF_REQUIRE( 0U == ( frame.flags.value() & FLAG_PADDED ) );
-
-                const std::size_t offset = 0U != ( frame.flags.value() & FLAG_PRIORITY ) ? 5U : 0U;
-
-                UTF_REQUIRE( frame.payload.size() >= offset );
-
-                bl::http2::HpackFieldList decoded;
-
-                UTF_REQUIRE(
-                    bl::http2::HpackDecoder::Outcome::Complete ==
-                    decoder.decode(
-                        frame.payload.data() + offset,
-                        frame.payload.size() - offset,
-                        std::numeric_limits< std::size_t >::max(),
-                        decoded
-                        )
-                    );
-
-                fields_t fields;
-
-                for( const auto& field : decoded )
-                {
-                    fields.push_back( std::make_pair( field.name(), field.value() ) );
-                }
-
-                result.push_back( std::move( fields ) );
-            }
-
-            return result;
-        }
-
-        inline bool hasField(
-            SAA_in      const fields_t&                                         fields,
-            SAA_in      const std::string&                                      name,
-            SAA_in_opt  const std::string&                                      value = std::string()
-            )
-        {
-            for( const auto& field : fields )
-            {
-                if( field.first == name && ( value.empty() || field.second == value ) )
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        inline auto valueOf(
-            SAA_in      const fields_t&                                         fields,
-            SAA_in      const std::string&                                      name
-            )
-            -> std::string
-        {
-            for( const auto& field : fields )
-            {
-                if( field.first == name )
-                {
-                    return field.second;
-                }
-            }
-
-            UTF_FAIL( "the request carried no field " + name );
-
-            return std::string();
         }
 
         /**
@@ -1125,8 +966,8 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
     const auto profile = httpclient::impersonation::BrowserProfiles::get( "chrome" );
 
     /*
-     * A profile whose navigation kind has no host marker, so that over HTTP/1.1 the driver adds
-     * Host itself, last
+     * A profile whose navigation kind has no host marker and no place for the length of a body, so that
+     * over HTTP/1.1 the driver puts both where it does without a profile
      */
 
     auto unmarked = suppliedProfile( "chrome", "fidelity-report-no-host-marker" );
@@ -1142,13 +983,13 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
                 defaults.end(),
                 []( SAA_in const httpclient::ProfileHeader& header ) -> bool
                 {
-                    return "host" == header.name;
+                    return "host" == header.name || "content-length" == header.name;
                 }
                 ),
             defaults.end()
             );
 
-        UTF_REQUIRE_EQUAL( defaults.size() + 1U, before );
+        UTF_REQUIRE_EQUAL( defaults.size() + 3U, before );
     }
 
     httpclient::ClientSessionConfig config;
@@ -1238,13 +1079,9 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
     }
 
     /*
-     * A body, and so a Content-Length, at the driver's position - last, since it is the last
-     * request on its connection: the peer reads heads only, so a body is left in its stream
+     * A body, and so a Content-Length: at the driver's position where the profile has no place for it, and
+     * at the browser's where it has one, which is no deviation
      */
-
-    session -> profile( profile );
-
-    auto post = utest::sessiontls::makeRequest( peer.port(), "/post", "POST" );
 
     const auto block = data::DataBlock::createInstance( 5U );
 
@@ -1252,19 +1089,36 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests )
 
     block -> setSize( 5U );
 
-    post.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
-
-    const auto posted = utest::sessiontls::runRequest( session, post );
-
+    const auto deviationsOfAPost = [ & ]( SAA_in const httpclient::HttpRequestKind kind ) -> std::string
     {
-        const auto& parts = requireReportOf( posted ) -> parts();
+        auto post = utest::sessiontls::makeRequest( peer.port(), "/post", "POST" );
 
+        post.kind( kind );
+        post.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
+
+        const auto posted = utest::sessiontls::runRequest( session, post );
+
+        return joined( requireReportOf( posted ) -> parts().deviations, "\n" );
+    };
+
+    UTF_REQUIRE_EQUAL(
+        deviationsOfAPost( httpclient::HttpRequestKind::Navigation ),
+        joined(
+            withAppended(
+                unmarked.deviations,
+                std::vector< std::string >{ fallbackDeviation(), contentLengthDeviation(), hostDeviation() }
+                ),
+            "\n"
+            )
+        );
+
+    session -> profile( profile );
+
+    for( const auto kind : { httpclient::HttpRequestKind::Navigation, httpclient::HttpRequestKind::Fetch } )
+    {
         UTF_REQUIRE_EQUAL(
-            joined( parts.deviations, "\n" ),
-            joined(
-                withAppended( profile.deviations, std::vector< std::string >{ fallbackDeviation(), contentLengthDeviation() } ),
-                "\n"
-                )
+            deviationsOfAPost( kind ),
+            joined( withAppended( profile.deviations, std::vector< std::string >{ fallbackDeviation() } ), "\n" )
             );
     }
 
@@ -1307,6 +1161,13 @@ UTF_AUTO_TEST_CASE( FidelityReport_ARefusedOpeningReadsNotAvailableTests )
      */
 
     auto request = utest::sessiontls::makeRequest( peer.port(), "/refused" );
+
+    /*
+     * A page load, whose list keeps repeated fields apart. A fetch joins them, as Chromium does, and then
+     * the block would take more than one frame
+     */
+
+    request.kind( httpclient::HttpRequestKind::Navigation );
 
     const std::string filler( 3000U, 'a' );
 
@@ -1986,7 +1847,7 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
 
         /*
          * Two languages are what the ladder was recorded at, and a caller's own accept-language
-         * renders nothing
+         * renders nothing: it is reported as what it is, a field in the place of the profile's
          */
 
         session -> acceptLanguages( std::vector< std::string >{ "fr-CA", "fr" } );
@@ -2003,7 +1864,19 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
 
         const auto own = utest::sessiontls::runRequest( session, callers );
 
-        UTF_REQUIRE_EQUAL( joined( requireReportOf( own ) -> parts().deviations, "\n" ), joined( firefox.deviations, "\n" ) );
+        UTF_REQUIRE_EQUAL(
+            joined( requireReportOf( own ) -> parts().deviations, "\n" ),
+            joined(
+                withAppended(
+                    firefox.deviations,
+                    std::vector< std::string >
+                    {
+                        "headers: the caller's own accept-language replaced the profile's",
+                    }
+                    ),
+                "\n"
+                )
+            );
     }
 
     /*
@@ -2037,6 +1910,48 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
             joined( requireReportOf( second ) -> parts().deviations, "\n" ),
             joined( withAppended( chrome.deviations, std::vector< std::string >{ fetchSiteDeviation() } ), "\n" )
             );
+    }
+
+    /*
+     * Where Safari puts the length of a body is not known, so the driver puts it where it does without a
+     * profile, over HTTP/2 as well. Chrome's place is known
+     */
+
+    for( const std::string family : { "safari", "chrome" } )
+    {
+        const auto profile = httpclient::impersonation::BrowserProfiles::get( family );
+
+        const auto session = utest::sessiontls::makeSession( config );
+
+        BL_SCOPE_EXIT_WARN_ON_FAILURE(
+            {
+                session -> dispose();
+            },
+            "FidelityReport_TheRequestsRulesAreReportedTests"
+            );
+
+        session -> profile( profile );
+
+        const auto block = data::DataBlock::createInstance( 5U );
+
+        std::memcpy( block -> pv(), "fives", 5U );
+
+        block -> setSize( 5U );
+
+        auto post = utest::sessiontls::makeRequest( peer.port(), "/post", "POST" );
+
+        post.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
+
+        const auto posted = utest::sessiontls::runRequest( session, post );
+
+        auto expected = profile.deviations;
+
+        if( "safari" == family )
+        {
+            expected.push_back( contentLengthDeviation() );
+        }
+
+        UTF_REQUIRE_EQUAL( joined( requireReportOf( posted ) -> parts().deviations, "\n" ), joined( expected, "\n" ) );
     }
 
     UTF_REQUIRE_EQUAL( peer.failure(), std::string() );

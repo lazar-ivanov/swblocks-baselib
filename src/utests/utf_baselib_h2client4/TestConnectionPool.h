@@ -103,6 +103,12 @@ namespace utest
             bool                                                                isCancelPending;
             bool                                                                isCompletionPending;
 
+            /*
+             * When set, a cancel is noted and does not end the task: only complete( ) does
+             */
+
+            bool                                                                isCancelIgnored;
+
             /**
              * When set, the task completes with this error as soon as it is scheduled - a
              * connection attempt which fails before it could carry anything
@@ -116,7 +122,8 @@ namespace utest
                 isCancelRequested( false ),
                 isCompleted( false ),
                 isCancelPending( false ),
-                isCompletionPending( false )
+                isCompletionPending( false ),
+                isCancelIgnored( false )
             {
             }
 
@@ -214,11 +221,14 @@ namespace utest
 
                     isCancelRequested = true;
 
-                    callback = onReady;
-
-                    if( ! isScheduled )
+                    if( ! isCancelIgnored )
                     {
-                        isCancelPending = true;
+                        callback = onReady;
+
+                        if( ! isScheduled )
+                        {
+                            isCancelPending = true;
+                        }
                     }
 
                     cv.notify_all();
@@ -304,6 +314,13 @@ namespace utest
                 BL_NOEXCEPT_END()
             }
 
+            void ignoreCancel()
+            {
+                BL_MUTEX_GUARD( lock );
+
+                isCancelIgnored = true;
+            }
+
             bool waitForScheduled( SAA_in const long timeoutInMilliseconds = 10000L ) const
             {
                 return waitFor( &StubControl::isScheduled, timeoutInMilliseconds );
@@ -364,7 +381,8 @@ namespace utest
         >
         class StubConnectionTaskT :
             public bl::tasks::SimpleTaskBase,
-            public bl::httpclient::ClientConnection
+            public bl::httpclient::ClientConnection,
+            public bl::httpclient::ConnectionStreamLimitSource
         {
         public:
 
@@ -382,6 +400,7 @@ namespace utest
 
             BL_QITBL_BEGIN()
                 BL_QITBL_ENTRY( bl::httpclient::ClientConnection )
+                BL_QITBL_ENTRY( bl::httpclient::ConnectionStreamLimitSource )
                 BL_QITBL_ENTRY_CHAIN_BASE( base_type )
             BL_QITBL_END( bl::tasks::Task )
 
@@ -391,6 +410,7 @@ namespace utest
 
             std::atomic< ConnectionState >                                      m_state;
             std::atomic< std::size_t >                                          m_freeSlots;
+            std::atomic< std::size_t >                                          m_limit;
             std::atomic< std::uint64_t >                                        m_nextHandle;
             std::atomic< std::size_t >                                          m_submitCount;
 
@@ -406,6 +426,7 @@ namespace utest
                 m_control( control ),
                 m_state( state ),
                 m_freeSlots( freeSlots ),
+                m_limit( freeSlots ),
                 m_nextHandle( 0U ),
                 m_submitCount( 0U ),
                 m_negotiated( bl::httpclient::NegotiatedProtocol::withoutAlpn( protocol ) )
@@ -466,10 +487,35 @@ namespace utest
                 }
             }
 
-            void setReady( SAA_in const std::size_t freeSlots ) NOEXCEPT
+            /**
+             * @brief Ready, by a server which has stated this limit
+             */
+
+            void setReady( SAA_in const std::size_t limit ) NOEXCEPT
             {
-                m_freeSlots.store( freeSlots );
+                m_limit.store( limit );
+                m_freeSlots.store( limit );
                 m_state.store( ConnectionState::Ready );
+            }
+
+            /**
+             * @brief Ready, by a server which has not said anything yet
+             */
+
+            void setSilent() NOEXCEPT
+            {
+                m_limit.store( bl::httpclient::ConnectionStreamLimitSource::LIMIT_UNKNOWN );
+                m_freeSlots.store( 1U );
+                m_state.store( ConnectionState::Ready );
+            }
+
+            /**
+             * @brief The server states another limit, and nothing else changes
+             */
+
+            void setLimit( SAA_in const std::size_t limit ) NOEXCEPT
+            {
+                m_limit.store( limit );
             }
 
             std::size_t submitCount() const NOEXCEPT
@@ -526,6 +572,15 @@ namespace utest
             virtual std::size_t freeStreamSlots() const NOEXCEPT OVERRIDE
             {
                 return m_freeSlots.load();
+            }
+
+            /**
+             * @brief httpclient::ConnectionStreamLimitSource
+             */
+
+            virtual std::size_t streamLimit() const NOEXCEPT OVERRIDE
+            {
+                return m_limit.load();
             }
 
             virtual ConnectionState state() const NOEXCEPT OVERRIDE
@@ -747,6 +802,13 @@ namespace utest
             std::string                                                         failWith;
 
             /*
+             * When set, the connection is Ready by a server which has not said anything yet - see
+             * StubConnectionTaskT::setSilent( )
+             */
+
+            bool                                                                isSilent;
+
+            /*
              * When set, the task the factory returns reports itself Closed and the connection is
              * a SECOND object handed over through the accessor - the ALPN fallback of design 5.5
              */
@@ -787,6 +849,7 @@ namespace utest
                 initialState( bl::httpclient::ConnectionState::Connecting ),
                 initialFreeSlots( 0U ),
                 protocol( bl::httpclient::HttpProtocol::Http2 ),
+                isSilent( false ),
                 isFallback( false ),
                 fallbackTaskState( bl::httpclient::ConnectionState::Closed )
             {
@@ -885,6 +948,11 @@ namespace utest
                     isFallback ? 0U : initialFreeSlots,
                     protocol
                     );
+
+                if( isSilent )
+                {
+                    task -> setSilent();
+                }
 
                 if( isFallback )
                 {
@@ -1105,7 +1173,8 @@ namespace utest
             SAA_in          const bl::httpclient::ConnectionKey&                key,
             SAA_in          const bl::httpclient::ClientRequest&                request,
             SAA_in          const answers_ptr_t&                                answers,
-            SAA_in          const std::size_t                                   index
+            SAA_in          const std::size_t                                   index,
+            SAA_in_opt      const bl::om::ObjPtrCopyable< bl::tasks::TaskControlToken >& controlToken = nullptr
             )
         {
             pool -> acquire(
@@ -1117,7 +1186,8 @@ namespace utest
                     ) -> void
                 {
                     answers -> record( index, connection, exception );
-                }
+                },
+                controlToken
                 );
         }
 
@@ -1142,6 +1212,9 @@ namespace utest
             }
             catch( std::exception& )
             {
+                /*
+                 * Another one, which carries no code, and which the caller still has
+                 */
             }
 
             return bl::eh::error_code();
@@ -1159,6 +1232,9 @@ namespace utest
             }
             catch( std::exception& )
             {
+                /*
+                 * Another one, which the caller still has
+                 */
             }
 
             return false;
@@ -1504,6 +1580,18 @@ UTF_AUTO_TEST_CASE( H2Pool_FailedEstablishmentRetriesQueuedRequestsTests )
         UTF_REQUIRE( nullptr != record.exception );
         UTF_REQUIRE( nullptr == record.connection );
     }
+
+    /*
+     * The same error for both, in an exception of its own for each: a request adds to the one it fails with, and
+     * prints it, on a thread of its own
+     */
+
+    UTF_REQUIRE_EQUAL(
+        eh::diagnostic_information( records[ 0U ].exception ),
+        eh::diagnostic_information( records[ 1U ].exception )
+        );
+
+    UTF_REQUIRE( records[ 0U ].exception != records[ 1U ].exception );
 
     const auto stats = pool -> stats();
 
@@ -1963,14 +2051,12 @@ UTF_AUTO_TEST_CASE( H2Pool_PolicyDefaultsTests )
         );
 
     /*
-     * THE SENTINEL IS ONE NUMBER KEPT IN TWO PLACES, AND THE WHOLE INFERENCE DEPENDS ON THEM
-     * BEING EQUAL. learnPeerLimit( ) takes any reading ABOVE this number as the peer's, and what
-     * makes that sound is that a driver which has not heard the peer's SETTINGS reports no more
-     * than the same number; a driver offering more than the pool's sentinel would have that
-     * reading believed as the peer's. Neither header can assert it - the driver does not include
-     * the pool and the pool must not include the driver, which is what keeps it protocol agnostic
-     * - so the pin is here, in the one translation unit which sees both. It is a static_assert
-     * rather than a check, because a divergence should not reach a test run at all
+     * THE PREFACE RULE IS ONE NUMBER KEPT IN TWO PLACES: what the pool gives a connection whose limit
+     * is unknown, and what the driver offers until the peer has spoken. If the pool's were larger, it
+     * would hand out a connection for requests which the driver then has to hold back. Neither header
+     * can assert it - the driver does not include the pool and the pool must not include the driver,
+     * which is what keeps it protocol agnostic - so the pin is here, in the one translation unit which
+     * sees both
      */
 
     static_assert(
@@ -2213,15 +2299,12 @@ UTF_AUTO_TEST_CASE( H2Pool_AssumedLimitIsNotDispatchedAgainstTests )
     /*
      * A connection which is Ready and offers the one slot of the preface rider is what a driver
      * looks like between its Ready - published BEFORE the preface is written, so that the first
-     * request's HEADERS can join it - and the peer's SETTINGS one round trip later. The reading
-     * says nothing whatever about the peer, which is the point: a silent driver may not report
-     * more than this ( ClientConnection::freeStreamSlots( ) ), so the pool has nothing to infer
-     * from and nothing it may assume
+     * request's HEADERS can join it - and the peer's SETTINGS one round trip later. Its limit is
+     * unknown until then, and the pool may not assume one
      */
 
     factory -> initialState = httpclient::ConnectionState::Ready;
-    factory -> initialFreeSlots =
-        httpclient::ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS;
+    factory -> isSilent = true;
 
     const httpclient::ConnectionPoolPolicy policy;
 
@@ -2240,9 +2323,7 @@ UTF_AUTO_TEST_CASE( H2Pool_AssumedLimitIsNotDispatchedAgainstTests )
 
     /*
      * ONE, and the negative wait is what says it is one rather than one-so-far. Dispatching the
-     * other four would be a burst of five against a peer which has not said it can take two -
-     * and a request refused for being over the peer's limit is a LOST request here, because the
-     * dispatched half of the retry does not exist
+     * other four would be a burst of five against a peer which has not said it can take two
      */
 
     UTF_REQUIRE( ! answers -> waitFor( 2U, 500L /* timeoutInMilliseconds */ ) );
@@ -2257,12 +2338,10 @@ UTF_AUTO_TEST_CASE( H2Pool_AssumedLimitIsNotDispatchedAgainstTests )
 
     /*
      * Now the peer's SETTINGS arrive and say three, of which the one stream already dispatched
-     * holds one. That reading - two free with one out - is one a driver which had not heard the
-     * peer could not have published, since such a driver may offer at most one; so the pool knows
-     * it is the peer's and dispatches two more and not four
+     * holds one, so the pool dispatches two more and not four
      */
 
-    factory -> taskAt( 0U ) -> setReady( 2U );
+    factory -> taskAt( 0U ) -> setReady( 3U );
 
     UTF_REQUIRE( answers -> waitFor( 3U ) );
 
@@ -2285,10 +2364,10 @@ UTF_AUTO_TEST_CASE( H2Pool_AssumedLimitIsNotDispatchedAgainstTests )
 }
 
 /************************************************************************
- * A response which came back is proof the peer has spoken (L5 finding 5)
+ * A response which came back says nothing of the peer's limit: only the driver states it
  */
 
-UTF_AUTO_TEST_CASE( H2Pool_PeerLimitLearnedFromACompletedResponseTests )
+UTF_AUTO_TEST_CASE( H2Pool_ASilentConnectionCarriesOneRequestAtATimeTests )
 {
     using namespace bl;
     using namespace utest::connpool;
@@ -2296,16 +2375,8 @@ UTF_AUTO_TEST_CASE( H2Pool_PeerLimitLearnedFromACompletedResponseTests )
     const auto factory = std::make_shared< StubFactory >();
     const auto answers = std::make_shared< Answers >();
 
-    /*
-     * This stub never reports more than the one slot a driver which has not heard from the peer
-     * may offer, which is the one peer no reading can distinguish: a peer whose own limit is one,
-     * or one whose limit is two while the single request the pool allowed itself is still out.
-     * For such a peer the completed response below is the only proof available
-     */
-
     factory -> initialState = httpclient::ConnectionState::Ready;
-    factory -> initialFreeSlots =
-        httpclient::ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS;
+    factory -> isSilent = true;
 
     httpclient::ConnectionPoolPolicy policy;
 
@@ -2331,18 +2402,8 @@ UTF_AUTO_TEST_CASE( H2Pool_PeerLimitLearnedFromACompletedResponseTests )
     UTF_REQUIRE_EQUAL( pool -> dispatchCapacity( connection ), 1U );
 
     /*
-     * A response came back in full. A peer's SETTINGS is the first frame it sends and a driver
-     * applies frames in the order they arrive, so the peer has certainly spoken by now and every
-     * reading from here on is the peer's.
-     *
-     * AND WHAT STANDS IS THE READING, NOT THE CEILING, which is what this asserts: the proof says
-     * the number is the peer's, it does not say the number is large. A pool which took "known" to
-     * mean "my own maximum applies" would answer four of these five acquires here; this one
-     * answers exactly the one whose slot came back, because one is what the connection reports.
-     *
-     * What the case cannot see is the mark itself - for a peer whose reading never rises above
-     * the sentinel, capacityOf( ) answers one either way. The two other cases here cover the mark
-     * where it does change an answer
+     * A response came back in full, and the limit is still unknown: exactly one more request goes
+     * out, the one whose slot came back
      */
 
     pool -> releaseStream( connection, 1U, httpclient::RequestOutcome::Completed );
@@ -2366,7 +2427,7 @@ UTF_AUTO_TEST_CASE( H2Pool_PeerLimitLearnedFromACompletedResponseTests )
 }
 
 /************************************************************************
- * A reading taken before the peer spoke is not kept once it has (L5 second pass)
+ * What the pool gave a connection before the peer spoke does not cap it once it has (L5 second pass)
  */
 
 UTF_AUTO_TEST_CASE( H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests )
@@ -2377,14 +2438,8 @@ UTF_AUTO_TEST_CASE( H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests )
     const auto factory = std::make_shared< StubFactory >();
     const auto answers = std::make_shared< Answers >();
 
-    /*
-     * Ready at the one slot a driver which has not heard the peer may offer - so the pool stores
-     * that reading at its one idle moment while it still knows nothing about the peer
-     */
-
     factory -> initialState = httpclient::ConnectionState::Ready;
-    factory -> initialFreeSlots =
-        httpclient::ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS;
+    factory -> isSilent = true;
 
     const httpclient::ConnectionPoolPolicy policy;
 
@@ -2403,14 +2458,9 @@ UTF_AUTO_TEST_CASE( H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests )
     UTF_REQUIRE_EQUAL( pool -> dispatchCapacity( connection ), 1U );
 
     /*
-     * Now the peer says two hundred and fifty, which a driver that had not heard the peer could
-     * not have reported - so this reading is the peer's and the connection can carry 250 + the
-     * one already out. What the pool must NOT do is keep the one it stored before: the stored
-     * limit is only ever taken DOWNWARD, and the only moment which stores a reading outright is
-     * slotsInUse == 0, which under steady load never comes - so a kept sentinel would cap a peer
-     * allowing 250 at one for the life of the connection. Under-dispatch rather than
-     * over-dispatch, which is why it is a wrinkle and not a defect, and it is still the pool
-     * leaving almost all of the peer's capacity unused
+     * Now the peer says two hundred and fifty, and that is what the connection carries - not the one
+     * of before, and not 251 either, which is what the free slots and the request which is out added
+     * up to while the pool worked the limit out by itself
      */
 
     factory -> taskAt( 0U ) -> setReady( 250U );
@@ -2419,7 +2469,7 @@ UTF_AUTO_TEST_CASE( H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests )
 
     UTF_REQUIRE( answers -> waitFor( 2U ) );
 
-    UTF_REQUIRE_EQUAL( pool -> dispatchCapacity( connection ), 251U );
+    UTF_REQUIRE_EQUAL( pool -> dispatchCapacity( connection ), 250U );
     UTF_REQUIRE_EQUAL( pool -> slotsInUse( connection ), 2U );
 
     pool -> dispose();
@@ -2432,7 +2482,7 @@ UTF_AUTO_TEST_CASE( H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests )
  * "A clean close is not a failure" is the rule of the pool's own class comment and it is right for
  * a connection which carried requests. An entry which reads Draining or Closed before it was ever
  * usable is the case that rule does not cover: retired uncharged, holding no slot, it is forgotten
- * in the same pass, canStartConnection( ) counts no live entry and says yes, and a replacement
+ * in the same pass, needsConnection( ) counts no live entry and says yes, and a replacement
  * placeholder goes out - with nothing having spent maxRetriesPerRequest.
  *
  * SYNCHRONOUSLY THAT IS A RECURSION AND NOT A LOOP. startConnection( ) fills the entry under the

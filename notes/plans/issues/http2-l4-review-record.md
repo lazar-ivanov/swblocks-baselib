@@ -273,7 +273,8 @@ and is what the fallback receives.
   exists - would pin this code's `:1211` and the fallback through `setAlpnServerPreference` in one
   go.
 - Nit: `alpnPreferenceExIndex()` takes `g_alpnPreferenceLock` on every ClientHello (`:1160` via
-  `:1096`). Fine for a test peer; a production server would read the index once.
+  `:1096`). Fine for a test peer; a production server would read the index once. *2026-12-31, CS-42c:* no longer. The
+  callback gets the list as its argument.
 
 The 1.1.1w half of the acceptance is owed, not claimed, and the deferral record's addition says so
 accurately, including that the callback is passed with no cast exactly as `SSL_set_msg_callback` is.
@@ -334,7 +335,9 @@ instantiates is not compiled"), "correct over all four" is a claim and not a fac
 - **(i)** `errorCodeOf` (`:908-928`) folds every HTTP/2 error code other than `NO_ERROR`, `CANCEL`
   and `REFUSED_STREAM` into `errc::protocol_error`, and the closure carries no `errinfo`. A request
   task cannot tell `ENHANCE_YOUR_CALM` or `HTTP_1_1_REQUIRED` from a malformed response. Fine for
-  L4; S5.1 may want the raw code on the event.
+  L4; S5.1 may want the raw code on the event. *Closed 2026-12-30 by CS-33 of
+  `../http2-full-review-implementation-plan.md`:* the code stays as it is, and the exception which explains it comes
+  with `onFailure()`.
 
 ### 8. Notes for later slices
 
@@ -645,7 +648,8 @@ names, nothing lost.
   baseline cannot fail it; the jni premise is mis-cited; `clean` and `failures` are differential
   without need (departure 5).
 - *New, Low:* a drain-deadline expiry reports `operation_aborted`, classified expected, and drops
-  the connection-error reason (departure 2).
+  the connection-error reason (departure 2). *2026-12-30, CS-36:* where there is such a reason, the connection ends with
+  it now. A close without one still ends as a cancel, as design 5.7 has it.
 - *Nits:* `ClientConnectionTaskBase.h:521-523` and the one clause on the 134 s; the unlocked
   first-call race on the ALPN slot.
 

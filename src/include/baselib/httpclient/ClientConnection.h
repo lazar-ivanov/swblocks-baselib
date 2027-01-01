@@ -21,13 +21,17 @@
 
 #include <baselib/http/HeaderList.h>
 
+#include <baselib/tasks/TaskControlToken.h>
+
 #include <baselib/data/DataBlock.h>
 
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
 #include <string>
@@ -36,6 +40,7 @@
 BL_IID_DECLARE( ClientStreamEventSink, "f2642719-a67a-42c5-8b26-7385bcfa9979" )
 BL_IID_DECLARE( ClientConnection, "075efa1e-c818-480a-9698-59abb3b6501c" )
 BL_IID_DECLARE( ConnectionOpeningSource, "5243223e-aaff-4e5a-9f1c-b075e5f3caac" )
+BL_IID_DECLARE( ConnectionStreamLimitSource, "4789a236-bd4f-4243-a27c-245adcb440d0" )
 BL_IID_DECLARE( ConnectionPool, "60c0d216-2279-4246-aa9c-04dbbdaa08c9" )
 
 namespace bl
@@ -143,7 +148,8 @@ namespace bl
          * The order is: zero or more onHeaders( ..., isInterim = true ), then exactly one
          * onHeaders( ..., isInterim = false ), then zero or more onData( ... ), then at most one
          * onTrailers( ... ), then exactly one onClosed( ... ). onClosed( ... ) arrives even when
-         * the stream failed before any header, and it is always the last event
+         * the stream failed before any header, and it is always the last event. Where the driver
+         * knows why the stream failed, one onFailure( ... ) comes right before it
          *
          * onBodyWanted( ... ) is NOT a step in that order. It belongs to the request body rather
          * than to the response and interleaves freely with everything above it; the order it is
@@ -252,6 +258,24 @@ namespace bl
                 ) = 0;
 
             /**
+             * @brief Why the stream which is about to be closed failed: at most once, right before its onClosed( ... )
+             *
+             * It explains the code which onClosed( ... ) gives and takes nothing from it: the request is judged by
+             * the code and by 'isRetryable' alone. Where a driver says nothing, the reason is the failure of the
+             * connection's own task, if there is one, and the request task finds that by itself. The exception is this
+             * request's alone, since it goes to another thread. An implementation need not take it
+             */
+
+            virtual void onFailure(
+                SAA_in          const stream_handle_t                           handle,
+                SAA_in          const std::exception_ptr&                       cause
+                ) NOEXCEPT
+            {
+                BL_UNUSED( handle );
+                BL_UNUSED( cause );
+            }
+
+            /**
              * @brief The stream ended; a default constructed error code means it ended normally
              *
              * 'isRetryable' is the connection's answer to the "provably unprocessed" half of the
@@ -296,9 +320,10 @@ namespace bl
              * which cannot take the request returns INVALID_STREAM_HANDLE and delivers nothing
              *
              * A REQUEST WHICH IS AT FAULT IS A THROW, and delivers nothing: a method or a Host
-             * field which no protocol may carry (http::RequestFields), and a framing field the
-             * caller may not set, which the driver does not honour - a caller's Transfer-Encoding,
-             * which the HTTP/1.1 driver refuses and the HTTP/2 driver removes (CS-13). A request
+             * field which no protocol may carry, the method CONNECT, more than one length for a
+             * streamed body (http::RequestFields), and a framing field the caller may not set, which
+             * the driver does not honour - a caller's Transfer-Encoding, which the HTTP/1.1 driver
+             * refuses and the HTTP/2 driver removes (CS-13). A request
              * which is well formed but which this connection cannot carry - a streamed body, on
              * the HTTP/1.1 driver - is refused instead, with INVALID_STREAM_HANDLE. The request
              * task reads a throw as the request's fault: it is not retried, and the connection
@@ -313,7 +338,12 @@ namespace bl
                 ) = 0;
 
             /**
-             * @brief Cancels one stream; the connection itself stays up (design 5.7)
+             * @brief Cancels one stream; the connection itself stays up, but for an HTTP/1.1 one (design 5.7)
+             *
+             * The code says why, and only one is more than that: with eh::errc::timed_out the caller has
+             * waited in vain, so the server may be gone. A connection which has heard nothing since looks
+             * whether it is, and takes no request until it knows. One which has no way to look takes none
+             * any more, and ends with its last stream
              */
 
             virtual void cancel(
@@ -336,6 +366,9 @@ namespace bl
              *
              * 'endStream' marks the last chunk; a nullptr block with endStream true ends a body
              * which has no further bytes
+             *
+             * The driver keeps the block and does not copy it, so its content must not change any more
+             * once it has been handed over
              */
 
             virtual void provideBody(
@@ -350,16 +383,11 @@ namespace bl
              * Bounded by the peer's SETTINGS_MAX_CONCURRENT_STREAMS, or by one in flight for
              * HTTP/1.1. Zero for a connection which is Connecting, Draining or Closed.
              *
-             * AT MOST ONE UNTIL THE PEER HAS SPOKEN, which is a requirement on the implementation
-             * and not a description of one. A pool cannot ask whether a peer has stated its
-             * concurrency limit, so what tells it that this number is the PEER's is that a driver
-             * which has not heard from the peer could not have reported it: while that is so the
-             * answer is at most ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS, minus
-             * whatever is already open. An implementation which reports more than that before the
-             * peer has spoken will have that number dispatched against as if the peer had promised
-             * it, and what comes back over the peer's real limit costs a round trip and one of the
-             * request's three attempts - or the request itself at the edges of that budget. See
-             * ConnectionPoolImplT's note. HTTP/1.1, having no such moment, never reports above one
+             * AT MOST ONE UNTIL THE PEER HAS STATED ITS LIMIT, because until then nothing says that it
+             * takes more than the one request which rides the preface. Which limit the peer has
+             * stated is asked of ConnectionStreamLimitSource and never worked out from this number:
+             * it is already lower by the requests which run, but not yet by those on their way to the
+             * driver
              */
 
             virtual std::size_t freeStreamSlots() const NOEXCEPT = 0;
@@ -454,6 +482,14 @@ namespace bl
 
             cpp::ScalarTypeIniter< Http2Opening >                               http2State;
             std::vector< std::uint8_t >                                         http2Opening;
+
+            /*
+             * What the first request asked for as the weight of its HEADERS frame - ClientRequest::
+             * http2HeadersWeight( ), with 0 for the profile's own. A later request on the connection can
+             * have asked for another one, so only this says what the opening was meant to carry
+             */
+
+            cpp::ScalarTypeIniter< std::uint8_t >                               askedHeadersWeight;
         };
 
         /**
@@ -686,6 +722,42 @@ namespace bl
         };
 
         /**
+         * @brief How many requests the server lets a connection carry at once, asked for by query as
+         * ConnectionOpeningSource is
+         *
+         * A connection which does not implement it carries one request at a time, which is what
+         * HTTP/1.1 does
+         *
+         * A REQUIREMENT ON EVERY IMPLEMENTATION: safe from any thread at any time, and it takes no
+         * lock and calls nothing back, because a pool asks it under its own lock
+         */
+
+        class ConnectionStreamLimitSource : public om::Object
+        {
+            BL_DECLARE_INTERFACE( ConnectionStreamLimitSource )
+
+        public:
+
+            enum : std::size_t
+            {
+                /**
+                 * What streamLimit( ) answers until the server has said what it allows
+                 */
+
+                LIMIT_UNKNOWN = std::numeric_limits< std::size_t >::max(),
+            };
+
+            /**
+             * @brief The server's limit, or LIMIT_UNKNOWN. Zero is a limit like any other, and the
+             * server may raise and lower it at any time
+             *
+             * A limit as large as LIMIT_UNKNOWN is stated one lower, which only a 32-bit build can meet
+             */
+
+            virtual std::size_t streamLimit() const NOEXCEPT = 0;
+        };
+
+        /**
          * @brief What a request task asks of the connection pool (design 5.4)
          *
          * acquire( ... ) never returns a connection: it posts one. A pool which answered inline
@@ -719,13 +791,23 @@ namespace bl
              *
              * The request is a parameter because the pool's decision depends on it - its deadline
              * bounds the FIFO wait, and its replayability decides what may be moved to another
-             * connection - and not because the pool submits it; submitting is the request task's
+             * connection - and not because the pool submits it; submitting is the request task's.
+             * A totalTimeout( ) which is special leaves the bound to the pool, and one of zero or less
+             * asks for none
+             *
+             * A request which is given up while it waits says so through 'controlToken': the pool then
+             * takes it out of the queue and answers it with operation_aborted. Nobody tells the pool,
+             * which looks at the token on its next pass, so this is no promise of a time. The pool asks
+             * isCanceled( ) under its own lock, and may drop the last reference to the token there. So
+             * the function reads an atomic, takes no lock and calls nothing back, and the destructor
+             * does no more than SimpleTaskControlTokenImpl's
              */
 
             virtual void acquire(
                 SAA_in          const ConnectionKey&                            key,
                 SAA_in          const ClientRequest&                            request,
-                SAA_in          on_ready_callback_t&&                           onReady
+                SAA_in          on_ready_callback_t&&                           onReady,
+                SAA_in_opt      const om::ObjPtrCopyable< tasks::TaskControlToken >& controlToken = nullptr
                 ) = 0;
 
             /**

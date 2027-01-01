@@ -57,43 +57,31 @@ UTF_AUTO_TEST_CASE( NetUtils_tryParseEndpointTest )
     UTF_CHECK_EQUAL( port, 65535 );
 
     /*
-     * DOCUMENTED DEFECT - the port is parsed with std::stoul( ... ) and the consumed
-     * length out-parameter is never requested, so std::stoul's permissive grammar leaks
-     * straight through: leading whitespace is skipped, a sign is accepted and everything
-     * after the digits is silently ignored
-     *
      * tryParseEndpoint( ... ) is the parser for operator supplied endpoints
      * ( MessagingUtils.h and ForwardingBackendProcessingFactory.h feed it configuration
-     * strings ), so each of the four shapes below is a configuration validation hole which
-     * surfaces as a connection to the wrong port rather than as an error
-     *
-     * The one line fix is to pass a std::size_t out-parameter to std::stoul and require
-     * that it consumed the whole port substring. The block below pins what the code does
-     * TODAY so that, when the parser is tightened, this is the single place where the
-     * expectations flip - and until then it proves nobody widened the acceptance further
-     *
-     * Note also that std::out_of_range is NOT caught by the catch( std::invalid_argument& )
-     * below the std::stoul call - it is unreachable today only because the port substring
-     * is capped at 5 characters ( the "host:123456" guard above ), i.e. at most 99999,
-     * which always fits an unsigned long. Removing that length gate without adding an
-     * out_of_range catch would turn a malformed configuration into an uncaught exception
+     * strings ), and both take what it refuses for a host name with the default port. So a port
+     * which is not digits alone has to be refused: the connection then fails and names what was
+     * configured, where a port read out of the first digits would be the wrong one
      */
 
-    UTF_CHECK( bl::net::tryParseEndpoint( "host:12ab", host, port ) );
-    UTF_CHECK_EQUAL( host, "host" );
-    UTF_CHECK_EQUAL( port, 12 );
+    host = "untouched";
+    port = 1;
 
-    UTF_CHECK( bl::net::tryParseEndpoint( "host:+80", host, port ) );
+    for( const std::string text : { "12ab", "+80", " 80", "80 ", "0x10", "1,2", "8:0" } )
+    {
+        UTF_CHECK( ! bl::net::tryParseEndpoint( "host:" + text, host, port ) );
+    }
+
+    UTF_CHECK_EQUAL( host, "untouched" );
+    UTF_CHECK_EQUAL( port, 1 );
+
+    /*
+     * Zeros in front do not change the number
+     */
+
+    UTF_CHECK( bl::net::tryParseEndpoint( "host:00080", host, port ) );
     UTF_CHECK_EQUAL( host, "host" );
     UTF_CHECK_EQUAL( port, 80 );
-
-    UTF_CHECK( bl::net::tryParseEndpoint( "host: 80", host, port ) );
-    UTF_CHECK_EQUAL( host, "host" );
-    UTF_CHECK_EQUAL( port, 80 );
-
-    UTF_CHECK( bl::net::tryParseEndpoint( "host:0x10", host, port ) );
-    UTF_CHECK_EQUAL( host, "host" );
-    UTF_CHECK_EQUAL( port, 0 );
 }
 
 UTF_AUTO_TEST_CASE( NetUtils_RemoteEndpointIdTests )

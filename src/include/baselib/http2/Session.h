@@ -26,6 +26,7 @@
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/StreamStateMachine.h>
 
+#include <baselib/http/TrailerFields.h>
 #include <baselib/http/HeaderList.h>
 
 #include <baselib/core/BaseIncludes.h>
@@ -38,6 +39,7 @@
 #include <deque>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -114,8 +116,11 @@ namespace bl
             std::uint32_t   maxQueuedControlFrameBytes =
                                 Globals::MAX_QUEUED_CONTROL_FRAME_BYTES_DEFAULT;
 
-            std::uint32_t   maxInboundPingAndSettingsPerSecond =
-                                Globals::MAX_INBOUND_PING_AND_SETTINGS_PER_SECOND_DEFAULT;
+            std::uint32_t   maxInboundSettingsPerSecond =
+                                Globals::MAX_INBOUND_SETTINGS_PER_SECOND_DEFAULT;
+
+            std::uint32_t   maxInboundPingsPerSecond =
+                                Globals::MAX_INBOUND_PINGS_PER_SECOND_DEFAULT;
 
             std::uint32_t   maxRememberedClosedStreams =
                                 Globals::MAX_REMEMBERED_CLOSED_STREAMS_DEFAULT;
@@ -169,12 +174,13 @@ namespace bl
          *
          *  - Headers               streamId, fields, status, endStream, isInformational, isTrailers
          *  - Data                  streamId, data, endStream
-         *  - StreamClosed          streamId, errorCode, isRetryable, isMessageComplete
+         *  - StreamClosed          streamId, errorCode, isRetryable, isMessageComplete, and the reason
+         *                          where the stream did not end well
          *  - SettingsReceived      settings, in the order the peer sent them
          *  - SettingsAcknowledged  settings - ours, the ones that have just taken effect
          *  - PingAcknowledged      pingData, the eight opaque octets echoed back
          *  - GoAwayReceived        errorCode, lastStreamId, debugData
-         *  - ConnectionError       errorCode, reason
+         *  - ConnectionError       errorCode, reason, and the engine's exception where there was one
          *
          * 'debugData' is arbitrary peer-controlled bytes and 'reason' is a string this library
          * wrote; the first is never logged unescaped and the second always may be
@@ -199,6 +205,7 @@ namespace bl
             std::string                                                         debugData;
             std::string                                                         pingData;
             std::string                                                         reason;
+            std::exception_ptr                                                  exception;
         };
 
         /**
@@ -219,6 +226,13 @@ namespace bl
             http::HeaderList                                                    headers;
             StreamPriority                                                      priority;
             cpp::ScalarTypeIniter< bool >                                       hasBody;
+
+            /*
+             * The octet of the weight in the priority of the HEADERS frame, or 0 for the profile's. A profile
+             * without a priority there has none for any request
+             */
+
+            cpp::ScalarTypeIniter< std::uint8_t >                               headersWeight;
         };
 
         /**
@@ -296,8 +310,9 @@ namespace bl
          *    makes this one advisory - exceeding it is no violation and a block over it is ours to
          *    refuse whenever we like. Enforced only from the ack it is not enforced at all for a
          *    profile which advertises none, and HPACK expands far enough for that to matter, so
-         *    the bound is a limits row applied FROM CONSTRUCTION and the ack merely applies what
-         *    we advertised on top of it
+         *    the bound is a limits row applied FROM CONSTRUCTION. What we advertise can raise it
+         *    and never takes it below that row: the profile's own number from construction as well,
+         *    and one which is sent later from its ack
          *
          *    The receive-side window is the instance of this rule that bites: applied at send
          *    time, a window we have just made smaller makes onDataReceived( ) raise
@@ -435,6 +450,16 @@ namespace bl
             };
 
             /**
+             * @brief How many frames of one kind have come in the second which began at 'startedAt'
+             */
+
+            struct InboundRate
+            {
+                time::ptime                                     startedAt;
+                cpp::ScalarTypeIniter< std::uint32_t >          count;
+            };
+
+            /**
              * @brief A serialized header block waiting to be written, and the stream it is for
              *
              * The identifier travels WITH the block because the queue outlives the decision to
@@ -511,13 +536,17 @@ namespace bl
 
             cpp::ScalarTypeIniter< std::uint32_t >                              m_highestPeerStreamIdSeen;
             cpp::ScalarTypeIniter< bool >                                       m_goAwaySent;
+            cpp::ScalarTypeIniter< std::uint32_t >                              m_goAwaySentErrorCode;
+            cpp::ScalarTypeIniter< std::uint32_t >                              m_goAwaySentLastStreamId;
             cpp::ScalarTypeIniter< bool >                                       m_goAwayReceived;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_goAwayLastStreamId;
             cpp::ScalarTypeIniter< bool >                                       m_isClosed;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
 
             cpp::ScalarTypeIniter< std::uint32_t >                              m_dataCursorStreamId;
-            cpp::ScalarTypeIniter< std::uint32_t >                              m_inboundRateCount;
+
+            InboundRate                                                         m_inboundSettingsRate;
+            InboundRate                                                         m_inboundPingRate;
 
             cpp::ScalarTypeIniter< std::size_t >                                m_prefaceRemaining;
 
@@ -531,7 +560,6 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                       m_peerPrefaceSettingsSeen;
 
             time::ptime                                                         m_now;
-            time::ptime                                                         m_rateWindowStart;
 
         public:
 
@@ -564,9 +592,11 @@ namespace bl
                  * permits it: applyPeerSettings( )'s SETTINGS_HEADER_TABLE_SIZE arm raises the
                  * encoder to min( profile, peer ), and setDynamicTableCapacity( ) arms the size
                  * update that announces it at the start of the next block (RFC 7541 4.2). A
-                 * SMALLER profile capacity needs no announcement and is left alone by the min:
-                 * both tables insert the same entries in the same order, so the peer's is a
-                 * superset of ours and every index we emit names the same entry in both
+                 * SMALLER profile capacity needs no announcement at first: both tables insert the
+                 * same entries in the same order, so the peer's is a superset of ours and every
+                 * index we emit names the same entry in both. It needs one once the peer lowers its
+                 * maximum below what its decoder holds (RFC 9113 4.3.1), which
+                 * setDynamicTableCapacity( ) sees to as well
                  */
 
                 m_encoder(
@@ -581,12 +611,13 @@ namespace bl
                     connectionReceiveWindowSize( profile )
                     ),
                 m_localMaxHeaderListSize( initialMaxDecodedHeaderListSize( profile, limits ) ),
-                m_now( now ),
-                m_rateWindowStart( now )
+                m_now( now )
             {
                 HpackEncoder::Policy policy;
 
                 policy.indexingPolicy = profile.hpackIndexingPolicy;
+                policy.sensitiveFields = profile.hpackSensitiveFields;
+                policy.pseudoHeaders = profile.hpackPseudoHeaders;
                 policy.crumbleCookies = profile.cookieCrumbling;
 
                 m_encoder.setPolicy( policy );
@@ -606,6 +637,8 @@ namespace bl
                 }
                 else
                 {
+                    chkClientProfile( profile );
+
                     m_registry.openLocalStreamsAbove( highestProfileStreamId( profile ) );
                 }
 
@@ -613,14 +646,20 @@ namespace bl
             }
 
             /**
-             * @brief Refuses a client profile as the constructor would - a stream above
-             * Globals::MAX_PROFILE_STREAM_ID, SETTINGS_ENABLE_PUSH other than zero, and a connection
-             * WINDOW_UPDATE increment past the window's ceiling - for a caller which takes a profile
-             * before any session exists, so that it can refuse the profile at its own call
-             * (httpclient::ClientSession::profile( BrowserProfile ), the L7-F note 3.2)
+             * @brief Refuses a client profile which would make requests that no server may accept, whether a document
+             * or a program made it: the constructor asks this, and so does whoever takes a profile before any session
+             * exists, so that it can refuse the profile at its own call (httpclient::ClientSession, and the loader of
+             * the browser profiles)
              *
-             * The push rule is queueOpeningFrames( )'s, repeated here so that no existing path
-             * changes; the other two are the constructor's own helpers
+             * What else the loader refuses is its own to refuse - httpclient::HeaderProfileRules says why. Of this
+             * layer that is
+             *
+             *   - a HEADERS dependency on a stream which the profile does not set up, and two PRIORITY frames for one
+             *     stream: they are sent
+             *   - priority fields which are not switched on: the engine does not read them
+             *   - a header table or a header list above the loader's own bounds: the decoder takes as much as the
+             *     profile advertises, so a program which advertises more lets a peer send it
+             *   - how many settings and PRIORITY frames there are
              */
 
             static void chkClientProfile( SAA_in const Http2Profile& profile )
@@ -638,6 +677,41 @@ namespace bl
                             << "with a value other than zero"
                         );
                 }
+
+                checkLocalSettingsAreInRange( profile.settings );
+
+                BL_CHK(
+                    false,
+                    profile.windowUpdateThreshold <=
+                        static_cast< std::uint32_t >( Globals::MAX_FLOW_CONTROL_WINDOW_SIZE ),
+                    BL_MSG()
+                        << "An HTTP/2 client profile has a WINDOW_UPDATE threshold above 2^31-1"
+                    );
+
+                for( const auto& frame : profile.idleStreamPriorities )
+                {
+                    BL_CHK(
+                        false,
+                        frame.streamId != Globals::STREAM_ID_CONNECTION && frame.streamId != frame.streamDependency,
+                        BL_MSG()
+                            << "An HTTP/2 client profile has a PRIORITY frame for stream 0, or for a stream "
+                            << "which depends on itself"
+                        );
+                }
+
+                const std::set< Http2PseudoHeader > pseudoHeaders(
+                    profile.pseudoHeaderOrder.begin(),
+                    profile.pseudoHeaderOrder.end()
+                    );
+
+                BL_CHK(
+                    false,
+                    profile.pseudoHeaderOrder.empty() ||
+                        ( 4U == pseudoHeaders.size() && 4U == profile.pseudoHeaderOrder.size() ),
+                    BL_MSG()
+                        << "An HTTP/2 client profile has a pseudo-header order which is neither empty nor "
+                        << "all four of them, once each"
+                    );
             }
 
             StreamRole role() const NOEXCEPT
@@ -802,6 +876,13 @@ namespace bl
                     return;
                 }
 
+                /*
+                 * Here as well as in onTimer( ), which a caller need not call while nothing it waits
+                 * for has a deadline
+                 */
+
+                m_registry.forgetClosedStreamsOlderThan( now );
+
                 try
                 {
                     std::size_t offset = 0U;
@@ -833,7 +914,25 @@ namespace bl
                         }
                         catch( Http2StreamException& e )
                         {
-                            answerStreamException( e );
+                            const auto* const streamId =
+                                eh::get_error_info< eh::errinfo_http2_stream_id >( e );
+
+                            if( streamId == nullptr || *streamId == Globals::STREAM_ID_CONNECTION )
+                            {
+                                /*
+                                 * Every stream error names its stream, which is never stream 0 (see
+                                 * Globals::throwStreamError( ) and its callers). So this one is no
+                                 * fault of the peer's, and the caller of feed( ) gets it
+                                 */
+
+                                throw;
+                            }
+
+                            answerStreamError(
+                                *streamId,
+                                errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR ),
+                                e.what()
+                                );
                         }
 
                         m_reader.consumeFrame();
@@ -993,6 +1092,19 @@ namespace bl
              */
 
             /**
+             * @brief Whether a request has what every request needs: a method, a scheme and a path
+             *
+             * It is the one thing submitRequest( ) asks which is about the request and not about the
+             * connection. A caller which cannot rule it out asks first, and then whatever submitRequest( )
+             * throws is no fault of the request
+             */
+
+            static bool isRequestWellFormed( SAA_in const SessionRequest& request ) NOEXCEPT
+            {
+                return ! request.method.empty() && ! request.scheme.empty() && ! request.path.empty();
+            }
+
+            /**
              * @brief Opens a stream and queues its header block - returns the stream identifier
              *
              * The pseudo-headers are emitted in the profile's order (design 6.4), defaulting to
@@ -1024,8 +1136,7 @@ namespace bl
 
                 BL_CHK(
                     false,
-                    ! request.method.empty() && ! request.scheme.empty() &&
-                        ! request.path.empty(),
+                    isRequestWellFormed( request ),
                     BL_MSG()
                         << "An HTTP/2 request needs a method, a scheme and a path"
                     );
@@ -1044,11 +1155,18 @@ namespace bl
                 context.priority = request.priority;
                 context.expectsNoContent = isHeadMethod( request.method );
 
+                auto headersPriority = m_profile.headersPriority;
+
+                if( headersPriority.isSet && 0U != request.headersWeight )
+                {
+                    headersPriority.weight = request.headersWeight;
+                }
+
                 queueHeaderBlock(
                     streamId,
                     fields,
                     ! request.hasBody /* endStream */,
-                    m_profile.headersPriority
+                    headersPriority
                     );
 
                 return streamId;
@@ -1213,6 +1331,10 @@ namespace bl
 
             /**
              * @brief Resets a stream of ours and reports it closed
+             *
+             * THE ENGINE DOES NOT ORDER THE RESET BEHIND THE STREAM'S OWN HEADERS: produce( ) writes the
+             * control queue first, so a reset of a stream whose header block no produce( ) has taken yet
+             * would overtake it. A caller resets a stream only once its headers are in a write
              */
 
             void resetStream(
@@ -1227,7 +1349,7 @@ namespace bl
 
             /**
              * @brief The consumer took 'bytes' of what arrived on this stream - the backpressure
-             * signal, and the only thing that ever sends a WINDOW_UPDATE
+             * signal, and what a WINDOW_UPDATE for octets of the caller's waits for
              *
              * A stream whose context is gone is a no-op rather than an error: when a stream
              * closes, everything that had arrived on it and would never be consumed is credited
@@ -1393,8 +1515,8 @@ namespace bl
                  * NOT contract 3, and the one place that rule does not reach - see contract 3
                  * above. The bound is in force from here: the limits row, or what the profile
                  * advertises when that is larger, because a peer which has read our SETTINGS may
-                 * legitimately send up to the number it saw. applyAcknowledgedSettings( ) applies
-                 * the advertised value exactly when the peer acknowledges it
+                 * legitimately send up to the number it saw. applyAcknowledgedSettings( ) goes by the
+                 * same rule
                  */
 
                 const auto advertised = findSetting(
@@ -1500,27 +1622,18 @@ namespace bl
                  * D11 - we never accept a push, so we always say so, and design 8.4 conditions the
                  * "a PUSH_PROMISE is a connection error" answer on having said it. A profile which
                  * carries the setting keeps its own position in the order, because that order is
-                 * part of the fingerprint; one which omits it gets ours appended after its own
+                 * part of the fingerprint; one which omits it gets ours appended after its own. No
+                 * client's profile has another value than zero (chkClientProfile( ))
                  */
 
                 bool sawEnablePush = false;
 
                 for( std::size_t i = 0U; i < settings.size(); ++i )
                 {
-                    if( settings[ i ].id != Globals::SETTINGS_ENABLE_PUSH )
+                    if( settings[ i ].id == Globals::SETTINGS_ENABLE_PUSH )
                     {
-                        continue;
+                        sawEnablePush = true;
                     }
-
-                    sawEnablePush = true;
-
-                    BL_CHK(
-                        false,
-                        m_role == StreamRole::Server || settings[ i ].value == 0U,
-                        BL_MSG()
-                            << "An HTTP/2 client profile cannot advertise SETTINGS_ENABLE_PUSH "
-                            << "with a value other than zero"
-                        );
                 }
 
                 if( ! sawEnablePush && m_role == StreamRole::Client )
@@ -1629,11 +1742,16 @@ namespace bl
                 return code != nullptr ? *code : fallback;
             }
 
+            /**
+             * @brief To be called in the handler which has caught the exception
+             */
+
             void raiseConnectionErrorFromException( SAA_in const Http2ProtocolException& e )
             {
                 raiseConnectionError(
                     errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR ),
-                    std::string( e.what() != nullptr ? e.what() : "" )
+                    std::string( e.what() != nullptr ? e.what() : "" ),
+                    std::current_exception()
                     );
             }
 
@@ -1647,7 +1765,8 @@ namespace bl
 
             void raiseConnectionError(
                 SAA_in          const std::uint32_t                  errorCode,
-                SAA_in          const std::string&                   reason
+                SAA_in          const std::string&                   reason,
+                SAA_in_opt      const std::exception_ptr&            exception = nullptr
                 )
             {
                 if( m_isClosed )
@@ -1675,13 +1794,14 @@ namespace bl
 
                 m_headerBlockQueue.clear();
 
-                closeEveryStream( errorCode );
+                closeEveryStream( errorCode, "the connection failed: " + reason );
 
                 SessionEvent event;
 
                 event.type = SessionEventType::ConnectionError;
                 event.errorCode = errorCode;
                 event.reason = reason;
+                event.exception = exception;
 
                 m_events.push_back( event );
 
@@ -1692,30 +1812,10 @@ namespace bl
              * @brief Contract 4 - answer a stream error only where the RFC lets us
              */
 
-            void answerStreamException( SAA_in const Http2StreamException& e )
-            {
-                const auto* const streamId =
-                    eh::get_error_info< eh::errinfo_http2_stream_id >( e );
-
-                if( streamId == nullptr || *streamId == Globals::STREAM_ID_CONNECTION )
-                {
-                    /*
-                     * A stream error which cannot name its stream cannot be answered; the frame
-                     * has been consumed, so the connection is still in sync and carries on
-                     */
-
-                    return;
-                }
-
-                answerStreamError(
-                    *streamId,
-                    errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR )
-                    );
-            }
-
             void answerStreamError(
                 SAA_in          const std::uint32_t                  streamId,
-                SAA_in          const std::uint32_t                  errorCode
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::string&                   reason
                 )
             {
                 const auto* const machine = m_registry.findStream( streamId );
@@ -1734,9 +1834,7 @@ namespace bl
                     return;
                 }
 
-                sendRstStream( streamId, errorCode );
-
-                reapClosedStreams();
+                rejectStream( streamId, errorCode, reason );
             }
 
             void sendRstStream(
@@ -1776,13 +1874,29 @@ namespace bl
                 SAA_in          const std::string&                   debugData
                 )
             {
-                if( m_goAwaySent )
+                /*
+                 * One GOAWAY, and a second one only when the first said that all is well and this one
+                 * says what went wrong. Its last stream identifier may not be higher than the first
+                 * one's (6.8)
+                 */
+
+                if(
+                    m_goAwaySent &&
+                    (
+                        m_goAwaySentErrorCode != Globals::ERROR_CODE_NO_ERROR ||
+                        errorCode == Globals::ERROR_CODE_NO_ERROR
+                    )
+                    )
                 {
                     return;
                 }
 
+                const auto lastStreamId = m_goAwaySent ?
+                    std::min< std::uint32_t >( m_highestPeerStreamIdSeen, m_goAwaySentLastStreamId ) :
+                    m_highestPeerStreamIdSeen.value();
+
                 FrameCodec::serializeGoAway(
-                    m_highestPeerStreamIdSeen,
+                    lastStreamId,
                     errorCode,
                     debugData.empty() ?
                         nullptr : reinterpret_cast< const std::uint8_t* >( debugData.data() ),
@@ -1791,6 +1905,8 @@ namespace bl
                     );
 
                 m_goAwaySent = true;
+                m_goAwaySentErrorCode = errorCode;
+                m_goAwaySentLastStreamId = lastStreamId;
             }
 
             /**
@@ -1815,7 +1931,7 @@ namespace bl
                  * SAME BOUND. handleSettings( ) queues an ack as an entry of STREAM_ID_CONNECTION
                  * in the header block queue so that it keeps its place against the blocks around
                  * it; those octets are still control-frame octets owed to a peer which may not be
-                 * reading, and checkInboundFrameRate( ) bounds the RATE of inbound SETTINGS rather
+                 * reading, and countInbound( ) bounds the RATE of inbound SETTINGS rather
                  * than the total. A walk of a short deque once per control frame, rather than a
                  * counter to be kept in step at every site which queues one
                  */
@@ -1919,7 +2035,11 @@ namespace bl
                      * and surfaced a stream error rather than throwing one
                      */
 
-                    answerStreamError( frame.header.streamId, frame.streamErrorCode );
+                    answerStreamError(
+                        frame.header.streamId,
+                        frame.streamErrorCode,
+                        "the peer sent a frame of a size which its type does not allow"
+                        );
 
                     return;
                 }
@@ -2067,7 +2187,11 @@ namespace bl
 
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -2278,7 +2402,11 @@ namespace bl
                 {
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -2474,7 +2602,11 @@ namespace bl
                 {
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -2494,6 +2626,11 @@ namespace bl
 
                     it -> second.closeErrorCode = errorCode;
                     it -> second.pendingBody.clear();
+
+                    if( ! it -> second.messageComplete || Globals::ERROR_CODE_NO_ERROR != errorCode )
+                    {
+                        it -> second.closeReason = "the peer reset the stream";
+                    }
                 }
 
                 reapClosedStreams();
@@ -2501,7 +2638,11 @@ namespace bl
 
             void handleSettings( SAA_in const FrameView& frame )
             {
-                checkInboundFrameRate();
+                countInbound(
+                    m_inboundSettingsRate,
+                    m_limits.maxInboundSettingsPerSecond,
+                    "the peer is sending SETTINGS frames faster than this client accepts them"
+                    );
 
                 if( 0U != ( frame.header.flags & Globals::FRAME_FLAG_ACK ) )
                 {
@@ -2576,7 +2717,11 @@ namespace bl
 
             void handlePing( SAA_in const FrameView& frame )
             {
-                checkInboundFrameRate();
+                countInbound(
+                    m_inboundPingRate,
+                    m_limits.maxInboundPingsPerSecond,
+                    "the peer is sending PING frames faster than this client accepts them"
+                    );
 
                 const auto* const opaqueData = FrameCodec::parsePing( frame );
 
@@ -2674,7 +2819,11 @@ namespace bl
                 {
                     if( result.disposition == FrameDisposition::StreamError )
                     {
-                        answerStreamError( streamId, result.streamErrorCode );
+                        answerStreamError(
+                            streamId,
+                            result.streamErrorCode,
+                            "the peer sent a frame which the state of the stream does not allow"
+                            );
                     }
 
                     return;
@@ -2689,26 +2838,35 @@ namespace bl
             }
 
             /**
-             * @brief Design 4.6 - inbound PING and SETTINGS per second
+             * @brief Design 4.6 - inbound SETTINGS and PING frames per second, each kind counted by itself
              */
 
-            void checkInboundFrameRate()
+            void countInbound(
+                SAA_inout       InboundRate&                         rate,
+                SAA_in          const std::uint32_t                  limit,
+                SAA_in          const char*                          reason
+                )
             {
-                if( m_now - m_rateWindowStart >= time::seconds( 1 ) )
+                /*
+                 * A clock which was set back starts a new second, or all frames would count into one
+                 * until it is back where it was
+                 */
+
+                if(
+                    rate.startedAt.is_special() ||
+                    m_now < rate.startedAt ||
+                    m_now - rate.startedAt >= time::seconds( 1 )
+                    )
                 {
-                    m_rateWindowStart = m_now;
-                    m_inboundRateCount = 0U;
+                    rate.startedAt = m_now;
+                    rate.count = 0U;
                 }
 
-                m_inboundRateCount = m_inboundRateCount + 1U;
+                rate.count = rate.count + 1U;
 
-                if( m_inboundRateCount > m_limits.maxInboundPingAndSettingsPerSecond )
+                if( rate.count > limit )
                 {
-                    throwConnectionError(
-                        Globals::ERROR_CODE_ENHANCE_YOUR_CALM,
-                        "the peer is sending PING and SETTINGS frames faster than this client "
-                            "accepts them"
-                        );
+                    throwConnectionError( Globals::ERROR_CODE_ENHANCE_YOUR_CALM, reason );
                 }
             }
 
@@ -2749,7 +2907,8 @@ namespace bl
                                 std::min< std::size_t >(
                                     encoderTableSize( m_profile ),
                                     static_cast< std::size_t >( value )
-                                    )
+                                    ),
+                                static_cast< std::size_t >( value )
                                 );
                             break;
 
@@ -2875,12 +3034,15 @@ namespace bl
 
                             /*
                              * The exception to this function's rule, and the only setting here
-                             * which was already in force before the ack: 6.5.2 makes it advisory,
-                             * so the limits row bounded the decoded list from construction and
-                             * this is where the advertised number replaces it
+                             * which was already in force before the ack: 6.5.2 makes it advisory, so
+                             * the limits row bounded the decoded list from construction. The larger of
+                             * the two goes on applying: what we advertised asks the peer to keep to
+                             * it, and a peer which sends more is refused only above our own limit
                              */
 
-                            m_localMaxHeaderListSize = static_cast< std::size_t >( value );
+                            m_localMaxHeaderListSize = static_cast< std::size_t >(
+                                std::max< std::uint32_t >( value, m_limits.maxDecodedHeaderListSize )
+                                );
                             break;
 
                         default:
@@ -2942,6 +3104,13 @@ namespace bl
                 for( auto it = m_streams.begin(); it != m_streams.end(); ++it )
                 {
                     it -> second.receiveWindow.applyInitialWindowSizeChange( previous, value );
+
+                    /*
+                     * Credit which is owed already may be due now: a window which has become empty or
+                     * negative brings no DATA any more, whose consumption would send it
+                     */
+
+                    flushStreamWindowUpdate( it -> first, it -> second, false /* force */ );
                 }
 
                 m_localInitialWindowSize = value;
@@ -3126,15 +3295,19 @@ namespace bl
                         return "a field name is not a token (8.2.1)";
                     }
 
+                    if( hasEdgeWhitespace( value ) )
+                    {
+                        /*
+                         * Asked first, since it is no valid value to the header list either
+                         */
+
+                        return "a field value starts or ends with whitespace (8.2.1)";
+                    }
+
                     if( ! http::HeaderList::isValidHeaderValue( value ) )
                     {
                         return "a field value carries CR, LF, NUL or another forbidden octet "
                             "(8.2.1)";
-                    }
-
-                    if( hasEdgeWhitespace( value ) )
-                    {
-                        return "a field value starts or ends with whitespace (8.2.1)";
                     }
 
                     if( isConnectionSpecificField( name ) )
@@ -3159,6 +3332,11 @@ namespace bl
                             return "the te field appears more than once (8.2.2)";
                         }
 
+                        if( m_role == StreamRole::Client && ! isTrailerSection )
+                        {
+                            return "a response carries the te field, which only a request may (RFC 9110 10.1.4)";
+                        }
+
                         sawTe = true;
 
                         continue;
@@ -3166,6 +3344,11 @@ namespace bl
 
                     if( name == "content-length" )
                     {
+                        if( isTrailerSection )
+                        {
+                            return "a trailer section carries a content-length (RFC 9110 6.5.1)";
+                        }
+
                         std::int64_t parsed = 0;
 
                         if( ! parseContentLength( value, parsed ) )
@@ -3262,6 +3445,11 @@ namespace bl
                         static_cast< unsigned >( value[ 0 ] - '0' ) * 100U +
                         static_cast< unsigned >( value[ 1 ] - '0' ) * 10U +
                         static_cast< unsigned >( value[ 2 ] - '0' );
+
+                    if( status < 100U )
+                    {
+                        return ":status is below 100 (RFC 9110 15)";
+                    }
 
                     if( status == 101U )
                     {
@@ -3479,6 +3667,24 @@ namespace bl
                 if( verdict.isTrailerSection )
                 {
                     context.trailersReceived = true;
+
+                    /*
+                     * What a trailer section may not carry is left out, where the HTTP/1.1 codec refuses
+                     * the whole response: a field which takes effect only ahead of the content must not
+                     * be taken for one which did
+                     */
+
+                    fields.erase(
+                        std::remove_if(
+                            fields.begin(),
+                            fields.end(),
+                            []( SAA_in const HpackField& field ) -> bool
+                            {
+                                return http::TrailerFields::isForbiddenTrailerField( field.name() );
+                            }
+                            ),
+                        fields.end()
+                        );
                 }
                 else if( ! verdict.isInformational )
                 {
@@ -3691,6 +3897,7 @@ namespace bl
                         )
                     {
                         it -> second.closeErrorCode = errorCode;
+                        it -> second.closeReason = "the peer had not processed the stream when it sent GOAWAY";
 
                         doomed.push_back( it -> first );
                     }
@@ -3704,7 +3911,15 @@ namespace bl
                 reapClosedStreams();
             }
 
-            void closeEveryStream( SAA_in const std::uint32_t errorCode )
+            /**
+             * @brief The events of these streams come before the one for the connection error, so each of them has to
+             * carry the reason itself. A stream which has one of its own keeps it
+             */
+
+            void closeEveryStream(
+                SAA_in          const std::uint32_t                  errorCode,
+                SAA_in          const std::string&                   reason
+                )
             {
                 std::vector< std::uint32_t > doomed;
 
@@ -3713,6 +3928,11 @@ namespace bl
                     if( it -> second.closeErrorCode == Globals::ERROR_CODE_NO_ERROR )
                     {
                         it -> second.closeErrorCode = errorCode;
+                    }
+
+                    if( it -> second.closeReason.empty() )
+                    {
+                        it -> second.closeReason = reason;
                     }
 
                     doomed.push_back( it -> first );

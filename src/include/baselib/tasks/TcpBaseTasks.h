@@ -761,7 +761,7 @@ namespace bl
                 :
                 m_query(
                     host,
-                    utils::lexical_cast< std::string >( port ),
+                    std::to_string( port ) /* not a lexical_cast, which groups digits as the global locale does */,
                     asio::ip::resolver_query_base::all_matching
                     )
             {

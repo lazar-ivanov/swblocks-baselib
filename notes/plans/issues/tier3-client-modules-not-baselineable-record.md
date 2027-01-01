@@ -51,7 +51,8 @@ derived from captures 1 and 2, capture 1 then compared against each of the 55 la
 The remaining twelve modules showed nothing in 57 runs. `utf_baselib_httpclient3` is among them, and
 that is **not** evidence its known refusal flake is gone: the ~10% figure is the pre-H01 rate and the
 post-H01 rate is ~1%, which over 57 runs has an expected count near 0.6. Zero reds there is the
-expected outcome, not a result.
+expected outcome, not a result. *(2026-12-29: since CS-42a of `../http2-full-review-implementation-plan.md` the module's
+reuse cases ask up to five connections, so that refusal no longer reds them.)*
 
 ## 3. The nondeterministic mechanism does not stretch to any of it
 
@@ -149,3 +150,5 @@ produce Windows records" was written on Linux and reads as false on the Windows 
 3, so each now says it was stable in 57 Linux runs and is not yet captured on Windows, admission
 being one module at a time and deferred. `utf_baselib_httpclient5`'s now says its 1-of-57 abort
 matches the timing defect fixed at `1184eb4`, which the Linux capture kept no message to prove.
+*(2026-12-29, CS-42a: `utf_baselib_httpclient3`'s says that its reuse cases ask up to five connections, in place of the
+57 runs.)*

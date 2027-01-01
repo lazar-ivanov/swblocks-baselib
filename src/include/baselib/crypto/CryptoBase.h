@@ -660,9 +660,10 @@ namespace bl
                  * - the floor, re-checked by chkShapedClientContextKeepsTheFloor above; a breach
                  *   throws and takes the context with it
                  * - step 3, the trust anchors, shared rather than copied: ::SSL_CTX_set1_cert_store
-                 *   takes a reference to the store of the process global client context, so a root
-                 *   registered after this context was built is visible through it, and whatever the
-                 *   shaper did to the store is replaced
+                 *   takes a reference to the store of the process global client context, so whatever
+                 *   the shaper did to the store is replaced. That store is filled when crypto is
+                 *   initialized, so a root which is registered later is in neither of the two
+                 *   contexts - CryptoUtils_TrustedRootRegistrationOrdering in utf_baselib_security2
                  * - the session cache off, as it is on the process global client context
                  *
                  * What only code could change is not re-checked - the verification parameters and
@@ -919,8 +920,8 @@ namespace bl
                  * PEER. Design 5.5's fallback needs "the peer completed the handshake and chose
                  * nothing" to be a representable outcome on the CLIENT side - it is what
                  * NegotiatedProtocol::withoutAlpn exists to describe - and a peer which answers
-                 * with the alert cannot produce it. The only caller today is the TLS test peer of
-                 * utf_baselib_h2client3, and that is the case it has to be able to drive
+                 * with the alert cannot produce it. The only callers today are the TLS peers of the
+                 * tests, and that is the case they have to be able to drive
                  */
 
                 static void freeAlpnPreference(
@@ -949,9 +950,9 @@ namespace bl
                  * @brief The ex_data slot in which a server context keeps its ALPN preference list
                  *
                  * The list's lifetime is the CONTEXT's, which is what the ex_data free callback
-                 * above buys and what a raw opaque pointer would not: the selected name is
-                 * returned to OpenSSL by pointer and is read after the callback has returned, so
-                 * it has to outlive the call
+                 * above buys and what the select callback's argument, a bare pointer to the list,
+                 * would not: the selected name is returned to OpenSSL by pointer and is read after
+                 * the callback has returned, so it has to outlive the call
                  *
                  * The index is allocated once, lazily, under its own lock rather than inside
                  * initSsl( ) - this is additive and does not alter the existing initialization
@@ -986,9 +987,10 @@ namespace bl
                 /**
                  * @brief The OpenSSL server-side ALPN selection callback
                  *
-                 * A plain function because it is a C callback and cannot capture; the preference
-                 * list is recovered from the context the handshake is running on rather than from
-                 * the opaque argument, so one callback serves every context
+                 * A plain function because it is a C callback and cannot capture. 'arg' is the
+                 * preference list of the context the handshake is running on, since OpenSSL takes the
+                 * callback and its argument from the same context. So one callback serves every
+                 * context, and nothing in it can fail
                  *
                  * 'in' is the client's offer in RFC 7301 wire format - a sequence of entries, each
                  * one length octet followed by that many name octets. A malformed offer cannot
@@ -1002,44 +1004,16 @@ namespace bl
                     SAA_out             unsigned char*                      outLen,
                     SAA_in              const unsigned char*                in,
                     SAA_in              const unsigned int                  inLen,
-                    SAA_inout_opt       void*                               arg
+                    SAA_in              void*                               arg
                     ) NOEXCEPT
                 {
-                    BL_UNUSED( arg );
+                    BL_UNUSED( ssl );
 
-                    /*
-                     * A failure here means "nothing selected" and not a dead process: this is a
-                     * C callback on the handshake path and the same choice AsioSslStreamWrapper's
-                     * own ::SSL_set_msg_callback handler makes
-                     */
+                    const auto& preference = *static_cast< const std::vector< std::string >* >( arg );
 
-                    BL_WARN_NOEXCEPT_BEGIN()
-
-                    if( nullptr == ssl || nullptr == in )
+                    for( std::size_t i = 0U; i < preference.size(); ++i )
                     {
-                        return SSL_TLSEXT_ERR_NOACK;
-                    }
-
-                    auto* const context = ::SSL_get_SSL_CTX( ssl );
-
-                    if( nullptr == context )
-                    {
-                        return SSL_TLSEXT_ERR_NOACK;
-                    }
-
-                    const auto* const preference =
-                        static_cast< const std::vector< std::string >* >(
-                            ::SSL_CTX_get_ex_data( context, alpnPreferenceExIndex() )
-                            );
-
-                    if( nullptr == preference )
-                    {
-                        return SSL_TLSEXT_ERR_NOACK;
-                    }
-
-                    for( std::size_t i = 0U; i < preference -> size(); ++i )
-                    {
-                        const auto& candidate = ( *preference )[ i ];
+                        const auto& candidate = preference[ i ];
 
                         unsigned int offset = 0U;
 
@@ -1071,8 +1045,6 @@ namespace bl
                             offset += 1U + size;
                         }
                     }
-
-                    BL_WARN_NOEXCEPT_END( "CryptoInitT<...>::alpnSelectCallback" )
 
                     return SSL_TLSEXT_ERR_NOACK;
                 }
@@ -1142,12 +1114,10 @@ namespace bl
                         ::SSL_CTX_set_ex_data( context.native_handle(), index, stored.get() )
                         );
 
-                    ( void ) stored.release();
-
                     ::SSL_CTX_set_alpn_select_cb(
                         context.native_handle(),
                         &alpnSelectCallback,
-                        nullptr /* arg - the list travels on the context, not here */
+                        stored.release() /* arg - the context owns the list by now */
                         );
                 }
 
@@ -1468,7 +1438,8 @@ namespace bl
              * getUntrustedEndpointsInfo() to report what was accepted
              *
              * Note that the trust anchors are the roots bundled in TrustedRoots.h plus whatever
-             * was passed to registerTrustedRoot(); the platform certificate store is
+             * was passed to registerTrustedRoot() before crypto was initialized, which the first
+             * hash, key or use of TLS in the process does; the platform certificate store is
              * deliberately not consulted (see the comment on set_default_verify_paths in
              * initSsl above), so an endpoint whose root is only in the platform store must be
              * registered explicitly rather than handled by allowing untrusted certificates

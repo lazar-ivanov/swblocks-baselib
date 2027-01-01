@@ -1376,8 +1376,9 @@ UTF_AUTO_TEST_CASE( Session_LocalSettingsTakeEffectOnAckTests )
      * the ONE setting this contract does not govern - the L3 review found the rule over-applied
      * here. 6.5.2 makes it advisory, so there is no frame the peer sent legally under an older
      * value to protect, and a bound enforced only from the ack is no bound at all for a profile
-     * which advertises none. The limits row is therefore in force from construction, and what the
-     * ack does is replace it with the number we advertised
+     * which advertises none. The limits row is therefore in force from construction, and it stays in
+     * force behind the ack when it is the larger of the two: the number we advertised asks the peer to
+     * keep to it, and a longer list is refused only above our own limit
      */
 
     {
@@ -1394,7 +1395,10 @@ UTF_AUTO_TEST_CASE( Session_LocalSettingsTakeEffectOnAckTests )
 
         settle( session, now );
 
-        UTF_REQUIRE_EQUAL( session.maxDecodedHeaderListSize(), static_cast< std::size_t >( 200 ) );
+        UTF_REQUIRE_EQUAL(
+            session.maxDecodedHeaderListSize(),
+            static_cast< std::size_t >( Globals::MAX_DECODED_HEADER_LIST_SIZE_DEFAULT )
+            );
     }
 
     /*
@@ -2037,69 +2041,42 @@ UTF_AUTO_TEST_CASE( Session_MessageValidationTests )
     }
 
     /*
-     * te: trailers is the one connection-specific field HTTP/2 still permits (8.2.2)
+     * te: trailers is the one connection-specific field HTTP/2 still permits (8.2.2), and only a
+     * request may carry it (RFC 9110 10.1.4). So a response with it is malformed, in either spelling:
+     * 'trailers' is a quoted ABNF literal, case-insensitive by RFC 5234 2.3
      */
 
     {
-        Session session( StreamRole::Client, now );
-        PeerEncoder peer;
+        for( const auto* const value : { "trailers", "Trailers" } )
+        {
+            Session session( StreamRole::Client, now );
+            PeerEncoder peer;
 
-        settle( session, now );
+            settle( session, now );
 
-        const auto streamId = session.submitRequest( makeRequest() );
+            const auto streamId = session.submitRequest( makeRequest() );
 
-        ( void ) produceText( session, now );
+            ( void ) produceText( session, now );
 
-        HpackFieldList extra;
+            HpackFieldList extra;
 
-        extra.push_back( field( "te", "trailers" ) );
+            extra.push_back( field( "te", value ) );
 
-        feedText(
-            session,
-            headersFrame( streamId, peer.response( "200", extra ), true, true ),
-            now
-            );
+            feedText(
+                session,
+                headersFrame( streamId, peer.response( "200", extra ), true, true ),
+                now
+                );
 
-        const auto events = drain( session );
+            const auto events = drain( session );
 
-        UTF_REQUIRE_EQUAL( events.size(), 2U );
-        UTF_REQUIRE( events[ 0 ].type == SessionEventType::Headers );
-        UTF_REQUIRE( events[ 1 ].isMessageComplete );
-    }
-
-    /*
-     * And 'trailers' is a quoted ABNF literal (RFC 9110 10.1.4), case-insensitive by RFC 5234 2.3,
-     * so "Trailers" is the same permitted value - a case-sensitive compare would refuse a legal one
-     */
-
-    {
-        Session session( StreamRole::Client, now );
-        PeerEncoder peer;
-
-        settle( session, now );
-
-        const auto streamId = session.submitRequest( makeRequest() );
-
-        ( void ) produceText( session, now );
-
-        HpackFieldList extra;
-
-        extra.push_back( field( "te", "Trailers" ) );
-
-        feedText(
-            session,
-            headersFrame( streamId, peer.response( "200", extra ), true, true ),
-            now
-            );
-
-        const auto events = drain( session );
-
-        UTF_REQUIRE_EQUAL( events.size(), 2U );
-        UTF_REQUIRE( events[ 0 ].type == SessionEventType::Headers );
-        UTF_REQUIRE( events[ 1 ].isMessageComplete );
+            UTF_REQUIRE_EQUAL( events.size(), 1U );
+            UTF_REQUIRE( events[ 0 ].type == SessionEventType::StreamClosed );
+            UTF_REQUIRE_EQUAL( events[ 0 ].errorCode.value(), Globals::ERROR_CODE_PROTOCOL_ERROR );
+        }
 
         /*
-         * The fold is ASCII and exact: anything else on that field is still malformed
+         * And so is one with anything else on that field
          */
 
         Session second( StreamRole::Client, now );
@@ -3063,8 +3040,13 @@ UTF_AUTO_TEST_CASE( Session_LimitsTests )
             );
 
         UTF_REQUIRE_EQUAL(
-            SessionLimits().maxInboundPingAndSettingsPerSecond,
+            SessionLimits().maxInboundSettingsPerSecond,
             static_cast< std::uint32_t >( 100 )
+            );
+
+        UTF_REQUIRE_EQUAL(
+            SessionLimits().maxInboundPingsPerSecond,
+            static_cast< std::uint32_t >( 10000 )
             );
 
         UTF_REQUIRE_EQUAL(
@@ -3156,7 +3138,6 @@ UTF_AUTO_TEST_CASE( Session_LimitsTests )
         SessionLimits limits;
 
         limits.maxQueuedControlFrameBytes = 100U;
-        limits.maxInboundPingAndSettingsPerSecond = 1000U;
 
         Session session( StreamRole::Client, now, Http2Profile(), limits );
 
@@ -3179,21 +3160,16 @@ UTF_AUTO_TEST_CASE( Session_LimitsTests )
     }
 
     /*
-     * Inbound PING and SETTINGS per second, with the window sliding
+     * Inbound PINGs per second, with the window sliding
      */
 
     {
         SessionLimits limits;
 
-        limits.maxInboundPingAndSettingsPerSecond = 3U;
+        limits.maxInboundPingsPerSecond = 3U;
         limits.maxQueuedControlFrameBytes = 1024U * 1024U;
 
         Session session( StreamRole::Client, now, Http2Profile(), limits );
-
-        /*
-         * SETTINGS counts toward the same budget as PING, so settling has already spent two of
-         * the three - the window below starts a second later, where the count is its own
-         */
 
         settle( session, now );
 
@@ -3233,7 +3209,11 @@ UTF_AUTO_TEST_CASE( Session_LimitsTests )
 
         bounded.settings.push_back( setting( Globals::SETTINGS_MAX_HEADER_LIST_SIZE, 80U ) );
 
-        Session session( StreamRole::Client, now, bounded );
+        SessionLimits limits;
+
+        limits.maxDecodedHeaderListSize = 80U;
+
+        Session session( StreamRole::Client, now, bounded, limits );
         PeerEncoder peer;
 
         settle( session, now );

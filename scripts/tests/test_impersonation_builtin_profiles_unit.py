@@ -220,21 +220,61 @@ def frames(*extra, **headers):
     return {"frames": result}
 
 
+def family(**changes):
+    """A family as derive_http2 needs it, of which nothing is known."""
+    result = {"sensitive": "IndexAsAnyOther", "pseudo": "IndexAsAnyOther", "hpack": None, "liveness": "CountingPing",
+              "engine": None}
+    result.update(changes)
+    return result
+
+
 def test_the_table_weight_is_the_octet_on_the_wire():
     recorded = bp.read_http2(frames(), "test")
     http2, deviations = bp.derive_http2(recorded, {"http2_stream_weight": 256, "http2_stream_exclusive": 1,
-                                                   "split_cookies": True}, "test")
+                                                   "split_cookies": True}, "test", family())
     assert http2["headersPriority"] == {"isSet": True, "streamDependency": 0, "weight": 255, "exclusive": True}
     assert http2["cookieCrumbling"] is True
     assert deviations[0] == "http2: headersPriority's streamDependency 0 is derived; the target table names none"
-    http2, _ = bp.derive_http2(recorded, {"http2_no_priority": True}, "test")
+    http2, _ = bp.derive_http2(recorded, {"http2_no_priority": True}, "test", family())
     assert http2["headersPriority"] == {"isSet": False} and http2["cookieCrumbling"] is False
+
+
+def test_the_fields_kept_out_of_the_hpack_tables_are_the_familys():
+    recorded = bp.read_http2(frames(), "test")
+    entry = {"http2_no_priority": True}
+    http2, deviations = bp.derive_http2(recorded, entry, "test", family())
+    assert http2["hpackSensitiveFields"] == "IndexAsAnyOther" and http2["hpackPseudoHeaders"] == "IndexAsAnyOther"
+    assert any(text.endswith("HPACK representation is not sourced") for text in deviations)
+    http2, deviations = bp.derive_http2(recorded, entry, "test", family(
+        sensitive="NeverIndexShortCookies", pseudo="PathIsLiteral", hpack="a file"))
+    assert http2["hpackSensitiveFields"] == "NeverIndexShortCookies" and http2["hpackPseudoHeaders"] == "PathIsLiteral"
+    assert any(text.endswith("hpackSensitiveFields and hpackPseudoHeaders are sourced, from a file")
+               for text in deviations)
+    documents = {item["family"]: (item["sensitive"], item["pseudo"]) for item in bp.FAMILIES if "sensitive" in item}
+    assert documents == {"chrome": ("IndexAsAnyOther", "OnlyAuthority"),
+                         "firefox": ("NeverIndexShortCookies", "PathIsLiteral"),
+                         "safari": ("IndexAsAnyOther", "IndexAsAnyOther")}
+
+
+def test_the_check_of_a_silent_connection_is_the_familys():
+    recorded = bp.read_http2(frames(), "test")
+    entry = {"http2_no_priority": True}
+    for liveness, is_listed in (("CountingPing", False), ("ZeroPing", False), ("NoPing", True)):
+        http2, deviations = bp.derive_http2(recorded, entry, "test", family(liveness=liveness))
+        assert http2["livenessCheck"] == liveness
+        assert any("given up without a PING" in text for text in deviations) == is_listed
+    documents = {item["family"]: item["liveness"] for item in bp.FAMILIES if "liveness" in item}
+    assert documents == {"chrome": "CountingPing", "firefox": "ZeroPing", "safari": "NoPing"}
 
 
 def test_a_later_stream_and_an_early_empty_settings_are_listed():
     recorded = bp.read_http2(frames({"frame_type": "SETTINGS", "settings": [], "stream_id": 0}, stream=15), "test")
-    _, deviations = bp.derive_http2(recorded, {"http2_no_priority": True}, "test")
-    assert deviations[0].startswith("http2: the first request goes on stream 1; the recording's is on stream 15")
+    _, deviations = bp.derive_http2(recorded, {"http2_no_priority": True}, "test", family())
+    assert deviations[0] == ("http2: the first request goes on stream 1; the recording's is on stream 15, which the "
+                             "source cannot show was the connection's first")
+    _, known = bp.derive_http2(recorded, {"http2_no_priority": True}, "test", family(engine="gecko"))
+    assert known[0] == ("http2: the first request goes on stream 1; the recording's is on stream 15, and the browser "
+                        "opens stream 3 first")
     assert deviations[1].startswith("http2: the recording sends an empty SETTINGS before its first HEADERS")
 
 
@@ -246,14 +286,14 @@ def test_a_later_stream_and_an_early_empty_settings_are_listed():
 ])
 def test_an_opening_the_script_does_not_read_stops_it(recorded, entry):
     with pytest.raises(bp.ProfileError):
-        bp.derive_http2(bp.read_http2(recorded, "test"), entry, "test")
+        bp.derive_http2(bp.read_http2(recorded, "test"), entry, "test", family())
 
 
 def test_a_setting_above_the_loaders_ceiling_stops_the_script():
     recorded = bp.read_http2(frames(), "test")
     recorded["settings"] = [(6, 262145)]
     with pytest.raises(bp.ProfileError):
-        bp.derive_http2(recorded, {"http2_no_priority": True}, "test")
+        bp.derive_http2(recorded, {"http2_no_priority": True}, "test", family())
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -321,6 +361,46 @@ def test_chromiums_ladder_must_begin_with_the_recordings_own_steps():
     fields[index] = ("accept-language", "en-US,en;q=0.8")
     with pytest.raises(bp.ProfileError):
         bp.derive_headers(changed, entry, bp.FAMILIES[0], "test")
+
+
+def recorded_as(family_):
+    """A family's recording, and an entry of the target table which fits it."""
+    recording = bp.read_recording(bp.DATA / family_["recording"])
+    return recording["http2"], {"http_headers": [bp.capitalised(name) + ": " + value
+                                                 for name, value in recording["http2"]["headers"]["fields"]]}
+
+
+@pytest.mark.parametrize("family_", [item for item in bp.FAMILIES if item.get("engine")],
+                         ids=lambda item: item["family"])
+def test_an_engines_page_load_is_the_recordings_with_marks(family_):
+    """The order which the browser's source gives is held to the one which was recorded."""
+    recorded, entry = recorded_as(family_)
+    headers, _, _ = bp.derive_headers(recorded, entry, family_, "test")
+    items = [item for item in headers["navigation"]["defaultHeaders"] if "place" not in item]
+    assert [item["name"] for item in items if item["name"] not in ("host", "connection")] == [
+        name for name, _ in recorded["headers"]["fields"]]
+    changed = copy.deepcopy(recorded)
+    fields = changed["headers"]["fields"]
+    fields[-1], fields[-2] = fields[-2], fields[-1]
+    entry["http_headers"][-1], entry["http_headers"][-2] = entry["http_headers"][-2], entry["http_headers"][-1]
+    with pytest.raises(bp.ProfileError, match="not in the order of"):
+        bp.derive_headers(changed, entry, family_, "test")
+    with pytest.raises(bp.ProfileError):
+        del fields[0], entry["http_headers"][0]
+        bp.derive_headers(changed, entry, family_, "test")
+
+
+def test_the_marks_of_an_engine_are_spelled_and_safari_has_none():
+    for item in (item for item in bp.FAMILIES if "recording" in item):
+        recorded, entry = recorded_as(item)
+        headers, _, _ = bp.derive_headers(recorded, entry, item, "test")
+        for name in ("navigation", "fetch", "subresource"):
+            kind = headers[name]
+            marks = [header["name"] for header in kind["defaultHeaders"] if "place" in header]
+            assert bool(marks) == (item["engine"] is not None)
+            assert set(marks) <= set(kind["http1CaseMap"])
+            assert all(kind["http1CaseMap"][mark] == bp.capitalised(mark) for mark in marks)
+            assert "origin" in kind["http1CaseMap"] or not marks
 
 
 def test_a_ladder_is_the_recorded_q_values():

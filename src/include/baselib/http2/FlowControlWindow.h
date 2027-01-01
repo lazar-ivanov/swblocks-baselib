@@ -121,20 +121,33 @@ namespace bl
                 throwStreamError( errorCode, reason );
             }
 
+            std::string outOfRangeText( SAA_in const char* cause ) const
+            {
+                return std::string( cause ) + " would drive " + where() + " past 2^31-1";
+            }
+
+            /*
+             * 'cause' begins the error's text. The text is built only for an error, since one SETTINGS
+             * frame can bring thousands of changes for each open stream
+             */
+
             void setSizeChecked(
                 SAA_in          const std::int64_t                   value,
                 SAA_in          const bool                           asConnectionError,
-                SAA_in          const std::string&                   reason
+                SAA_in          const char*                          cause
                 )
             {
                 if( value > static_cast< std::int64_t >( Globals::MAX_FLOW_CONTROL_WINDOW_SIZE ) )
                 {
                     if( asConnectionError )
                     {
-                        throwConnectionError( Globals::ERROR_CODE_FLOW_CONTROL_ERROR, reason );
+                        throwConnectionError(
+                            Globals::ERROR_CODE_FLOW_CONTROL_ERROR,
+                            outOfRangeText( cause )
+                            );
                     }
 
-                    throwAtThisLevel( Globals::ERROR_CODE_FLOW_CONTROL_ERROR, reason );
+                    throwAtThisLevel( Globals::ERROR_CODE_FLOW_CONTROL_ERROR, outOfRangeText( cause ) );
                 }
 
                 /*
@@ -149,7 +162,7 @@ namespace bl
                 {
                     throwConnectionError(
                         Globals::ERROR_CODE_FLOW_CONTROL_ERROR,
-                        reason
+                        outOfRangeText( cause )
                         );
                 }
 
@@ -314,7 +327,7 @@ namespace bl
                     static_cast< std::int64_t >( m_size.value() ) +
                         static_cast< std::int64_t >( increment ),
                     false /* asConnectionError */,
-                    "a WINDOW_UPDATE would drive " + where() + " past 2^31-1"
+                    "a WINDOW_UPDATE"
                     );
             }
 
@@ -387,8 +400,7 @@ namespace bl
                 setSizeChecked(
                     static_cast< std::int64_t >( m_size.value() ) + delta,
                     true /* asConnectionError */,
-                    "a change to SETTINGS_INITIAL_WINDOW_SIZE would drive " + where() +
-                        " past 2^31-1"
+                    "a change to SETTINGS_INITIAL_WINDOW_SIZE"
                     );
             }
 

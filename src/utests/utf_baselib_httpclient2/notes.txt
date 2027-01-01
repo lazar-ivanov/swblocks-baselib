@@ -9,3 +9,20 @@
 --log_level=message --run_test=TcpTunnelStage_CancelDuringTunnelTests
 --log_level=message --run_test=TcpTunnelStage_OriginAndProxyStaySeparateTests
 --log_level=message --run_test=TcpTunnelStage_StageRunsOncePerAttemptTests
+
+# CS-36 of notes/plans/http2-full-review-implementation-plan.md - the cookie jar keeps what a browser keeps
+--log_level=test_suite --run_test=CookieJar_SizeLimitTests
+--log_level=test_suite --run_test=CookieJar_NamePrefixTests
+--log_level=test_suite --run_test=CookieJar_ControlCharactersTests
+--log_level=test_suite --run_test=CookieJar_LimitsApplyAtOnceTests
+--log_level=test_suite --run_test=CookieJar_LimitsUnderTheLockTests
+--log_level=test_suite --run_test=CookieJar_DateNumbersEndTests
+--log_level=test_suite --run_test=CookieJar_MaxAgeTailTests
+--log_level=test_suite --run_test=CookieJar_AnExpiredHttpOnlyCookieDoesNotBlockTests
+
+# CS-41 of the same plan - a proxy's answer is read to its end and no further
+--log_level=test_suite --run_test=TcpTunnelStage_ReadsNoOctetOfTheOriginTests
+--log_level=test_suite --run_test=TcpTunnelStage_InterimAnswersTests
+--log_level=test_suite --run_test=TcpTunnelStage_TheReadsAreExactTests
+--log_level=test_suite --run_test=TcpTunnelStage_TheRefusalIsPrintableTests
+--log_level=test_suite --run_test=TcpTunnelStage_NoLocaleReachesTheConnectTests

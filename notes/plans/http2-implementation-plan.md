@@ -7,16 +7,17 @@ way.")*
   (§8a) landed after them. The change-sets of astra's second review (CS-1 to CS-6), third review
   (CS-7, CS-8), fourth review (CS-9) and fifth review (CS-10) landed on 2026-09-27 to 29 (§8, and
   their decision records).
-- **Still owed for them:** only runs on other hosts — the Windows matrix, the x86-64 Linux matrix
-  (deferred by the maintainer), and a compile on a devenv2 or devenv3 host — plus the deferrals the
-  maintainer took, each recorded (`issues/astra-remediation-owed-work.md`).
+- **Still owed for them:** only runs on other hosts — the x86-64 Linux matrix (deferred by the
+  maintainer), and a compile on a devenv2 or devenv3 host — plus the deferrals the maintainer took, each
+  recorded (`issues/astra-remediation-owed-work.md`). *Corrected 2026-12-31: this still named the Windows
+  matrix, which ran for them on 2026-09-29 (sections A to D of `issues/windows-matrix-handoff.md`).*
 - **L7 (impersonation, §9):** executed, by its own plan, `http2-l7-execution-plan.md`. L7-A, L7-C
   and L7-D landed on 2026-09-30. CS-11, that plan's Decision 4, landed on 2026-12-21, and the shared
   error raiser, the ASCII fold and L7-B's part 2 after it the same day; the TLS isolation, which moved
   browser impersonation out of core crypto, on 2026-12-22. The rest ran as sequential units, in the order
   that plan's §3 gives ("Taken on 2026-12-20"), the last of them L7-H on 2026-12-24. Still owed for it:
-  the runs on other hosts, as for L0 to L6, and on the OpenSSL 1.1.1 flavors - devenv4 to devenv6, and
-  devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
+  the Windows matrix; the runs on the other hosts, as for L0 to L6; and those on the OpenSSL 1.1.1 flavors -
+  devenv4 to devenv6, and devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`).
 - **L8 (facade, tooling, verification, §10):** done 2026-12-25, as sequential units in the order the L7 plan's §3
   gives ("Taken on 2026-12-20"): S8.1's design note first, agreed; then CS-18, S8.1's core change-set, landed
   2026-12-24; then the facade, landed the same day, so S8.1 is done; then CS-19, the recipes, landed the same day;
@@ -32,6 +33,10 @@ way.")*
   bl-tool and `utf_baselib_apps3` on devenv7's 1.1.1w (`issues/openssl-1x-flavor-deferral.md`). The fingerprint's
   run of design §8.4, the maintainer's own, was made on 2026-12-27 and found nothing
   (`issues/http2-manual-interop-procedure.md` §5.1).
+- **The full review of 2026-12-27** read all of it again, and what stands around it: the HTTP server, the gateway and
+  the old client. Its 46 findings and 32 nits, but for those which it left as they are, were fixed by a plan of their
+  own, `http2-full-review-implementation-plan.md`, in CS-23 to CS-45, from 2026-12-29 to 31. Still owed: their Windows
+  sections (`issues/windows-matrix-handoff.md`, "The full review of 2026-12-27").
 
 *Status line corrected 2026-09-28, under `AGENTS.md` v2.17's sweep. It had read, as written
 2026-09-19: "L1 and L2 were executed on 2026-09-18/19; L3 onwards is still unexecuted."*
@@ -1559,13 +1564,14 @@ hop chain, a `WrapperTaskBase` continuation) and `ClientSessionT< STREAM >`. Tes
   real request task against S4.4's peer. It was green on the first run: the preface rider, the
   `UNCONFIRMED_MAX_CONCURRENT_STREAMS` dispatch against a driver which really does publish `Ready`
   before the peer's `SETTINGS`, and the `acquire`/`releaseStream` pairing all hold in composition.
-- **What the composition DID find is the fallback rider** — see design §5.4's "Landed in S6.1". The
+- **What the composition DID find is the fallback rider** — see design §5.4, "The session's half". The
   pool dispatches the first request of a key onto the `Connecting` placeholder so its `HEADERS`
   ride the preface; over a fallback connection that placeholder is the h2 task, which hands the
   stream to the h1 driver and answers the rider with `connection_aborted`, retryable. Without the
   dispatched half of the retry **every** first request over a fallback connection fails. The
   dispatched half is now `SessionRequestTaskT::chkPrepareRetry()`, and the control which makes the
-  failure certain (`maxRetriesPerRequest` of zero) is a case of its own.
+  failure certain (`maxRetriesPerRequest` of zero) is a case of its own. *(Since L6's finding 4a,
+  2026-09-24, nothing rides over cleartext HTTP/1.1, and that case asserts a success.)*
 - **Both assigned obligations are pinned as behaviour, not as configuration read-back.**
   `drainingReserve` → a reserve of "everything but one" makes the second request open a second
   connection, with the ordinary-reserve reuse case as its control; `idleTimeout` → 300 ms makes an

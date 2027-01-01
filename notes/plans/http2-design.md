@@ -21,7 +21,11 @@ the handshake, and hold that deadline through a retry's resolve (`e1cd9d4`, `d13
 `issues/astra2-cs6-lost-forced-cancel-design.md` §8). It also made the task ask its stream policy whether a read was
 truncated (`9a8c81b`). CS-18 (2026-12-24) made its response framing locale-free, and moved the rules it applies into
 `http/SimpleHttpResponseRules.h`, which the compatibility facade shares
-(`issues/simplehttptask-locale-dependent-framing-record.md`).
+(`issues/simplehttptask-locale-dependent-framing-record.md`). *And in a third, CS-38 of
+`http2-full-review-implementation-plan.md` (2026-12-30):* it refuses to send what would end a line of its request, or a
+length which is not the content's; its `Host` names a port which is not the default one; it reads a response
+without header fields, an answer to `HEAD`, a 204 and a 304 to their end, and refuses lengths which disagree; and it
+reads the status code under every locale, which CS-18 had left out.
 
 **Companion records.**
 
@@ -184,6 +188,8 @@ pushes the rest outward, and the author accepted the result:
 | Location | Namespace | Contents |
 |---|---|---|
 | `core/Uri.h` | `bl::net` | URI parsing, resolution, normalization |
+| `core/HostSpelling.h` | `bl::net` | whether a host is made of numbers alone, and so an IPv4 address in its usual spelling or in another *(since CS-29, 2026-12-30)* |
+| `core/PeerText.h` | `bl` | a text which a server wrote, made fit to be shown (5.7) *(since CS-33, 2026-12-30)* |
 | `core/detail/BeastBoostImports.h` | `bl::beast` | the only file which includes Boost.Beast (5.5) |
 | `core/ErrorHandling.h` | `bl::eh` | new `errinfo_*` typedefs and exception declarations (additive) |
 | `tasks/TaskBase.h` | `bl::tasks` | the multi-operation handler macro (3.2) |
@@ -191,10 +197,12 @@ pushes the rest outward, and the author accepted the result:
 | `tasks/TcpStrandedStreams.h` | `bl::tasks` | stranded plain stream policy (3.1) |
 | `tasks/TcpSslStrandedStreams.h` | `bl::tasks` | stranded TLS stream policy (3.1) - needs OpenSSL |
 | `tasks/TcpTunnelStage.h` | `bl::tasks` | `CONNECT` and SOCKS5 tunnel stage (3.6) |
+| `tasks/TimerArming.h` | `bl::tasks` | tells the expiry of a timer as it is armed now from a late one (5.7) *(since CS-27, 2026-12-30)* |
 | `crypto/CryptoBase.h` | `bl::crypto` | shaped client contexts, floor check (3.3) *(since the TLS isolation, 2026-12-22)* |
 | `httpclient/impersonation/*.h` | `bl::httpclient::impersonation` | TLS client profiles, their name rules and contexts; ClientHello parsing, JA3 and JA4; browser profiles and their loader (3.3, 6.2) *(moved from `crypto/` and `httpclient/` by the TLS isolation, 2026-12-22, `issues/tls-impersonation-isolation-design.md`)* |
 | `http/HeaderList.h` | `bl::http` | ordered multi-value header list (3.5) |
 | `http/RequestFields.h` | `bl::http` | the rules a request's method and `Host` field are held to, by both drivers *(since CS-13, 2026-12-23, `issues/cs13-rider-host-refusal-design.md`)* |
+| `http/TrailerFields.h` | `bl::http` | the fields a trailer section may not carry, for both protocols *(since CS-26, 2026-12-30)* |
 | `http2/*.h` | `bl::http2` | frames, HPACK, flow control, stream states, `Session`, fingerprint |
 | `http2/Http2ConnectionTask.h` | `bl::tasks` | the HTTP/2 I/O shell |
 | `httpclient/*.h` | `bl::httpclient` | session, pool, HTTP/1.1 codec, cookies, redirects, decoder seam, header profiles |
@@ -205,10 +213,16 @@ Dependency direction is one way: `httpclient/` depends on `http2/`; `http2/` dep
 `http/HeaderList.h`, `core/` and, for its task only, `tasks/`. Nothing generic depends on either.
 *Since CS-13 (2026-12-23) the task also depends on `http/RequestFields.h`, the rule both drivers keep, which
 depends only on `http/HeaderList.h` and `core/Uri.h`.*
+*Since CS-26 (2026-12-30) the engine also depends on `http/TrailerFields.h`, which depends only on
+`http/HeaderList.h`.*
 *Since the TLS isolation (2026-12-22):* `httpclient/impersonation/` depends on `core/`, `crypto/`, `data/`,
 `http/HeaderList.h`, `http2/` and `httpclient/HeaderProfile.h`, and nothing in `crypto/`, `tasks/`, `http2/` or the
-rest of `httpclient/` depends on it. The session will (5.8), from above, and no header under `impersonation/`
-includes one that includes it back (`issues/tls-impersonation-isolation-design.md` §5.1).
+rest of `httpclient/` depends on it. The session does since L7-F (5.8), from above, and no header under
+`impersonation/` includes one that includes it back (`issues/tls-impersonation-isolation-design.md` §5.1).
+*Since then* the fidelity report depends on `httpclient/ClientConnection.h` and `httpclient/ClientTypes.h` as well
+(L7-G), and the loader on `httpclient/HeaderProfileRules.h` (CS-34, 2026-12-30), which depends only on
+`httpclient/HeaderProfile.h` and `http/HeaderList.h`. *Since CS-35 (2026-12-30)* these rules and the session depend on
+`impersonation/ChromiumHeaderOrder.h`, the order of Chromium's table (6.5), which depends on `core/` alone.
 
 **`http2/Http2ConnectionTask.h` is the one exception, and it was always going to be** (recorded in
 S4.2, when it landed). It is the HTTP/2 driver, so it has to derive from the establishment base and
@@ -434,6 +448,20 @@ captures the exact ClientHello bytes we send - the capture hook stays in `tasks/
 turns them into JA3 and JA4 strings. This is what makes the fidelity report (6.6) honest: it
 states what was *sent*, not what was *requested*.
 
+**The server's name** *(CS-29, 2026-12-30)*. Two questions are asked of the host which a caller wrote, and neither
+answer is the host as it stands:
+
+- *What the certificate has to be for* (`TlsPeerVerification`). One dot at the end is left out, since a certificate
+  never has it. A name with a zero octet in it matches nothing, nor does an IPv4 address in an unusual spelling, such as
+  `127.1` or `010.0.0.1`: the resolver and OpenSSL do not always read the same address there. Nor does a name which
+  begins with a dot, since OpenSSL takes that for a pattern. Whether a host is an address at all is for
+  `core/HostSpelling.h` to say and not for OpenSSL, which up to 1.1.1l takes `10.0.0.1.example.com` for 10.0.0.1.
+- *What the server is told* (`configureClientStream()`). An address is not sent, however it is spelled, and the dot is
+  left out, both as RFC 6066 section 3 asks. Under a browser profile the dot goes out, as Chromium sends it. An empty
+  host is an error: the resolver takes it for this machine.
+
+`Host`, `:authority`, the pool's key and the cookie jar take the host as it was written.
+
 ### 3.4 URI (D7, D16, D24)
 
 `core/Uri.h`, `bl::net::UriT`. No dependency on any HTTP code.
@@ -442,7 +470,8 @@ states what was *sent*, not what was *requested*.
 - Reference resolution per RFC 3986 section 5, for redirects.
 - Normalization: scheme and host case, dot-segment removal, percent-encoding of unreserved characters.
 - `origin()` (scheme, host, effective port) for pool keys, cookie scoping and cross-origin checks;
-  `authority()` and `pathAndQuery()` for `:authority` and `:path`.
+  `authority()` and `pathAndQuery()` for `:authority` and `:path`. *Since CS-30 (2026-12-30)* `:authority` and `Host`
+  leave a default port out, which `authority()` keeps (5.5).
 - Complements, does not replace, `str::uriEncode` / `uriDecode` (`core/StringUtils.h:255`).
 
 **Strictness (D24).** RFC 3986, strict: control characters, whitespace and backslashes are errors. The
@@ -471,7 +500,10 @@ encoder additionally lowercases and the HTTP/1.1 serializer keeps the case given
 on the lowest layer of the stream. Two implementations:
 
 - **HTTP `CONNECT`**: `CONNECT host:port HTTP/1.1`, optional `Proxy-Authorization: Basic`, a minimal
-  status-line-and-headers reader bounded to 64 KB, success on 2xx.
+  status-line-and-headers reader bounded to 64 KB, success on 2xx. *Since CS-41 (2026-12-31):* the reader takes no
+  octet from behind the answer's head, because over HTTP/2 the origin's first frames may already be there. So each read
+  asks for as many octets as the end of the head still needs at least, which makes ten to fifty small reads for each
+  tunnel. Up to eight interim responses are read past, but for a 101. The proxy's reason is made printable.
 - **SOCKS5** (RFC 1928, RFC 1929): no-auth and username/password, `DOMAINNAME` addressing so the proxy
   resolves, bounded replies.
 
@@ -715,7 +747,8 @@ All of this is `bl::http2`, sans-I/O, role-neutral. RFC 9113 throughout, RFC 754
   anything else is `COMPRESSION_ERROR`.
 - **Bounded work.** Cumulative decoded size is checked against the section 4.6 row - our
   `SETTINGS_MAX_HEADER_LIST_SIZE` when the profile advertises more than the row, the row otherwise,
-  and in force from construction because that setting is advisory (RFC 9113 section 6.5.2) -
+  and in force from construction because that setting is advisory (RFC 9113 section 6.5.2). The peer's
+  acknowledgement changes nothing about it (until CS-26 it put a smaller advertised number in force) -
   *during* decoding. On overflow the decoder keeps consuming the block - the dynamic table must stay
   in sync - but discards the fields, and the stream is reset. Separately, compressed header-block
   bytes and `CONTINUATION` frame count per block are capped; exceeding either is a connection error
@@ -740,6 +773,13 @@ All of this is `bl::http2`, sans-I/O, role-neutral. RFC 9113 throughout, RFC 754
 - Encoder: a policy object decides per field between indexed, incremental-indexed, literal and
   never-indexed, and whether Huffman is shorter. Cookie crumbling (RFC 9113 section 8.2.3) is a
   profile switch, since browsers do it.
+- **Credentials stay out of the tables** (CS-26, 2026-12-30). `HpackSensitiveFields` says which fields always
+  go out never-indexed (RFC 7541 section 7.1.3): `authorization` and `cookie` without a profile, and under a
+  browser profile what that browser does. Firefox keeps `authorization` out, and a cookie, or a piece of one,
+  under 20 octets; Chrome and Edge treat no field differently, and nor does Safari's profile, for which nothing
+  is known.
+- The encoder announces the size of its table whenever the peer's `SETTINGS_HEADER_TABLE_SIZE` goes below what
+  the peer's decoder holds, also when the table does not change (RFC 9113 section 4.3.1; CS-26).
 
 ### 4.3 Stream state machine - `http2/StreamStateMachine.h`
 
@@ -756,10 +796,13 @@ connection stalls.
 
 Signed 32-bit windows at connection and stream level, in both directions. A `SETTINGS_INITIAL_WINDOW_SIZE`
 change adjusts every open stream and may drive a window negative, which is legal. A zero increment is
-a stream `PROTOCOL_ERROR`; overflow past `2^31 - 1` is `FLOW_CONTROL_ERROR`.
+a stream `PROTOCOL_ERROR`; overflow past `2^31 - 1` is `FLOW_CONTROL_ERROR`. The text of such an error is
+built only when there is one: a frame of 16 KB can bring 2,700 changes for each open stream (CS-26).
 
 Receive side: `WINDOW_UPDATE` is sent only as the **consumer** acknowledges data, at a threshold of
-half the window. This is the backpressure mechanism of the whole client (5.3).
+half the window. This is the backpressure mechanism of the whole client (5.3). Credit which is owed already
+is looked at again when the peer acknowledges a new window size of ours: a window which is empty by then
+brings no more data, whose consumption would send it (CS-26).
 
 *As built, CS-21, 2026-12-26:* a connection which no browser profile shapes advertises Chrome's windows, 6 MiB for
 each stream and 15 MiB for the connection, where until then it advertised the protocol's 65,535 octets for each
@@ -784,10 +827,16 @@ Commands: submit request (header list, priority, whether a body follows), provid
 stream, consumed (drives `WINDOW_UPDATE`), ping, GOAWAY, apply local settings.
 
 **Message validation** (RFC 9113 sections 8.1-8.3): pseudo-headers first and only the defined ones;
-exactly one three-digit `:status`; no uppercase names; no connection-specific fields (`connection`,
-`keep-alive`, `proxy-connection`, `transfer-encoding`, `upgrade`; `te` only as `trailers`); no CR, LF
-or NUL in values; `content-length` consistent with the `DATA` total; `101` invalid; trailers carry no
-pseudo-headers. A malformed message is a stream `PROTOCOL_ERROR`.
+exactly one three-digit `:status`, of 100 or above; no uppercase names; no connection-specific fields
+(`connection`, `keep-alive`, `proxy-connection`, `transfer-encoding`, `upgrade`; `te` only as `trailers`,
+and not in a response's header section); no CR, LF or NUL in values; `content-length` consistent with the
+`DATA` total; `101` invalid; trailers carry no pseudo-headers and no `content-length`. A malformed message
+is a stream `PROTOCOL_ERROR`. The other fields which a trailer section may not carry (RFC 9110 section
+6.5.1, `http/TrailerFields.h`) are left out of the trailers, where the HTTP/1.1 codec refuses the response.
+*The rules on a status below 100, on `te` in a response and on fields in trailers are CS-26's, 2026-12-30.*
+
+**Our own `GOAWAY`.** One is sent, and a second one only when the first said `NO_ERROR` and an error
+follows. It names no higher stream than the first (RFC 9113 section 6.8; CS-26).
 
 **Write scheduling.** Control frames (`SETTINGS` ack, `PING` ack, `WINDOW_UPDATE`, `RST_STREAM`,
 `GOAWAY`) precede everything. A header block with its `CONTINUATION` frames is atomic. `DATA` is
@@ -802,7 +851,11 @@ acknowledged; unknown ids are ignored; out-of-range values are connection errors
 `SETTINGS` of ours times out as `SETTINGS_TIMEOUT`.
 
 **Early responses.** A complete response followed by `RST_STREAM( NO_ERROR )` while we are still
-uploading is a success; we stop sending (RFC 9113 section 8.1).
+uploading is a success; we stop sending (RFC 9113 section 8.1). So is a complete response followed by the
+end of the connection: the peer closes or resets it or stops answering a `PING`, or the
+connection's own task fails or is cancelled. The driver decides it from what it has delivered to the
+request, and closes such a stream with no error (CS-24, 2026-12-29). A connection error is not one of
+these: the peer broke the protocol, and every stream on the connection fails.
 
 ### 4.6 Limits - client side
 
@@ -813,9 +866,11 @@ A client needs fewer defenses than a server, not none. All are configurable, wit
 | Decoded header list size | 64 KB, or our `SETTINGS_MAX_HEADER_LIST_SIZE` when the profile advertises more | stream reset; block still consumed, unless it also passes the insertion cap below |
 | Compressed header block bytes | 256 KB | connection error, `ENHANCE_YOUR_CALM` |
 | `CONTINUATION` frames per block | 64 | connection error |
+| Interim (1xx) responses of one stream, all together | 8, and 64 KB of header fields | stream reset |
 | Queued control-frame bytes (acks owed to a peer that will not read) | 64 KB | connection error |
-| Inbound `PING` and `SETTINGS` per second | 100 | connection error |
-| Remembered closed streams | 1000 or 30 s | oldest forgotten |
+| Inbound `SETTINGS` per second | 100 | connection error |
+| Inbound `PING` per second | 10,000 | connection error |
+| Remembered closed streams | 1000 or 30 s, looked at whenever something arrives | oldest forgotten |
 | Response body, buffered mode | 64 MB, matching `SimpleHttpTask.h:83` | stream `CANCEL`, exception |
 | Retries of one request (D6) | 3 | fail with the last error |
 
@@ -828,8 +883,8 @@ conformant peer can reach it (CS-11, C1-6).
 
 Server push and `h2c` via `Upgrade` (D11). Extended `CONNECT` and WebSockets (RFC 8441). The
 `PRIORITY` dependency tree as a *scheduler* - RFC 9113 deprecates it; we send whatever priority signals
-a profile dictates and ignore the peer's. `ORIGIN` frames are parsed and recorded, and only consulted
-if coalescing is enabled (D21).
+a profile dictates and ignore the peer's. `ORIGIN` frames, which are ignored: they would matter only if
+coalescing were implemented (D21).
 
 ---
 
@@ -861,8 +916,8 @@ task's to set; S4.1 chooses the h2 task's budget and records it in its acceptanc
    re-arm.
 3. **The write pump**: exactly one `async_write` in flight, gathering what `Session::produce` offers;
    re-armed on completion while `wantsWrite()`.
-4. **Timers**, on the strand: connect deadline, `SETTINGS` ack, optional keepalive `PING` and its
-   deadline, idle close.
+4. **Timers**, on the strand: connect deadline, `SETTINGS` ack, optional keepalive `PING`, the deadline
+   for the answer to a `PING`, idle close.
 
 It ends on GOAWAY drained, idle timeout, fatal error, or cancel. On a graceful end it sends
 `GOAWAY( NO_ERROR )` best-effort; the inherited `isCloseStreamOnTaskFinish( true )` then performs the
@@ -930,8 +985,11 @@ handler, the ordinary way.
 
 **Backpressure is HTTP/2 flow control, end to end.** The connection credits a stream's window only
 when the request task reports bytes consumed. So a request's mailbox can never hold more than the
-stream window we advertised, and a connection never more than the connection window. A slow consumer
-slows the server, which is what flow control is for.
+stream window we advertised. A slow consumer slows the server, which is what flow control is for. The
+connection's window bounds what the open streams hold together, and no more: when a stream ends, what
+its request has not consumed yet goes back to that window, while the data may still wait in the
+request's queue. Each request is held to `maxOutstandingResponseBodySize`, so what the finished ones
+hold together has that bound for each of them.
 
 Two body modes. **Buffered**, the default and what `SimpleHttpTask` does: the body accumulates up to
 the size limit. **Streaming**: a `BodySink` receives `DataBlock`s and acknowledges consumption; a
@@ -970,77 +1028,59 @@ inserted under the pool lock *before* the lock is released and the task is creat
 requests for the same key queue behind it instead of each opening a connection. The connection task is
 pushed onto the pool's private queue (`OptionKeepNone`) outside the pool lock (L4).
 
-**Dispatch.** Prefer a `Ready` connection with a free stream slot. Slots are bounded by the peer's
-`SETTINGS_MAX_CONCURRENT_STREAMS`; until the peer's `SETTINGS` arrives the driver offers exactly
-**one** - the request which rides the preface, as a browser's first request does - and a peer whose
-`SETTINGS` names no limit gets the assumed 100, which is our own ceiling rather than the peer's,
-since RFC 9113 section 6.5.2 gives that setting no initial value at all. (As first implemented the
-driver offered 100 before the peer had spoken; L5 finding 5(c), below, is why it no longer does.)
-Otherwise wait, FIFO, up to the request's own deadline. Policy knobs: connections per key (1 for
-HTTP/2 by default, 6 for HTTP/1.1), total connections, idle lifetime, keepalive `PING` interval.
+**Dispatch.** Prefer a `Ready` connection which can carry one more request. Otherwise wait, FIFO, up to
+the request's own deadline. What a connection can carry is the **limit which the server has stated**
+against the **pool's own count** of what it has handed out:
 
-Three things S5.2 settled about that paragraph. The count which limits dispatch is the **pool's
-own**, not `freeStreamSlots()`: a request the pool has answered has not reached the driver's strand
-yet, so that value is stale *high* for as long as that takes; it is read only for its zero and to
-latch the peer's limit at a moment when the pool holds no slot. The request which rides the preface
-must be **replayable**, because a connection which is still establishing may yet turn out to speak
-`http/1.1` and bounce it - a request which cannot be replayed waits for `Ready` instead, which
-costs it milliseconds. And the pool caps what it will put on one connection whatever the peer
-advertises (`maxStreamsPerConnection`, 256), since RFC 9113 section 6.5.2 gives that setting no
-upper bound and one connection absorbing every request also means every request failing together.
+- *The limit is the driver's to state* (`ConnectionStreamLimitSource`, which the pool asks for by query).
+  It is the peer's `SETTINGS_MAX_CONCURRENT_STREAMS`, zero included, raised or lowered at any time. For a
+  peer whose `SETTINGS` names none it is the assumed 100, which is our own ceiling rather than the
+  peer's, since RFC 9113 section 6.5.2 gives that setting no initial value at all.
+- *Until the peer's `SETTINGS` arrive it is unknown*, and the connection gets exactly **one** request -
+  the one which rides the preface, as a browser's first request does. `Ready` is published before the
+  preface is written (5.1), so that takes a round trip.
+- *The count is the pool's*, not `freeStreamSlots()`: a request the pool has answered has not reached the
+  driver's strand yet, so that value is stale *high* for as long as that takes. It is read only for its
+  zero, with which a driver says "nothing now".
+- *The pool has a ceiling of its own* (`maxStreamsPerConnection`, 256), since RFC 9113 section 6.5.2 gives
+  the setting no upper bound, and one connection absorbing every request also means every request failing
+  together.
 
-**What the L5 review found in that latch, and what the fix round did.** "At a moment when the pool
-holds no slot" is right about the arithmetic and wrong about the clock: the driver publishes `Ready`
-*before* it writes the preface - which is design 5.1's rule and the establishment contract S4.1 and
-S5.2 both read - so the first such moment precedes the peer's `SETTINGS` by a round trip, and what
-was latched was the driver's assumed 100. A peer which allows 16 was then sent bursts sized to 100
-for as long as the connection stayed busy, and each burst above 16 lost requests rather than
-retrying them, because the dispatched half of the retry below belonged to nobody yet - S6.1 has
-since supplied it, `SessionRequestTaskT::chkPrepareRetry( )`, bounded by the same three attempts.
-`Ready` was not
-moved; the pool changed. It now dispatches **one** stream to a connection whose limit it has not
-been told, which is design 5.1's own preface rule applied by the dispatcher, and it learns the limit
-in one of two ways: a reading **above one**, which a driver that has not heard the peer's `SETTINGS`
-may not publish; or a response which came back in full, since a peer's `SETTINGS` is the first frame
-it sends (RFC 9113 section 3.4) and frames are applied in order. Between the exact moments
-`freeStreamSlots() + <dispatched>` is an upper bound on the limit which the pool only ever takes
-downward, and that is also what bounds one examine's burst to what the driver last reported.
+A server which lowers its limit while requests are on their way meets the driver's own check: it opens no
+stream over the limit, and what is over it waits there.
 
-**5(c) landed, and it did not merely remove a cost: it removed the band and the settle window, and
-this paragraph used to argue the opposite.** The first round inferred from a band,
-`[ assumed - dispatched, assumed ]`, and gave the peer whose limit *is* the assumed number a one
-second settle window, since no reading could distinguish it. What this section then said of 5(c) -
-that it "would remove the settle window's cost, since a reading of one is one the assumption cannot
-produce" - is false, and the reasoning is worth keeping so that neither mechanism is rebuilt beside
-the sentinel. With the driver reporting one until the peer has spoken, a silent driver's readings
-are `{ 0, 1 }`, and those are a **subset** of what a peer which has spoken can report: a peer
-allowing two with the rider still out reports exactly one. A reading of one is therefore not proof
-of anything - it *is* the sentinel - and a band kept beside the sentinel takes it for the peer's
-number and stores one **or two**: the reading plus what the pool has dispatched *and the driver has
-not yet opened*. It is two only inside the window between the pool's answer and the driver's
-`applySubmit( )`, and one both before any dispatch and once the rider's stream is open. Which of the
-two it stores depends only on where the refresh lands, and both are wrong - one caps the connection
-below the peer's limit, the other **dispatches against a number the peer never gave**, which is the
-expensive half: S6.1's dispatched retry does replay what a `REFUSED_STREAM` bounced
-(`SessionRequestTaskT::chkPrepareRetry( )`), so the ordinary price is a round trip and one of the
-request's three attempts - but a request whose body cannot rewind, one whose attempts are spent, and
-one a strict peer answers with a connection error rather than `REFUSED_STREAM` are lost outright.
-The composed case in `utf_baselib_h2client5` fails on it deterministically, at its negative control
-- taken before the first request is submitted, where the pool answers a second acquire it should
-not have.
-The only sound inference left is a reading of **two or more**. The settle window went with it for a
-stronger reason than redundancy: "after a second, take the reading as the peer's" would take the
-*sentinel* as the peer's number for any peer slower than a second. The peer it existed for now
-distinguishes itself the moment it speaks.
+*Until CS-25 (2026-12-29) the pool worked the limit out* from `freeStreamSlots()` plus its own count, and
+counted a request on its way twice. So it did over-dispatch, by one; it never saw a limit rise while
+requests ran; and it took a limit of two for "not known yet". How that rule came about, and why the
+settle window before it went, is in `issues/http2-peer-limit-sentinel-record.md`.
 
-**What 5(c) costs, and it is a real regression for one population.** A peer which allows exactly
-two reports one while the rider's stream is open, which is what a silent driver reports, so the pool
-cannot tell and carries one request at a time until that one finishes. (A peer which allows one pays
-nothing: one is its limit, and one is what the pool carries.) With one connection per key
-and a first request which never finishes - an event stream, a long download - that lasts as long as
-the request does, since neither route to "known" can fire. Under-dispatch, never over-dispatch, and
-accepted deliberately: the alternative is believing a number the peer never gave. See
-`issues/http2-peer-limit-sentinel-record.md`.
+The request which rides the preface must be **replayable**, because a connection which is still
+establishing may yet turn out to speak `http/1.1` and bounce it - a request which cannot be replayed
+waits for `Ready` instead, which costs it milliseconds. The pool asks a body source once whether it can
+rewind, in `acquire`, ahead of its lock.
+
+**Starting connections.** The pool starts one for a waiting request while the key may have another, and
+only while fewer connections of the key are free and still being set up than requests wait for it: one for
+each waiter, and not more. When the total is reached, the idle connection which was used longest ago is
+given up for it, whatever its key; one whose own key has waiters is not. Nor is an HTTP/1.1 driver which an
+ALPN fallback has just built (5.5): the request which rode the preface was bounced, and is on its way back
+to it through a fresh `acquire`. The pool keeps the driver for it until it has served, or for 10 seconds.
+
+An attempt which fails while it is being started - the factory throws, or returns after the establishment
+bound - is a failed attempt like any other: only waiters which no live connection can serve are charged
+for it. The key then starts nothing more before the next maintenance tick, and neither does it after any
+other failure which nobody is charged for.
+
+**Leaving the queue.** A waiter goes, wherever it stands, when its deadline has passed or its request was
+cancelled. The request says the second through a `TaskControlToken` which it gives to `acquire`; the pool
+looks at it on its next pass, which is at most 250 ms away, and that is no promise of a time. A request
+which asks for no timeout has no deadline here either; the pool's default is for one which says nothing.
+
+Policy knobs (`ConnectionPoolPolicy`): connections per key (1 for HTTP/2 by default, 6 for HTTP/1.1),
+total connections, streams per connection, retries, whether a request may ride the preface, the draining
+reserve, the establishment bound, the idle lifetime, the default request timeout, and the replay of
+idempotent requests on a lost connection. The keepalive `PING` interval is not among them: it is the
+driver's, in `Http2ConnectionConfig`.
 
 **The draining reserve, chosen in S5.2: 1024 identifiers.** Section 4.3's "approaching `2^31 - 1`"
 is a margin `StreamRegistry` leaves to the pool, and it has to cover what the pool has committed to
@@ -1053,12 +1093,12 @@ added for it - the pool configures the driver, the driver configures the session
 configures the registry.
 
 **What makes the margin visible is the driver, and the L5 review found it missing.** The registry
-begins draining silently, so `Http2ConnectionTaskT::applySubmit()` asks `isDraining()` at both of
-its answers and publishes `Draining` for it, and `publishFreeStreamSlots()` stores zero whenever
-`canOpenStream()` is false. Without those the connection went on reading `Ready` with slots free
-past the margin and the pool went on dispatching to it, which is the stream of bounces the reserve
-is chosen to prevent, arriving one reserve later rather than never; the retirement this section
-describes then follows from the existing "last stream closed while `Draining`" path.
+begins draining silently, so `Http2ConnectionTaskT` asks `isDraining()` once it has opened what it
+could, and where it refuses a request, and publishes `Draining` for it; and `publishFreeStreamSlots()`
+stores zero whenever `canOpenStream()` is false. Without those the connection went on reading `Ready`
+with slots free past the margin and the pool went on dispatching to it, which is the stream of bounces
+the reserve is chosen to prevent, arriving one reserve later rather than never; the retirement this
+section describes then follows from the existing "last stream closed while `Draining`" path.
 
 **There is no connection-to-pool notification, and rule L2 of 5.2 anticipates one.** A driver
 publishes its state into an atomic and offers nothing to subscribe to, so the pool cannot be told
@@ -1068,14 +1108,16 @@ maintenance tick which runs only while it has a waiter or a connection which is 
 whose interval backs off from 10 ms to 250 ms for every tick that changes nothing. That is the seam
 the notification plugs into; nothing above the pool would change.
 
-**Retry (D6).** A request is replayed on another connection when both hold:
+**Retry (D6).** A request is replayed when both hold - through a fresh `acquire`, so on another connection
+if the one which failed it is gone, and on the same one if that is sound, as after a `REFUSED_STREAM`:
 
 - *provably unprocessed*: its stream id is above a GOAWAY's last-stream-id; or it was reset with
   `REFUSED_STREAM`; or the connection failed before any byte of the request was written;
 - *replayable*: its body is buffered or its source can rewind.
 
-Bounded by the retry limit (4.6). A request the server may have processed is **not** retried
-automatically; retrying idempotent methods after connection loss is a separate knob, default off.
+Bounded by the retry limit (4.6): three retries are four attempts. A request the server may have
+processed is **not** retried automatically; retrying idempotent methods after connection loss is a separate
+knob, default off. A `submit` which throws is no such loss: the request fails with the exception.
 
 **Which half of the retry the pool counts, settled in S5.2.** The *rule* is one predicate,
 `chkRequestMayBeReplayed` in `httpclient/ConnectionPool.h`, which the session's dispatched half
@@ -1090,30 +1132,24 @@ request cannot land back on the connection which failed it: a connection reporte
 `ConnectionUnusable`, or observed `Draining` or `Closed`, is retired before the next `acquire` is
 answered.
 
-**The other half has no owner yet, and this sentence used to say it did** (L5 finding 5(a)). S5.2
-wrote that a request which had already been dispatched "comes back through `releaseStream` and a
-fresh `acquire`, and its attempts are counted by the request task, which has per-request state by
-construction" - the state exists, the counter does not. `HttpClientRequestTaskT` calls `acquire`
-exactly once and holds no attempt count; it reports `isRetryable()` and `outcome()` and leaves the
-decision to its caller, which today is nobody. So a `REFUSED_STREAM`, a GOAWAY above the stream's
-id or an ALPN bounce of the preface rider **fails** its request while the requests queued behind it
-are retried, and that asymmetry is a property of the tree rather than of the design. **S6.1 owns
-it**: the session is the first thing above the request task which sees a request end and can start
-another, and it is where the two halves of the counter meet. Until it does, the pool must not make
-a bet it cannot pay for - which is why the dispatch section above dispatches one stream to a
-connection whose limit is unknown instead of assuming.
+**The other half is the session's** *(since S6.1)*. A request which has been dispatched ends in its
+`HttpClientRequestTaskT`, which calls `acquire` exactly once, holds no count, and leaves the decision to
+its caller by `isRetryable()` and `outcome()`. The session is the first thing above it which sees a
+request end and can start another: `SessionRequestTaskT::chkPrepareRetry()` holds the count of the
+attempts of each hop and applies the same `chkRequestMayBeReplayed` predicate. So both halves count, and
+neither invents a rule. *Corrected 2026-12-31: this still said that the half has no owner, as it was
+between S5.2 and S6.1 (L5 finding 5(a)).*
 
-**Landed in S6.1, and the ALPN bounce named above is not hypothetical - it is what found it.**
-`SessionRequestTaskT::chkPrepareRetry()` holds the per-hop attempt count and applies the same
-`chkRequestMayBeReplayed` predicate, so both halves now count and neither invents a rule. What
-proved it is the session running against the library's own `HttpServer`: the pool dispatches the
-first request of a key onto the `Connecting` placeholder so that its `HEADERS` ride the preface,
-and over a **fallback** connection that placeholder is the HTTP/2 task, which hands the connected
-stream to the HTTP/1.1 driver and completes - answering the rider it still holds with
-`connection_aborted`, correctly flagged retryable because not a byte of it was written. So without
-this half **every** first request over a fallback connection fails, which is what that case did on
-its first run. It is pinned with the control which makes the failure certain: the same request with
-`maxRetriesPerRequest` of zero, asserted red.
+**The session's half is not for rare cases alone.** Where the session can get HTTP/2 at all, the pool
+dispatches the first request of a key onto the `Connecting` placeholder, so that its `HEADERS` ride the
+preface. Over TLS the server may still choose HTTP/1.1. Then the HTTP/2 task hands the connected stream to
+the HTTP/1.1 driver and completes - answering the rider it still holds with `connection_aborted`, correctly
+flagged retryable because not a byte of it was written. So without this half **every** request which rides to
+such a server fails. `ClientSessionTls_Http11FallbackExchangeTests` holds it: one request, one connection, two
+dispatches. The session's first run against the library's own `HttpServer` had found it, over cleartext
+HTTP/1.1, where nothing rides since L6's finding 4a (2026-09-24, `ridePreface`). *Corrected 2026-12-31: this let
+every first request ride, and named as its control that run's request with `maxRetriesPerRequest` of zero,
+"asserted red". Since that finding the control asserts that the request succeeds.*
 
 **GOAWAY.** Mark `Draining`, stop dispatching to it, replay what qualifies, let in-flight streams at or
 below the last id finish. Servers commonly send two - first with `2^31 - 1`, then the real id - and
@@ -1129,8 +1165,8 @@ marked expected rather than as a success, and the peer sees the GOAWAY only if i
 the socket buffer - which for a nine-byte frame it ordinarily has. That is classification and a
 SHOULD, not correctness, and it is the shape the drain deadline has for the same reason: both go
 through `requestCancelInternal()`. The connection the cancel is really for is the one which is
-`Draining` with nothing to drain - a session refused at birth - or a healthy HTTP/1.1 connection a
-request task reported `ConnectionUnusable`.
+`Draining` with nothing to drain - a session refused at birth - a healthy HTTP/1.1 connection a request
+task reported `ConnectionUnusable`, or an idle one which is given up to make room for another key.
 
 **Coalescing (D21).** RFC 9113 section 9.1.1 allows reusing a connection for another host if the
 certificate covers it and the host resolves to the connection's address. The check would reuse
@@ -1186,6 +1222,31 @@ as the URL's authority, as RFC 9112 §3.2 asks, in the caller's position. *Since
 `issues/l7-e-builtin-profiles-design.md` §8), its render drops every `TE` field when no `Connection` field names
 `TE`, as RFC 9110 §10.1.4 requires of a sender and as the HTTP/2 driver already normalises `TE`; that also keeps a
 browser profile's `te: trailers`, which a browser sends over HTTP/2, off HTTP/1.1.*
+
+*Since CS-30 (2026-12-30) one rule for both protocols also says what a request tells of its content and its authority*
+(`http/RequestFields.h`):
+
+- *The authority*, as `Host` and as `:authority`, leaves out a port which is its scheme's default, also where the URL
+  spells it out, as a browser does. Over HTTP/1.1 it goes first, unless the caller or a profile gave it a place.
+- *`Content-Length`* is the size of a buffered body, and the caller's own word on a streamed one, which may give only
+  one. Without a body there is none, but for a zero on a `POST`, `PUT` or `PATCH`. The session puts that zero there for
+  a kind of request which no header profile shapes, since a server may answer 411 without it. Under a profile it is the
+  profile's to say.
+- *`Expect`* goes from a request without content, as RFC 9110 section 10.1.1 asks.
+- *The method `CONNECT`* is refused. The tunnel stage (3.6) speaks it, and nothing else does.
+
+*Since CS-32 (2026-12-30):*
+
+- *A cancel ends the connection at once*, since HTTP/1.1 cannot reset a stream: the socket is shut down, whether the
+  server says nothing or is in the middle of its content, and over TLS no `close_notify` goes out. No browser sends one
+  there either. Only a cancel ahead of the driver's own start ends with one. The accepted limit of a cancel which lands
+  between two steps of a TLS read holds here too (`issues/astra2-cs6-lost-forced-cancel-design.md` §5). Behind the pool
+  its own cancel follows, and ends such a read as well.
+- *A request which cannot be written* fails by itself, is not sent again, and leaves its connection in the pool.
+- *A status line which ends right behind the status code* is read, as every browser reads it, although RFC 9112 section
+  4 wants a space there also ahead of an empty reason. Here Beast is too strict, where the points below are about what
+  it is too lenient for. A status below 100 is refused, and one from 600 on is handed over as it came, as over HTTP/2.
+- *The read buffer* begins with 64 KB. It grows when a line needs it, as far as a raised limit on the head allows.
 
 **Boost.Beast (D15).** The codec starts on Beast, to see where it goes - and, as of S2.5, stays there. Beast is header-only, so there
 is no dist rebuild; it is C++11, usable sans-I/O, and heavily fuzzed; and HTTP/1.1 response parsing is
@@ -1266,6 +1327,12 @@ hop; an `https` to `http` downgrade is refused unless explicitly allowed. Target
 Fetch, and what browsers and curl do); a target whose scheme is not `http` or `https` is refused; a
 response carrying two `Location` fields is refused rather than resolved; and `Proxy-Authorization`
 is dropped with the other credentials, which is more than this section asks and is noted for S6.1.
+*Since CS-30 (2026-12-30)* a hop which drops the body also drops the fields which describe one (RFC 9110 section 15.4),
+for the rest of the chain, and a profile's default does not bring one back.
+*Since CS-31 (2026-12-30)* a target without a fragment gets that of the URL it came from (RFC 9110 section 10.2.2). It
+is never sent, and `request()` shows it. A target whose host no connection would reach under its own name is not
+followed, and `createRequestTask` refuses such a URL: a host in brackets which is no IPv6 address, and one made of
+numbers alone which is not an IPv4 address in its usual spelling, such as `127.1`.
 
 **Cookie jar.** RFC 6265: domain and path matching, `Secure`, `HttpOnly`, expiry and `Max-Age`,
 host-only cookies, per-domain and total caps. There is no public suffix list, so a cookie whose
@@ -1275,13 +1342,13 @@ multi-label public suffixes such as `co.uk` is documented rather than hidden. Th
 and thread safe.
 
 Three points on which RFC 6265 is not the last word, and what S2.7 settled (L2 review): replacement
-identity includes the host-only flag, per RFC 6265bis section 5.6 rather than 6265's name, domain and
+identity includes the host-only flag, per RFC 6265bis section 5.7 rather than 6265's name, domain and
 path - 6265's rule lets a page widen its own host-only cookie into a domain cookie silently; a
 `Domain` attribute identical to a single-label request host (`Domain=localhost` on `localhost`) was
 rejected by S2.7 as first landed rather than stored host-only, which is what 6265's step 5 does for
 a public suffix, so a test server on `localhost` lost the cookie - a defect, fixed after the L2
 review, and the sentence above now states the rule; and Secure cookies follow 6265 alone, so
-RFC 6265bis section 5.5's "leave secure cookies alone" - an `http` response can neither set nor
+RFC 6265bis section 5.7's "leave secure cookies alone" - an `http` response can neither set nor
 overwrite a `Secure` cookie - is **not** implemented. The last is a session-fixation surface for a
 session which speaks both schemes to one host, and it is left as a decision for a later slice rather
 than added silently.
@@ -1310,6 +1377,13 @@ the server's. That
 settles the last paragraph above - the Secure-cookie session-fixation surface needs one session
 speaking both schemes to one host, which this type cannot do - and it settles `isHttpApi`, which is
 always `true` because there is no non-HTTP API here for RFC 6265 section 5.3 step 11 to be about.
+
+*Since CS-36 (2026-12-30)* the jar keeps of RFC 6265bis, the draft which browsers follow, what makes a cookie no more
+than its name says and no larger than a server may expect. A cookie with more than 4,096 octets in its name and value
+is refused, and an attribute with more than 1,024 is ignored. `__Secure-` and `__Host-` at the front of a name, in any
+case, are held to what they promise, and so are the newer `__Http-` and `__Host-Http-`. A control character other than
+a tab refuses the whole `Set-Cookie`. An expired cookie is dropped before a new one is stored, so it keeps none out, and
+a new limit applies when it is set.
 
 **One `Cookie` field, merged.** RFC 6265 section 5.4 gives a request exactly one, and the jar and a
 caller-supplied header both produce one; they are merged rather than both appended. The caller's
@@ -1349,7 +1423,7 @@ off in any case.
 | Response headers | off | request task |
 | Stream idle | off | request task |
 | `SETTINGS` acknowledgement | **10 s** | connection task |
-| Keepalive `PING` reply | 15 s, when keepalive is on | connection task |
+| `PING` reply: the keepalive's, and that of a check (below) | 15 s | connection task |
 | Drain: a close waiting on its `GOAWAY` | 10 s | connection task |
 | Connection idle | 5 min | **pool sets it, each driver enforces it** |
 
@@ -1358,9 +1432,17 @@ Every hop and every retry is a fresh `HttpClientRequestTaskT` arming its own ful
 left alone the bound would be 30 minutes times the retry budget times the hop limit - four attempts
 of twenty hops, forty hours, and a peer which answers slowly and then redirects could hold a caller
 for as long as it liked. So the session computes the deadline once, from the caller's
-`totalTimeout()` or the session default, and gives each hop what is left of it; when nothing is
+`totalTimeout()` or the session default, and gives it to each hop; when nothing is
 left the chain ends with the same `TimeoutException`, marked expected. A total timeout which would
 not arm a timer at the hop - unset, `neg_infin` or non-positive - means no chain deadline either.
+
+*Since CS-31 (2026-12-30)* the clock starts when the task is first scheduled, and not when it is made. What a hop gets
+is the deadline itself, a point in time, and not what is left of it: a duration would start anew wherever the hop has
+to wait, in its queue, on a busy thread pool or in the connection pool. A request task without a session has such a
+deadline too, from its own start. When nothing is left the pool is not asked, and a connection which comes too late is
+not used. A task runs once: a second run fails with an `UnexpectedException`, whatever became of the first. The
+response-headers row runs from the submission to the connection, so it counts the upload. The expiry of any of the
+three timers which stands in the task's mailbox behind the event it waited for does nothing.
 
 **The connect row said "resolve through preface" until the L4 review and bounded neither end of
 it.** Both ends were corrected there, one in the code and one here.
@@ -1368,7 +1450,9 @@ it.** Both ends were corrected there, one in the code and one here.
 The back end was the code's: the h2 driver disarmed the deadline as the first statement of
 `onProtocolNegotiated()`, so in cleartext with no proxy it was armed and cancelled inside one
 synchronous chain and covered nothing at all. It is now disarmed when the opening write completes,
-which is the first moment the preface really is away, so "through preface" is true as written.
+which is the first moment the preface really is away, so "through preface" is true as written. It also
+ends with its attempt, and an expiry which was queued before the deadline was disarmed does nothing, as
+with the TLS row's timer (`tasks/TimerArming.h`; CS-27, 2026-12-30).
 
 The front end is this row's. The deadline is armed inside the TCP connect completion handler, so
 the resolve and the connector's connect loop are outside it and the row may not claim them. What
@@ -1395,10 +1479,11 @@ is actually known.
 deferral was of a mechanism, not of the bound: what the connect deadline does not cover is now
 covered by the pool, which arms its own deadline when it inserts the `Connecting` placeholder and
 satisfies it the first time the connection reads `Ready`. So the bound spans resolve, connect,
-tunnel, handshake, floor, ALPN and the preface, **across the establisher's handshake retry** -
-exactly the set nothing else bounds - and on expiry the pool cancels the connection task, retires
-the placeholder and retries or fails every request queued behind it. `ClientConnectionTaskBase` is
-unchanged; the connect deadline still means what its row says.
+tunnel, handshake, floor and ALPN, **across the establisher's handshake retry**. It ends ahead of the
+preface, since `Ready` is published before that is written; the connect deadline covers the preface.
+On expiry the pool cancels the connection task and retires the placeholder. The requests queued behind it
+are tried again, or fail, where the key has no other connection left to serve them (5.4).
+`ClientConnectionTaskBase` is unchanged; the connect deadline still means what its row says.
 
 **120 s, and the number it has to be argued against is the 134 above.** S5.2 argued it from two
 attempts of the 60 s per-attempt deadline plus two resolve-and-connect legs, and claimed it
@@ -1407,13 +1492,13 @@ that sum exceeds 120 by the two legs, and the per-attempt deadline does not cove
 resolve-and-connect at all - which is the whole reason this bound exists. What it truncates is
 measured in SYN timeouts. An origin whose **first** address is black-holed and whose second answers
 - a dual-stack host with a stale `AAAA`, which `getaddrinfo` returns first - would have connected at
-about 135 s and is failed at 120 instead, on each of the three attempts section 4.6 allows.
+about 135 s and is failed at 120 instead, on each of the four attempts section 4.6 allows.
 
 **It stays at 120 s, as a policy choice and not as a free one.** What is being bounded is
 addresses x SYN timeout x handshake attempts, so a bound which clears one dead address is about
 200 s, two about 330 and three about 470: no single number rescues the ordinary case without giving
-up on bounding anything. And the bound is spent once per retry, so what a caller waits is up to
-three times it - 200 s would be ten minutes of silence for an origin the operating system is going
+up on bounding anything. And the bound is spent once per attempt, so what a caller waits is up to
+four times it - 200 s would be 13 minutes of silence for an origin the operating system is going
 to refuse anyway. **So a black-holed first address is a hard failure through the pool**, written
 here rather than left to be discovered. The real fix is not a number in the pool: it is the
 **per-endpoint connect bound** in the establisher, the front end this section already defers (L4
@@ -1428,6 +1513,8 @@ buffer full would otherwise hold a closing connection open for as long as TCP ke
 than closed - a peer which is not reading will not read a `GOAWAY` either, which is the same
 reasoning the keepalive `PING` deadline already follows. RFC 9113 section 5.4.1 asks for the
 `GOAWAY` with a SHOULD, and it is still sent first on every path where it can be.
+*Since CS-36 (2026-12-30)* a connection which has failed ends with its connection error on this path too, and not as one
+which was cancelled.
 
 **The idle row said "pool" and the pool has never had a reaper** (L6 finding 5). It said so because
 the knob is pool policy, and that half is right: `ConnectionPoolPolicy::idleTimeout` is where the
@@ -1452,20 +1539,77 @@ emitted by the peer's protocol layer rather than by its application, so it is no
 scheduling delays which justify a generous application-level timeout; 10 s is already two orders of
 magnitude above a wide-area round trip.
 
-A request timeout, or `requestCancel()` on a request task, posts a `RST_STREAM( CANCEL )` to the
-connection and completes the request - with `TimeoutException` and the existing message shape in the
-first case. **Cancelling a request never closes the connection.** Cancelling a connection task fails
-every stream on it, each flagged retryable or not by the rule in 5.4.
+A request timeout, or `requestCancel()` on a request task, posts a cancel to the connection, which
+becomes a `RST_STREAM( CANCEL )` if the request was sent, and completes the request - with
+`TimeoutException` and the existing message shape in the first case. Over HTTP/2 **cancelling a request never
+closes the connection**: only a timeout in silence can end it, as the next paragraph has it. Over HTTP/1.1 it ends
+the connection at once, since nothing there resets a stream (5.5). Cancelling a connection task fails every stream
+on it whose response is not complete, each flagged retryable or not by the rule in 5.4.
 
-**A `RST_STREAM( CANCEL )` must not overtake the request it cancels** (found in S4.2).
-`Session::produce()` writes the control queue before the header block queue, so a reset queued while
-the stream's own `HEADERS` are still waiting goes out in front of them, and the peer sees a
-`RST_STREAM` on a stream it has never heard of - a connection error of type `PROTOCOL_ERROR` by
-RFC 9113 section 5.1. "Submit, then cancel" is the ordinary shape of a request whose deadline expired
-while it was queued, so this is reachable rather than theoretical. `Http2ConnectionTaskT` holds such
-a cancel back until the block has actually been handed to a write. The ordering is the driver's and
-not the engine's, deliberately: the engine's queue order is what serializes a header block with its
-own `CONTINUATION` frames and is not the thing to change.
+**A timeout on a connection which has gone silent has the connection checked** (CS-28, 2026-12-30; finding 2
+of `issues/http2-full-review-2026-12-27-record.md`). The path to a server can die without a close, and a reset
+stream says nothing about that, so the pool used to send request after request into the silence. The request
+task now passes `timed_out` to `cancel()`, which tells a timeout from a caller's own cancel. If nothing at all
+was read since the request went out, or since the last event of its response, the driver sends a `PING` behind
+the reset. From then on it offers no slot, and holds back what it has not sent.
+
+- **Any read ends the check**, and not only the answer: a server which is busy with a large upload is not dead.
+  What was held back goes out then.
+- **If nothing is read by the reply deadline, the connection ends.** Its open requests fail, and the unsent ones
+  may go elsewhere.
+- **One `PING` at a time.** A keepalive's which is out already becomes the check, and neither a second timeout nor
+  a keepalive moves its deadline. Without a reply timeout there is no check.
+- **How the server is asked is the profile's** (6.4): `CountingPing`, `ZeroPing`, or `NoPing`, where the
+  connection is `Draining` at once and closes with its last stream.
+- **A total timeout which cuts a response that is still coming in starts a check as well,** since nothing can
+  have come behind its last event. The next read ends it, and the next request waits for a pass of the pool.
+  Under `NoPing` the connection is replaced, though its server was there: what is open on it still ends, and
+  what was not sent goes elsewhere.
+
+No keepalive is needed for this, and nothing is sent until a request has timed out.
+
+**A request which failed says why** (CS-33, 2026-12-30; finding 9 of `issues/http2-full-review-2026-12-27-record.md`).
+Its exception is still an `HttpException` with the code which the stream ended with, and callers compare against that.
+What explains the code is chained to it as `errinfo_nested_exception_ptr`. The drivers give it to the sink with
+`ClientStreamEventSink::onFailure()`, right before `onClosed()`:
+
+- *The stream was closed:* an `Http2StreamException` with the code, the stream's number and the engine's reason, for a
+  reset, for a response which breaks the rules and for a connection error of ours.
+- *The server sent a `GOAWAY`:* an `Http2ProtocolException` with its code, its last stream id and its text. Every
+  request which ends behind it gets this one, but for a stream which was reset by itself.
+- *The server closed without a word, or answered no `PING`:* an exception which says so. Over HTTP/1.1 it is an
+  `HttpException`, and so is the one for a response which the codec refuses, with a sentence for each reason.
+- *Otherwise* the failure of the connection's own task is chained, as before: a refused connect, a certificate. A
+  request which its caller gave up, and one which timed out, have their own exception and no cause.
+
+**No two requests share an exception,** nor a link of its chain (`httpclient/OwnFailure.h`). A connection fails once,
+and everybody who was on it, or waited for it in the pool, fails with that. But a task adds to the exception it fails
+with, printing one writes into each link, and each request does both on a thread of its own.
+
+**The text of a `GOAWAY` can be sensitive** (RFC 9113 section 6.8). It is in `errinfo_http2_debug_data` and nowhere
+else, cut at 256 octets and with a `?` for each which is not printable. The client never logs it. A program which prints
+the whole chain prints it as well, so the facade leaves it out in secure mode. `bl-tool` shows the message alone, and
+the whole chain only in the log which it writes with `--debug`, as each program does with what its command threw
+(`cmdline/CmdLineAppBase.h`).
+
+**A request which is cancelled before it was written is never sent.** `Http2ConnectionTaskT` keeps an
+accepted request in its own table, without a stream, until a write is about to take it. A cancel which
+arrives by then removes it: the server hears nothing of it, its place comes back at once, and the layer
+above may send it elsewhere. A request waits while another write runs, while the server's
+`SETTINGS_MAX_CONCURRENT_STREAMS` is reached, and while the connection is being checked.
+
+A cancel which comes later resets the stream, and its `RST_STREAM( CANCEL )` must not overtake the
+request (found in S4.2). `Session::produce()` writes the control queue before the header block queue, so
+a reset queued while the stream's own `HEADERS` are still waiting would go out in front of them, and the
+peer would see a `RST_STREAM` on a stream it has never heard of - a connection error of type
+`PROTOCOL_ERROR` by RFC 9113 section 5.1. It cannot happen, because the handler which opens a stream
+hands its headers to a write before it returns. The ordering is the driver's and not the engine's,
+deliberately: the engine's queue order is what serializes a header block with its own `CONTINUATION`
+frames and is not the thing to change.
+
+*Changed by CS-24, 2026-12-29.* Until then the driver encoded a request as soon as it was submitted, and
+held a cancel back until the headers had gone out. So a request which had timed out was still sent, body
+and all, and reset only then (finding 22 of `issues/http2-full-review-2026-12-27-record.md`).
 
 ### 5.8 API sketch
 
@@ -1558,6 +1702,15 @@ supplied profiles take one code path.
 3.3; setting ids and values in range; header names as tokens and values free of CR, LF and NUL (header
 injection); priority fields in range; every list bounded in length.
 
+**A profile which a program builds is checked as well** (CS-34, 2026-12-30; finding 31 of
+`issues/http2-full-review-2026-12-27-record.md`). Until then only a document was. A session holds every profile it is
+given, with its configuration or later, to the rules which keep a credential where it belongs and a request
+acceptable: `HeaderProfileRules` for the header layer (names and values, no field which the session or a driver owns, no
+name twice, a case map which spells its own names, and since CS-35 the marks and Chromium's table of 6.5) and
+`http2::Session::chkClientProfile()` for the HTTP/2 layer. A refusal comes before anything changes. The loader asks the
+same two on its result, and refuses more by itself: its other rules catch a slip in a document, or are bounds on
+untrusted input. The notes of the two list them.
+
 ### 6.3 The TLS layer on OpenSSL
 
 What each knob maps to. **The OpenSSL column is from the API and changelog and has not been probed**:
@@ -1644,7 +1797,9 @@ questions and is left out of the first version.
 `Http2Profile`: an ordered list of `( id, value )` settings, allowing ids the library does not itself
 interpret; the connection `WINDOW_UPDATE` increment; a list of `PRIORITY` frames to send on idle
 streams after `SETTINGS`; optional priority fields on `HEADERS`; pseudo-header order; HPACK encoder
-table size, indexing policy and cookie crumbling; the `WINDOW_UPDATE` threshold.
+table size, indexing policy, the fields kept out of its tables (4.2), how the pseudo-headers are written, and cookie
+crumbling; the `WINDOW_UPDATE` threshold; how a silent connection is checked (5.7), which is also what the octets of a
+`PING` are.
 
 **The RFC 9218 `priority` header value by request kind lives in `httpclient/`, not here.** This
 paragraph originally placed it under `Http2Profile`, which cannot hold: it is keyed by the request
@@ -1675,7 +1830,22 @@ values (`sec-fetch-site` depends on the origin relationship); the placement rule
 headers; the HTTP/1.1 case map. `accept-language` is caller-configurable and rendered in the profile's
 q-value style. Under HTTP/2, `:authority` replaces `host`. *Since CS-13 (2026-12-23) one rule holds on both
 protocols: a request carries at most one `Host`, naming the URL's authority, or it is refused at submit; HTTP/2 then
-drops it for `:authority`, and HTTP/1.1 sends the URL's authority in its place (`http/RequestFields.h`).*
+drops it for `:authority`, and HTTP/1.1 sends the URL's authority in its place (`http/RequestFields.h`).* *Since CS-30
+(2026-12-30) a field which the caller gives more than once, and which the profile places, goes to that place with every
+value, one field each and in the caller's order; only `Cookie` fields are joined into one.*
+
+**What only some requests have** (CS-35, 2026-12-30; findings 43 and 44 of
+`issues/http2-full-review-2026-12-27-record.md`). A browser has a place for these too, and it is not the end. So a
+kind's list can hold *marks* beside its defaults, which have a name and no value (`ProfileHeaderPlace`): for the one
+`cookie` field, for the caller's `origin` and `referer`, for the length of a body, and for the zero of a `POST` or a
+`PUT` without one, which Firefox puts elsewhere. A mark without its field sends nothing. A kind can also have a weight
+of its own for the priority of its `HEADERS` frame, which says the same as its `priority` field, and can end the stream
+of a request without a body with an empty `DATA` frame.
+
+Chromium holds the first fields of a fetch in a hash table, the caller's own among them, and sends them in the order of
+its buckets. `CallerHeaderPlacement::ChromiumMap` does the same with the same hash
+(`impersonation/ChromiumHeaderOrder.h`), for each request anew, since another field of the caller's can change the order
+of all of them. A name which the caller repeats is one field there, joined with a comma.
 
 **`accept-encoding` and the decoder seam.** A browser profile dictates
 `gzip, deflate, br, zstd`. The value actually sent is that list **intersected with the registered
@@ -1725,7 +1895,9 @@ memory or from another tool's tables.
 - **The capture endpoint stays, as a diagnostic.** It is used for a profile that misbehaves against a real
   site.
 - **Headers per request kind** that the source lacks are derived from the Fetch Metadata rules, and
-  listed.
+  listed. *Since CS-35 (2026-12-30) that is so for Safari only. For Chrome, Edge and Firefox they come from the
+  browser's own source at the release which the profile names (decision D of
+  `issues/http2-full-review-2026-12-27-record.md`).*
 
 **Test vectors, per profile.** Exact opening bytes from `http2::Session`; the HTTP/2 fingerprint
 string; header order for each request kind; and the *effective* JA3 and JA4 pinned against OpenSSL
@@ -1791,9 +1963,10 @@ asserts exactly that on that flavor.
   connection (R03, decided as one strand handler for the connection's start). Since `130e021` a
   truncation no longer completes a close-delimited body: the request fails, and the sink is not told
   the body is complete. Since `ea47826` the connection starts in one accounted strand handler, which
-  also honours a cancel that lands before the start. What remains is Windows: both are owed a run
-  there (`issues/windows-matrix-handoff.md`, A1 and A3). *Corrected 2026-09-28: this bullet said both
-  were "not yet implemented" and held "until CS-1 lands".*
+  also honours a cancel that lands before the start. Both hold on Windows as well, where they were run on
+  2026-09-29 (`issues/astra-second-review-decisions.md` §10, CS-1). *Corrected 2026-09-28: this bullet said
+  both were "not yet implemented" and held "until CS-1 lands".* *Corrected 2026-12-31: it still said that both
+  are owed that run.*
 - **Carried risks.** Astra's second review lists, under *"Carried risks that are not new remediation
   requests"* (`http2-l0-l6-remediation-review-2026-09-26.md`), what a caller can still meet as the
   consequence of decisions already taken: H09's continuation lock scope; the BodySource and BodySink
@@ -1801,9 +1974,28 @@ asserts exactly that on that flavor.
   disposal; the TLS composed read's cancellation residual; the exceptional completion and accounting
   residual; the exceptional `postCommand( )` abandonment; H10's dropped encoded block; and H11, H19,
   H21 and H23. None is owed work: each is recorded where the decision that produced it lives.
+  *2026-12-31, after the full review below:* two of them have become smaller. No caller can reach H10's dropped
+  block, and since CS-24 for a stronger reason (`issues/s6r3-h10-record.md` §5). And a driver which a pool starts
+  while it is being disposed of ends at once, where it lived out its idle time before CS-25 (N33).
 - **Redirects** drop credentials across origins and refuse downgrades by default (5.6).
 - **Cookies** without a public suffix list carry a documented residual risk (5.6).
 - **Proxy credentials** and `Authorization` values are redacted in secure mode like everything else.
+- **Fixed by the full review of 2026-12-27** (`issues/http2-full-review-2026-12-27-record.md`, whose table names the
+  commit of each). What it changed of the points above, or adds to them:
+  - *Work which a peer can cause* (CS-26; 4.4): a change of the window builds no text of an error which has not
+    happened. With the 100 `SETTINGS` frames a second which the client accepts, that kept a core busy.
+  - *Credentials stay out of the HPACK tables* (CS-26; 4.2), but for what a profile's browser does.
+  - *A program's own profile is checked as well* (CS-34; 6.2), by the rules which keep a credential where it belongs and
+    a request acceptable: it cannot add a line to a request, nor carry credentials. A document is held to more.
+  - *A host is judged in one way* (CS-29, CS-31; 3.3): an address in an unusual spelling, which one part could take for
+    a name and another for an address, is refused by a session, and no certificate matches it.
+  - *Cookies* are held to the limits and the name prefixes which browsers enforce (CS-36; 5.6).
+  - *The text of a `GOAWAY` and the reason with which a proxy refuses* are cut and made printable before they are
+    shown (CS-33, CS-41; 5.7, 3.6). Secure mode shows neither the text of a `GOAWAY` nor the target of a redirect
+    (CS-33, CS-37, CS-38).
+  - *Nothing which a caller hands over can add a line* to a request of the legacy client's or to an answer of the
+    server's (CS-38 to CS-40). And no locale of the process changes how the lengths, the ports and the field names of a
+    message are written and read, nor how the server writes a status (CS-30, CS-37 to CS-39, CS-41, CS-42a, CS-44).
 - **Impersonation is a capability, not a policy.** It changes how the client presents itself and
   nothing about what it verifies. Whether presenting as a browser is appropriate for a given target is
   the application's decision.
@@ -1843,7 +2035,7 @@ In `src/utests/include/utests/baselib/`, in the `T< E = void >` idiom:
 - **`Http2TestServer`** - `TcpServerBase< STREAM >` plus a connection task over
   `http2::Session( Role::Server )`, with scriptable behavior: delays, GOAWAY after N streams,
   `REFUSED_STREAM`, window stalls, trailers, interim responses.
-- **`RawFrameScriptPeer`** - the `RawHttpResponder` idea (`TestClientHttpTasks.h:31`) at frame level:
+- **`RawFrameScriptPeer`** - the `RawHttpResponder` idea (`utests/baselib/RawHttpResponder.h`) at frame level:
   byte-exact malformed input the real core would never produce.
 
 The first exercises the client against an independent *use* of the core, not an independent
@@ -1974,12 +2166,12 @@ needs commit 3, the connection task of P2 needs commit 1, P5 needs commit 2 and 
 | HTTP/1.1 fallback | yes |
 | Connection reuse; wait-to-multiplex rather than open another | yes, pool policy |
 | Retry on GOAWAY and `REFUSED_STREAM` | yes (D6) |
-| Keepalive `PING` | yes |
-| Per-request priority | yes; RFC 9218, and RFC 7540 fields where a profile dictates |
+| Keepalive `PING`; a `PING` which checks a connection on which a request timed out in silence | yes (5.7) |
+| Per-request priority | in part: it orders this client's own uploads and is not sent. A caller's `priority` field goes out as it is, and a profile sends its browser's field and weight |
 | Connection coalescing | designed, default off (D21) |
 | Cookies; redirects | yes |
 | Content decoding | seam only (D9) |
-| Proxies: `CONNECT`, SOCKS5 | yes |
+| Proxies: `CONNECT`, SOCKS5 | yes. A plain `http://` URL goes through `CONNECT` too, which Squid's default configuration refuses for any port but 443. The absolute form of a request is not implemented until someone needs it |
 | Impersonation (the curl-impersonate fork, not upstream curl) | yes, graded (section 6) |
 | Server push; `h2c` via `Upgrade` | no (D11) |
 | HTTPS proxies; HTTP/2 *to* a proxy | no |

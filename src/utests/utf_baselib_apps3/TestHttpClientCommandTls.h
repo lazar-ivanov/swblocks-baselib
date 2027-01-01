@@ -344,7 +344,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsPostTests )
 
 /**
  * @brief --headers, --agent and --cookies, as an HTTP/1.1 peer over TLS reads them: each a field of its own, and the
- * cookies one Cookie field, as the caller gave it
+ * cookies one Cookie field, as the caller gave it. The last two take the place of what --headers says of the same
  */
 
 UTF_AUTO_TEST_CASE( HttpClient_TlsRequestFieldsTests )
@@ -372,7 +372,8 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsRequestFieldsTests )
                 {
                     "httpclient", "request", "--host", "localhost", "--port", portText( peer.port() ),
                     "--path", "/fields", "--ssl", "--alpn", "http/1.1", "--out", out.string(),
-                    "--headers", "x-one=1", "x-two=2", "--agent", "agent/1", "--cookies", "a=1; b=2"
+                    "--headers", "x-one=1", "x-two=2", "user-agent=old", "COOKIE=old=1",
+                    "--agent", "agent/1", "--cookies", "a=1; b=2"
                 }
                 )
             );
@@ -397,6 +398,13 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsRequestFieldsTests )
      */
 
     UTF_REQUIRE_EQUAL( head.find( "\r\ncookie:" ), head.rfind( "\r\ncookie:" ) );
+    UTF_REQUIRE_EQUAL( head.find( "\r\nuser-agent:" ), head.rfind( "\r\nuser-agent:" ) );
+
+    /*
+     * Without --in there is no content which would have a type
+     */
+
+    UTF_REQUIRE( std::string::npos == head.find( "\r\ncontent-type:" ) );
 }
 
 /**

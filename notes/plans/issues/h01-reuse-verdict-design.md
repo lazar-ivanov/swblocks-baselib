@@ -589,6 +589,11 @@ with the measurement"*.
 **Residual per-run red after the fix: 1.24 %, CI [0.78 %, 1.98 %]**, against 18.3 % measured across
 these runs. A **~15×** reduction, which is what H01 was folded into this batch to achieve.
 
+*2026-12-29, CS-42a of `../http2-full-review-implementation-plan.md`:* on the maintainer's present host the module's four
+cases about reuse were red in 29 of 1,400 runs at clang debug (2.1 %) and in 43 of 1,400 at gcc release (3.1 %), all of
+them by this residual (`http2-l0-state/logs/cs42a/review3-evidence/httpclient3-as-it-is.txt`). The driver stays as it is.
+The cases ask up to five connections since then, so the residual no longer shows as a red run.
+
 ### 11.1 Why the number can be trusted
 
 Three properties, each established rather than assumed, and together they are what make this a

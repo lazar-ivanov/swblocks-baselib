@@ -672,7 +672,8 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslPoolingAndRetryTests )
 
 /**
  * @brief A cancel before scheduling fails the scheduling at once with operation_aborted; one while the request runs
- * fails it with the session's UnexpectedException, carrying operation_aborted
+ * fails it with the session's UnexpectedException, carrying operation_aborted. A second run is refused after either,
+ * and sends nothing
  */
 
 UTF_AUTO_TEST_CASE( SimpleHttp2_SslCancelTests )
@@ -715,6 +716,18 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslCancelTests )
         return eh::error_code();
     };
 
+    const auto fnRequireRefusedAgain = []( SAA_in const om::ObjPtr< Task >& task ) -> void
+    {
+        runTask( task );
+
+        UTF_REQUIRE( task -> isFailed() );
+
+        UTF_REQUIRE_EQUAL(
+            h2driver::exceptionMessageOf( task ),
+            std::string( "An HTTP client request can be executed only once" )
+            );
+    };
+
     h2driver::withPeer(
         peer,
         [ & ]( SAA_in const unsigned short port ) -> void
@@ -734,6 +747,8 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslCancelTests )
 
                 UTF_REQUIRE( task -> isFailed() );
                 UTF_REQUIRE( asio::error::operation_aborted == fnErrorCodeOf( task ) );
+
+                fnRequireRefusedAgain( task );
             }
 
             {
@@ -761,6 +776,8 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslCancelTests )
                 UTF_REQUIRE( asio::error::operation_aborted == fnErrorCodeOf( task ) );
 
                 UTF_REQUIRE_THROW( cpp::safeRethrowException( task -> exception() ), UnexpectedException );
+
+                fnRequireRefusedAgain( task );
             }
 
             UTF_REQUIRE_EQUAL( seen -> seen().size(), 1U );

@@ -1,10 +1,13 @@
 # Full review of the HTTP design and implementation: record
 
-**Date:** 2026-12-27, written up 2026-12-28. Revisions 2 to 4, all of 2026-12-28, take in Astra's review and Astra's
-two replies to this record. Revision 5, of the same day, adds findings 43 and 44 and decision D. Revisions 6 to 8 take
-in Carbon's review and Carbon's two replies. **Status:** RECORD of a read-only review of `3be8e36`, the tip of `lazari2`
-and of `origin/lazari2`. Nothing in it has been fixed or scheduled. The maintainer took all four of its decisions on
-2026-12-28 (§6). No other document has been changed to point here.
+**Date:** 2026-12-27, written up 2026-12-28. Revisions 2 to 4, all of 2026-12-28, take in Astra's review and Astra's two
+replies to this record. Revision 5, of the same day, adds findings 43 and 44 and decision D. Revisions 6 to 8 take in
+Carbon's review and Carbon's two replies. **Status:** RECORD of a read-only review of `3be8e36`, the tip of `lazari2`
+and of `origin/lazari2`. The maintainer took all four of its decisions on 2026-12-28 (§6). **Closed 2026-12-31:** every
+fix which it asks for was made by `../http2-full-review-implementation-plan.md`, CS-23 to CS-44. Each item has a dated
+line of its own, which names the change-set, and §1 has the commits. Open are only the runs on Windows
+(`windows-matrix-handoff.md`), and what waits for the first content decoder: M27, M28 and the second half of NEW-16
+(`http-content-decoders-deferral.md`).
 
 **What was asked.** One complete pass over the committed HTTP design and implementation which reports everything it
 finds at once, so that later reviews find only residuals and regressions.
@@ -69,54 +72,57 @@ three. Each point was checked at the source before it was taken in.
 
 ## 1. The findings at a glance
 
-| # | Severity | Finding | Basis |
-|---|---|---|---|
-| 21 | High | A busy client opens more streams than the server allows | Confirmed |
-| 22 | High | A request which has timed out is still sent, body and all | Confirmed |
-| 1 | Medium | Idle connections hold the pool's total cap, and nothing closes one to make room | Confirmed |
-| 2 | Medium | A silent HTTP/2 connection keeps being reused | Confirmed |
-| 3 | Medium | A large buffered upload over HTTP/2 costs quadratic time | Measured |
-| 4 | Medium | A complete HTTP/2 response is lost when the connection ends during the upload | Confirmed |
-| 5 | Medium | One waiting HTTP/1.1 request opens every connection its host may have | Confirmed |
-| 6 | Medium | The total timeout starts when the task is created, not when it runs | Confirmed |
-| 7 | Medium | `Content-Length` is written through the global C++ locale | Confirmed |
-| 23 | Medium | The HTTP server lets a backend's content type add headers | Confirmed |
-| 24 | Medium | A caller's repeated header field is cut to its first value | Confirmed |
-| 31 | Medium | A profile built in code skips the checks the JSON loader makes | Confirmed (credentials), read (the rest) |
-| 41 | Medium | In secure mode an exception still shows where a redirect goes | Confirmed |
-| 43 | Medium | Over HTTP/2 a browser profile sends `content-length` in the wrong place | Confirmed |
-| 44 | Medium | Under a browser profile a fetch or an image has a page load's priority and field order | Confirmed |
-| 8 | Low | Request priority never reaches the server | Confirmed |
-| 9 | Low | A failed request does not say why | Confirmed |
-| 10 | Low | A bodiless `POST`, `PUT` or `PATCH` sends no `Content-Length` | Confirmed |
-| 11 | Low | A redirect which becomes a `GET` keeps the content fields | Confirmed |
-| 12 | Low | Some requests which were never written are not retried | Confirmed (one route), read (the other) |
-| 13 | Low | `Authorization` and `Cookie` are stored in the HPACK tables | Confirmed |
-| 14 | Low | The method `CONNECT` is accepted and sent as an ordinary request | Confirmed |
-| 15 | Low | Cookies have no size limit, and the `__Host-` and `__Secure-` rules are not enforced | Confirmed |
-| 16 | Low | The client is stricter than curl and browsers in five places | Mixed, see §3 |
-| 17 | Low | A hostile server can keep a CPU core busy with little traffic | Measured |
-| 18 | Low | An explicit default port stays in `Host` and `:authority` | Confirmed |
-| 19 | Low | The legacy `SimpleHttpTask` does not check what it writes | Confirmed |
-| 20 | Low | The HTTP server parses header names and lengths through the global locale | Confirmed (lengths), read (names) |
-| 25 | Low | Requests behind a failing command are never answered | Confirmed |
-| 26 | Low | A download can stall when the receive window is small | Confirmed |
-| 27 | Low | A small HPACK table is not announced, and the server closes the connection | Confirmed |
-| 28 | Low | Running a finished request task again never ends | Confirmed |
-| 29 | Low | A timer can fail a request whose answer has just arrived | Read |
-| 30 | Low | A waiting request stays in the pool past its deadline | Confirmed |
-| 32 | Low | Two kinds of host are taken for one | Confirmed |
-| 33 | Low | Four small defects in the cookie jar | Confirmed (three), read (one) |
-| 34 | Low | `bl-tool` puts its own headers over the caller's | Confirmed |
-| 35 | Low | The HTTP server sends a body where HTTP allows none | Confirmed |
-| 36 | Low | A bad reply from a backend closes the connection without an answer | Confirmed |
-| 37 | Low | The gateway accepts bodies it cannot forward | Read (the gateway), confirmed (the answer) |
-| 38 | Low | The REST backend ignores which content type it is told to require | Read |
-| 39 | Low | The HTTP server accepts HTTP/1.1 without `Host` | Confirmed |
-| 40 | Low | The legacy client judges some responses wrongly | Confirmed |
-| 42 | Low | The pool calls an application's method under its own lock | Read |
-| 45 | Low | Cancelling on the HTTP/1.1 driver alone leaves the connection open | Confirmed |
-| 46 | Low | The HTTP server refuses any header field which is sent twice | Confirmed |
+| # | Severity | Finding | Basis | Closed by |
+|---|---|---|---|---|
+| 21 | High | A busy client opens more streams than the server allows | Confirmed | CS-24 `a6b3f10`, CS-25 `1d58de4` |
+| 22 | High | A request which has timed out is still sent, body and all | Confirmed | CS-24 `a6b3f10` |
+| 1 | Medium | Idle connections hold the pool's total cap, and nothing closes one to make room | Confirmed | CS-25 `1d58de4`, CS-37 `0d779bb` |
+| 2 | Medium | A silent HTTP/2 connection keeps being reused | Confirmed | CS-28 `ec0edac` |
+| 3 | Medium | A large buffered upload over HTTP/2 costs quadratic time | Measured | CS-24 `a6b3f10` |
+| 4 | Medium | A complete HTTP/2 response is lost when the connection ends during the upload | Confirmed | CS-24 `a6b3f10` |
+| 5 | Medium | One waiting HTTP/1.1 request opens every connection its host may have | Confirmed | CS-25 `1d58de4` |
+| 6 | Medium | The total timeout starts when the task is created, not when it runs | Confirmed | CS-31 `ffd0569` |
+| 7 | Medium | `Content-Length` is written through the global C++ locale | Confirmed | CS-30 `81f9c04`, CS-37 `0d779bb`, CS-38 `9913c87`, CS-39 `264700e`, CS-41 `e0ed707`, CS-42a `eb1219e`, CS-44 |
+| 23 | Medium | The HTTP server lets a backend's content type add headers | Confirmed | CS-39 `264700e`, CS-40 `43d16f2` |
+| 24 | Medium | A caller's repeated header field is cut to its first value | Confirmed | CS-30 `81f9c04` |
+| 31 | Medium | A profile built in code skips the checks the JSON loader makes | Confirmed (credentials), read (the rest) | CS-34 `96bad92` |
+| 41 | Medium | In secure mode an exception still shows where a redirect goes | Confirmed | CS-33 `b389e34`, CS-37 `0d779bb`, CS-38 `9913c87` |
+| 43 | Medium | Over HTTP/2 a browser profile sends `content-length` in the wrong place | Confirmed | CS-35 `33c123d` |
+| 44 | Medium | Under a browser profile a fetch or an image has a page load's priority and field order | Confirmed | CS-35 `33c123d` |
+| 8 | Low | Request priority never reaches the server | Confirmed | CS-31 `ffd0569`, CS-43 `864cc00` |
+| 9 | Low | A failed request does not say why | Confirmed | CS-33 `b389e34` |
+| 10 | Low | A bodiless `POST`, `PUT` or `PATCH` sends no `Content-Length` | Confirmed | CS-30 `81f9c04`, CS-35 `33c123d` |
+| 11 | Low | A redirect which becomes a `GET` keeps the content fields | Confirmed | CS-30 `81f9c04` |
+| 12 | Low | Some requests which were never written are not retried | Confirmed (one route), read (the other) | CS-24 `a6b3f10` |
+| 13 | Low | `Authorization` and `Cookie` are stored in the HPACK tables | Confirmed | CS-26 `aaef4ac` |
+| 14 | Low | The method `CONNECT` is accepted and sent as an ordinary request | Confirmed | CS-30 `81f9c04` |
+| 15 | Low | Cookies have no size limit, and the `__Host-` and `__Secure-` rules are not enforced | Confirmed | CS-36 `76f932e` |
+| 16 | Low | The client is stricter than curl and browsers in five places | Mixed, see §3 | CS-26 `aaef4ac`, CS-29 `e40554f`, CS-32 `c87189a`, CS-33 `b389e34`, CS-43 `864cc00` |
+| 17 | Low | A hostile server can keep a CPU core busy with little traffic | Measured | CS-26 `aaef4ac` |
+| 18 | Low | An explicit default port stays in `Host` and `:authority` | Confirmed | CS-30 `81f9c04` |
+| 19 | Low | The legacy `SimpleHttpTask` does not check what it writes | Confirmed | CS-38 `9913c87` |
+| 20 | Low | The HTTP server parses header names and lengths through the global locale | Confirmed (lengths), read (names) | CS-39 `264700e` |
+| 25 | Low | Requests behind a failing command are never answered | Confirmed | CS-24 `a6b3f10` |
+| 26 | Low | A download can stall when the receive window is small | Confirmed | CS-26 `aaef4ac` |
+| 27 | Low | A small HPACK table is not announced, and the server closes the connection | Confirmed | CS-26 `aaef4ac` |
+| 28 | Low | Running a finished request task again never ends | Confirmed | CS-31 `ffd0569` |
+| 29 | Low | A timer can fail a request whose answer has just arrived | Read | CS-27 `e963af2`, CS-28 `ec0edac`, CS-31 `ffd0569` |
+| 30 | Low | A waiting request stays in the pool past its deadline | Confirmed | CS-25 `1d58de4` |
+| 32 | Low | Two kinds of host are taken for one | Confirmed | CS-31 `ffd0569` |
+| 33 | Low | Four small defects in the cookie jar | Confirmed (three), read (one) | CS-36 `76f932e` |
+| 34 | Low | `bl-tool` puts its own headers over the caller's | Confirmed | CS-37 `0d779bb` |
+| 35 | Low | The HTTP server sends a body where HTTP allows none | Confirmed | CS-39 `264700e` |
+| 36 | Low | A bad reply from a backend closes the connection without an answer | Confirmed | CS-39 `264700e` |
+| 37 | Low | The gateway accepts bodies it cannot forward | Read (the gateway), confirmed (the answer) | CS-40 `43d16f2` |
+| 38 | Low | The REST backend ignores which content type it is told to require | Read | CS-40 `43d16f2` |
+| 39 | Low | The HTTP server accepts HTTP/1.1 without `Host` | Confirmed | CS-39 `264700e` |
+| 40 | Low | The legacy client judges some responses wrongly | Confirmed | CS-38 `9913c87` |
+| 42 | Low | The pool calls an application's method under its own lock | Read | CS-25 `1d58de4` |
+| 45 | Low | Cancelling on the HTTP/1.1 driver alone leaves the connection open | Confirmed | CS-32 `c87189a` |
+| 46 | Low | The HTTP server refuses any header field which is sent twice | Confirmed | CS-39 `264700e` |
+
+The commits are those of the branch `http2`. CS-44 has none here, since its own commit writes this. The nits in §3 name
+their change-sets as well, and two of these closed nits alone: CS-23 `361f709`, and CS-42b and c `e6a0d8e`.
 
 ## 2. High and Medium
 
@@ -158,7 +164,11 @@ goes back as retryable, as it already does while the connection drains (`http2/H
 is only a safety net. A request which goes back is not sent again when retries are set to zero or used up, or when its
 body cannot be read again (`chkRequestMayBeReplayed( )`, `httpclient/ConnectionPool.h:504`).
 
-Design §5.4 says that the pool under-dispatches and never over-dispatches, which is not so.
+*The strand's half is fixed: 2026-12-29, CS-24.* The driver opens no stream over the limit. A request which finds the limit
+reached waits in the driver instead of going back (P1 of the plan). *The pool's half: 2026-12-29, CS-25.* The driver
+states the server's limit, and the pool holds its own count against it. A raised limit counts at once, a server which
+allows two gets two, and 0 is a limit like any other. Design §5.4 says so now, and no longer that the pool never
+over-dispatches.
 
 **Tests today.** `H2Pool_PeerLimitIsTakenFreshOnceItIsKnownTests` expects a capacity of 251 when the driver reports 250
 free streams with one request out. That is right only if the request already has its stream.
@@ -197,6 +207,8 @@ Four things go with it:
 - The comment on the engine's own `resetStream( )` (`http2/Session.h:1218`) should say that the order of a reset and its
   headers is its caller's business (M20).
 
+*Fixed 2026-12-29, CS-24,* with all four.
+
 **Tests today.** `H2Driver_CancelResetsOneStreamOnlyTests` cancels a `GET` and checks that the connection survives, not
 what the server received.
 
@@ -222,6 +234,10 @@ so.
 
 **Fix.** When the total cap blocks a waiter, retire the least recently used connection which holds no request, then
 start the new one. curl and Go's `net/http` do the same. Add the two limits to the facade's §3.6.
+
+*Fixed 2026-12-29, CS-25,* and the facade's §3.6 has the limits since 2026-12-30, CS-37. A connection whose own key
+has waiters is not given up, and neither is an HTTP/1.1 driver which an ALPN fallback has just built, while the request
+it was built for is on its way back.
 
 **Tests today.** The cases which read `maxTotalConnections`, in
 `src/utests/utf_baselib_h2client4/TestConnectionPoolRetiredEntry.h`, are about retired entries, not idle ones.
@@ -256,6 +272,8 @@ Four details:
 - A deadline which fires late must not close a connection which has just answered. The keepalive has this gap today
   (29).
 
+*Fixed 2026-12-30, CS-28,* along these lines. Design §5.4 says since CS-25 that the interval is the driver's.
+
 ### 3. A large buffered upload over HTTP/2 costs quadratic time
 
 `applySubmit( )` copies the whole body into a string (`http2/Http2ConnectionTask.h:790`), and `pumpBody( )` erases the
@@ -268,6 +286,9 @@ waits as well. HTTP/1.1 writes the caller's block directly (`httpclient/Http1Con
 
 **Fix.** Keep the caller's block and an offset. The engine's own buffer has the same erase (`http2/Session.h:4197`), but
 it holds one frame at most, so it matters only with a peer which allows very large frames.
+
+*Fixed 2026-12-29, CS-24.* An upload of 100 MB over loopback takes 0.3 s in place of 13 s at gcc release, and 0.8 s in
+place of 13 s at clang debug (`http2-l0-state/logs/cs24/upload-100mb-after.txt`).
 
 ### 4. A complete HTTP/2 response is lost when the connection ends during the upload
 
@@ -286,6 +307,19 @@ way to ask. Design §4.5's "Early responses" covers `RST_STREAM( NO_ERROR )` alo
 
 **Tests today.** `Session_EarlyResponseTests` covers the `RST_STREAM( NO_ERROR )` form, in the engine.
 
+*Fixed 2026-12-29, CS-24.* The driver remembers what it has delivered instead of asking the engine, whose answer is ahead
+of the request's when an exception cuts the delivery short.
+
+*Found by the review of CS-24, older than it, and fixed with it, 2026-12-29:*
+- A cancel of the connection's own task could get lost. When a read had completed and its handler was still queued, the
+  cancel found no read to end, and the handler armed the next one. Against a server which keeps sending, 10 of 300
+  cancels did not end the task within a second (`http2-l0-state/logs/cs24/review1-evidence/a-lost-cancel.txt`). The pool
+  cancels its connections this way, and its `dispose( )` waits for them. The read handler checks for a cancel now, as
+  the write handler and the HTTP/1.1 driver do.
+- On a connection error the open requests were answered while the connection still read `Ready`. The request task tells a
+  lost connection from a failed request by that state, so `retryIdempotentOnConnectionLoss` depended on a race there. The
+  state is published first now, as on every other ending.
+
 ### 5. One waiting HTTP/1.1 request opens every connection its host may have
 
 Once an HTTP/1.1 connection to a host is ready, that host's limit is 6. When a second request finds the connection
@@ -302,6 +336,9 @@ It needs one of two conditions:
 
 **Fix.** Start a connection only while fewer are being set up for the key than requests are waiting.
 
+*Fixed 2026-12-29, CS-25.* A connection which a request rides already does not count as one which is being set up, or
+several requests at once would open theirs partly one after another.
+
 ### 6. The total timeout starts when the task is created, not when it runs
 
 `SessionRequestTaskT` computes the chain's deadline in its constructor (`httpclient/ClientSession.h:1412`), which is to
@@ -317,7 +354,8 @@ Finding 3 of `http2-l6-review-record.md` asked for the deadline to be computed o
 that decision rather than contradicting its purpose. The facade is not affected: it creates its session task when it is
 scheduled.
 
-**Fix.** Compute the deadline once, when the task is first scheduled.
+**Fix.** Compute the deadline once, when the task is first scheduled. *Fixed 2026-12-30, CS-31.* Every hop gets that
+deadline itself, and not what is left of it, so the time which a hop waits before it runs counts as well.
 
 ### 7. `Content-Length` is written through the global C++ locale
 
@@ -340,6 +378,16 @@ pattern is left in these places (`stream_probe` shows the first and the fourth):
 
 **Fix.** Render them with `std::to_string`. The last three are shared core code, see §7.
 
+*The port given to the resolver is fixed: 2026-12-29, CS-42a, both drivers' lengths: 2026-12-30, CS-30,
+the URL of the facade and of `bl-tool`: 2026-12-30, CS-37, the legacy client's length: 2026-12-30, CS-38, the server's
+length: 2026-12-30, CS-39, and the tunnel's port: 2026-12-31, CS-41.* *CS-38 found two which are not on the list, and
+fixed them.* The legacy client read the status code through the locale: where digits are grouped by a space, as in a
+French one, it refused every response with a reason phrase. And `net::formatEndpointId( )` (`core/NetUtils.h`) wrote a
+port through it, for the log and for the client's `getRemoteEndpointId( )`. *CS-41 found one more, and fixed it:* the
+identity of a proxy (`tasks::ProxyConfig::proxyId( )`), by which the pool tells connections apart. *And CS-44 two
+more:* the server's status line where the status has no phrase of its own (`http/Globals.h`), and the status in the body
+of its stock responses (`httpserver/Response.h`).
+
 ### 23. The HTTP server lets a backend's content type add headers (Medium, Astra's H07)
 
 `httpserver::Response` checks every custom header, because they "may come from a remote backend" and a line break in one
@@ -352,6 +400,9 @@ would split the response (`httpserver/Response.h:180`). The content type comes f
 **Fix.** Check it as the others are checked. The gateway should answer a bad one with a 502, as it does for a bad status
 code (`rest/HttpServerBackendMessagingBridge.h:1041`).
 
+*Fixed 2026-12-30, CS-39:* the response refuses it, and the client gets a 500. *And CS-40, the same
+day:* the gateway answers it with a 502.
+
 ### 24. A caller's repeated header field is cut to its first value (Medium, Astra's M22)
 
 `buildRequestHeaders( )` reads a field the caller gave with `tryGet( )`, which returns the first of that name, and skips
@@ -363,7 +414,7 @@ the others:
 *Confirmed* (`misc`): of `Cookie: a=1` and `Cookie: b=2` the server saw only the first, and nothing told the caller.
 
 **Fix.** Join the caller's cookies with `; `, keep every value of the other fields at the profile's place, and refuse a
-second `Host`.
+second `Host`. *Fixed 2026-12-30, CS-30.*
 
 ### 31. A profile built in code skips the checks the JSON loader makes (Medium, Astra's H05, M18 and L06)
 
@@ -378,6 +429,9 @@ three checks (`http2/Session.h:626`). So a program can install what the loader r
 
 **Fix.** One validator, called by the loader and wherever a session takes a profile.
 
+*Fixed 2026-12-30, CS-34:* `HeaderProfileRules` for the header layer, and `http2::Session::chkClientProfile( )` for
+the HTTP/2 one. A session asks both, with its configuration and later.
+
 ### 41. In secure mode an exception still shows where a redirect goes (Medium, Astra's M31)
 
 Secure mode replaces the request's path, its details and the response's headers by `[REDACTED]`. The target of a
@@ -389,6 +443,9 @@ sensitive (`security/AuthorizationServiceRest.h:570`).
 
 **Fix.** Redact it as the request's own URL is redacted. A caller who needs the target can read `Location` from the
 task.
+
+*Fixed 2026-12-30: for the facade in CS-37, for the legacy task in CS-38.* A failure of the facade's also says, since
+CS-33, what the server gave as the reason in a `GOAWAY`, and in secure mode it does not.
 
 ### 43. Over HTTP/2 a browser profile sends `content-length` in the wrong place (Medium)
 
@@ -406,6 +463,9 @@ fidelity report lists it. For HTTP/2 neither says anything (`httpclient/imperson
 **Fix.** Let a profile's list of fields mark the place, as P-5 of that note describes, and let both drivers fill it in.
 Alone this does not make a request look right, so it goes with 44 (decided: D, §6). Until then the report should list
 the gap for HTTP/2 too.
+
+*Fixed 2026-12-30, CS-35,* for Chrome, Edge and Firefox over both protocols, the zero of a request without a body
+included. Safari's place is not known, so its profile has none, and the report says so over both.
 
 ### 44. Under a browser profile a fetch or an image has a page load's priority and field order (Medium)
 
@@ -446,6 +506,9 @@ together with `priority`: they say the same thing twice, and neither browser mak
 an image take the first value in the table. Safari stays as it is, because its network code is not public. Decided: D,
 §6.
 
+*Fixed 2026-12-30, CS-35,* for Chrome, Edge and Firefox: every row of the table, and Firefox's empty `DATA` frame. What
+is left is among each profile's deviations.
+
 ## 3. Low
 
 ### Protocol behaviour
@@ -456,7 +519,8 @@ an image take the first value in the table. Safari stays as it is, because its n
 neither that frame nor a field made from the request's priority. *Confirmed* (`session_probe2`). A browser profile does
 send a `priority` field, but it is always the profile's own `u=0, i`, whatever the request says
 (`httpclient/impersonation/BuiltinProfileDocuments.h:186`). The Priority row of `l8-s8-3-traceability-record.md` rests
-on the upload scheduling. Decided: nothing is sent, and the texts are corrected (A, §6).
+on the upload scheduling. Decided: nothing is sent, and the texts are corrected (A, §6). *The type's comment is
+corrected: 2026-12-30, CS-31, and the two documents: 2026-12-31, CS-43.*
 
 **9. A failed request does not say why.** *Confirmed* (`session_probe2`): a GOAWAY which said
 `too_many_requests_from_your_address` reached the caller as "Software caused connection abort".
@@ -469,18 +533,32 @@ on the upload scheduling. Decided: nothing is sent, and the texts are corrected 
   without answering reads as "Protocol error" (`h1_matrix`).
 
 *Fix:* attach the wire's code and the reason to the exception.
+*Fixed 2026-12-30, CS-33.* The code which the request ends with stays as it is, and what explains it is chained to its
+exception. The GOAWAY's text is an error info of its own, which the client itself never logs.
+
+*Found by the review of CS-33, and fixed with it:* requests which failed with the same connection, or had waited for it
+in the pool, shared one exception. The facade writes into it, and printing it writes too, so each of them could name
+another one's URL, and two of them on two threads corrupted the heap. *Confirmed*
+(`http2-l0-state/logs/cs33/review1/stress-own-runs.txt`): at `c87189a` nine of nine runs with up to 200 rounds against
+a port on which nobody listens crashed or hung. Each request gets an exception of its own now
+(`httpclient/OwnFailure.h`).
+
+*Found by the gate of CS-36, and fixed with it, 2026-12-30:* the connection's own task lost the error when the server
+closed before our GOAWAY was out, and ended as one which was done. It lost it as well when the GOAWAY could not go out
+at all, and ended as one which was cancelled.
 
 **10. A bodiless `POST`, `PUT` or `PATCH` sends no `Content-Length`,** and a caller's explicit `Content-Length: 0` is
 removed (`httpclient/Http1ConnectionTask.h:608`, `http2/Http2ConnectionTask.h:3553`). RFC 9110 §8.6 asks for the field
 where the method gives a body a meaning, and some servers answer 411 without it. *Confirmed* on both protocols
 (`wire_h1`, `record_probe`). The facade is the same, since it passes an empty content on as no body. An empty block
 which is not null does send the zero. *Fix:* send it, but under a browser profile only where that browser does: for
-`POST` and `PUT`, not for `PATCH`, and in that browser's place among the fields (§7).
+`POST` and `PUT`, not for `PATCH`, and in that browser's place among the fields (§7). *Fixed for a session without a
+profile: 2026-12-30, CS-30, and as each browser does it: 2026-12-30, CS-35.*
 
 **11. A redirect which becomes a `GET` keeps the content fields.** After a 303, or a 301 or 302 to a `POST`, the body is
 dropped (`httpclient/ClientSession.h:2050`) but `Content-Type`, `Content-Language` and the other content fields stay.
 *Confirmed* (`session_probe`). RFC 9110 §15.4 says to remove them. `Expect: 100-continue` stays as well, which §10.1.1
-forbids on a request without a body.
+forbids on a request without a body. *Fixed 2026-12-30, CS-30.*
 
 **12. Some requests which were never written are not retried.** Design §5.4 calls a request retryable when nothing of it
 was written. Finding 4 of the L4 review fixed that for a peer's close and for a stopped task. Two routes were left:
@@ -490,17 +568,18 @@ was written. Finding 4 of the L4 review fixed that for a peer's close and for a 
 - An unanswered keepalive PING, which closes every stream as not retryable (`:2396`). *Read.*
 
 *Fix:* use the driver's `isHeadersProduced` on both, as the other routes do. Once 22 is fixed, an unwritten request is
-one which still waits in the driver, and it goes back as retryable.
+one which still waits in the driver, and it goes back as retryable. *Fixed 2026-12-29, CS-24.*
 
 **13. `Authorization` and `Cookie` are stored in the HPACK tables.** Both go out with incremental indexing, so their
 values are kept in the tables at both ends. *Confirmed* (`session_probe2`, `record_probe`). nghttp2 and Firefox never index
 `Authorization`, nor a cookie under 20 octets. A comment calls this the encoder's business (`http2/Http2Profile.h:101`),
 but nothing marks a request's fields never-indexed (`http2/HpackDynamicTable.h:195`). *Fix:* never index them in
 sessions without a profile. Under a browser profile do what that browser does: Chrome and Edge do index them (§7).
+*Fixed 2026-12-30, CS-26,* as `Http2Profile::hpackSensitiveFields`.
 
 **14. The method `CONNECT` is accepted** and sent as an ordinary request: `CONNECT / HTTP/1.1` over HTTP/1.1, and with
 `:scheme` and `:path` over HTTP/2, which RFC 9113 §8.5 forbids. *Confirmed* on both (`wire_h1`, `record_probe`). It
-should be refused, as the tunnel is what speaks `CONNECT` here.
+should be refused, as the tunnel is what speaks `CONNECT` here. *Fixed 2026-12-30, CS-30.*
 
 **15. Cookies have no size limit, and the name prefixes are not enforced.** The jar counts cookies
 (`httpclient/CookieJar.h:201`) but not their octets. *Confirmed* (`cookie_probe`):
@@ -508,33 +587,39 @@ should be refused, as the tunnel is what speaks `CONNECT` here.
   have carried a 3 MB `Cookie` field, which servers refuse. RFC 6265bis allows 4096 octets for a name and value.
 - `__Host-` and `__Secure-` cookies set over `http://` with a `Domain` were stored and sent.
 
+*Fixed 2026-12-30, CS-36.*
+
 ### Interoperability and robustness
 
 **16. The client is stricter than curl and browsers in five places.**
 - *A space at either end of an HTTP/2 field value* fails the request (`http2/Session.h:3135`). RFC 9113 §8.2.1 requires
-  it, but curl turns the check off. *Confirmed* (`curl_tolerance`). Decided: it stays so (C, §6).
+  it, but curl turns the check off. *Confirmed* (`curl_tolerance`). Decided: it stays so (C, §6), and since
+  CS-33 (2026-12-30) the failure says that it is the space.
 - *`HTTP/1.1 200` with no space after the code* is refused by the parser. *Confirmed* (`h1_matrix`). Decided: accept it
-  (B, §6).
+  (B, §6). *Accepted since 2026-12-30, CS-32.*
 - *A host with a trailing dot,* `https://example.com./`, can never pass the certificate check
   (`crypto/TlsPeerVerification.h:141`), because OpenSSL compares the dot. *Confirmed.* The server name also goes out with
   the dot (`tasks/TcpSslBaseTasks.h:251`), which RFC 6066 §3 forbids. *Read.* Strip the dot for both, but leave the
-  server name as it is under a browser profile (§7).
+  server name as it is under a browser profile (§7). *Fixed 2026-12-30, CS-29.*
 - *A plain `http://` URL through an HTTP proxy* always uses `CONNECT` (`tasks/TcpTunnelStage.h:669`). Squid's default
   configuration refuses `CONNECT` to any port but 443. *Read;* the design does not mention the case. State the limit in
-  design §12 until someone needs the absolute form.
+  design §12 until someone needs the absolute form. *Stated there: 2026-12-31, CS-43.*
 - *More than 100 PING and SETTINGS frames in a second* is a connection error (`http2/Session.h:2695`), acknowledgements
   included. *Confirmed* (`engine_probe`). A gRPC server which measures bandwidth on a fast local network can pass that
-  during an upload. Once 17 makes SETTINGS cheap, give PING a higher limit of its own.
+  during an upload. Once 17 makes SETTINGS cheap, give PING a higher limit of its own. *Fixed 2026-12-30, CS-26:*
+  10,000 PINGs a second, and 100 SETTINGS as before.
 
 **17. A hostile server can keep a CPU core busy with little traffic.** A `SETTINGS_INITIAL_WINDOW_SIZE` entry is applied
 to every open stream, and each application builds the text of an error which has not happened
 (`http2/FlowControlWindow.h:390`). *Measured* (`settings_probe`): 16 to 19 ms for a 16 KB frame with 100 streams open. At
 the 100 frames a second the client accepts, that is more than 1.6 s of CPU a second for 1.6 MB/s of traffic.
-`WINDOW_UPDATE` has the same shape (`:317`). *Fix:* build the text only once the check has failed.
+`WINDOW_UPDATE` has the same shape (`:317`). *Fix:* build the text only once the check has failed. *Fixed 2026-12-30,
+CS-26.*
 
 **18. An explicit default port stays in `Host` and `:authority`,** as in `https://example.com:443/`. The comment on
 `hostHeaderValue( )` says that the default port is omitted (`httpclient/Http1Codec.h:1236`), and browsers omit it.
 *Confirmed* (`engine_probe`). The L2 review left it to S7 as a fidelity detail (its §5), and S7 did not take it up.
+*Fixed 2026-12-30, CS-30.*
 
 ### Older code
 
@@ -543,11 +628,13 @@ request as they are (`http/SimpleHttpTask.h:638`), so a line break in one of the
 *Confirmed* through `bl-tool http request` (`wire_h10`). It also leaves a port which is not the default out of `Host`,
 and writes an IPv6 address there without brackets. The new client refuses or corrects all of it. S-2 of `notes/reviews/major/update_2026/whole-library-cxx-review-fable51-decisions.md`
 fixed one caller, the authorization service, and not the task.
+*Fixed 2026-12-30, CS-38.* A space in a path goes out as it is, which the task's class note says.
 
 **20. The HTTP server parses header names and lengths through the global locale** (`httpserver/Parser.h:201`, `:232`,
 `httpserver/detail/ParserHelpers.h:354`). Under a digit-grouping locale it accepts `Content-Length: 1,000`, and under any
 it accepts `+5`. *Confirmed* (`cookie_probe`). It is harmless today, because the server takes one request for each
 connection and refuses anything after it. CS-18 fixed the same defect in the legacy client.
+*Fixed 2026-12-30, CS-39.*
 
 ### The HTTP/2 driver and engine, from Astra's review
 
@@ -560,7 +647,8 @@ pool never comes back, so the dead connection goes on counting towards the pool'
 which stops reading until 64 KB of control frames wait for it (`http2/Session.h:1800`), or an allocation failure; this
 part is *read*. *Fix:* put the commands which were not applied back before the exception leaves, but not the one which
 failed, since its request may have its stream already. Every request the driver accepted has to be answered exactly
-once, that one included.
+once, that one included. *Fixed 2026-12-29, CS-24:* they are answered on the spot as retryable, and nothing goes back into
+the mailbox.
 
 **26. A download can stall when the receive window is small** (H08). When the server acknowledges our SETTINGS, every
 open stream's window moves to the size we asked for (`http2/Session.h:2938`). Credit the caller gave back before that is
@@ -570,7 +658,7 @@ One is a profile built by the caller with a window below 65,535 octets: the defa
 more. The other is a server which sends data before it acknowledges our SETTINGS, which RFC 9113 §6.5.3 rules out. A
 program which uses the engine itself meets it with a server which keeps every rule, if it lowers the window on a running
 connection (`applyLocalSettings( )`, `http2/Session.h:1287`). *Confirmed* (`engine26`). Only tests do that today. *Fix:*
-check for a due `WINDOW_UPDATE` after the change.
+check for a due `WINDOW_UPDATE` after the change. *Fixed 2026-12-30, CS-26.*
 
 **27. A small HPACK table is not announced** (M12). A profile may give our encoder a table of fewer than 4,096 octets.
 The encoder starts at that size without telling the server, and a comment says that this is safe
@@ -579,14 +667,16 @@ then requires a size update in the next block, and none is sent, because our siz
 (`http2/HpackEncoder.h:148`). *Confirmed* (`engine`, `nghttp2_probe`): nghttp2 closes the connection with
 `COMPRESSION_ERROR`. It takes a profile built by the caller. *Fix:* remember the size which the server takes our table
 to have, 4,096 octets until we announce another, and send the update when the server lowers its own table below that.
-The built-in profiles use the default size, so they send nothing new.
+The built-in profiles use the default size, so they send nothing new. *Fixed 2026-12-30, CS-26.*
 
 ### The client, from Astra's review
 
 **28. Running a finished request task again never ends** (L17). The task keeps the first run's result and drops every
 event of the second one, its own timeout included (`httpclient/HttpClientRequestTask.h:1817`, `:2308`). *Confirmed*
 (`misc`): with a 1-second timeout it had not ended after 3 seconds. The legacy task refuses a second run
-(`tasks/TcpBaseTasks.h:855`). *Fix:* refuse it here too.
+(`tasks/TcpBaseTasks.h:855`). *Fix:* refuse it here too. *Fixed 2026-12-30, CS-31,* for a session's task and the
+facade's as well, also when the first run was cancelled before it began. There the facade's second run had succeeded
+without a request (found by the review of CS-31).
 
 **29. A timer can fail a request whose answer has just arrived** (H04). Cancelling a timer does not recall a handler
 which is already queued, and the request task applies an expiry without asking whether it still matters
@@ -598,19 +688,23 @@ milliseconds, but a busy pool can be far behind (21). The connect, TLS and serve
 seconds. The PING is off, and so are the two timeouts of the request task which this concerns
 (`httpclient/HttpClientRequestTask.h:122`). *Fix:* check that the deadline still applies at the point where the expiry
 is applied, which in the request task is `applyStopped( )`. Its timer handler is too early for the check, because it
-only queues the expiry behind other events.
+only queues the expiry behind other events. *The connect, TLS and server timers are fixed: 2026-12-30, CS-27.* So is the
+server's send timer, a fifth one, which over TLS could end the shutdown behind a response that the client has. The PING's
+deadline, and the keepalive's own timer: 2026-12-30, CS-28. The three timers of the request task: 2026-12-30, CS-31.
 
 **30. A waiting request stays in the pool past its deadline** (M02). The pool checks the deadline of the first waiter
 only (`httpclient/ConnectionPool.h:1915`). A request behind it which has timed out stays, with its body, until its turn
 comes. *Confirmed* (`pool`). Its caller is told in time, by the request task. *Fix:* check every waiter's deadline on
 each pass. A request which is cancelled still waits for its deadline after that, 30 minutes by default. To let it leave
-at once, a pool request has to become one which can be taken back (§6).
+at once, a pool request has to become one which can be taken back (§6). *Both are fixed: 2026-12-29, CS-25.* A request
+gives the pool a token, and one which is cancelled leaves the queue on the pool's next pass.
 
 **32. Two kinds of host are taken for one** (H06). `https://[v1.example]/` and `https://v1.example/` are different
 authorities, and `net::Uri` tells them apart (`core/Uri.h:642`). The connection key
 (`httpclient/ClientConnection.h:674`) and the cookie jar (`httpclient/CookieJar.h:739`, `:914`) look at the bare name,
 so the two share connections and cookies. *Confirmed* (`engine`). The form in brackets, RFC 3986's IPvFuture, is not in
-use anywhere. *Fix:* refuse it where a session takes a request, since nothing here can connect to it.
+use anywhere. *Fix:* refuse it where a session takes a request, since nothing here can connect to it. *Fixed
+2026-12-30, CS-31,* and a redirect to one is not followed.
 
 **33. Four small defects in the cookie jar** (M24, M25, M26).
 - The limits are read and written without the lock, although the class is described as thread safe, and a lower limit
@@ -623,29 +717,36 @@ use anywhere. *Fix:* refuse it where a session takes a request, since nothing he
 - An expired cookie still counts while its replacement is stored (`:838`), so an expired `HttpOnly` one can keep a new
   one out. *Confirmed* (`engine`).
 
+*All four fixed 2026-12-30, CS-36.*
+
 **34. `bl-tool` puts its own headers over the caller's** (M34). `--in body.json --headers Content-Type=application/json`
 sends `text/plain; charset=UTF-8`, and `--headers user-agent=a --agent b` sends both fields
 (`src/local/apps/bl-tool/commands/HttpClient.h:718`). *Confirmed* (`legacy`). The old command is written the same way
 (`src/local/apps/bl-tool/commands/HttpRequest.h:124`). *Fix:* look names up without regard to case, and set the content
 type only when the caller gave none.
+*Fixed 2026-12-30, CS-37,* for both commands.
 
 **42. The pool calls an application's method under its own lock** (M07, revision 2's N17). To decide whether a request
 may use a connection which is still being set up, the pool calls `BodySource::canRewind( )` while it holds its lock
 (`httpclient/ConnectionPool.h:1761`). Its own rule is that nothing which can call back is called there (`:542`), and the
 method's contract gives no warning (`httpclient/ClientTypes.h:294`). *Read.* It deadlocks if `canRewind( )` comes back
 into the pool, or waits for a lock which the application holds while it disposes of the session. An ordinary one returns
-a constant. *Fix:* read it once in `acquire( )`, before the lock.
+a constant. *Fix:* read it once in `acquire( )`, before the lock. *Fixed 2026-12-29, CS-25.* The pool no longer keeps
+the request either, so a caller's body source cannot end under its lock.
 
 ### The HTTP server, the gateway and the legacy client, from Astra's review
 
 **35. The server sends a body where HTTP allows none** (M42): in answer to `HEAD`, and with a 204 or a 304
 (`httpserver/Response.h:57`, `:206`). *Confirmed* (`server`). The harm is small, because the server closes the
 connection after each response. *Fix:* leave the body out there, and with a 204 `Content-Length` too.
+*Fixed 2026-12-30, CS-39.*
 
 **36. A bad reply from a backend closes the connection without an answer** (M43). A processing task which fails becomes
 an error response, but an exception from `getProcessingTask( )` or `getResponse( )` does not
 (`httpserver/HttpServer.h:648`, `:661`). *Confirmed* (`server`): after an invalid custom header the client received
 nothing. *Fix:* answer with an error there too, which needs the reply built before the stream is handed on.
+*Fixed 2026-12-30, CS-39,* with two more: what the continuation of the backend's task throws, and a backend which
+returns nothing, which ended the process.
 
 **37. The gateway accepts bodies it cannot forward** (M44). The server takes a body of up to 1 MiB
 (`httpserver/Parser.h:297`). The gateway writes it into a block of 1 MiB, and then the request's metadata behind it
@@ -654,16 +755,21 @@ client gets a 500, because the block is written inside the processing task (`:93
 an answer (`httpserver/HttpServer.h:625`). *Confirmed* for a task which overfills its block (`server37`). The REST
 backend's reply has the same limit (`rest/BaseRestServerProcessingContext.h:386`). *Fix:* answer 413 when the two do not
 fit.
+*Fixed 2026-12-30, CS-40.* A backend's reply which does not fit becomes a 500 which says so, and so does one which
+cannot be sent for another reason. Nothing was sent before. Both sides leave 1 KB of the block to the broker, which adds
+to a message as well.
 
 **38. The REST backend ignores which content type it is told to require** (M48). It checks that one is configured, and
 then asks for JSON (`rest/BaseRestServerProcessingContext.h:249`, `:273`). *Read.* It does not check for JSON well
 either: it compares by prefix and with regard to case, so it refuses `Application/JSON` and accepts
 `application/json-patch+json`. In this repository only tests configure a type, and theirs is JSON. *Fix:* compare the
 media type with the configured one, without its parameters and without regard to case (RFC 9110 §8.3.1).
+*Fixed 2026-12-30, CS-40.*
 
 **39. The server accepts HTTP/1.1 without `Host`** (M39), and a tab in the request target
 (`httpserver/detail/ParserHelpers.h:264`, `:274`). *Confirmed* (`server`). RFC 9112 §3.2 requires a 400 for the first.
 The parser checks the version and does not keep it, so nothing later can apply the rule. *Fix:* keep it, and check both.
+*Fixed 2026-12-30, CS-39.* The value of a `Host` is judged as well.
 
 **40. The legacy client judges some responses wrongly** (M35, and M36 and M37 in part). The new client judges all of
 these rightly.
@@ -680,6 +786,8 @@ these rightly.
 disagree. Astra's review also suggested moving the task to the new client's parser. The design rules out changing this
 client's behaviour, and that parser builds only on devenv7.
 
+*Fixed 2026-12-30, CS-38,* in this way.
+
 ### From Carbon's review
 
 **45. Cancelling on the HTTP/1.1 driver alone leaves the connection open** (NEW-01). HTTP/1.1 cannot cancel one request,
@@ -695,11 +803,18 @@ takes a program which uses the driver without the pool, and in this repository o
 the two cases it is in the handler (`:2670`), since that runs on the strand, as the start does. Each part is needed:
 - Without the count the connection stays open.
 - Without the shutdown the driver's own close races the pool's cancel. Over TLS the server then gets a `close_notify` in
-  some runs, 2 of 8, which it never gets today (`c_tls_runs`). §7 says why that matters.
+  some runs, 2 of 8, which it never gets today (`c_tls_runs`). §7 says why that matters. *2026-12-29, CS-23:* it does get
+  one today, more rarely: in 8 of 400 cancels, when the cancel came before the driver had learned that its write was
+  complete, and in none of 400 when the cancel came 50 ms later (`http2-l0-state/logs/cs23/h1-cancel-ending-probe.txt`).
+  The fix above ends that too, since it shuts the socket down before the task's own close can begin.
 - Without the condition a cancel before the start crashes, because it ends a task which was never scheduled (`fix45`).
 
 This was tried in a copy of the header (`fix45`, with the change in `fix45-final.diff`). The hang was gone, the server
 got no `close_notify` in 8 runs, and 33 existing cases of the driver passed.
+
+*Fixed 2026-12-30, CS-32,* in this way. With the shutdown there the close is carried out without the count as well, on
+Linux: the read which waits for the server ends. The count stays, so that the close does not depend on that. And what
+the server had sent by then does not make a failure of the close any more (found by the review of CS-32).
 
 **Tests today.** `Http1Driver_CancelBeforeStartEndsTheConnectionTests`, in
 `src/utests/utf_baselib_httpclient11/TestHttp1DriverStartup.h:116`, and its TLS twin, in
@@ -712,38 +827,46 @@ two `Cookie` fields get a 400, because the parser keeps each name once (`httpser
 an octet above 127 is refused too (`:190`), and §5.5 of that RFC asks a recipient to take such an octet as it is. *Fix:*
 join repeated list fields with a comma, and `Cookie` with a semicolon. Go on refusing the rest, `Host` and
 `Content-Length` above all. Accept such octets.
+*Fixed 2026-12-30, CS-39.* The gateway refuses a value which is not UTF-8, since it hands the fields on as JSON.
 
 ### Nits
 
-- **N1.** Over HTTP/1.1 `Host` goes after the caller's fields. RFC 9110 §7.2 asks for it first.
+- **N1.** Over HTTP/1.1 `Host` goes after the caller's fields. RFC 9110 §7.2 asks for it first. *Fixed 2026-12-30,
+  CS-30.*
 - **N2.** Two comments say that a root registered later is visible to a profile's context (`crypto/CryptoBase.h:664`,
   `src/utests/utf_baselib_h2profiles/TestTlsClientContext.h:527`). `CryptoUtils_TrustedRootRegistrationOrdering`, in
-  `utf_baselib_security2`, pins the opposite.
+  `utf_baselib_security2`, pins the opposite. *Fixed 2026-12-31, CS-42c.*
 - **N3.** A buffered response body is copied into its block while the string it came from is kept, so it is held twice
-  (`httpclient/HttpClientRequestTask.h:1954`).
+  (`httpclient/HttpClientRequestTask.h:1954`). *Fixed 2026-12-30, CS-31.*
 - **N4.** Now finding 24. Revision 1 saw only the part which needs a header profile.
 - **N5.** A request the engine refuses as malformed is marked retryable, so it is tried again for nothing
   (`http2/Http2ConnectionTask.h:768`). The HTTP/1.1 driver marks one which it cannot write out the same way
   (`httpclient/Http1ConnectionTask.h:760`; NEW-15). Nothing is known to get that far: a bad method is refused earlier
-  (`c_more`).
+  (`c_more`). *Fixed: its HTTP/2 half on 2026-12-29, CS-24, the other one on 2026-12-30, CS-32.*
 - **N6.** A cancel which lands just before the start leaves the total timer armed on a finished task, 30 minutes by
-  default, because `applyStart( )` lacks the check its siblings have (`httpclient/HttpClientRequestTask.h:826`).
+  default, because `applyStart( )` lacks the check its siblings have (`httpclient/HttpClientRequestTask.h:826`). *Fixed
+  2026-12-30, CS-31.*
 - **N7.** `responseHeadersTimeout` is armed when the request is submitted, so it counts the upload as well. Its comment
-  does not say so.
+  does not say so. *Corrected 2026-12-30, CS-31.*
 - **N8.** Both protocols take a status below 100 or above 599 for a final response (`http2/Session.h:3249`,
-  `httpclient/Http1Codec.h:1025`). *Confirmed.*
+  `httpclient/Http1Codec.h:1025`). *Confirmed.* *Fixed 2026-12-30: its HTTP/2 half in CS-26, the
+  other one in CS-32.* One below 100 is malformed, and one above 599 goes on reaching the caller.
 - **N9.** A forbidden trailer field fails the response over HTTP/1.1 and passes over HTTP/2, `content-length` included.
   HTTP/2 also accepts `te: trailers` in a response, where only a request may carry it (`http2/Session.h:3145`).
-  *Confirmed.*
+  *Confirmed.* *Fixed 2026-12-30, CS-26:* a `content-length` makes the message malformed, and the other names are left
+  out of the trailers.
 - **N10.** The 30-second limit on remembered closed streams is applied only when the SETTINGS timer fires
-  (`http2/Http2ConnectionTask.h:2261`), so in practice only the count of 1000 bounds them.
+  (`http2/Http2ConnectionTask.h:2261`), so in practice only the count of 1000 bounds them. *Fixed 2026-12-30, CS-26.*
 - **N11.** After our own graceful GOAWAY, the code of a later connection error is never sent (`http2/Session.h:1779`).
+  *Fixed 2026-12-30, CS-26.*
 - **N12.** A proxy's refusal text goes into the exception unfiltered, control characters included
-  (`tasks/TcpTunnelStage.h:851`).
-- **N13.** The URL a task reports after a redirect loses the original fragment, which RFC 9110 §10.2.2 keeps.
+  (`tasks/TcpTunnelStage.h:851`). *Fixed 2026-12-31, CS-41.*
+- **N13.** The URL a task reports after a redirect loses the original fragment, which RFC 9110 §10.2.2 keeps. *Fixed
+  2026-12-30, CS-31.*
 - **N14.** `Http1RequestSerializer::orderHeaders( )` is used only by its own tests (`httpclient/Http1Codec.h:1254`).
+  *Gone since 2026-12-30, CS-32.*
 - **N15.** `httpserver/Response.h` uses `utils::lexical_cast` and does not include `core/Utils.h`, so it compiles only
-  after a header which does.
+  after a header which does. *Fixed 2026-12-30, CS-39.*
 - **N16.** Cleartext HTTP/2 through a `CONNECT` proxy fails when the origin's SETTINGS arrive together with the proxy's
   200. The tunnel refuses anything behind that reply, because "neither TLS nor HTTP/1.1 has the server speak first"
   (`tasks/TcpTunnelStage.h:757`), but HTTP/2 lets it. *Confirmed* (`tunnel`). Found while Astra's findings were run.
@@ -751,47 +874,55 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
   (`tasks/TcpTunnelStage.h:580`). That was a deliberate choice, and a test holds it
   (`src/utests/utf_baselib_httpclient2/TestTcpTunnelStage.h:1015`), so that nobody has to guess where such an answer
   ends. But RFC 9110 §15.2 says where, at the end of its header section, and requires a client to read it.
+  *Both fixed 2026-12-31, CS-41:* no read asks for an octet behind the head, and up to eight interim answers are read
+  past.
 - **N17.** Now finding 42.
 - **N18.** A request which is told to have no timeout still gets the pool's 30 minutes while it waits for a connection
-  (`httpclient/ConnectionPool.h:2581`; L13).
+  (`httpclient/ConnectionPool.h:2581`; L13). *Fixed 2026-12-29, CS-25.*
 - **N19.** `Http1ResponseLimits::maxHeadersSize` can be raised, but the read buffer stays at 64 KB, so a longer field
-  line still fails (`httpclient/Http1ConnectionTask.h:332`; M30).
+  line still fails (`httpclient/Http1ConnectionTask.h:332`; M30). *Fixed 2026-12-30, CS-32:* the buffer grows when a
+  line needs it.
 - **N20.** The facade and `bl-tool` build the URL by joining strings (`httpclient/SimpleHttp2Task.h:521`,
   `src/local/apps/bl-tool/commands/HttpClient.h:304`). A host with a `/` or an `@` in it is read as another host or
-  path, and an IPv6 address which has its brackets already is refused (M32).
+  path, and an IPv6 address which has its brackets already is refused (M32). *Fixed 2026-12-30, CS-37.*
 - **N21.** Two threads which submit at once can get their handles in another order than the queue's, which a comment
-  rules out (`http2/Http2ConnectionTask.h:3250`). Nothing depends on it (L16).
+  rules out (`http2/Http2ConnectionTask.h:3250`). Nothing depends on it (L16). *Fixed 2026-12-29, CS-24.*
 - **N22.** The fidelity report does not say when a caller's own header replaced a profile's default
   (`httpclient/impersonation/FidelityReport.h:1444`), nor explain it when a streamed body's `h2` replaced an offer which
-  did not list it (`:1056`; L07, L08, D07).
+  did not list it (`:1056`; L07, L08, D07). *Fixed 2026-12-30, CS-34.*
 - **N23.** The gateway's table of requests has three small gaps (`rest/HttpServerBackendMessagingBridge.h`):
   - its limit of 16,384 is not applied to the gateway's own requests (`:575`; M45);
   - a second reply replaces the first one until the request is closed (`:445`; M46);
   - a 1xx status is passed on as the final one (`:1041`; L14).
+
+  *Fixed 2026-12-30, CS-40.* A place in the table is taken before the request is sent, and a message for any other id
+  is dropped.
 - **N24.** The echo example looks for `Content-Type` in that spelling, while the server has lower-cased the name, and it
   refuses a missing body only when it is not in quiet mode (`examples/echoserver/EchoServerProcessingContext.h:157`,
-  `:165`; M49).
+  `:165`; M49). *Fixed 2026-12-30, CS-40.*
 - **N25.** `http2-design.md` and the code differ in five places. In the first the code should change, and in the others
   the text:
   - §4.2 and §4.6: the limit on a decoded header list is the larger of our own limit and the one we advertise. The
     class comment says so too (`http2/Session.h:79`). But once the server acknowledges our SETTINGS, the advertised one
     applies even when it is smaller (`:2883`; D03). *Confirmed* (`c_engine`): 65,536 before and 16,384 after. It takes a
-    profile built by the caller. *Fix:* take the larger one there too.
+    profile built by the caller. *Fix:* take the larger one there too. *Fixed 2026-12-30, CS-26.*
   - §4.7: `ORIGIN` frames "are parsed and recorded". Nothing handles them. A comment says the same
-    (`httpclient/ConnectionPool.h:348`; D04).
+    (`httpclient/ConnectionPool.h:348`; D04). *Corrected 2026-12-29, CS-25.*
   - §5.3: a connection does not always hold less than its window, because a finished stream's credit goes back while its
-    data may still wait in the request's queue (D02).
+    data may still wait in the request's queue (D02). *Corrected 2026-12-31, CS-43.*
   - §5.4: "never over-dispatch" (21, D01); a retry goes to "another connection", although a healthy one is used again
-    (M29); and it counts three attempts where four are made (D05).
+    (M29); and it counts three attempts where four are made (D05). *Corrected 2026-12-29, CS-25.*
   - §5.7: the pool's bound is said to cover the preface. It ends at `Ready`, which is published before the preface is
-    written (M11).
+    written (M11). *Corrected 2026-12-31, CS-43.*
 - **N26.** The pool trusts its connection factory in two places (`httpclient/ConnectionPool.h`). When a slow one
   returns, the pool does not check that the connection is still wanted, which costs one unused connection (`:2195`;
   M05). And one which throws costs every waiting request a retry, even when a working connection is left to serve them
-  (`:2240`; M06). The session's own factory is not slow, and throws only when memory runs out.
+  (`:2240`; M06). The session's own factory is not slow, and throws only when memory runs out. *Fixed 2026-12-29,
+  CS-25.*
 - **N27.** The server counts the blank line towards the 64 KB limit on a request's head until that line has arrived
   whole (`httpserver/Parser.h:132`). So a head within three bytes of the limit is accepted in one piece and refused in
-  two (M41). *Confirmed* (`server`).
+  two (M41). *Confirmed* (`server`). *Fixed 2026-12-30, CS-39,* with the limit on the whole request, which forgot that
+  line.
 - **N28.** The resolver takes `127.1`, `0x7f000001` or `010.0.0.1` for an IPv4 address, and most of the client takes it
   for a name (NEW-02).
   - The client connects to 127.0.0.1 or 8.0.0.1, and sends the spelling as it is. It goes into `Host`, into the TLS
@@ -804,29 +935,33 @@ join repeated list fields with a comma, and `Cookie` with a semicolon. Go on ref
 
   *Fix:* refuse such a URL where a session takes a request or follows a redirect, together with 32. Refuse only what the
   resolver would read as an address, so that a name like `node.1` goes on working. Refuse such an address and a zero
-  octet in the certificate check as well, since the legacy client uses it too.
+  octet in the certificate check as well, since the legacy client uses it too. *The check and the server name are fixed:
+  2026-12-30, CS-29,* and with them two more ways in which OpenSSL reads a name: up to 1.1.1l it takes
+  `10.0.0.1.example.com` for 10.0.0.1, and it takes `.com` for a pattern. *Such a URL is refused: 2026-12-30, CS-31.*
 - **N29.** When the system's clock is set back, the one-second count of PING and SETTINGS frames runs on until the clock
   has caught up (`http2/Session.h:2697`), and a healthy connection is closed for sending too many (NEW-05). *Confirmed*
   (`c_engine`), with 10 PINGs a second for 10 seconds. *Fix:* start a new count when the time is before the old one's
-  start.
+  start. *Fixed 2026-12-30, CS-26.*
 - **N30.** A URI which has no host, and a path which begins with two slashes, is written out so that it reads back with
   a host: `http:/.//a.example/p` becomes `http://a.example/p` (`core/Uri.h:1328`; NEW-07). *Confirmed* (`c_engine`). The
-  client refuses such a redirect (`c_more`). *Fix:* write `/.` before such a path, as the URL standard does.
+  client refuses such a redirect (`c_more`). *Fix:* write `/.` before such a path, as the URL standard does. *Fixed
+  2026-12-31, CS-42b.*
 - **N31.** `setTimeout( )` with zero means "at once" in the legacy task and "never" in the facade
   (`httpclient/SimpleHttp2Task.h:588`, `httpclient/HttpClientRequestTask.h:138`; NEW-08). *Confirmed* (`c_client`).
-  *Fix:* let the facade do what the old task does.
+  *Fix:* let the facade do what the old task does. *Fixed 2026-12-30, CS-37.*
 - **N32.** An application can store a cookie with a line break or a zero octet in it (`httpclient/CookieJar.h:724`), and
   every later request to that host then fails (NEW-10). *Confirmed* (`c_engine`). A server cannot do it, since both
   protocols refuse such a header. *Fix:* refuse control characters there, except for a tab, which a server can send. The
   draft of RFC 6265bis makes the same exception (§5.6), and so does Firefox. Chromium refuses a tab too
-  (`browser_behaviour`).
+  (`browser_behaviour`). *Fixed 2026-12-30, CS-36.*
 - **N33.** Disposing of the pool can take as long as an idle connection lives, 5 minutes by default, when another
   thread hands it a new connection at that moment. The pool cancels every task it started, but not a driver which took
   over from one (`httpclient/ConnectionPool.h:2446`). A comment there says so and how to shorten the wait (`:2539`), and
-  nothing has taken it up (NEW-11). *Read.* *Fix:* cancel such a driver as well.
+  nothing has taken it up (NEW-11). *Read.* *Fix:* cancel such a driver as well. *Fixed 2026-12-29, CS-25.*
 - **N34.** The refresh of the browser profiles asks for gcc release, and gives the rules of `AGENTS.md` as the reason
   (`scripts/impersonation/refreshing-the-builtin-profiles.md:263`). Those rules name clang release and gcc debug
-  (NEW-18).
+  (NEW-18). *Fixed 2026-12-29, CS-23.* The step also said that only the profile modules compile the generated header;
+  `bl-tool`, `utf_baselib_apps3` and `utf_baselib_apps4` do as well, and are in its gate now.
 
 ## 4. What held up
 
@@ -971,9 +1106,12 @@ and A under the standing condition at the top. No fix waits for any of them.
 In four places Astra's review proposed a larger change than the one suggested here, and Astra's reply accepts the
 smaller one. What would bring the larger one back:
 - **21,** a count of reservations shared by the pool and the driver: a driver which cannot know its peer's limit.
-- **29,** a number for each arming of a timer: a failing case which checking the deadline does not cover.
+- **29,** a number for each arming of a timer: a failing case which checking the deadline does not cover. *Taken all the
+  same, by P2 of the plan, and done on 2026-12-30 in CS-27, CS-28 and CS-31:* it is no larger, and right also when the
+  clock is set back.
 - **30,** a pool request which can be taken back: cancelled requests which are seen to pile up. Until then one can wait
-  for up to 30 minutes with its body.
+  for up to 30 minutes with its body. *Reversed by the maintainer on 2026-12-28 (P13 of the plan), and done on
+  2026-12-29 in CS-25:* a token which the pool looks at is far less than what was put off here.
 - **40,** the new parser for the legacy client: the design's non-goal is lifted.
 
 ### Choices made for Carbon's items
@@ -1040,7 +1178,7 @@ here for Safari.
 - **43 and 44** are there to change what such a session sends. Their test compares it with the browser's own values, and
   not only with what was sent before.
 - **45** must end a cancelled connection at once. A cancel on a running connection sends no TLS `close_notify` today,
-  and Chromium never sends one, so the fix must not let one out.
+  but for the rare case which finding 45 describes, and Chromium never sends one, so the fix must not let one out.
 - **N28** refuses a URL which a browser would rewrite. Nothing is sent then, where today we send what no browser does.
 
 When a finding is fixed, these also change:
@@ -1133,7 +1271,7 @@ The H numbers in this table are those of the review of 2026-12-28. H09, H11 and 
 | M43 | Medium | 36, Low | It takes a bad backend |
 | M44 | Medium | 37, Low | It takes a body close to 1 MiB |
 | M45, M46 | Medium | N23 | They take 16,384 open connections, or a backend which answers twice |
-| M47 | Medium | Real, not planned | That an early reply is kept for 30 seconds only is recorded (`rest/HttpServerBackendMessagingBridge.h:350`). The other half cannot happen today, as the reply agrees: a request is cancelled only once it is registered (`tasks/TaskBase.h:1697`) |
+| M47 | Medium | Real, not planned | An early reply was kept for 30 seconds only, which was recorded (`rest/HttpServerBackendMessagingBridge.h:350`). *Since 2026-12-30, CS-40,* it is kept for as long as its request is there. The other half cannot happen today, as the reply agrees: a request is cancelled only once it is registered (`tasks/TaskBase.h:1697`) |
 | M48 | Medium | 38, Low | In this repository only tests configure a type |
 | M49 | Medium | N24 | An example |
 | L01 | Low | Real, not planned | No real length has more than 18 digits |

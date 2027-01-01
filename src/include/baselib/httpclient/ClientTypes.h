@@ -211,10 +211,9 @@ namespace bl
         /**
          * @brief The RFC 9218 priority signal of one request
          *
-         * Carried as the two parameters of the scheme rather than as a rendered header value,
-         * because HTTP/2 sends them in a PRIORITY_UPDATE frame and HTTP/1.1 sends them not at all;
-         * the browser profile's own per-kind 'priority' header value is a separate thing and lives
-         * in HeaderProfileForKind
+         * It orders this client's own uploads over HTTP/2 and is never sent. A caller who wants the server
+         * to know writes a 'priority' field, which goes out as it is; under a browser profile that field
+         * takes the place of the browser's own value, which lives in HeaderProfileForKind
          */
 
         struct RequestPriority
@@ -289,6 +288,8 @@ namespace bl
 
             /**
              * @brief Whether rewind() can restart this source from its first byte
+             *
+             * It is called on the thread which makes the request or replays it, and must not block
              */
 
             virtual bool canRewind() const NOEXCEPT = 0;
@@ -381,6 +382,7 @@ namespace bl
 
             cpp::ScalarTypeIniter< HttpRequestKind >                            m_kind;
             RequestPriority                                                     m_priority;
+            cpp::ScalarTypeIniter< std::uint8_t >                               m_http2HeadersWeight;
 
             time::time_duration                                                 m_totalTimeout;
             time::time_duration                                                 m_responseHeadersTimeout;
@@ -441,6 +443,10 @@ namespace bl
 
             /**
              * @brief Sets the buffered body, clearing any body source
+             *
+             * The block is shared and not copied, also by a driver which is sending it. So its content
+             * must not change any more once the request has been submitted, not even after its end: a
+             * timeout or a cancel ends the request before the connection has let go of the block
              */
 
             void body( SAA_in_opt om::ObjPtrCopyable< data::DataBlock > body ) NOEXCEPT
@@ -490,12 +496,32 @@ namespace bl
             }
 
             /**
+             * @brief The octet of the weight in the priority of this request's HEADERS frame, or 0 for the one of
+             * the connection's HTTP/2 profile
+             *
+             * A session sets it from the header profile, for the kind of the request. It has no effect on a
+             * connection whose profile sends no priority with a HEADERS frame, and none over HTTP/1.1
+             */
+
+            std::uint8_t http2HeadersWeight() const NOEXCEPT
+            {
+                return m_http2HeadersWeight;
+            }
+
+            void http2HeadersWeight( SAA_in const std::uint8_t http2HeadersWeight ) NOEXCEPT
+            {
+                m_http2HeadersWeight = http2HeadersWeight;
+            }
+
+            /**
              * @brief The deadline for the whole request, pool wait included
              *
-             * A special value - the default is time::neg_infin - means "unset, apply the session
+             * It runs from when the request's task is first scheduled, also where a session follows redirects or
+             * tries again. A special value - the default is time::neg_infin - means "unset, apply the session
              * default", which is the sentinel this library already uses for an optional duration
              * ( HttpServerBackendMessagingBridge.h:1125, HttpServer.h:94 ). The session default is
-             * 30 minutes ( design 5.7 )
+             * 30 minutes ( design 5.7 ). A duration of zero or less means no deadline, neither while
+             * the request runs nor while it waits for a connection
              */
 
             const time::time_duration& totalTimeout() const NOEXCEPT
@@ -511,7 +537,8 @@ namespace bl
             /**
              * @brief The deadline for the response headers alone
              *
-             * A special value means unset, and this one is off by default ( design 5.7 )
+             * It runs from the submission to the connection, so it counts the upload as well. A special value
+             * means unset, and this one is off by default ( design 5.7 )
              */
 
             const time::time_duration& responseHeadersTimeout() const NOEXCEPT
@@ -622,6 +649,11 @@ namespace bl
             om::ObjPtrCopyable< om::Object >                                    m_impersonationReport;
 
         public:
+
+            /**
+             * @brief The status of the final response. One from 600 to 999 is handed over as it came, although
+             * RFC 9110 15 gives it no meaning: a caller treats it as it treats a 5xx
+             */
 
             unsigned status() const NOEXCEPT
             {
@@ -739,8 +771,8 @@ namespace bl
          * THE PATH IS KEPT, deliberately: it is what tells one timed-out request from another, and
          * the message shape these callers already recognise - SimpleHttpTask::createTimeoutMessage(
          * )'s - has always carried it. The legacy task redacts the path too, but only under its own
-         * isSecureMode, and this client has no such flag yet; L8's compatibility facade is where
-         * one arrives, and this renderer is the seam it will need.
+         * isSecureMode, and this client has no such flag. The compatibility facade has one, and
+         * writes the message of a timeout itself (SimpleHttp2Task.h).
          *
          * Additive, and no part of the frozen contract this file's note governs - nothing above is
          * changed by it and no consumer has to know it exists

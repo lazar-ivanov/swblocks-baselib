@@ -22,3 +22,4 @@
 #include "TestProcessDisposables.h"
 #include "TestSimpleHttpResponseRules.h"
 #include "TestLoggingOtherThreads.h"
+#include "TestHttpCommandHelpers.h"

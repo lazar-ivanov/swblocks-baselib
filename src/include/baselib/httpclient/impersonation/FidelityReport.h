@@ -27,6 +27,8 @@
 #include <baselib/http2/Http2Profile.h>
 #include <baselib/http2/Globals.h>
 
+#include <baselib/http/HeaderList.h>
+
 #include <baselib/crypto/ErrorHandling.h>
 
 #include <baselib/core/Logging.h>
@@ -262,13 +264,19 @@ namespace bl
                 cpp::ScalarTypeIniter< std::size_t >                            ladderSteps;
 
                 /*
-                 * What the HTTP/1.1 driver places itself (the L7-F note, 3.5, its Q8): a request
-                 * with a body gets a Content-Length, and a request with no host field gets a Host,
-                 * appended last. Read only for a response over HTTP/1.1
+                 * What a driver places itself (the L7-F note, 3.5, its Q8): a request with a body
+                 * gets a Content-Length, and over HTTP/1.1 one with no host field gets a Host, put
+                 * first
                  */
 
                 cpp::ScalarTypeIniter< bool >                                   hasBody;
-                cpp::ScalarTypeIniter< bool >                                   isHostAppended;
+                cpp::ScalarTypeIniter< bool >                                   isHostPutByTheDriver;
+
+                /*
+                 * Whether the kind has a place for the length of a body ( ProfileHeaderPlace::Body )
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isContentLengthPlaced;
 
                 /*
                  * Whether the sec-fetch-site sent was the one the session computes from the
@@ -276,6 +284,14 @@ namespace bl
                  */
 
                 cpp::ScalarTypeIniter< bool >                                   isFetchSiteComputed;
+
+                /*
+                 * The names of the kind's defaults which the caller's own fields replaced with something
+                 * else, in the profile's order. Those of the session, which the caller cannot replace,
+                 * are not here
+                 */
+
+                std::vector< std::string >                                      replacedDefaults;
             };
 
             /**
@@ -480,7 +496,13 @@ namespace bl
                         {
                             parts.http2Fingerprint = http2::Http2Fingerprint::render( sent );
 
-                            readBackHttp2( profile.http2, sent, parts.knobs, connectionDeviations );
+                            readBackHttp2(
+                                profile.http2,
+                                opening -> askedHeadersWeight,
+                                sent,
+                                parts.knobs,
+                                connectionDeviations
+                                );
                         }
                     }
 
@@ -1047,10 +1069,27 @@ namespace bl
 
                     std::vector< std::string > kept;
                     std::vector< std::string > dropped;
+                    std::vector< std::string > added;
 
                     for( const auto& id : asked )
                     {
                         ( contains( sent, id ) ? kept : dropped ).push_back( id );
+                    }
+
+                    for( const auto& id : sent )
+                    {
+                        if( ! contains( asked, id ) )
+                        {
+                            added.push_back( id );
+                        }
+                    }
+
+                    if( ! added.empty() )
+                    {
+                        deviations.push_back(
+                            "tls: the ALPN offer was " + joined( sent ) + ", which the profile does not list: the "
+                                "session offers h2 alone for a streaming body (F11)"
+                            );
                     }
 
                     if( ! dropped.empty() && kept == sent )
@@ -1357,10 +1396,14 @@ namespace bl
                 /**
                  * @brief The HTTP/2 knobs the opening carries, read back from the reader's parts
                  * (the note's 3.4)
+                 *
+                 * @param askedHeadersWeight the weight which the first request asked for, or 0 for the
+                 * profile's - ConnectionOpening
                  */
 
                 static void readBackHttp2(
                     SAA_in          const http2::Http2Profile&                  profile,
+                    SAA_in          const std::uint8_t                          askedHeadersWeight,
                     SAA_in          const http2::Http2FingerprintParts&         sent,
                     SAA_inout       std::vector< FidelityKnob >&                knobs,
                     SAA_inout       std::vector< std::string >&                 deviations
@@ -1402,10 +1445,15 @@ namespace bl
                     knobs.push_back( http2Knob( "connectionWindowUpdateIncrement", askedFields[ 1 ], sentFields[ 1 ] ) );
                     knobs.push_back( http2Knob( "idleStreamPriorities", askedFields[ 2 ], sentFields[ 2 ] ) );
 
+                    if( asked.headersPriority.isSet && 0U != askedHeadersWeight )
+                    {
+                        asked.headersPriority.weight = askedHeadersWeight;
+                    }
+
                     knobs.push_back(
                         http2Knob(
                             "headersPriority",
-                            headersPriorityText( profile.headersPriority ),
+                            headersPriorityText( asked.headersPriority ),
                             headersPriorityText( sent.headersPriority )
                             )
                         );
@@ -1425,7 +1473,10 @@ namespace bl
                         "windowUpdateThreshold",
                         "hpackEncoderTableSize",
                         "hpackIndexingPolicy",
+                        "hpackSensitiveFields",
+                        "hpackPseudoHeaders",
                         "cookieCrumbling",
+                        "livenessCheck",
                     };
 
                     for( const auto* const name : names )
@@ -1533,24 +1584,45 @@ namespace bl
                             );
                     }
 
-                    if( HttpProtocol::Http11 == inputs.protocol.value() )
+                    if( facts.hasBody.value() && ! facts.isContentLengthPlaced.value() )
                     {
-                        if( facts.hasBody.value() )
-                        {
-                            deviations.push_back(
-                                "headers: over HTTP/1.1, Content-Length goes where the driver sets it - in the "
-                                    "caller's own field, or last - since a profile does not place it (the L7-F "
-                                    "note's Q8)"
-                                );
-                        }
+                        deviations.push_back(
+                            "headers: content-length goes where the driver sets it - in the caller's own field, or "
+                                "last - since the header layer does not place it (the L7-F note's Q8)"
+                            );
+                    }
 
-                        if( facts.isHostAppended.value() )
+                    if( HttpProtocol::Http11 == inputs.protocol.value() && facts.isHostPutByTheDriver.value() )
+                    {
+                        deviations.push_back(
+                            "headers: over HTTP/1.1, Host goes first, where the driver puts it, since the header "
+                                "layer has no host marker (the L7-F note, 3.5)"
+                            );
+                    }
+
+                    std::vector< std::string > replaced;
+
+                    for( const auto& name : facts.replacedDefaults )
+                    {
+                        /*
+                         * Over HTTP/2 no connection field goes out, whoever wrote it (RFC 9113 8.2.2)
+                         */
+
+                        if(
+                            HttpProtocol::Http2 != inputs.protocol.value() ||
+                            ! http::HeaderList::equalsIgnoreCase( name, "connection" )
+                            )
                         {
-                            deviations.push_back(
-                                "headers: over HTTP/1.1, Host goes last, where the driver adds it, since the header "
-                                    "layer has no host marker (the L7-F note, 3.5)"
-                                );
+                            replaced.push_back( name );
                         }
+                    }
+
+                    if( ! replaced.empty() )
+                    {
+                        deviations.push_back(
+                            "headers: the caller's own " + joinedWith( replaced, " and " ) + " replaced " +
+                                ( inputs.isHeaderLayerTheProfiles.value() ? "the profile's" : "the header layer's" )
+                            );
                     }
 
                     if( facts.isFetchSiteComputed.value() )
@@ -1749,16 +1821,20 @@ namespace bl
                     catch( std::exception& e )
                     {
                         /*
-                         * The log is a diagnostic, and a response which arrived is never failed for
-                         * it: the pair stays unmarked, so a later report tries again
+                         * What is expected here is what parts( ) may throw, a failure of OpenSSL or of
+                         * memory. By the report's design no exception passes from here into the request:
+                         * the log is a diagnostic, and a response which arrived is never failed for it
+                         * (notes/plans/issues/l7-g-fidelity-report-design.md, 8, step 2). So the failure
+                         * is recorded whole, and the pair stays unmarked, so that a later report tries
+                         * again
                          */
 
-                        BL_LOG(
+                        BL_LOG_MULTILINE(
                             Logging::debug(),
                             BL_MSG()
                                 << "The first fidelity report of a browser profile could not be computed for "
-                                << "the log: "
-                                << e.what()
+                                << "the log:\n"
+                                << eh::diagnostic_information( e )
                             );
 
                         return;

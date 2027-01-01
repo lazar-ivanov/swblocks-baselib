@@ -144,6 +144,13 @@ namespace utest
 
             bool                                                                m_closed;
             bool                                                                m_retryable;
+
+            /*
+             * What onFailure( ) brought, which comes at most once and ahead of onClosed( )
+             */
+
+            std::exception_ptr                                                  m_cause;
+            bl::cpp::ScalarTypeIniter< bool >                                   m_isCauseOutOfOrder;
             bl::eh::error_code                                                  m_errorCode;
 
             RecordingSink()
@@ -238,6 +245,36 @@ namespace utest
                 m_events.push_back(
                     "trailers:" + bl::utils::lexical_cast< std::string >( m_trailers.size() )
                     );
+            }
+
+            virtual void onFailure(
+                SAA_in          const stream_handle_t                           handle,
+                SAA_in          const std::exception_ptr&                       cause
+                ) NOEXCEPT OVERRIDE
+            {
+                BL_UNUSED( handle );
+
+                BL_NOEXCEPT_BEGIN()
+
+                BL_MUTEX_GUARD( m_lock );
+
+                m_isCauseOutOfOrder = m_isCauseOutOfOrder || m_cause || m_closed || ! cause;
+                m_cause = cause;
+
+                BL_NOEXCEPT_END()
+            }
+
+            /**
+             * @brief Why the request failed as far as its connection said it, or null
+             */
+
+            auto cause() const -> std::exception_ptr
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                UTF_CHECK( ! m_isCauseOutOfOrder );
+
+                return m_cause;
             }
 
             virtual void onClosed(

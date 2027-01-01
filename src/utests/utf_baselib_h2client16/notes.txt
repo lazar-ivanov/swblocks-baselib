@@ -1,0 +1,16 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-24 of notes/plans/http2-full-review-implementation-plan.md - a request waits in the driver until a
+# write takes it
+--log_level=test_suite --run_test=H2Driver_ACancelBeforeTheConnectionIsUpSendsNothingTests
+--log_level=test_suite --run_test=H2Driver_ACancelBehindAStalledWriteSendsNothingTests
+--log_level=test_suite --run_test=H2Driver_ACancelBehindTheMailboxResetsTests
+--log_level=test_suite --run_test=H2Driver_AWaitingRequestIsRetryableOnEveryEndingTests
+--log_level=test_suite --run_test=H2Driver_AWaitingRequestDoesNotWaitForAStuckWriteTests
+--log_level=test_suite --run_test=H2Driver_StreamLimitOfThePeerIsKeptTests
+--log_level=test_suite --run_test=H2Driver_ACommandWhichThrowsLosesNoRequestTests
+--log_level=test_suite --run_test=H2Driver_HandlesFollowTheQueueTests
+--log_level=test_suite --run_test=H2Driver_AMalformedRequestIsNotRetryableTests
+--log_level=test_suite --run_test=H2Driver_ACancelOfAWaitingRequestLeavesAnIdleConnectionTests
+--log_level=test_suite --run_test=H2Driver_AnUploadOfSeveralBlocksArrivesWholeTests
+--log_level=test_suite --run_test=HttpClientRequestTask_ATimeoutBehindAStalledWriteSendsNothingTests

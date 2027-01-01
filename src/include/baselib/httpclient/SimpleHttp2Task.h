@@ -21,6 +21,7 @@
 #include <baselib/httpclient/ClientTypes.h>
 
 #include <baselib/http/SimpleHttpResponseRules.h>
+#include <baselib/http/RequestFields.h>
 #include <baselib/http/HeaderList.h>
 #include <baselib/http/Globals.h>
 
@@ -379,12 +380,6 @@ namespace bl
                 g_maxResponseSizeDefault = 1U << 26,
             };
 
-            enum : unsigned short
-            {
-                g_defaultPortHttp = 80U,
-                g_defaultPortHttps = 443U,
-            };
-
             static const std::string                                                g_protocolHttp;
             static const std::string                                                g_protocolHttps;
             static const std::string                                                g_emptyName;
@@ -441,7 +436,7 @@ namespace bl
                 m_action( action ),
                 m_contentIn( content ),
                 m_requestHeaders( BL_PARAM_FWD( requestHeaders ) ),
-                m_remoteEndpointId( m_host + ":" + utils::lexical_cast< std::string >( port ) ),
+                m_remoteEndpointId( m_host + ":" + std::to_string( port ) ),
                 m_maxResponseSize( g_maxResponseSizeDefault ),
                 m_httpStatus( HTTP_STATUS_UNDEFINED ),
                 m_timeout(
@@ -477,9 +472,7 @@ namespace bl
                     BL_MSG()
                         << getProtocol()
                         << "://"
-                        << m_host
-                        << ":"
-                        << m_port
+                        << m_remoteEndpointId
                         << ( m_isSecureMode ? "[REDACTED]" : m_path )
                     );
             }
@@ -499,53 +492,13 @@ namespace bl
             }
 
             /**
-             * @brief The request's URL: the host - an IPv6 literal in brackets - and the port only where it is not
-             * the scheme's default, so that Host and :authority are what the old task sent where it is
-             * (the note's 3.3.1)
+             * @brief The request's URL, with the port only where it is not the scheme's default, so that Host and
+             * :authority are what the old task sent where it is (the note's 3.3.1)
              */
 
             net::Uri createRequestUrl() const
             {
-                BL_CHK_T(
-                    false,
-                    ! m_path.empty() && '/' == m_path[ 0 ],
-                    ArgumentException(),
-                    BL_MSG()
-                        << "The path of an HTTP request must begin with '/'"
-                    );
-
-                const auto isDefaultPort = m_port == ( m_isTls ? g_defaultPortHttps : g_defaultPortHttp );
-
-                cpp::SafeOutputStringStream url;
-
-                url
-                    << getProtocol()
-                    << "://";
-
-                if( std::string::npos != m_host.find( ':' ) )
-                {
-                    url
-                        << "["
-                        << m_host
-                        << "]";
-                }
-                else
-                {
-                    url
-                        << m_host;
-                }
-
-                if( ! isDefaultPort )
-                {
-                    url
-                        << ":"
-                        << m_port;
-                }
-
-                url
-                    << m_path;
-
-                return net::Uri::parse( url.str() );
+                return http::RequestFields::makeRequestUrl( getProtocol(), m_host, m_port, m_path );
             }
 
             httpclient::ClientRequest createRequest() const
@@ -585,7 +538,13 @@ namespace bl
                     request.body( om::ObjPtrCopyable< data::DataBlock >( std::move( body ) ) );
                 }
 
-                request.totalTimeout( m_timeout );
+                /*
+                 * A request without a limit says zero: a special value would get the session's default
+                 */
+
+                request.totalTimeout(
+                    m_timeout.is_pos_infinity() ? time::time_duration( time::milliseconds( 0 ) ) : m_timeout
+                    );
 
                 return request;
             }
@@ -697,13 +656,19 @@ namespace bl
 
                     const auto location = tryGetResponseHeader( g_headerLocation );
 
-                    auto redirectUrl = location ?
+                    const auto redirectUrl = location ?
                         *location : http::SimpleHttpResponseRules::redirectUrlOfBody( m_contentOut );
 
                     if( ! redirectUrl.empty() )
                     {
+                        /*
+                         * Its query can be as sensitive as the path of the request, which the secure mode hides too
+                         */
+
                         exception
-                            << eh::errinfo_http_redirect_url( std::move( redirectUrl ) );
+                            << eh::errinfo_http_redirect_url(
+                                m_isSecureMode ? std::string( "[REDACTED]" ) : redirectUrl
+                                );
                     }
                 }
 
@@ -711,7 +676,52 @@ namespace bl
             }
 
             /**
+             * @brief A cause without the text of the server's GOAWAY, or the same one where it has none
+             *
+             * What is left is what the library says about it: the type, the message, the code and the last stream id
+             */
+
+            static auto withoutDebugData( SAA_in const std::exception_ptr& cause ) -> std::exception_ptr
+            {
+                try
+                {
+                    cpp::safeRethrowException( cause );
+                }
+                catch( Http2ProtocolException& e )
+                {
+                    if( ! eh::get_error_info< eh::errinfo_http2_debug_data >( e ) )
+                    {
+                        return cause;
+                    }
+
+                    Http2ProtocolException result;
+
+                    if( const auto* errorCode = eh::get_error_info< eh::errinfo_http2_error_code >( e ) )
+                    {
+                        result << eh::errinfo_http2_error_code( *errorCode );
+                    }
+
+                    if( const auto* lastStreamId = eh::get_error_info< eh::errinfo_http2_goaway_last_stream_id >( e ) )
+                    {
+                        result << eh::errinfo_http2_goaway_last_stream_id( *lastStreamId );
+                    }
+
+                    return std::make_exception_ptr( BL_EXCEPTION( result, std::string( e.what() ) ) );
+                }
+                catch( std::exception& )
+                {
+                    /*
+                     * Only the exception for a GOAWAY has such a text
+                     */
+                }
+
+                return cause;
+            }
+
+            /**
              * @brief Re-throws an exception of the request's own, enriched as the old task enriches its own
+             *
+             * In secure mode the server's text does not go with it, since a program may print the whole chain
              */
 
             SAA_noreturn
@@ -724,6 +734,13 @@ namespace bl
                 catch( eh::exception& exception )
                 {
                     chk2EnhanceException( exception );
+
+                    const auto* const cause = eh::get_error_info< eh::errinfo_nested_exception_ptr >( exception );
+
+                    if( m_isSecureMode && cause && *cause )
+                    {
+                        exception << eh::errinfo_nested_exception_ptr( withoutDebugData( *cause ) );
+                    }
 
                     throw;
                 }
@@ -804,6 +821,9 @@ namespace bl
                     }
                     catch( std::exception& )
                     {
+                        /*
+                         * Any other failure is rethrown below
+                         */
                     }
 
                     rethrowEnhanced( eptr );
@@ -832,6 +852,18 @@ namespace bl
             }
 
             /**
+             * @brief Whether the timeout is over before anything can happen: the old task's timer fires at once then.
+             * The session's would not be armed for less than a millisecond, and the request would run without a limit
+             */
+
+            bool isTimedOutAtOnce() const
+            {
+                return
+                    m_timeout.is_neg_infinity() ||
+                    ( ! m_timeout.is_special() && m_timeout < time::milliseconds( 1 ) );
+            }
+
+            /**
              * @brief Makes the request and its task on the default session, or a task which fails as the
              * scheduling did
              */
@@ -842,14 +874,44 @@ namespace bl
                 {
                     /*
                      * Cancelled before it was scheduled: a task which is cancelled before its scheduling fails it at
-                     * once with operation_aborted, as TaskBase::scheduleNothrow( ) does for any task
+                     * once with operation_aborted, as TaskBase::scheduleNothrow( ) does for any task. The callback
+                     * is for a second run, which begins without the cancel and is refused as the session's task
+                     * refuses one: without it that run would succeed, with no request made
                      */
 
-                    auto failing = SimpleTaskImpl::createInstance< Task >();
+                    auto failing = SimpleTaskImpl::createInstance< Task >(
+                        []() -> void
+                        {
+                            BL_THROW(
+                                UnexpectedException(),
+                                BL_MSG()
+                                    << "An HTTP client request can be executed only once"
+                                );
+                        }
+                        );
 
                     failing -> requestCancel();
 
                     return failing;
+                }
+
+                if( isTimedOutAtOnce() )
+                {
+                    m_timedOut = true;
+
+                    const auto eptr = std::make_exception_ptr(
+                        BL_EXCEPTION(
+                            createException< TimeoutException >( true /* isExpected */ ),
+                            createTimeoutMessage()
+                            )
+                        );
+
+                    return SimpleTaskImpl::createInstance< Task >(
+                        [ eptr ]() -> void
+                        {
+                            cpp::safeRethrowException( eptr );
+                        }
+                        );
                 }
 
                 try

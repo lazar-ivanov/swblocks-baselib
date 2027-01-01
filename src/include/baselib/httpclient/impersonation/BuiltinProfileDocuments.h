@@ -92,17 +92,17 @@ namespace bl
                                 "tls: the extensions go out in OpenSSL's fixed order, where Chrome permutes them",
                                 "tls: ec_point_formats offers 0, 1 and 2, where the recording offers 0",
                                 "http2: headersPriority's streamDependency 0 is derived; the target table names none",
-                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; HPACK representation is not sourced",
+                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; of the HPACK representation hpackSensitiveFields and hpackPseudoHeaders are sourced, from QUICHE's hpack_encoder.cc:72 at Chromium 150.0.7871.127",
                                 "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's window is not sourced",
-                                "headers: over HTTP/1.1 the host marker goes first and connection: keep-alive second, derived; the source records HTTP/2 only",
-                                "headers: fetch and subresource follow the navigation's names and order, derived from the Fetch Metadata rules",
-                                "headers: fetch's accept is the Fetch Standard's */*; the subresource kind is an image, with the Fetch Standard's image accept",
-                                "headers: fetch's and subresource's priority is the navigation's u=0, i; a browser's value for them is not sourced",
+                                "http2: every request depends on stream 0, where the browser names an earlier open request as the parent of a new one",
+                                "headers: the values and the order of fetch and subresource, and where a request's own fields go, are from the source of Chromium 150.0.7871.127, not from a recording",
+                                "headers: the subresource kind is an image; a browser can give one another priority by its place on the page",
                                 "headers: sec-fetch-site's literal for fetch and subresource is same-origin, derived",
-                                "headers: caller headers are appended in every kind; where a browser puts origin and referer is not sourced",
-                                "headers: the Cookie field goes last, the session's; its position is not sourced",
-                                "headers: priority goes out over HTTP/1.1 as well; whether a browser sends it there is not sourced",
-                                "headers: the HTTP/1.1 spelling of host, connection and cookie is derived; the target table spells the rest"
+                                "headers: a navigation's own origin and content-type, which a form sends, go last, with the caller's other fields",
+                                "headers: priority goes out over HTTP/1.1 as well, where the browser sends none",
+                                "headers: a cross-site request with credentials, such as an image's, has no sec-fetch-storage-access, which the browser sends behind sec-fetch-dest",
+                                "headers: a request's own priority goes to the place of the default one, where the browser leaves it among the request's other fields",
+                                "headers: the HTTP/1.1 spelling of host, connection, content-length, origin, referer and cookie is derived; the target table spells the rest"
                             ],
                             "tls": {
                                 "cipherSuitesTls12": [
@@ -160,35 +160,43 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "authority", "scheme", "path"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
-                                "cookieCrumbling": true
+                                "hpackSensitiveFields": "IndexAsAnyOther",
+                                "hpackPseudoHeaders": "OnlyAuthority",
+                                "cookieCrumbling": true,
+                                "livenessCheck": "CountingPing"
                             },
                             "headers": {
                                 "navigation": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
                                         {"name": "connection", "value": "keep-alive"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "sec-ch-ua"},
                                         {"name": "sec-ch-ua-mobile", "value": "?0"},
                                         {"name": "sec-ch-ua-platform"},
                                         {"name": "upgrade-insecure-requests", "value": "1"},
                                         {"name": "user-agent"},
                                         {
-                                            "name": "accept",
+                                            "name": "accept",)BL_PROFILE"
+                        R"BL_PROFILE(
                                             "value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
                                         },
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
                                         {"name": "sec-fetch-user", "value": "?1"},
                                         {"name": "sec-fetch-dest", "value": "document"},
-                                        {"name": "accept-encoding", "isComputed": true},)BL_PROFILE"
-                        R"BL_PROFILE(
+                                        {"name": "referer", "place": "field"},
+                                        {"name": "accept-encoding", "isComputed": true},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
+                                        {"name": "cookie", "place": "field"},
                                         {"name": "priority", "value": "u=0, i"}
                                     ],
                                     "callerHeaderPlacement": "Appended",
                                     "http1CaseMap": {
                                         "host": "Host",
                                         "connection": "Connection",
+                                        "content-length": "Content-Length",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
@@ -196,32 +204,42 @@ namespace bl
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
+                                        "referer": "Referer",
                                         "accept-encoding": "Accept-Encoding",
                                         "accept-language": "Accept-Language",
+                                        "cookie": "Cookie",
                                         "priority": "Priority",
-                                        "cookie": "Cookie"
+                                        "origin": "Origin"
                                     }
                                 },
                                 "fetch": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
                                         {"name": "connection", "value": "keep-alive"},
-                                        {"name": "sec-ch-ua"},
-                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "sec-ch-ua-platform"},
                                         {"name": "user-agent"},
+                                        {"name": "sec-ch-ua"},
+                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
                                         {"name": "accept", "value": "*/*"},
+                                        {"name": "origin", "place": "field"},
                                         {"name": "sec-fetch-site", "value": "same-origin", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "cors"},
                                         {"name": "sec-fetch-dest", "value": "empty"},
+                                        {"name": "referer", "place": "field"},
                                         {"name": "accept-encoding", "isComputed": true},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"}
+                                        {"name": "cookie", "place": "field"},
+                                        {"name": "priority", "value": "u=1, i"}
                                     ],
-                                    "callerHeaderPlacement": "Appended",
+                                    "callerHeaderPlacement": "ChromiumMap",
+                                    "headerMap": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "user-agent"],
+                                    "http2HeadersWeight": 219,
                                     "http1CaseMap": {
                                         "host": "Host",
                                         "connection": "Connection",
+                                        "content-length": "Content-Length",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
@@ -229,32 +247,46 @@ namespace bl
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
+                                        "referer": "Referer",
                                         "accept-encoding": "Accept-Encoding",
                                         "accept-language": "Accept-Language",
+                                        "cookie": "Cookie",
                                         "priority": "Priority",
-                                        "cookie": "Cookie"
+                                        "origin": "Origin"
                                     }
                                 },
                                 "subresource": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
                                         {"name": "connection", "value": "keep-alive"},
-                                        {"name": "sec-ch-ua"},
-                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "sec-ch-ua-platform"},
                                         {"name": "user-agent"},
-                                        {"name": "accept", "value": "image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"},
+                                        {"name": "sec-ch-ua"},
+                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
+                                        {
+                                            "name": "accept",
+                                            "value": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+                                        },
+                                        {"name": "origin", "place": "field"},
                                         {"name": "sec-fetch-site", "value": "same-origin", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "no-cors"},
                                         {"name": "sec-fetch-dest", "value": "image"},
+                                        {"name": "referer", "place": "field"},
                                         {"name": "accept-encoding", "isComputed": true},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"}
+                                        {"name": "cookie", "place": "field"},
+                                        {"name": "priority", "value": "i"}
                                     ],
-                                    "callerHeaderPlacement": "Appended",
+                                    "callerHeaderPlacement": "ChromiumMap",
+                                    "headerMap": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "user-agent"],
+                                    "http2HeadersWeight": 146,
                                     "http1CaseMap": {
                                         "host": "Host",
                                         "connection": "Connection",
+                                        "content-length": "Content-Length",)BL_PROFILE"
+                        R"BL_PROFILE(
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
@@ -262,10 +294,12 @@ namespace bl
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
+                                        "referer": "Referer",
                                         "accept-encoding": "Accept-Encoding",
                                         "accept-language": "Accept-Language",
+                                        "cookie": "Cookie",
                                         "priority": "Priority",
-                                        "cookie": "Cookie"
+                                        "origin": "Origin"
                                     }
                                 },
                                 "acceptEncoding": ["gzip", "deflate", "br", "zstd"],
@@ -305,17 +339,17 @@ namespace bl
                                 "tls: the extensions go out in OpenSSL's fixed order, where Chrome permutes them",
                                 "tls: ec_point_formats offers 0, 1 and 2, where the recording offers 0",
                                 "http2: headersPriority's streamDependency 0 is derived; the target table names none",
-                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; HPACK representation is not sourced",
+                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; of the HPACK representation hpackSensitiveFields and hpackPseudoHeaders are sourced, from QUICHE's hpack_encoder.cc:72 at Chromium 150.0.7871.127",
                                 "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's window is not sourced",
-                                "headers: over HTTP/1.1 the host marker goes first and connection: keep-alive second, derived; the source records HTTP/2 only",
-                                "headers: fetch and subresource follow the navigation's names and order, derived from the Fetch Metadata rules",
-                                "headers: fetch's accept is the Fetch Standard's */*; the subresource kind is an image, with the Fetch Standard's image accept",
-                                "headers: fetch's and subresource's priority is the navigation's u=0, i; a browser's value for them is not sourced",
+                                "http2: every request depends on stream 0, where the browser names an earlier open request as the parent of a new one",
+                                "headers: the values and the order of fetch and subresource, and where a request's own fields go, are from the source of Chromium 150.0.7871.127, not from a recording",
+                                "headers: the subresource kind is an image; a browser can give one another priority by its place on the page",
                                 "headers: sec-fetch-site's literal for fetch and subresource is same-origin, derived",
-                                "headers: caller headers are appended in every kind; where a browser puts origin and referer is not sourced",
-                                "headers: the Cookie field goes last, the session's; its position is not sourced",
-                                "headers: priority goes out over HTTP/1.1 as well; whether a browser sends it there is not sourced",
-                                "headers: the HTTP/1.1 spelling of host, connection and cookie is derived; the target table spells the rest"
+                                "headers: a navigation's own origin and content-type, which a form sends, go last, with the caller's other fields",
+                                "headers: priority goes out over HTTP/1.1 as well, where the browser sends none",
+                                "headers: a cross-site request with credentials, such as an image's, has no sec-fetch-storage-access, which the browser sends behind sec-fetch-dest",
+                                "headers: a request's own priority goes to the place of the default one, where the browser leaves it among the request's other fields",
+                                "headers: the HTTP/1.1 spelling of host, connection, content-length, origin, referer and cookie is derived; the target table spells the rest"
                             ],
                             "tls": {
                                 "cipherSuitesTls12": [
@@ -373,14 +407,20 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "authority", "scheme", "path"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
-                                "cookieCrumbling": true
+                                "hpackSensitiveFields": "IndexAsAnyOther",
+                                "hpackPseudoHeaders": "OnlyAuthority",
+                                "cookieCrumbling": true,
+                                "livenessCheck": "CountingPing"
                             },
                             "headers": {
                                 "navigation": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
                                         {"name": "connection", "value": "keep-alive"},
-                                        {"name": "sec-ch-ua"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "content-length", "place": "empty-body"},
+                                        {"name": "sec-ch-ua"},)BL_PROFILE"
+                        R"BL_PROFILE(
                                         {"name": "sec-ch-ua-mobile", "value": "?0"},
                                         {"name": "sec-ch-ua-platform"},
                                         {"name": "upgrade-insecure-requests", "value": "1"},
@@ -388,20 +428,22 @@ namespace bl
                                         {
                                             "name": "accept",
                                             "value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
-                                        },)BL_PROFILE"
-                        R"BL_PROFILE(
+                                        },
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
                                         {"name": "sec-fetch-user", "value": "?1"},
                                         {"name": "sec-fetch-dest", "value": "document"},
+                                        {"name": "referer", "place": "field"},
                                         {"name": "accept-encoding", "isComputed": true},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
+                                        {"name": "cookie", "place": "field"},
                                         {"name": "priority", "value": "u=0, i"}
                                     ],
                                     "callerHeaderPlacement": "Appended",
                                     "http1CaseMap": {
                                         "host": "Host",
                                         "connection": "Connection",
+                                        "content-length": "Content-Length",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
@@ -409,32 +451,42 @@ namespace bl
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
+                                        "referer": "Referer",
                                         "accept-encoding": "Accept-Encoding",
                                         "accept-language": "Accept-Language",
+                                        "cookie": "Cookie",
                                         "priority": "Priority",
-                                        "cookie": "Cookie"
+                                        "origin": "Origin"
                                     }
                                 },
                                 "fetch": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
                                         {"name": "connection", "value": "keep-alive"},
-                                        {"name": "sec-ch-ua"},
-                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "sec-ch-ua-platform"},
                                         {"name": "user-agent"},
+                                        {"name": "sec-ch-ua"},
+                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
                                         {"name": "accept", "value": "*/*"},
+                                        {"name": "origin", "place": "field"},
                                         {"name": "sec-fetch-site", "value": "same-origin", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "cors"},
                                         {"name": "sec-fetch-dest", "value": "empty"},
+                                        {"name": "referer", "place": "field"},
                                         {"name": "accept-encoding", "isComputed": true},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"}
+                                        {"name": "cookie", "place": "field"},
+                                        {"name": "priority", "value": "u=1, i"}
                                     ],
-                                    "callerHeaderPlacement": "Appended",
+                                    "callerHeaderPlacement": "ChromiumMap",
+                                    "headerMap": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "user-agent"],
+                                    "http2HeadersWeight": 219,
                                     "http1CaseMap": {
                                         "host": "Host",
                                         "connection": "Connection",
+                                        "content-length": "Content-Length",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
@@ -442,32 +494,46 @@ namespace bl
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
+                                        "referer": "Referer",
                                         "accept-encoding": "Accept-Encoding",
                                         "accept-language": "Accept-Language",
+                                        "cookie": "Cookie",
                                         "priority": "Priority",
-                                        "cookie": "Cookie"
+                                        "origin": "Origin"
                                     }
                                 },
                                 "subresource": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
                                         {"name": "connection", "value": "keep-alive"},
-                                        {"name": "sec-ch-ua"},
-                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "sec-ch-ua-platform"},
                                         {"name": "user-agent"},
-                                        {"name": "accept", "value": "image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"},
+                                        {"name": "sec-ch-ua"},
+                                        {"name": "sec-ch-ua-mobile", "value": "?0"},
+                                        {
+                                            "name": "accept",
+                                            "value": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+                                        },
+                                        {"name": "origin", "place": "field"},
                                         {"name": "sec-fetch-site", "value": "same-origin", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "no-cors"},
                                         {"name": "sec-fetch-dest", "value": "image"},
+                                        {"name": "referer", "place": "field"},
                                         {"name": "accept-encoding", "isComputed": true},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"}
+                                        {"name": "cookie", "place": "field"},
+                                        {"name": "priority", "value": "i"}
                                     ],
-                                    "callerHeaderPlacement": "Appended",
+                                    "callerHeaderPlacement": "ChromiumMap",)BL_PROFILE"
+                        R"BL_PROFILE(
+                                    "headerMap": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "user-agent"],
+                                    "http2HeadersWeight": 146,
                                     "http1CaseMap": {
                                         "host": "Host",
                                         "connection": "Connection",
+                                        "content-length": "Content-Length",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
@@ -475,10 +541,12 @@ namespace bl
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
+                                        "referer": "Referer",
                                         "accept-encoding": "Accept-Encoding",
                                         "accept-language": "Accept-Language",
+                                        "cookie": "Cookie",
                                         "priority": "Priority",
-                                        "cookie": "Cookie"
+                                        "origin": "Origin"
                                     }
                                 },
                                 "acceptEncoding": ["gzip", "deflate", "br", "zstd"],
@@ -515,20 +583,18 @@ namespace bl
                                 "tls: ecdsa_sha1 and rsa_pkcs1_sha1 are named but not sent: security level 2 keeps SHA-1 out",
                                 "tls: the extensions go out in OpenSSL's fixed order, not the recording's",
                                 "tls: ec_point_formats offers 0, 1 and 2, where the recording offers 0",
-                                "http2: the first request goes on stream 1; the recording's is on stream 15, which the source cannot show was the connection's first",
+                                "http2: the first request goes on stream 1; the recording's is on stream 15, and the browser opens stream 3 first",
                                 "http2: headersPriority's streamDependency 0 is derived; the target table names none",
-                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; HPACK representation is not sourced",
+                                "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; of the HPACK representation hpackSensitiveFields and hpackPseudoHeaders are sourced, from Firefox 144.0's Http2Compression.cpp:1055-1168",
                                 "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's window is not sourced",
-                                "headers: over HTTP/1.1 the host marker goes first and connection: keep-alive second, derived; the source records HTTP/2 only",
-                                "headers: fetch and subresource follow the navigation's names and order, derived from the Fetch Metadata rules",
-                                "headers: fetch's accept is the Fetch Standard's */*; the subresource kind is an image, with the Fetch Standard's image accept",
-                                "headers: fetch's and subresource's priority is the navigation's u=0, i; a browser's value for them is not sourced",
+                                "http2: a literal names its field by the first HPACK entry of that name (:path by 4), where the browser takes the last one (5)",
+                                "http2: a field of more than half the HPACK table goes into it, where the browser sends a literal without indexing",
+                                "headers: the values and the order of fetch and subresource, and where a request's own fields go, are from the source of Firefox 144.0, not from a recording",
+                                "headers: the subresource kind is an image; a browser can give one another priority by its place on the page",
                                 "headers: sec-fetch-site's literal for fetch and subresource is same-origin, derived",
-                                "headers: caller headers are appended in every kind; where a browser puts origin and referer is not sourced",
-                                "headers: the Cookie field goes last, the session's; its position is not sourced",
-                                "headers: priority goes out over HTTP/1.1 as well; whether a browser sends it there is not sourced",
-                                "headers: te: trailers is kept off HTTP/1.1 by the driver's TE rule (CS-14); that Firefox sends it over HTTP/2 only is inferred",
-                                "headers: the HTTP/1.1 spelling of host, connection and cookie is derived; the target table spells the rest"
+                                "headers: a field which a request repeats goes out as often, where the browser joins the values with a comma",
+                                "headers: a request's own priority goes to the place of the default one, where the browser leaves it among the request's other fields",
+                                "headers: the HTTP/1.1 spelling of host, connection, content-length, origin, referer and cookie is derived; the target table spells the rest"
                             ],
                             "tls": {
                                 "cipherSuitesTls12": [
@@ -591,109 +657,148 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "path", "authority", "scheme"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
-                                "cookieCrumbling": true
+                                "hpackSensitiveFields": "NeverIndexShortCookies",
+                                "hpackPseudoHeaders": "PathIsLiteral",
+                                "cookieCrumbling": true,
+                                "livenessCheck": "ZeroPing"
                             },
                             "headers": {
                                 "navigation": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
-                                        {"name": "connection", "value": "keep-alive"},
                                         {"name": "user-agent"},
                                         {
                                             "name": "accept",
-                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-                                        },)BL_PROFILE"
+                                            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")BL_PROFILE"
                         R"BL_PROFILE(
+                                        },
                                         {"name": "accept-language", "value": "en-US,en;q=0.5", "isComputed": true},
                                         {"name": "accept-encoding", "isComputed": true},
+                                        {"name": "referer", "place": "field"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "origin", "place": "field"},
+                                        {"name": "connection", "value": "keep-alive"},
+                                        {"name": "cookie", "place": "field"},
                                         {"name": "upgrade-insecure-requests", "value": "1"},
                                         {"name": "sec-fetch-dest", "value": "document"},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-user", "value": "?1"},
                                         {"name": "priority", "value": "u=0, i"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "te", "value": "trailers"}
                                     ],
-                                    "callerHeaderPlacement": "Appended",
+                                    "callerHeaderPlacement": "BeforeAnchor",
+                                    "callerHeaderAnchor": "content-length",
+                                    "isEmptyBodySentAsData": true,
                                     "http1CaseMap": {
                                         "host": "Host",
-                                        "connection": "Connection",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
                                         "accept-language": "Accept-Language",
                                         "accept-encoding": "Accept-Encoding",
+                                        "referer": "Referer",
+                                        "content-length": "Content-Length",
+                                        "origin": "Origin",
+                                        "connection": "Connection",
+                                        "cookie": "Cookie",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-site": "Sec-Fetch-Site",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "priority": "Priority",
-                                        "te": "Te",
-                                        "cookie": "Cookie"
+                                        "te": "Te"
                                     }
                                 },
                                 "fetch": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
-                                        {"name": "connection", "value": "keep-alive"},
                                         {"name": "user-agent"},
                                         {"name": "accept", "value": "*/*"},
                                         {"name": "accept-language", "value": "en-US,en;q=0.5", "isComputed": true},
                                         {"name": "accept-encoding", "isComputed": true},
+                                        {"name": "referer", "place": "field"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "origin", "place": "field"},
+                                        {"name": "connection", "value": "keep-alive"},
+                                        {"name": "cookie", "place": "field"},
                                         {"name": "sec-fetch-dest", "value": "empty"},
                                         {"name": "sec-fetch-mode", "value": "cors"},
                                         {"name": "sec-fetch-site", "value": "same-origin", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"},
+                                        {"name": "priority", "value": "u=4"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "te", "value": "trailers"}
                                     ],
-                                    "callerHeaderPlacement": "Appended",
+                                    "callerHeaderPlacement": "BeforeAnchor",
+                                    "callerHeaderAnchor": "content-length",
+                                    "http2HeadersWeight": 21,
+                                    "isEmptyBodySentAsData": true,
                                     "http1CaseMap": {
                                         "host": "Host",
-                                        "connection": "Connection",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
                                         "accept-language": "Accept-Language",
                                         "accept-encoding": "Accept-Encoding",
+                                        "referer": "Referer",
+                                        "content-length": "Content-Length",
+                                        "origin": "Origin",
+                                        "connection": "Connection",
+                                        "cookie": "Cookie",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-site": "Sec-Fetch-Site",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "priority": "Priority",
-                                        "te": "Te",
-                                        "cookie": "Cookie"
+                                        "te": "Te"
                                     }
                                 },
                                 "subresource": {
                                     "defaultHeaders": [
                                         {"name": "host", "isComputed": true},
-                                        {"name": "connection", "value": "keep-alive"},
                                         {"name": "user-agent"},
-                                        {"name": "accept", "value": "image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"},
+                                        {
+                                            "name": "accept",
+                                            "value": "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"
+                                        },
                                         {"name": "accept-language", "value": "en-US,en;q=0.5", "isComputed": true},
                                         {"name": "accept-encoding", "isComputed": true},
+                                        {"name": "referer", "place": "field"},
+                                        {"name": "content-length", "place": "body"},
+                                        {"name": "origin", "place": "field"},
+                                        {"name": "connection", "value": "keep-alive"},
+                                        {"name": "cookie", "place": "field"},
                                         {"name": "sec-fetch-dest", "value": "image"},
                                         {"name": "sec-fetch-mode", "value": "no-cors"},
                                         {"name": "sec-fetch-site", "value": "same-origin", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"},
+                                        {"name": "priority", "value": "u=5, i"},
+                                        {"name": "content-length", "place": "empty-body"},
                                         {"name": "te", "value": "trailers"}
                                     ],
-                                    "callerHeaderPlacement": "Appended",
+                                    "callerHeaderPlacement": "BeforeAnchor",
+                                    "callerHeaderAnchor": "content-length",
+                                    "http2HeadersWeight": 11,)BL_PROFILE"
+                        R"BL_PROFILE(
+                                    "isEmptyBodySentAsData": true,
                                     "http1CaseMap": {
                                         "host": "Host",
-                                        "connection": "Connection",
                                         "user-agent": "User-Agent",
                                         "accept": "Accept",
                                         "accept-language": "Accept-Language",
                                         "accept-encoding": "Accept-Encoding",
+                                        "referer": "Referer",
+                                        "content-length": "Content-Length",
+                                        "origin": "Origin",
+                                        "connection": "Connection",
+                                        "cookie": "Cookie",
                                         "upgrade-insecure-requests": "Upgrade-Insecure-Requests",
                                         "sec-fetch-dest": "Sec-Fetch-Dest",
                                         "sec-fetch-mode": "Sec-Fetch-Mode",
                                         "sec-fetch-site": "Sec-Fetch-Site",
                                         "sec-fetch-user": "Sec-Fetch-User",
                                         "priority": "Priority",
-                                        "te": "Te",
-                                        "cookie": "Cookie"
+                                        "te": "Te"
                                     }
                                 },
                                 "acceptEncoding": ["gzip", "deflate", "br", "zstd"],
@@ -727,6 +832,7 @@ namespace bl
                                 "http2: the recording sends an empty SETTINGS before its first HEADERS; this client sends the request with its preface",
                                 "http2: hpackIndexingPolicy Incremental and hpackEncoderTableSize 0 are the library's defaults; HPACK representation is not sourced",
                                 "http2: windowUpdateThreshold 0 is the library's default, the window's own; when a browser updates a stream's window is not sourced",
+                                "http2: a connection which has gone silent is given up without a PING; whether the browser sends one is not sourced",
                                 "headers: over HTTP/1.1 the host marker goes first and connection: keep-alive second, derived; the source records HTTP/2 only",
                                 "headers: fetch and subresource follow the navigation's names and order, derived from the Fetch Metadata rules",
                                 "headers: fetch's accept is the Fetch Standard's */*; the subresource kind is an image, with the Fetch Standard's image accept",
@@ -795,7 +901,10 @@ namespace bl
                                 "pseudoHeaderOrder": ["method", "scheme", "authority", "path"],
                                 "hpackEncoderTableSize": 0,
                                 "hpackIndexingPolicy": "Incremental",
-                                "cookieCrumbling": true
+                                "hpackSensitiveFields": "IndexAsAnyOther",
+                                "hpackPseudoHeaders": "IndexAsAnyOther",
+                                "cookieCrumbling": true,
+                                "livenessCheck": "NoPing"
                             },
                             "headers": {
                                 "navigation": {
@@ -807,12 +916,12 @@ namespace bl
                                         {
                                             "name": "accept",
                                             "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-                                        },
+                                        },)BL_PROFILE"
+                        R"BL_PROFILE(
                                         {"name": "sec-fetch-site", "value": "none", "isComputed": true},
                                         {"name": "sec-fetch-mode", "value": "navigate"},
                                         {"name": "accept-language", "value": "en-US,en;q=0.9", "isComputed": true},
-                                        {"name": "priority", "value": "u=0, i"},)BL_PROFILE"
-                        R"BL_PROFILE(
+                                        {"name": "priority", "value": "u=0, i"},
                                         {"name": "accept-encoding", "isComputed": true}
                                     ],
                                     "callerHeaderPlacement": "Appended",

@@ -19,9 +19,11 @@
 
 #include <baselib/httpclient/impersonation/BrowserProfile.h>
 #include <baselib/httpclient/HeaderProfile.h>
+#include <baselib/httpclient/HeaderProfileRules.h>
 
 #include <baselib/http2/Globals.h>
 #include <baselib/http2/Http2Profile.h>
+#include <baselib/http2/Session.h>
 #include <baselib/http/HeaderList.h>
 
 #include <baselib/httpclient/impersonation/TlsNameRules.h>
@@ -91,8 +93,8 @@ namespace bl
              *     SETTINGS_ENABLE_PUSH to zero, because this client never accepts a push (D11) and the
              *     session refuses a profile which says otherwise, and SETTINGS_HEADER_TABLE_SIZE and
              *     SETTINGS_MAX_HEADER_LIST_SIZE to MAX_ADVERTISED_HEADER_TABLE_SIZE and
-             *     MAX_ADVERTISED_HEADER_LIST_SIZE, because the session adopts what it advertises for
-             *     either as its own HPACK decoding bound (http2/Session.h, SessionLimits) and a
+             *     MAX_ADVERTISED_HEADER_LIST_SIZE, because the session raises its own HPACK decoding
+             *     bound to what it advertises for either (http2/Session.h, SessionLimits), so a
              *     document could otherwise lift both; every other id passes through unread, as
              *     http2::Http2Profile allows. A repeated id is legal - 6.5.3 gives it a meaning, the
              *     later value, and the session implements exactly that. Those two ceilings are held at
@@ -113,12 +115,21 @@ namespace bl
              *   - no header the session or a driver owns: cookie and proxy-authorization, which the
              *     session merges or drops; authorization, a credential; content-length and
              *     transfer-encoding, the framing; keep-alive, proxy-connection and upgrade, which
-             *     RFC 9113 8.2.2 forbids and no browser sends by default
+             *     RFC 9113 8.2.2 forbids and no browser sends by default; and expect, which announces
+             *     a body
+             *   - a mark (ProfileHeaderPlace), which is an entry with a place and no value, for cookie,
+             *     content-length, origin and referer alone; and a headerMap with ChromiumMap alone, whose
+             *     names are defaults of the kind, side by side in the order in which Chromium's table
+             *     gives them back (HeaderProfileRules has the rules for both)
              *   - every list and every string bounded - the MAX_ constants below, each but the two
              *     MAX_ADVERTISED_ ones and the three name sizes, which follow OpenSSL's own limits, a
              *     generous multiple of what a browser sends, because the point is a finite ceiling
              *     rather than a tight fit; each checked before any other work on what it bounds; and
              *     no list repeats an element where a repeat has no meaning on the wire
+             *
+             * WHAT A PROGRAM'S PROFILE IS HELD TO AS WELL is in HeaderProfileRules and in
+             * http2::Session::chkClientProfile( ), which are asked here once more, on the result.
+             * The rest is for documents alone, and the first of the two says why
              *
              * THE VERSION STRINGS (6.2). userAgent, secChUaBrands and platform change every few weeks
              * while the shape changes a few times a year, and a refresh must be an edit of those three
@@ -233,8 +244,8 @@ namespace bl
                     MAX_DEVIATION_SIZE                      = 256U,
 
                     /*
-                     * What a profile advertises for SETTINGS_HEADER_TABLE_SIZE and
-                     * SETTINGS_MAX_HEADER_LIST_SIZE the session adopts as its own HPACK decoding bounds,
+                     * The session raises its own HPACK decoding bounds to what a profile advertises for
+                     * SETTINGS_HEADER_TABLE_SIZE and SETTINGS_MAX_HEADER_LIST_SIZE,
                      * so these two are held at the largest value a browser is known to advertise
                      * rather than at a generous multiple of it: the decoder's work for each literal a
                      * peer sends grows with the table. Until a capture raises one, a supplied profile
@@ -401,42 +412,6 @@ namespace bl
                         }
 
                         if( 0U == i || ( '.' != ch && '_' != ch && '-' != ch ) )
-                        {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                }
-
-                /*
-                 * qvalue = ( "0" [ "." 0*3DIGIT ] ) / ( "1" [ "." 0*3("0") ] ) - RFC 9110 12.4.2
-                 */
-
-                static bool isQValue( SAA_in const std::string& text ) NOEXCEPT
-                {
-                    if( text.empty() || text.size() > 5U || ( '0' != text[ 0 ] && '1' != text[ 0 ] ) )
-                    {
-                        return false;
-                    }
-
-                    if( 1U == text.size() )
-                    {
-                        return true;
-                    }
-
-                    if( '.' != text[ 1 ] )
-                    {
-                        return false;
-                    }
-
-                    for( std::size_t i = 2U; i < text.size(); ++i )
-                    {
-                        const bool isAllowed = '0' == text[ 0 ] ?
-                            ( text[ i ] >= '0' && text[ i ] <= '9' ) :
-                            '0' == text[ i ];
-
-                        if( ! isAllowed )
                         {
                             return false;
                         }
@@ -1261,29 +1236,80 @@ namespace bl
                             );
                     }
 
+                    /*
+                     * A document which does not say treats no field differently, as before the property
+                     * was there
+                     */
+
+                    const auto& sensitive = model.hpackSensitiveFields();
+
+                    if( sensitive.empty() || "IndexAsAnyOther" == sensitive )
+                    {
+                        result.hpackSensitiveFields = http2::HpackSensitiveFields::IndexAsAnyOther;
+                    }
+                    else if( "NeverIndex" == sensitive )
+                    {
+                        result.hpackSensitiveFields = http2::HpackSensitiveFields::NeverIndex;
+                    }
+                    else if( "NeverIndexShortCookies" == sensitive )
+                    {
+                        result.hpackSensitiveFields = http2::HpackSensitiveFields::NeverIndexShortCookies;
+                    }
+                    else
+                    {
+                        refuse(
+                            "http2.hpackSensitiveFields",
+                            "is none of NeverIndex, NeverIndexShortCookies and IndexAsAnyOther"
+                            );
+                    }
+
+                    const auto& pseudoHeaders = model.hpackPseudoHeaders();
+
+                    if( pseudoHeaders.empty() || "IndexAsAnyOther" == pseudoHeaders )
+                    {
+                        result.hpackPseudoHeaders = http2::HpackPseudoHeaders::IndexAsAnyOther;
+                    }
+                    else if( "OnlyAuthority" == pseudoHeaders )
+                    {
+                        result.hpackPseudoHeaders = http2::HpackPseudoHeaders::OnlyAuthority;
+                    }
+                    else if( "PathIsLiteral" == pseudoHeaders )
+                    {
+                        result.hpackPseudoHeaders = http2::HpackPseudoHeaders::PathIsLiteral;
+                    }
+                    else
+                    {
+                        refuse(
+                            "http2.hpackPseudoHeaders",
+                            "is none of OnlyAuthority, PathIsLiteral and IndexAsAnyOther"
+                            );
+                    }
+
                     result.cookieCrumbling = model.cookieCrumbling();
+
+                    const auto& liveness = model.livenessCheck();
+
+                    if( liveness.empty() || "CountingPing" == liveness )
+                    {
+                        result.livenessCheck = http2::LivenessCheck::CountingPing;
+                    }
+                    else if( "ZeroPing" == liveness )
+                    {
+                        result.livenessCheck = http2::LivenessCheck::ZeroPing;
+                    }
+                    else if( "NoPing" == liveness )
+                    {
+                        result.livenessCheck = http2::LivenessCheck::NoPing;
+                    }
+                    else
+                    {
+                        refuse( "http2.livenessCheck", "is none of CountingPing, ZeroPing and NoPing" );
+                    }
                 }
 
                 /*************************************************************************************
                  * The header shape
                  */
-
-                /*
-                 * The headers a profile may not carry - see the class note
-                 */
-
-                static bool isOwnedByTheSessionOrTransport( SAA_in const std::string& name ) NOEXCEPT
-                {
-                    return
-                        "cookie" == name ||
-                        "authorization" == name ||
-                        "proxy-authorization" == name ||
-                        "content-length" == name ||
-                        "transfer-encoding" == name ||
-                        "keep-alive" == name ||
-                        "proxy-connection" == name ||
-                        "upgrade" == name;
-                }
 
                 /*
                  * The value a version-string marker takes, or nullptr when the name is not one
@@ -1364,14 +1390,45 @@ namespace bl
                             );
                     }
 
-                    if( isOwnedByTheSessionOrTransport( name ) )
-                    {
-                        refuse( path, "is " + name + ", which the session or the transport owns" );
-                    }
-
                     result.name = name;
                     result.value = model.value();
                     result.isComputed = model.isComputed();
+
+                    const auto& place = model.place();
+
+                    if( ! place.empty() )
+                    {
+                        if( "field" == place )
+                        {
+                            result.place = ProfileHeaderPlace::Field;
+                        }
+                        else if( "body" == place )
+                        {
+                            result.place = ProfileHeaderPlace::Body;
+                        }
+                        else if( "empty-body" == place )
+                        {
+                            result.place = ProfileHeaderPlace::EmptyBody;
+                        }
+                        else
+                        {
+                            refuse( path + ".place", "is none of field, body and empty-body" );
+                        }
+
+                        const auto fault = HeaderProfileRules::faultOfMark( result );
+
+                        if( ! fault.empty() )
+                        {
+                            refuse( path, "is " + fault );
+                        }
+
+                        return;
+                    }
+
+                    if( HeaderProfileRules::isOwnedByTheSessionOrTransport( name ) )
+                    {
+                        refuse( path, "is " + name + ", which the session or the transport owns" );
+                    }
 
                     const char* source = nullptr;
 
@@ -1494,7 +1551,7 @@ namespace bl
 
                         for( std::size_t j = 0U; j < result.defaultHeaders.size(); ++j )
                         {
-                            if( result.defaultHeaders[ j ].name == header.name )
+                            if( HeaderProfileRules::isSameEntry( result.defaultHeaders[ j ], header ) )
                             {
                                 refuse( at( path + ".defaultHeaders", i ) + ".name", "repeats an earlier header" );
                             }
@@ -1517,11 +1574,15 @@ namespace bl
                     {
                         result.callerHeaderPlacement = CallerHeaderPlacement::BeforeAnchor;
                     }
+                    else if( "ChromiumMap" == placement )
+                    {
+                        result.callerHeaderPlacement = CallerHeaderPlacement::ChromiumMap;
+                    }
                     else
                     {
                         refuse(
                             path + ".callerHeaderPlacement",
-                            "is none of Appended, Prepended and BeforeAnchor"
+                            "is none of Appended, Prepended, BeforeAnchor and ChromiumMap"
                             );
                     }
 
@@ -1547,6 +1608,40 @@ namespace bl
                     }
 
                     result.callerHeaderAnchor = anchor;
+
+                    const auto& headerMap = model -> headerMap();
+
+                    chkBound( path + ".headerMap", headerMap.size(), MAX_DEFAULT_HEADERS );
+
+                    for( std::size_t i = 0U; i < headerMap.size(); ++i )
+                    {
+                        chkSize( at( path + ".headerMap", i ), headerMap[ i ], MAX_HEADER_NAME_SIZE );
+
+                        if( ! isLowerCaseToken( headerMap[ i ] ) )
+                        {
+                            refuse( at( path + ".headerMap", i ), "is not a lower-case token" );
+                        }
+                    }
+
+                    result.headerMap = headerMap;
+
+                    const auto mapFault = HeaderProfileRules::faultOfHeaderMap( result );
+
+                    if( ! mapFault.empty() )
+                    {
+                        refuse( path, "has " + mapFault );
+                    }
+
+                    if(
+                        model -> http2HeadersWeight() < 0 ||
+                        static_cast< std::uint64_t >( model -> http2HeadersWeight() ) > MAX_PRIORITY_WEIGHT
+                        )
+                    {
+                        refuse( path + ".http2HeadersWeight", "is outside 0 to 255" );
+                    }
+
+                    result.http2HeadersWeight = static_cast< std::uint8_t >( model -> http2HeadersWeight() );
+                    result.isEmptyBodySentAsData = model -> isEmptyBodySentAsData();
 
                     /*
                      * The case map renders a name's CASE over HTTP/1.1 and nothing else: a value which
@@ -1646,7 +1741,7 @@ namespace bl
 
                     for( std::size_t i = 0U; i < qValues.size(); ++i )
                     {
-                        if( ! isQValue( qValues[ i ] ) )
+                        if( ! HeaderProfileRules::isQValue( qValues[ i ] ) )
                         {
                             refuse( at( "headers.acceptLanguageQValues", i ), "is not a qvalue (RFC 9110 12.4.2)" );
                         }
@@ -1807,6 +1902,14 @@ namespace bl
                     }
 
                     convertHeaders( *model -> headers(), versionStrings, result.headers );
+
+                    /*
+                     * Refused above already, with the path of the property, unless the two sets of rules
+                     * have come apart
+                     */
+
+                    HeaderProfileRules::chkHeaderProfile( result.headers );
+                    http2::Session::chkClientProfile( result.http2 );
 
                     return result;
                 }

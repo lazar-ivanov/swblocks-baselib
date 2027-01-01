@@ -300,3 +300,20 @@ restriction is stated at `registerDecoder( )`.
    profile's list.
 5. Separately, and only if A was chosen: decide on rebuilding OpenSSL with certificate compression,
    re-run the fidelity spike, and update the profiles' grades from what it measures.
+
+---
+
+## What the first decoder has to bring with it
+
+*Added 2026-12-31, from the full review of 2026-12-27 (`http2-full-review-2026-12-27-record.md`, §9 and §10).* The
+library ships no decoder, so a client which registers none cannot meet these. An application which registers one meets
+them today (R08, above):
+
+- **M27: a 206 must not be decoded.** `SessionRequestTaskT` decodes the buffered body of each successful response which
+  can carry content, and takes a 206 for one of them. But a 206 carries a range of the coded octets, which is no whole
+  coded stream, so it has to reach the caller as it came, with its `Content-Encoding`.
+- **M28: the rounding of the ratio.** The cap on the expansion is checked with an integer division, which rounds the
+  real ratio down, so an output can pass the cap by less than one step of it.
+- **NEW-16, its second half: a decoder needs a limit of its own.** The caps are checked on each block which the decoder
+  puts out, before anybody else sees it. What it allocates by itself, such as a window whose size the coded stream
+  names, is its own to bound.

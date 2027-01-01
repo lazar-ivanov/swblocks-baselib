@@ -217,6 +217,33 @@ namespace utest
         }
 
         /**
+         * @brief A peer which answers the one request it reads with an empty 200, and then holds the
+         * connection open until it is released
+         */
+
+        inline auto servingOne() -> utest::http1driver::ScriptedPeer::script_t
+        {
+            using utest::http1driver::ScriptedPeer;
+
+            return [](
+                SAA_inout   ScriptedPeer&                                       self,
+                SAA_inout   bl::asio::ip::tcp::socket&                          socket
+                ) -> void
+            {
+                self.record( ScriptedPeer::readRequest( socket ) );
+
+                ScriptedPeer::send(
+                    socket,
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Length: 0\r\n"
+                    "\r\n"
+                    );
+
+                self.waitForRelease();
+            };
+        }
+
+        /**
          * @brief What one submission came to: the refusal it met, if any, and what its sink heard
          */
 
@@ -238,9 +265,8 @@ namespace utest
         /**
          * @brief Submits one request and records what came of it - a refusal, or a stream
          *
-         * A request the driver takes has its stream waited out, so the next submission finds the
-         * connection idle again; for one which ought to have been refused, that is the red, and the
-         * case still reaches its assertions
+         * A request the driver takes has its stream waited out; for one which ought to have been
+         * refused, that is the red, and the case still reaches its assertions
          */
 
         inline auto submitAndRecord(
@@ -284,6 +310,72 @@ namespace utest
             }
 
             result.events = sink -> events();
+
+            return result;
+        }
+
+        /**
+         * @brief What came of one request on a connection of its own, and what the peer read there
+         */
+
+        struct Exchange
+        {
+            Submission                                                          submission;
+            std::vector< std::string >                                          records;
+        };
+
+        /**
+         * @brief Sends the request 'requestFor' makes for the peer's port on a connection of its own,
+         * to a peer which answers it with an empty 200
+         *
+         * OF ITS OWN, because an HTTP/1.1 connection which has answered one request does not always
+         * take another: the driver gives it up when the response is complete before it has learned
+         * that its own write of the request is, and a peer on loopback is quick enough to bring that
+         * about now and then (Http1ConnectionTask.h's finishStream( );
+         * notes/plans/issues/h01-reuse-verdict-design.md, section 11)
+         */
+
+        template
+        <
+            typename CALLABLE
+        >
+        inline auto exchangeAlone( SAA_in const CALLABLE& requestFor ) -> Exchange
+        {
+            using namespace bl;
+            using namespace bl::tasks;
+            using namespace utest::http1driver;
+
+            http1startup::resetHook( false /* isArmed */ );
+
+            ScriptedPeer peer( servingOne() );
+
+            const auto port = peer.port();
+
+            Exchange result;
+
+            scheduleAndExecuteInParallel(
+                [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
+                {
+                    eq -> setOptions( ExecutionQueue::OptionKeepAll );
+
+                    const auto driver = http1startup::establishPlainHookDriver( eq, port );
+                    const auto driverTask = om::qi< Task >( driver );
+
+                    eq -> push_back( driverTask );
+
+                    result.submission = submitAndRecord( driver, requestFor( port ) );
+
+                    peer.release();
+
+                    eq -> wait( driverTask );
+
+                    chkTaskSucceeded( driverTask );
+                }
+                );
+
+            UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
+
+            result.records = peer.records();
 
             return result;
         }
@@ -684,6 +776,17 @@ UTF_AUTO_TEST_CASE( Http1Driver_SubmitRefusesARequestAtFaultTests )
     {
         Script script;
 
+        script.description = "the method CONNECT";
+        script.request = makeRequestTo( origin + "/connect", "CONNECT" );
+        script.isArgument = false;
+        script.reason = "To go through a proxy, configure it on the session";
+
+        scripts.push_back( std::move( script ) );
+    }
+
+    {
+        Script script;
+
         script.description = "a caller's Transfer-Encoding";
         script.request = makeRequestTo( origin + "/chunked", "POST" );
         script.request.headers().append( "Transfer-Encoding", "chunked" );
@@ -766,11 +869,12 @@ UTF_AUTO_TEST_CASE( Http1Driver_SubmitRefusesARequestAtFaultTests )
  * caller's name (CS-13, its Q3)
  *
  * RFC 9112 3.2 asks for a Host IDENTICAL to the target URI's authority, and agreeing is not being
- * identical: another case, or the default port spelled out or left off. HTTP/2 drops the field and
+ * identical: another case, or the default port spelled out, which the authority leaves off. HTTP/2 drops the field and
  * sends the URL's authority as :authority; this driver now sends the same authority as Host. The
  * caller's position and spelling of the name are kept, since a profile's fingerprint is made of
- * the order, and the last request - with no Host at all - is the control: the authority is appended
- * after the caller's fields, as it always was.
+ * the order, and the last request - with no Host at all - is the control: the authority goes ahead of
+ * the caller's fields (CS-30 of notes/plans/http2-full-review-implementation-plan.md). Each request goes
+ * out on a connection of its own (exchangeAlone( )).
  *
  * RED AT cebdd6f, which sent each agreeing Host as the caller wrote it.
  */
@@ -778,16 +882,8 @@ UTF_AUTO_TEST_CASE( Http1Driver_SubmitRefusesARequestAtFaultTests )
 UTF_AUTO_TEST_CASE( Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests )
 {
     using namespace bl;
-    using namespace bl::tasks;
     using namespace utest::http1driver;
-    using namespace utest::http1startup;
     using namespace utest::requestfields;
-
-    resetHook( false /* isArmed */ );
-
-    ScriptedPeer peer( servingUntil( "/none" ) );
-
-    const auto port = peer.port();
 
     struct Script
     {
@@ -801,28 +897,19 @@ UTF_AUTO_TEST_CASE( Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests )
     static const Script scripts[] =
     {
         { "http://example.com/case",        "HOST",     "Example.COM:80",   "Accept|HOST|X-After|",     "example.com"       },
-        { "http://example.com:80/spelled",  "host",     "example.com",      "Accept|host|X-After|",     "example.com:80"    },
+        { "http://example.com:80/spelled",  "host",     "example.com",      "Accept|host|X-After|",     "example.com"       },
         { "http://example.com/empty-port",  "Host",     "example.com:",     "Accept|Host|X-After|",     "example.com"       },
         { "http://[::1]/literal",           "Host",     "[::1]:80",         "Accept|Host|X-After|",     "[::1]"             },
-        { "http://example.com:8080/none",   nullptr,    nullptr,            "Accept|X-After|Host|",     "example.com:8080"  },
+        { "http://example.com:8080/none",   nullptr,    nullptr,            "Host|Accept|X-After|",     "example.com:8080"  },
     };
 
-    std::vector< Submission > submissions;
+    for( std::size_t i = 0U; i < sizeof( scripts ) / sizeof( scripts[ 0 ] ); ++i )
+    {
+        const auto& script = scripts[ i ];
 
-    scheduleAndExecuteInParallel(
-        [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
-        {
-            eq -> setOptions( ExecutionQueue::OptionKeepAll );
-
-            const auto driver = establishPlainHookDriver( eq, port );
-            const auto driverTask = om::qi< Task >( driver );
-
-            eq -> push_back( driverTask );
-
-            for( std::size_t i = 0U; i < sizeof( scripts ) / sizeof( scripts[ 0 ] ); ++i )
+        const auto exchange = exchangeAlone(
+            [ &script ]( SAA_in const os::port_t /* port */ ) -> httpclient::ClientRequest
             {
-                const auto& script = scripts[ i ];
-
                 auto request = makeRequestTo( script.url );
 
                 request.headers().append( "Accept", "*/*" );
@@ -834,37 +921,21 @@ UTF_AUTO_TEST_CASE( Http1Driver_AnAgreeingHostGoesOutAsTheUrlsAuthorityTests )
 
                 request.headers().append( "X-After", "1" );
 
-                submissions.push_back( submitAndRecord( driver, request ) );
+                return request;
             }
-
-            peer.release();
-
-            eq -> wait( driverTask );
-
-            chkTaskSucceeded( driverTask );
-        }
-        );
-
-    UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
-
-    const auto records = peer.records();
-
-    UTF_REQUIRE_EQUAL( submissions.size(), sizeof( scripts ) / sizeof( scripts[ 0 ] ) );
-    UTF_REQUIRE_EQUAL( records.size(), submissions.size() );
-
-    for( std::size_t i = 0U; i < records.size(); ++i )
-    {
-        const auto& script = scripts[ i ];
+            );
 
         UTF_MESSAGE(
             std::string( "Host: '" ) + ( script.host ? script.host : "<none>" ) + "' against " +
             script.url + " - sent as '" + script.sent + "'"
             );
 
-        UTF_CHECK( submissions[ i ].isAccepted );
-        UTF_CHECK_EQUAL( joinEvents( submissions[ i ].events ), std::string( "headers:200:final|closed:ok" ) );
+        UTF_CHECK( exchange.submission.isAccepted );
+        UTF_CHECK_EQUAL( joinEvents( exchange.submission.events ), std::string( "headers:200:final|closed:ok" ) );
 
-        const auto fields = fieldsOf( records[ i ] );
+        UTF_REQUIRE_EQUAL( exchange.records.size(), 1U );
+
+        const auto fields = fieldsOf( exchange.records[ 0 ] );
 
         UTF_CHECK_EQUAL( namesOf( fields ), std::string( script.names ) );
 

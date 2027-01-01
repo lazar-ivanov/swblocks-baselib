@@ -579,6 +579,8 @@ by the request's own budget, which is the practical fix - downgraded to a note. 
 `redirectHops() == 1` so a slow machine fails loudly rather than vacuously - good. The
 exhausted-budget throw is a guard no case reaches, recorded as such; `deadlineFor` uses the wall
 clock, as the hop's `deadline_timer` does, so a clock step moves both together (nit). **Closed.**
+*Since CS-31 (2026-12-30)* the constructor works out the budget alone (`budgetFor`). The deadline is set when the task
+is first scheduled, and each hop gets it as a point in time.
 
 **Finding 2 - `8539a7c`, departure 1.** `outcomeOnClosed()` (`HttpClientRequestTask.h:1098-1112`):
 `Completed` on no error; `Failed` if `event.isRetryable` or no connection; else `Failed` when the
@@ -911,6 +913,11 @@ recording `connection -> state()` inside `onClosed` (`:312-334`) and asserting `
 the new dead-port case, where today it would read `Connecting`, and in a write-failure case - pins
 the ordering the gate rests on. The request-task case's probe should say that its
 publish-before-answer is the driver's *contract*, and that case is what enforces it.
+
+*Corrected 2026-12-29, by the review of CS-24 of `../http2-full-review-implementation-plan.md`:* the protocol error is a
+third such route, not a safe one. The engine's events answer the streams first and report the connection error behind
+them, so `onConnectionErrorEvent` publishes after the answers. `onStreamClosedEvent` publishes `Draining` ahead of them
+since CS-24, and cases of `utf_baselib_h2client16` and `utf_baselib_h2client17` record the state on every ending.
 
 ### What is unresolved from the first pass
 

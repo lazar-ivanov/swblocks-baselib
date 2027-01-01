@@ -19,14 +19,19 @@
 
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
+#include <baselib/httpclient/OwnFailure.h>
 
+#include <baselib/tasks/SimpleTaskControlToken.h>
+#include <baselib/tasks/TaskControlToken.h>
 #include <baselib/tasks/TaskBase.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/data/DataBlock.h>
 
 #include <baselib/core/ThreadPool.h>
 #include <baselib/core/TimeUtils.h>
+#include <baselib/core/Logging.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
@@ -63,7 +68,8 @@ namespace bl
             time::time_duration                                                 totalTimeout;
 
             /**
-             * The deadline for the final response header block alone. Off by default
+             * The deadline for the final response header block alone. It runs from the submission to the
+             * connection, so it counts the upload as well. Off by default
              */
 
             time::time_duration                                                 responseHeadersTimeout;
@@ -183,8 +189,8 @@ namespace bl
          * the task lock is what serializes the phases, and the middle phase already reads m_handle
          * every time offerToSink( ) hands a response body on
          *
-         * THE HAZARD DEFERRING IT WOULD REALLY OPEN is one batch carrying [ Acquired, Expired ]:
-         * phase one applies the expiry while there is still no handle, so it defers no reset, and
+         * THE HAZARD DEFERRING IT WOULD REALLY OPEN is one batch carrying [ Acquired, Cancelled ]:
+         * phase one applies the cancel while there is still no handle, so it defers no reset, and
          * phase two then opens a stream for a request which has already failed - a stream reset
          * only when its response completes. One check of m_isCompletionPending inside a deferred
          * submit( ) would cover that, so the placement is "simpler here", not "impossible there".
@@ -265,6 +271,7 @@ namespace bl
                 Data,
                 Trailers,
                 BodyWanted,
+                Failed,
                 Closed,
                 Expired,
                 Cancelled,
@@ -295,6 +302,12 @@ namespace bl
                 cpp::ScalarTypeIniter< unsigned >                               status;
                 cpp::ScalarTypeIniter< bool >                                   isInterim;
                 cpp::ScalarTypeIniter< bool >                                   isRetryable;
+
+                /*
+                 * What a BodyWanted event asks for, and in an Expired one the number of the arming which
+                 * expired ( Timer )
+                 */
+
                 cpp::ScalarTypeIniter< std::size_t >                            bytes;
                 cpp::ScalarTypeIniter< TimeoutKind >                            timeoutKind;
 
@@ -349,12 +362,30 @@ namespace bl
                 http::HeaderList                                                headers;
             };
 
+            /**
+             * @brief A timer, with the number which tells an expiry that still counts from a late one
+             */
+
+            struct Timer
+            {
+                cpp::SafeUniquePtr< asio::deadline_timer >                      timer;
+                tasks::TimerArming                                              arming;
+            };
+
             const ClientRequest                                                 m_request;
             const ConnectionKey                                                 m_key;
             const HttpClientRequestConfig                                       m_config;
 
             const om::ObjPtr< ConnectionPool >                                  m_pool;
             const om::ObjPtrCopyable< BodySink >                                m_bodySink;
+
+            /*
+             * What the pool looks at while this request waits in its queue - marked by cancelStream( )
+             * while there is no connection. It is there from the beginning, so that a cancel which comes
+             * ahead of the start is not lost
+             */
+
+            const om::ObjPtr< tasks::TaskControlTokenRW >                       m_poolWaitToken;
 
             /*
              * The mailbox and its lock - a LEAF lock (design 5.2 rule L4). Nothing is called while
@@ -384,16 +415,32 @@ namespace bl
             /*
              * Everything below is the task's own state, and after construction only the drain
              * writes it - under the task lock, or in the deferred phase where a member's comment
-             * says so - except m_threadPool, which scheduleTask( ) sets under the mailbox lock. The
-             * getters under "What the caller reads afterwards" read it with no lock: every field
-             * they return is frozen at completion, and sinkDelivered( ) says where such a read is
-             * safe
+             * says so - except m_threadPool and the deadline, which are set under the mailbox lock
+             * before the first drain. The getters under "What the caller reads afterwards" read it
+             * with no lock: every field they return is frozen at completion, and sinkDelivered( )
+             * says where such a read is safe
              */
 
             om::ObjPtr< ThreadPool >                                            m_threadPool;
 
+            /*
+             * When the request has to be over, or a special value where nothing bounds it. A point in time
+             * and not a duration, which would start anew wherever it is handed on: when the mailbox is first
+             * emptied, in the pool, and at the next hop of a session's chain. Written like m_threadPool:
+             * before the first drain, under the mailbox lock
+             */
+
+            time::ptime                                                         m_deadline;
+            cpp::ScalarTypeIniter< bool >                                       m_isDeadlineGiven;
+
             om::ObjPtr< ClientConnection >                                      m_connection;
             cpp::ScalarTypeIniter< stream_handle_t >                            m_handle;
+
+            /*
+             * What the connection says about a stream which failed, right before it closes it
+             */
+
+            std::exception_ptr                                                  m_streamFailure;
 
             ClientResponse                                                      m_response;
             std::vector< InterimResponse >                                      m_interimResponses;
@@ -445,9 +492,9 @@ namespace bl
 
             cpp::ScalarTypeIniter< bool >                                       m_isOwnFailure;
 
-            cpp::SafeUniquePtr< asio::deadline_timer >                          m_totalTimer;
-            cpp::SafeUniquePtr< asio::deadline_timer >                          m_headersTimer;
-            cpp::SafeUniquePtr< asio::deadline_timer >                          m_idleTimer;
+            Timer                                                               m_totalTimer;
+            Timer                                                               m_headersTimer;
+            Timer                                                               m_idleTimer;
 
             HttpClientRequestTaskT(
                 SAA_in              ClientRequest                               request,
@@ -463,7 +510,10 @@ namespace bl
                 m_key( BL_PARAM_FWD( key ) ),
                 m_config( BL_PARAM_FWD( config ) ),
                 m_pool( BL_PARAM_FWD( pool ) ),
-                m_bodySink( BL_PARAM_FWD( bodySink ) )
+                m_bodySink( BL_PARAM_FWD( bodySink ) ),
+                m_poolWaitToken(
+                    tasks::SimpleTaskControlTokenImpl::createInstance< tasks::TaskControlTokenRW >()
+                    )
             {
                 BL_CHK_T(
                     false,
@@ -744,6 +794,8 @@ namespace bl
 
             /**
              * @brief Runs one deferred list with each action guarded, keeping the first failure
+             *
+             * The request fails with the first one, so a later one goes to the log, whole
              */
 
             static void runDeferred(
@@ -757,11 +809,20 @@ namespace bl
                     {
                         deferred[ i ]();
                     }
-                    catch( std::exception& )
+                    catch( std::exception& e )
                     {
                         if( ! firstException )
                         {
                             firstException = std::current_exception();
+                        }
+                        else
+                        {
+                            BL_LOG_MULTILINE(
+                                Logging::debug(),
+                                BL_MSG()
+                                    << "An action of an HTTP request which has failed already threw:\n"
+                                    << eh::diagnostic_information( e )
+                                );
                         }
                     }
                 }
@@ -799,6 +860,10 @@ namespace bl
                         applyBodyWanted( event, deferred );
                         break;
 
+                    case EventKind::Failed:
+                        m_streamFailure = event.exception;
+                        break;
+
                     case EventKind::Closed:
                         applyClosed( event, deferred );
                         break;
@@ -825,20 +890,43 @@ namespace bl
 
             void applyStart( SAA_inout std::vector< cpp::void_callback_t >& deferred )
             {
-                armTimer(
-                    m_totalTimer,
-                    effectiveTimeout( m_request.totalTimeout(), m_config.totalTimeout ),
-                    TimeoutKind::Total
-                    );
+                if( m_isCompleted || m_isCompletionPending )
+                {
+                    /*
+                     * A cancel which was in the mailbox ahead of the start. Nobody waits for a connection
+                     */
+
+                    return;
+                }
+
+                const auto left = timeLeft( m_deadline, now() );
+
+                if( isNothingLeft( left ) )
+                {
+                    failWithTimeout( TimeoutKind::Total );
+
+                    return;
+                }
+
+                armTimer( m_totalTimer, left, TimeoutKind::Total );
 
                 const auto self = self_ref_t::acquireRef( this );
                 const om::ObjPtrCopyable< ConnectionPool > pool( m_pool );
 
                 const auto key = m_key;
-                const auto request = m_request;
+                auto request = m_request;
+
+                /*
+                 * No timeout is said and not left out: the pool has a default for a request which says nothing
+                 */
+
+                request.totalTimeout( left.is_special() ? time::milliseconds( 0 ) : left );
+
+                const auto token =
+                    om::ObjPtrCopyable< tasks::TaskControlToken >::acquireRef( m_poolWaitToken.get() );
 
                 deferred.push_back(
-                    [ self, pool, key, request ]() -> void
+                    [ self, pool, key, request, token ]() -> void
                     {
                         pool -> acquire(
                             key,
@@ -855,7 +943,8 @@ namespace bl
                                 answer.exception = exception;
 
                                 const_cast< this_type* >( self.get() ) -> post( std::move( answer ) );
-                            }
+                            },
+                            token
                             );
                     }
                     );
@@ -929,6 +1018,20 @@ namespace bl
                     return;
                 }
 
+                if( isNothingLeft( timeLeft( m_deadline, now() ) ) )
+                {
+                    /*
+                     * The answer came first and the expiry stands behind it in the mailbox. The connection
+                     * is healthy, and gets its slot back without a stream, as above
+                     */
+
+                    failWithTimeout( TimeoutKind::Total );
+
+                    releaseConnectionSlot( event.connection, m_outcome.value(), deferred );
+
+                    return;
+                }
+
                 m_connection = om::copy( event.connection );
 
                 /*
@@ -942,6 +1045,28 @@ namespace bl
 
                 stream_handle_t handle = ClientConnection::INVALID_STREAM_HANDLE;
 
+                std::exception_ptr failure;
+                bool isRequestAtFault = false;
+
+                /*
+                 * A THROW IS CAUGHT AT ALL because this call is in phase one: see the class comment. An
+                 * escape here reaches onDrain( )'s BL_NOEXCEPT_END, which is BL_RIP_MSG. The exception is
+                 * what the request fails with, and it is not marked retryable: the drivers say with a
+                 * refusal, and not with a throw, that another connection may do better.
+                 *
+                 * Two types say that THIS REQUEST is at fault and nothing is wrong with the connection:
+                 * either driver's ArgumentException over a method or a Host field no protocol may carry,
+                 * and its NotSupportedException over the method CONNECT (http::RequestFields); the
+                 * HTTP/2 driver's ArgumentException over two lengths of a streamed body, which the
+                 * HTTP/1.1 driver does not take at all; and the HTTP/1.1 driver's NotSupportedException
+                 * over a caller's Transfer-Encoding, framing which is the driver's own. A retry would
+                 * only reproduce the same exception - on any connection for a method or a Host, and for a
+                 * Transfer-Encoding on every HTTP/1.1 one. A retry goes to the same key, and the pool does
+                 * not choose a connection by protocol, so only an origin whose connections answer ALPN
+                 * differently could give it HTTP/2. CS-13 refuses once rather than spend the retries on
+                 * that chance (its note's Q1)
+                 */
+
                 try
                 {
                     handle = m_connection -> submit(
@@ -949,30 +1074,36 @@ namespace bl
                         om::qi< ClientStreamEventSink >( static_cast< tasks::Task* >( this ) )
                         );
                 }
+                catch( ArgumentException& )
+                {
+                    failure = std::current_exception();
+                    isRequestAtFault = true;
+                }
+                catch( NotSupportedException& )
+                {
+                    failure = std::current_exception();
+                    isRequestAtFault = true;
+                }
                 catch( std::exception& )
                 {
+                    failure = std::current_exception();
+                }
+
+                if( failure )
+                {
                     /*
-                     * A THROW IS ALWAYS THE REQUEST'S FAULT, where a refusal is the connection's
-                     * unless the branch below finds otherwise. A driver which cannot turn THIS
-                     * request into a submission - either driver's ArgumentException over a method
-                     * or a Host field no protocol may carry (http::RequestFields, CS-13), or the
-                     * HTTP/1.1 driver's NotSupportedException over a caller's Transfer-Encoding,
-                     * framing which is the driver's own - has nothing wrong with it, so the
-                     * outcome is Failed and the connection stays poolable. It is not marked
-                     * retryable either: a retry would only reproduce the same exception on the
-                     * same request - on any connection for a method or a Host, and for a
-                     * Transfer-Encoding on every HTTP/1.1 one. A retry goes to the same key, and
-                     * the pool does not choose a connection by protocol, so only an origin whose
-                     * connections answer ALPN differently could give it HTTP/2. CS-13 refuses once
-                     * rather than spend the retries on that chance (its note's Q1)
-                     *
-                     * It is caught at all because this call is in phase one: see the class comment.
-                     * An escape here reaches onDrain( )'s BL_NOEXCEPT_END, which is BL_RIP_MSG
+                     * After any other failure nobody knows what state the driver is in, so the pool gives
+                     * the connection no more requests; those which run on it end first
                      */
 
-                    m_outcome = RequestOutcome::Failed;
+                    m_outcome = isRequestAtFault ? RequestOutcome::Failed : RequestOutcome::ConnectionUnusable;
 
-                    failWith( std::current_exception(), false /* isExpected */ );
+                    /*
+                     * An own failure whatever was thrown, so that it is what the caller gets: a request
+                     * which is sent again would leave no trace of it
+                     */
+
+                    failWith( failure, false /* isExpected */, true /* isOwnFailure */ );
 
                     releaseConnectionSlot( event.connection, m_outcome.value(), deferred );
 
@@ -1288,26 +1419,27 @@ namespace bl
 
                     std::size_t taken = 0U;
 
-                    try
                     {
+                        /*
+                         * Latched when the sink throws. runDeferred( ) is what turns the throw into this
+                         * request's failure. The credit for what earlier blocks of this offer took is not
+                         * sent - the stream is reset for the throw ( applyEvents( ) ), and a reset
+                         * stream's unconsumed bytes are credited to the connection when the session
+                         * reaps it
+                         */
+
+                        auto guard = BL_SCOPE_GUARD(
+                            {
+                                m_hasSinkThrown = true;
+                            }
+                            );
+
                         taken = std::min< std::size_t >(
                             offered,
                             m_bodySink -> onData( block )
                             );
-                    }
-                    catch( std::exception& )
-                    {
-                        /*
-                         * Latched before the throw leaves, and the throw is not swallowed:
-                         * runDeferred( ) is what turns it into this request's failure. The credit
-                         * for what earlier blocks of this offer took is not sent - the stream is
-                         * reset for the throw ( applyEvents( ) ), and a reset stream's unconsumed
-                         * bytes are credited to the connection when the session reaps it
-                         */
 
-                        m_hasSinkThrown = true;
-
-                        throw;
+                        guard.dismiss();
                     }
 
                     /*
@@ -1671,11 +1803,12 @@ namespace bl
              * for the requests it had QUEUED; the dispatched ones, which is every first request to
              * an origin, had nowhere to get it from. This is where they get it
              *
-             * THE CONNECTION IS QUERIED FOR IT rather than told it, because ClientStreamEventSink::
-             * onClosed( ) carries an error code and nothing else, and that contract is frozen.
-             * Every driver is a tasks::Task, which is how the pool already reads one
+             * THE CONNECTION IS QUERIED FOR IT rather than told it, because its drivers do not know it
+             * while they still answer their requests: it is the failure which their task then ends
+             * with. What they do know comes through ClientStreamEventSink::onFailure( ), and goes
+             * first. Every driver is a tasks::Task, which is how the pool already reads one
              * ( om::tryQI< tasks::Task > in refreshEntry( ) ), and a task's exception( ) is its
-             * failure verbatim
+             * failure verbatim. Every request on the connection reads it, so each takes a copy
              *
              * AND IT IS DETERMINISTIC RATHER THAN A RACE, which is the one thing that makes it
              * worth pinning. notifyReadyImpl( ) holds the connection task's own lock across
@@ -1704,7 +1837,7 @@ namespace bl
 
                     if( task )
                     {
-                        cause = task -> exception();
+                        cause = OwnFailure::copyOf( task -> exception() );
                     }
                 }
 
@@ -1736,14 +1869,15 @@ namespace bl
 
                     failure << eh::errinfo_error_code( event.errorCode );
 
-                    const auto cause = connectionFailureCause();
+                    const auto cause = m_streamFailure ? m_streamFailure : connectionFailureCause();
 
                     if( cause )
                     {
                         /*
                          * CHAINED AND NOT SUBSTITUTED. The error code above is what this request
-                         * saw and stays the answer; the connection's failure is what EXPLAINS it,
-                         * and eh::diagnostic_information( ) prints a chain
+                         * saw and stays the answer; what the connection said of the stream, or else
+                         * its own failure, is what EXPLAINS it, and eh::diagnostic_information( )
+                         * prints a chain
                          */
 
                         failure << eh::errinfo_nested_exception_ptr( cause );
@@ -1819,9 +1953,30 @@ namespace bl
                     return;
                 }
 
+                if(
+                    EventKind::Expired == event.kind &&
+                    ! timerOf( event.timeoutKind ).arming.isCurrent(
+                        static_cast< tasks::TimerArming::number_t >( event.bytes.value() )
+                        )
+                    )
+                {
+                    /*
+                     * What the timer waited for stands ahead of its expiry in the mailbox: the headers which
+                     * have come, or the data which has armed the idle timer again. It is asked here and not
+                     * in the timer's handler, which only queues the expiry behind the other events
+                     */
+
+                    return;
+                }
+
                 cancelAllTimers();
 
-                cancelStream( deferred );
+                cancelStream(
+                    deferred,
+                    EventKind::Expired == event.kind ?
+                        eh::errc::make_error_code( eh::errc::timed_out ) :
+                        asio::error::make_error_code( asio::error::operation_aborted )
+                    );
 
                 if( EventKind::Cancelled == event.kind )
                 {
@@ -1842,11 +1997,16 @@ namespace bl
                     return;
                 }
 
+                failWithTimeout( event.timeoutKind );
+            }
+
+            void failWithTimeout( SAA_in const TimeoutKind kind )
+            {
                 failWith(
                     std::make_exception_ptr(
                         BL_EXCEPTION(
                             createException< TimeoutException >( true /* isExpected */ ),
-                            createTimeoutMessage( event.timeoutKind )
+                            createTimeoutMessage( kind )
                             )
                         ),
                     true /* isExpected */,
@@ -1959,19 +2119,26 @@ namespace bl
                                 )
                             )
                         );
+
+                    /*
+                     * The caller may keep the task for as long as the response, and the body is not to be
+                     * held twice for that time
+                     */
+
+                    std::string().swap( m_responseBody );
                 }
             }
 
             /**
              * @brief Records a failure, when it is the first - isOwnFailure says this task decided it
              *
-             * isOwnFailure is TRUE WHERE THE TASK DECIDES THE FAILURE ITSELF - a timeout or a cancel
-             * ( applyStopped( ) ), a body cap ( applyData( ), applyOverflow( ) ), a deferred action
-             * which threw ( applyEvents( ) ) - the caller's sink or source, or anything else the
-             * deferred phase calls - and false elsewhere: the connection's failures, the pool's
-             * answer, and a submit( ) which threw, which the replay rule already refuses as not
-             * retryable. It is recorded with the exception, so it describes the failure which won;
-             * see isOwnFailure( )
+             * isOwnFailure is TRUE WHERE THE TASK DECIDES THE FAILURE ITSELF - a timeout
+             * ( failWithTimeout( ) ), a cancel ( applyStopped( ) ), a body cap ( applyData( ),
+             * applyOverflow( ) ), a deferred action which threw ( applyEvents( ) ) - the caller's sink
+             * or source, or anything else the deferred phase calls - and a submit( ) which threw
+             * ( applyAcquired( ) ). It is false elsewhere: the connection's failures and the pool's
+             * answer. It is recorded with the exception, so it describes the failure which won; see
+             * isOwnFailure( )
              */
 
             void failWith(
@@ -2148,9 +2315,33 @@ namespace bl
                     );
             }
 
-            void cancelStream( SAA_inout std::vector< cpp::void_callback_t >& deferred )
+            /**
+             * @brief Gives the stream up, or the place in the pool's queue
+             *
+             * The code is only why this task gives up. The driver puts CANCEL on the wire whatever it is
+             * (design 5.7), and a timeout makes it look whether the server is still there
+             */
+
+            void cancelStream(
+                SAA_inout       std::vector< cpp::void_callback_t >&            deferred,
+                SAA_in_opt      const eh::error_code&                           reason =
+                                    asio::error::make_error_code( asio::error::operation_aborted )
+                )
             {
-                if( ! m_connection || ClientConnection::INVALID_STREAM_HANDLE == m_handle )
+                if( ! m_connection )
+                {
+                    /*
+                     * The request may wait in the pool's queue, and the pool takes it out when it sees
+                     * this. The token calls nothing back, since no task is registered with it. An answer
+                     * which is on its way already gives its slot back in applyAcquired( )
+                     */
+
+                    m_poolWaitToken -> requestCancel();
+
+                    return;
+                }
+
+                if( ClientConnection::INVALID_STREAM_HANDLE == m_handle )
                 {
                     return;
                 }
@@ -2159,17 +2350,9 @@ namespace bl
                 const auto handle = m_handle.value();
 
                 deferred.push_back(
-                    [ connection, handle ]() -> void
+                    [ connection, handle, reason ]() -> void
                     {
-                        /*
-                         * The driver puts CANCEL on the wire whatever is passed - design 5.7 - and
-                         * the code here is only the reason this task is giving up
-                         */
-
-                        connection -> cancel(
-                            handle,
-                            asio::error::make_error_code( asio::error::operation_aborted )
-                            );
+                        connection -> cancel( handle, reason );
                     }
                     );
             }
@@ -2228,8 +2411,29 @@ namespace bl
              * never touched by two threads at once
              */
 
+            /**
+             * @brief The clock of m_deadline, which is that of the timers as well
+             */
+
+            static auto now() -> time::ptime
+            {
+                return time::microsec_clock::universal_time();
+            }
+
+            static bool isNothingLeft( SAA_in const time::time_duration& left ) NOEXCEPT
+            {
+                return ! left.is_special() && ! HttpClientRequestConfig::isArmed( left );
+            }
+
+            Timer& timerOf( SAA_in const TimeoutKind kind ) NOEXCEPT
+            {
+                return
+                    TimeoutKind::ResponseHeaders == kind ? m_headersTimer :
+                    TimeoutKind::StreamIdle == kind ? m_idleTimer : m_totalTimer;
+            }
+
             void armTimer(
-                SAA_inout       cpp::SafeUniquePtr< asio::deadline_timer >&     timer,
+                SAA_inout       Timer&                                          timer,
                 SAA_in          const time::time_duration&                      duration,
                 SAA_in          const TimeoutKind                               kind
                 )
@@ -2239,9 +2443,9 @@ namespace bl
                     return;
                 }
 
-                if( ! timer )
+                if( ! timer.timer )
                 {
-                    timer.reset(
+                    timer.timer.reset(
                         new asio::deadline_timer(
                             m_threadPool -> aioService(),
                             time::milliseconds( 0 )
@@ -2249,13 +2453,14 @@ namespace bl
                         );
                 }
 
-                timer -> expires_from_now( duration );
+                timer.timer -> expires_from_now( duration );
 
-                timer -> async_wait(
+                timer.timer -> async_wait(
                     cpp::bind(
                         &this_type::onTimerExpired,
                         self_ref_t::acquireRef( this ),
                         kind,
+                        timer.arming.arm(),
                         asio::placeholders::error
                         )
                     );
@@ -2266,13 +2471,15 @@ namespace bl
                 armTimer( m_idleTimer, m_config.streamIdleTimeout, TimeoutKind::StreamIdle );
             }
 
-            static void cancelTimer( SAA_inout cpp::SafeUniquePtr< asio::deadline_timer >& timer ) NOEXCEPT
+            static void cancelTimer( SAA_inout Timer& timer ) NOEXCEPT
             {
-                if( timer )
+                timer.arming.retire();
+
+                if( timer.timer )
                 {
                     eh::error_code ec;
 
-                    timer -> cancel( ec );
+                    timer.timer -> cancel( ec );
                 }
             }
 
@@ -2285,20 +2492,28 @@ namespace bl
 
             void onTimerExpired(
                 SAA_in          const TimeoutKind                               kind,
+                SAA_in          const tasks::TimerArming::number_t              number,
                 SAA_in          const eh::error_code&                           ec
                 ) NOEXCEPT
             {
+                BL_NOEXCEPT_BEGIN()
+
                 if( asio::error::operation_aborted == ec )
                 {
                     return;
                 }
 
+                BL_CHK_EC( ec, BL_MSG() << "A timer of an HTTP client request failed" );
+
                 Event event;
 
                 event.kind = EventKind::Expired;
                 event.timeoutKind = kind;
+                event.bytes = number;
 
                 post( std::move( event ) );
+
+                BL_NOEXCEPT_END()
             }
 
             /*************************************************************************************
@@ -2323,7 +2538,25 @@ namespace bl
 
                     BL_MUTEX_GUARD( m_mailboxLock );
 
+                    BL_CHK_T(
+                        true,
+                        nullptr != m_threadPool,
+                        UnexpectedException(),
+                        BL_MSG()
+                            << "An HTTP client request can be executed only once"
+                        );
+
                     m_threadPool = base_type::getThreadPool( eq );
+
+                    if( ! m_isDeadlineGiven )
+                    {
+                        const auto total = effectiveTimeout( m_request.totalTimeout(), m_config.totalTimeout );
+
+                        if( HttpClientRequestConfig::isArmed( total ) )
+                        {
+                            m_deadline = now() + total;
+                        }
+                    }
                 }
 
                 postKind( EventKind::Start );
@@ -2337,6 +2570,49 @@ namespace bl
             }
 
         public:
+
+            /**
+             * @brief When the request has to be over, in place of what its total timeout says, or a special value
+             * where nothing bounds it. To be called before the task is scheduled
+             *
+             * A session has one such point in time for a whole chain of hops. What a hop's request says stays
+             * what the session had stamped it with
+             */
+
+            void deadline( SAA_in const time::ptime& deadline )
+            {
+                BL_MUTEX_GUARD( m_mailboxLock );
+
+                m_deadline = deadline;
+                m_isDeadlineGiven = true;
+            }
+
+            /**
+             * @brief How long it is until a deadline: neg_infin where there is none, zero where nothing is left, and
+             * at least a millisecond where anything is
+             *
+             * A timer is not armed for less than a millisecond, so a smaller rest would leave the request without
+             * any limit; and cut down to zero, it would end the request ahead of its deadline
+             */
+
+            static auto timeLeft(
+                SAA_in          const time::ptime&                              deadline,
+                SAA_in          const time::ptime&                              now
+                )
+                -> time::time_duration
+            {
+                if( deadline.is_special() )
+                {
+                    return time::neg_infin;
+                }
+
+                if( now >= deadline )
+                {
+                    return time::milliseconds( 0 );
+                }
+
+                return std::max< time::time_duration >( deadline - now, time::milliseconds( 1 ) );
+            }
 
             /*************************************************************************************
              * ClientStreamEventSink - every one of these is a post and nothing else, because they
@@ -2403,6 +2679,21 @@ namespace bl
 
                 event.kind = EventKind::Trailers;
                 event.headers = BL_PARAM_FWD( trailers );
+
+                post( std::move( event ) );
+            }
+
+            virtual void onFailure(
+                SAA_in          const stream_handle_t                           handle,
+                SAA_in          const std::exception_ptr&                       cause
+                ) NOEXCEPT OVERRIDE
+            {
+                BL_UNUSED( handle );
+
+                Event event;
+
+                event.kind = EventKind::Failed;
+                event.exception = cause;
 
                 post( std::move( event ) );
             }
@@ -2552,7 +2843,8 @@ namespace bl
 
             /**
              * @brief Whether this hop's failure was decided by the task itself - a timeout, a
-             * cancel, a body cap, a sink or source which threw - rather than by the connection
+             * cancel, a body cap, a sink, a source or a submit( ) which threw - rather than by the
+             * connection
              *
              * THE THIRD READING THE SESSION TAKES BEFORE IT REPLAYS - the general rule the maintainer
              * decided with owed-list row I5: such a hop is never replayed, and only a failure which

@@ -141,7 +141,8 @@ namespace bl
             std::string                                                         method;
 
             /**
-             * Whether the body is dropped - always together with a method rewrite to GET
+             * Whether the body is dropped - always together with a method rewrite to GET. The fields
+             * which describe a body go with it: dropContentHeaders( ... ) does it
              */
 
             cpp::ScalarTypeIniter< bool >                                       dropBody;
@@ -369,6 +370,31 @@ namespace bl
                 ( void ) headers.removeAll( g_headerProxyAuthorization );
                 ( void ) headers.removeAll( g_headerCookie );
                 ( void ) headers.removeAll( g_headerHost );
+            }
+
+            /**
+             * @brief Removes the fields which describe a body, where the redirect drops the body - RFC 9110
+             * 15.4, and the Fetch standard for the first four
+             */
+
+            static void dropContentHeaders( SAA_inout http::HeaderList& headers )
+            {
+                static const char* const g_contentHeaders[] =
+                {
+                    "content-encoding",
+                    "content-language",
+                    "content-location",
+                    "content-type",
+                    "content-length",
+                    "digest",
+                    "last-modified",
+                    "expect",
+                };
+
+                for( const auto* const name : g_contentHeaders )
+                {
+                    ( void ) headers.removeAll( name );
+                }
             }
 
             /**

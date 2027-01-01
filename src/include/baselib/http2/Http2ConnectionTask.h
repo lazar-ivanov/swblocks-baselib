@@ -25,12 +25,14 @@
 #include <baselib/httpclient/ClientConnectionTaskBase.h>
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
+#include <baselib/httpclient/OwnFailure.h>
 
 #include <baselib/http/RequestFields.h>
 #include <baselib/http/HeaderList.h>
 
 #include <baselib/tasks/MultiOperationTask.h>
 #include <baselib/tasks/TaskBase.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/data/DataBlock.h>
@@ -38,6 +40,7 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/ObjModelDefs.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/PeerText.h>
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/Uri.h>
 #include <baselib/core/BaseIncludes.h>
@@ -47,15 +50,139 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <limits>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace bl
 {
     namespace tasks
     {
+        namespace detail
+        {
+            /**
+             * @brief class UploadQueueT - the body blocks a request has handed over and the engine has
+             * not taken yet
+             *
+             * It holds the blocks themselves and an offset into the first one, and it NEVER COPIES AND
+             * NEVER WRITES TO A BLOCK. A block is shared: a buffered body is the caller's own, and the
+             * request it belongs to may be sent again. So a block has to keep its content for as long
+             * as the request lives, which ClientRequest::body( ) and ClientConnection::provideBody( )
+             * state. Of a block what lies between offset1( ) and size( ) counts
+             */
+
+            template
+            <
+                typename E = void
+            >
+            class UploadQueueT
+            {
+                BL_NO_COPY_OR_MOVE( UploadQueueT )
+
+            private:
+
+                std::deque< om::ObjPtrCopyable< data::DataBlock > >             m_blocks;
+
+                /*
+                 * Where the first block's untaken octets begin, and how many are left in all of them
+                 */
+
+                cpp::ScalarTypeIniter< std::size_t >                            m_offset;
+                cpp::ScalarTypeIniter< std::size_t >                            m_size;
+
+            public:
+
+                UploadQueueT()
+                {
+                }
+
+                std::size_t size() const NOEXCEPT
+                {
+                    return m_size;
+                }
+
+                bool empty() const NOEXCEPT
+                {
+                    return 0U == m_size;
+                }
+
+                /**
+                 * @brief Takes a block behind the others; a null one, or one without data, is ignored
+                 */
+
+                void push( SAA_in_opt const om::ObjPtrCopyable< data::DataBlock >& block )
+                {
+                    if( ! block || block -> size() <= block -> offset1() )
+                    {
+                        return;
+                    }
+
+                    m_blocks.push_back( block );
+
+                    if( 1U == m_blocks.size() )
+                    {
+                        m_offset = block -> offset1();
+                    }
+
+                    m_size += block -> size() - block -> offset1();
+                }
+
+                /**
+                 * @brief What is left of the first block - null and 0 when the queue is empty
+                 */
+
+                auto front() const NOEXCEPT -> std::pair< const std::uint8_t*, std::size_t >
+                {
+                    if( m_blocks.empty() )
+                    {
+                        return std::make_pair( static_cast< const std::uint8_t* >( nullptr ), std::size_t( 0U ) );
+                    }
+
+                    const auto& block = m_blocks.front();
+
+                    return std::make_pair(
+                        reinterpret_cast< const std::uint8_t* >( block -> begin() + m_offset.value() ),
+                        block -> size() - m_offset.value()
+                        );
+                }
+
+                /**
+                 * @brief Drops the first 'count' octets, which front( ) has to have offered
+                 */
+
+                void consume( SAA_in const std::size_t count )
+                {
+                    if( 0U == count )
+                    {
+                        return;
+                    }
+
+                    BL_CHK(
+                        false,
+                        count <= front().second,
+                        BL_MSG()
+                            << "More octets were taken from an upload than its first block has left"
+                        );
+
+                    m_offset += count;
+                    m_size -= count;
+
+                    if( m_offset == m_blocks.front() -> size() )
+                    {
+                        m_blocks.pop_front();
+
+                        m_offset = m_blocks.empty() ? 0U : m_blocks.front() -> offset1();
+                    }
+                }
+            };
+
+            typedef UploadQueueT<>                                              UploadQueue;
+
+        } // detail
+
         /**
          * @brief Everything an HTTP/2 connection needs which is not the session engine's
          *
@@ -102,8 +229,7 @@ namespace bl
             enum : long
             {
                 /**
-                 * Design 5.7's keepalive PING reply deadline, which is only armed when the
-                 * keepalive interval is set at all
+                 * Design 5.7's deadline for the answer to a PING, the keepalive's or that of a check
                  */
 
                 DEFAULT_PING_REPLY_TIMEOUT_IN_SECONDS       = 15L,
@@ -132,6 +258,13 @@ namespace bl
 
             http2::Http2Profile                                                 profile;
             http2::SessionLimits                                                limits;
+
+            /*
+             * The keepalive is a PING at every interval. A connection which is silent when a request times
+             * out on it is checked with a PING of its own (see applyCancel( )): that needs no keepalive,
+             * and sends nothing until then. The reply timeout is the deadline of both, and without it there
+             * is no such check
+             */
 
             time::time_duration                                                 keepAliveInterval;
             time::time_duration                                                 keepAlivePingReplyTimeout;
@@ -219,12 +352,36 @@ namespace bl
          *
          * The client preface, our SETTINGS, the connection WINDOW_UPDATE, the profile's PRIORITY
          * frames and the first request's HEADERS leave in a single async_write. Session's
-         * constructor queues the first four (queueOpeningFrames), the pending-command drain adds
-         * the fifth, and exactly one produce( ) then gathers all of them - so the coalescing is a
-         * property of the ORDER things are done in here, not of a buffer someone remembered to
-         * fill. It is one write because that is what a browser looks like on the wire; efficiency
-         * is a side effect. Nothing on the wire can tell one write from two, so onWriteScheduled( )
-         * exists to let a test see it.
+         * constructor queues the first four (queueOpeningFrames), openWaitingStreams( ) adds the fifth
+         * behind the pending-command drain, and exactly one produce( ) then gathers all of them - so
+         * the coalescing is a property of the ORDER things are done in here, not of a buffer someone
+         * remembered to fill. It is one write because that is what a browser looks like on the wire;
+         * efficiency is a side effect. Nothing on the wire can tell one write from two, so
+         * onWriteScheduled( ) exists to let a test see it.
+         *
+         * ------------------------------------------------------------------------------------
+         * A REQUEST WAITS HERE UNTIL A WRITE IS ABOUT TO TAKE IT
+         * ------------------------------------------------------------------------------------
+         *
+         * An accepted request is in one of two states, with nothing between them:
+         *
+         *   - WAITING: it is in this driver's table without a stream ( StreamState::streamId is 0 ).
+         *     Nothing of it was encoded and nothing was sent, so a cancel ends it at once and the
+         *     server never hears of it, and whatever ends the connection leaves it retryable;
+         *   - OPEN: its stream exists, and the produce( ) which follows in the same handler puts its
+         *     headers into the write buffer.
+         *
+         * Four handlers open streams, and no other: onCommandsPosted( ), onRead( ), onWrite( ) after a
+         * write which went well, and onProtocolNegotiated( ). Each empties the mailbox, then calls
+         * openWaitingStreams( ), then pumpWrites( ). pumpWrites( ) itself opens nothing, because three
+         * timers call it as well and do not empty the mailbox, where a cancel could lie unread. A
+         * request waits only while a write runs, the server's limit is reached or the connection is
+         * being checked, and each of these ends in one of the four.
+         *
+         * WHERE THE LINE IS: the swap in takeCommands( ). A cancel which is in the mailbox by then is
+         * applied before anything is opened. One which comes later, while the same handler is still at
+         * work, is the cancel of an open request: the server gets the request, and then its reset. That
+         * is the most a mailbox can promise.
          *
          * ------------------------------------------------------------------------------------
          * THE CONCURRENCY MODEL - DESIGN 5.2 RULES L1 TO L4
@@ -280,7 +437,8 @@ namespace bl
         class Http2ConnectionTaskT :
             public ClientConnectionTaskBaseT< STREAM >,
             public httpclient::ClientConnection,
-            public httpclient::ConnectionOpeningSource
+            public httpclient::ConnectionOpeningSource,
+            public httpclient::ConnectionStreamLimitSource
         {
         public:
 
@@ -297,6 +455,7 @@ namespace bl
             BL_QITBL_BEGIN()
                 BL_QITBL_ENTRY( httpclient::ClientConnection )
                 BL_QITBL_ENTRY( httpclient::ConnectionOpeningSource )
+                BL_QITBL_ENTRY( httpclient::ConnectionStreamLimitSource )
                 BL_QITBL_ENTRY_CHAIN_BASE( base_type )
             BL_QITBL_END( Task )
 
@@ -305,10 +464,11 @@ namespace bl
             /**
              * @brief The reference this task's own handlers hold on it
              *
-             * om::Object is a base of this type THREE TIMES - once through the task chain, once
-             * through ClientConnection and once through ConnectionOpeningSource - so a plain
-             * om::ObjPtrCopyable< this_type > cannot be formed at all: its acquireRef( ) converts
-             * to om::Object to call addRef( ) and that conversion is ambiguous. Naming the
+             * om::Object is a base of this type FOUR TIMES - once through the task chain and once
+             * through each of ClientConnection, ConnectionOpeningSource and
+             * ConnectionStreamLimitSource - so a plain om::ObjPtrCopyable< this_type > cannot be
+             * formed at all: its acquireRef( ) converts to om::Object to call addRef( ) and that
+             * conversion is ambiguous. Naming the
              * interface half of the pointer resolves it to the task subobject, which is the one the
              * object model's implementation lives in, and the pointer still points at this_type so
              * a handler can be a member of it
@@ -322,7 +482,7 @@ namespace bl
             enum : std::size_t
             {
                 /**
-                 * What freeStreamSlots( ) answers for a peer which HAS spoken and set no limit of
+                 * The limit which streamLimit( ) states for a peer which HAS spoken and set none of
                  * its own - SETTINGS_MAX_CONCURRENT_STREAMS has no initial value and is unlimited
                  * until a peer sends one ( RFC 9113 6.5.2 ), so this is OUR ceiling for such a
                  * peer rather than the peer's, and design 5.4's assumed 100 is where it comes from
@@ -333,15 +493,8 @@ namespace bl
                 /**
                  * What freeStreamSlots( ) answers UNTIL the peer's SETTINGS have arrived - design
                  * 5.1's own rule, "exactly one rides the preface, because until the peer's
-                 * SETTINGS arrive nothing else is known", published by the layer which knows
-                 * whether the peer has spoken ( L5 finding 5(c) ).
-                 *
-                 * AND IT IS WHAT THE POOL INFERS FROM, which is why it may not be exceeded.
-                 * ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS is the same number and
-                 * has to be: the pool cannot ask whether the peer has spoken, so the only thing
-                 * which tells it that a reading is the PEER's is that this driver could not have
-                 * published that reading before the peer spoke. Anything above this number,
-                 * published before the peer's SETTINGS arrive, is believed
+                 * SETTINGS arrive nothing else is known". The pool carries as many on a connection
+                 * whose limit is unknown, ConnectionPoolPolicy::UNCONFIRMED_MAX_CONCURRENT_STREAMS
                  */
 
                 UNCONFIRMED_MAX_CONCURRENT_STREAMS  = 1U,
@@ -384,25 +537,46 @@ namespace bl
              * @brief What the driver keeps about one submitted request
              *
              * The session keeps the protocol state of the stream; this is the part which is the
-             * DRIVER's - who to tell about it, and the upload which has been handed over but not
-             * yet placed
+             * DRIVER's - who to tell about it, the request itself while it waits, and the upload which
+             * has been handed over but not yet placed
              */
 
             struct StreamState
             {
                 om::ObjPtrCopyable< httpclient::ClientStreamEventSink >         sink;
 
+                /*
+                 * 0 while the request waits, and what is sent of it then - see the class comment
+                 */
+
                 cpp::ScalarTypeIniter< std::uint32_t >                          streamId;
+                http2::SessionRequest                                           request;
+
                 cpp::ScalarTypeIniter< bool >                                   isEndQueued;
                 cpp::ScalarTypeIniter< bool >                                   uploadEnded;
 
                 /*
-                 * Whether the stream's opening header block has been handed to a write yet - see
-                 * applyCancel( ) for the ordering this exists to keep
+                 * Whether the stream's opening header block has been handed to a write yet, which is
+                 * what makes a request not provably unprocessed -
+                 * closeAllStreamsUnwrittenRetryable( )
                  */
 
                 cpp::ScalarTypeIniter< bool >                                   isHeadersProduced;
-                cpp::ScalarTypeIniter< bool >                                   isCancelPending;
+
+                /*
+                 * Whether the sink has been told all of the response, so that the end of the
+                 * connection is no failure of this request
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isResponseEnded;
+
+                /*
+                 * Whether the final header block of the response has come, which says how a failure is explained,
+                 * and whether the caller has given the request up, whose end needs no explanation then
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isAnswered;
+                cpp::ScalarTypeIniter< bool >                                   isCancelled;
 
                 /*
                  * Whether an onBodyWanted( ) is out and unanswered - see raiseBodyWanted( ). It is
@@ -411,7 +585,46 @@ namespace bl
 
                 cpp::ScalarTypeIniter< bool >                                   isBodyWantedOutstanding;
 
-                std::string                                                     pendingUpload;
+                /*
+                 * What m_reads was when the headers went out, and then at each event the sink was given.
+                 * While it is still the same, nothing at all has come from the server since
+                 */
+
+                cpp::ScalarTypeIniter< std::uint64_t >                          readsSeen;
+
+                detail::UploadQueue                                             upload;
+            };
+
+            /**
+             * @brief What the server said with its GOAWAY frames, its text already printable
+             */
+
+            struct GoAway
+            {
+                cpp::ScalarTypeIniter< bool >                                   isReceived;
+                cpp::ScalarTypeIniter< std::uint32_t >                          errorCode;
+                cpp::ScalarTypeIniter< std::uint32_t >                          lastStreamId;
+                std::string                                                     debugData;
+            };
+
+            /**
+             * @brief An end of the connection which no exception of its task tells of
+             */
+
+            enum class ConnectionEnd : std::uint8_t
+            {
+                None,
+                PeerClosed,
+                PingNotAnswered,
+            };
+
+            enum : std::size_t
+            {
+                /**
+                 * @brief How much of the text of a GOAWAY is kept
+                 */
+
+                MAX_DEBUG_DATA_SIZE                         = 256U,
             };
 
             typedef std::map< stream_handle_t, StreamState >                    streams_t;
@@ -428,8 +641,14 @@ namespace bl
             om::ObjPtr< data::DataBlock >                                       m_readBlock;
             http2::Session::wire_buffer_t                                       m_writeBuffer;
 
+            /*
+             * Every accepted request; the open streams, so its size is the number the server counts;
+             * and the waiting requests, which are exactly those whose streamId is 0, oldest first
+             */
+
             streams_t                                                           m_streams;
             handles_t                                                           m_handles;
+            std::deque< stream_handle_t >                                       m_waiting;
 
             cpp::SafeUniquePtr< asio::deadline_timer >                          m_settingsTimer;
             cpp::SafeUniquePtr< asio::deadline_timer >                          m_keepAliveTimer;
@@ -444,18 +663,52 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                       m_isDrainingEvents;
 
             /**
+             * Whether a write has ended because the peer went away. The read is what ends the connection
+             * then ( onWrite( ) ), and until it does no stream may be opened on it
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isPeerGoneOnWrite;
+
+            /**
              * Whether the peer's SETTINGS have arrived at this driver - strand state, read by
-             * publishFreeStreamSlots( ) and set by the event which carries them. It is not the
+             * peerStatedLimit( ) and set by the event which carries them. It is not the
              * same question as Session::peerLimitsConcurrentStreams( ), which a peer that sends
              * no SETTINGS_MAX_CONCURRENT_STREAMS leaves false for ever
              */
 
             cpp::ScalarTypeIniter< bool >                                       m_isPeerSettingsSeen;
 
-            cpp::ScalarTypeIniter< std::uint64_t >                              m_pingCounter;
-            cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
+            /**
+             * How many reads have brought something, whatever it was
+             */
 
+            cpp::ScalarTypeIniter< std::uint64_t >                              m_reads;
+
+            /**
+             * Whether a PING of ours is out and nothing has been read since; and whether the connection is
+             * being checked, because a request timed out on it in silence - it takes no request until the
+             * check is over. The second implies the first, and endLivenessCheck( ) clears both
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isPingOutstanding;
+            cpp::ScalarTypeIniter< bool >                                       m_isSuspect;
+
+            TimerArming                                                         m_keepAliveArming;
+            TimerArming                                                         m_pingArming;
+
+            cpp::ScalarTypeIniter< std::uint64_t >                              m_pingCounter;
+
+            /*
+             * What the requests which fail with the connection are told - see connectionCause( ). The reason of the
+             * engine's connection error is empty where there was none
+             */
+
+            cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
             std::string                                                         m_connectionErrorReason;
+            std::exception_ptr                                                  m_connectionErrorException;
+
+            GoAway                                                              m_goAway;
+            cpp::ScalarTypeIniter< ConnectionEnd >                              m_connectionEnd;
 
             /*
              * The opening's record while it is captured (httpclient::ConnectionOpening): made when
@@ -465,6 +718,12 @@ namespace bl
              */
 
             std::shared_ptr< httpclient::ConnectionOpening >                    m_openingUnderway;
+
+            /*
+             * Whether a request has been opened yet. The first one's HEADERS belong to the opening
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isAnyStreamOpened;
 
             /*
              * The command mailbox and its leaf lock - design 5.2 rules L3 and L4
@@ -483,6 +742,7 @@ namespace bl
 
             std::atomic< ConnectionState >                                      m_connectionState;
             std::atomic< std::size_t >                                          m_freeStreamSlots;
+            std::atomic< std::size_t >                                          m_streamLimit;
 
             /*
              * The opening's record, written once by publishOpening( ) and never again. Off the
@@ -516,6 +776,7 @@ namespace bl
                 m_isSubmitClosed( false ),
                 m_connectionState( ConnectionState::Connecting ),
                 m_freeStreamSlots( 0U ),
+                m_streamLimit( httpclient::ConnectionStreamLimitSource::LIMIT_UNKNOWN ),
                 m_isOpeningPublished( false )
             {
                 /*
@@ -544,6 +805,10 @@ namespace bl
             /**
              * @brief Appends one command and, if the strand is not already going to look, wakes it
              *
+             * @param newHandle when given, a handle is minted for the command and returned here. It
+             * is minted in the critical section which queues the command, so that the order of the
+             * handles is the order of the queue whichever threads submit
+             *
              * @return false when the connection will never look again, in which case the caller
              * has to answer its own request - nothing was queued
              *
@@ -557,7 +822,10 @@ namespace bl
              * accounting lock knows this mailbox exists
              */
 
-            bool postCommand( SAA_inout Command&& command )
+            bool postCommand(
+                SAA_inout           Command&&                                   command,
+                SAA_out_opt         stream_handle_t*                            newHandle = nullptr
+                )
             {
                 bool needsPost = false;
 
@@ -567,6 +835,13 @@ namespace bl
                     if( m_isSubmitClosed )
                     {
                         return false;
+                    }
+
+                    if( newHandle )
+                    {
+                        *newHandle = ++m_nextHandle;
+
+                        command.handle = *newHandle;
                     }
 
                     m_commands.push_back( BL_PARAM_FWD( command ) );
@@ -582,59 +857,58 @@ namespace bl
 
                 if( needsPost )
                 {
-                    try
-                    {
-                        base_type::postToStrand(
-                            cpp::bind(
-                                &this_type::onCommandsPosted,
-                                self_ref_t::acquireRef( this )
-                                )
-                            );
-                    }
-                    catch( std::exception& )
-                    {
-                        /*
-                         * The accounting guard of scheduleRead( ). The drain was begun and the
-                         * post never started, so the operation is given back and the caller is
-                         * told by the throw - which is where it went before the guard too
-                         *
-                         * THE SCHEDULED FLAG GOES BACK WITH IT, and both for the same reason: it
-                         * says a drain handler is owed, and none is. Left set, this mailbox would
-                         * never be posted for again - the commands already in it, and every one
-                         * accepted afterwards, would wait for a handler which cannot come. The
-                         * two locks are taken one after the other and never nested, so the order
-                         * this class documents at postCommand( ) is untouched
-                         *
-                         * THE ONE SITE OF THE EIGHT WITH NO DECIDER DOWNSTREAM, which is why
-                         * abandonOperation( ) takes a terminal that is already due. The other
-                         * seven rethrow into a handler epilog or the establisher's; this one
-                         * rethrows to whichever thread called submit( ), cancel( ), consumed( ) or
-                         * provideBody( ). A first error initiates the close but does NOT close
-                         * submissions - on THAT path closeSubmissions( ) runs from the terminal -
-                         * so a command can be accepted, and an operation begun, on a task already
-                         * closing; giving that one back after the last real handler has completed
-                         * leaves the count at zero, the task closing and NOBODY to complete it
-                         *
-                         * THE CAVEAT THAT COMES WITH IT: initiateClose( ) and onTaskStoppedNothrow( )
-                         * then run on two threads, this caller's and the strand's - a route neither
-                         * comment lists. The task lock still excludes cancelTask( ), but not the
-                         * cancelTimers( ) it POSTS, and not initiateClose( ), whose flag is set
-                         * under the accounting lock and whose body runs after it. The shared
-                         * objects are the five TIMERS and the SOCKET. With the count at zero every
-                         * one of those cancels is a no-op, so what is at stake is asio's rule and
-                         * not the task
-                         */
-
+                    auto guard = BL_SCOPE_GUARD(
                         {
-                            BL_MUTEX_GUARD( m_commandsLock );
+                            /*
+                             * The accounting guard of scheduleRead( ). The drain was begun and the
+                             * post never started, so the operation is given back and the caller is
+                             * told by the throw - which is where it went before the guard too
+                             *
+                             * THE SCHEDULED FLAG GOES BACK WITH IT, and both for the same reason: it
+                             * says a drain handler is owed, and none is. Left set, this mailbox would
+                             * never be posted for again - the commands already in it, and every one
+                             * accepted afterwards, would wait for a handler which cannot come. The
+                             * two locks are taken one after the other and never nested, so the order
+                             * this class documents at postCommand( ) is untouched
+                             *
+                             * THE ONE SITE OF THE EIGHT WITH NO DECIDER DOWNSTREAM, which is why
+                             * abandonOperation( ) takes a terminal that is already due. The other
+                             * seven let the exception pass into a handler epilog or the establisher's;
+                             * here it goes to whichever thread called submit( ), cancel( ), consumed( ) or
+                             * provideBody( ). A first error initiates the close but does NOT close
+                             * submissions - on THAT path closeSubmissions( ) runs from the terminal -
+                             * so a command can be accepted, and an operation begun, on a task already
+                             * closing; giving that one back after the last real handler has completed
+                             * leaves the count at zero, the task closing and NOBODY to complete it
+                             *
+                             * THE CAVEAT THAT COMES WITH IT: initiateClose( ) and onTaskStoppedNothrow( )
+                             * then run on two threads, this caller's and the strand's - a route neither
+                             * comment lists. The task lock still excludes cancelTask( ), but not the
+                             * cancelTimers( ) it POSTS, and not initiateClose( ), whose flag is set
+                             * under the accounting lock and whose body runs after it. The shared
+                             * objects are the five TIMERS and the SOCKET. With the count at zero every
+                             * one of those cancels is a no-op, so what is at stake is asio's rule and
+                             * not the task
+                             */
 
-                            m_isDrainScheduled = false;
+                            {
+                                BL_MUTEX_GUARD( m_commandsLock );
+
+                                m_isDrainScheduled = false;
+                            }
+
+                            base_type::abandonOperation();
                         }
+                        );
 
-                        base_type::abandonOperation();
+                    base_type::postToStrand(
+                        cpp::bind(
+                            &this_type::onCommandsPosted,
+                            self_ref_t::acquireRef( this )
+                            )
+                        );
 
-                        throw;
-                    }
+                    guard.dismiss();
                 }
 
                 return true;
@@ -659,10 +933,22 @@ namespace bl
 
                 applyCommands();
 
+                openWaitingStreams();
+
                 pumpWrites();
 
                 BL_TASKS_HANDLER_END_MULTIOP()
             }
+
+            /**
+             * @brief Applies everything the mailbox holds, in the order in which it was queued
+             *
+             * A COMMAND WHICH THROWS ENDS THE CONNECTION, by the epilog of the handler this runs in, and
+             * the commands behind it are applied no more. They are in this batch and no longer in the
+             * mailbox, so closeSubmissions( ) cannot find them: the submissions among them are answered
+             * here, or nobody would ever answer them, and told what the exception was. It is not handled
+             * here, whatever it is: it goes on to the epilog, which adds to it
+             */
 
             void applyCommands()
             {
@@ -670,11 +956,32 @@ namespace bl
 
                 takeCommands( commands );
 
-                while( ! commands.empty() )
+                try
                 {
-                    applyCommand( commands.front() );
+                    while( ! commands.empty() )
+                    {
+                        applyCommand( commands.front() );
 
-                    commands.pop_front();
+                        commands.pop_front();
+                    }
+                }
+                catch( std::exception& )
+                {
+                    publishState( ConnectionState::Draining );
+
+                    if( m_streams.find( commands.front().handle ) != m_streams.end() )
+                    {
+                        /*
+                         * The command which threw is about a request in the table, so the end of the
+                         * connection answers that one
+                         */
+
+                        commands.pop_front();
+                    }
+
+                    failSubmissions( commands, std::current_exception() );
+
+                    throw;
                 }
             }
 
@@ -719,8 +1026,13 @@ namespace bl
 
             bool canOpenStream() const NOEXCEPT
             {
+                const auto state = m_connectionState.load();
+
                 return
                     m_session &&
+                    ConnectionState::Draining != state &&
+                    ConnectionState::Closed != state &&
+                    ! m_isPeerGoneOnWrite &&
                     ! m_isCloseWhenDrained &&
                     ! m_session -> isClosed() &&
                     ! m_session -> isDraining() &&
@@ -740,7 +1052,8 @@ namespace bl
                     failSubmission(
                         command,
                         eh::errc::make_error_code( eh::errc::connection_aborted ),
-                        true /* isRetryable */
+                        true /* isRetryable */,
+                        connectionCause( false /* isAnswered */ )
                         );
 
                     chkPublishDraining();
@@ -748,76 +1061,156 @@ namespace bl
                     return;
                 }
 
-                std::uint32_t streamId = 0U;
-
-                try
-                {
-                    streamId = m_session -> submitRequest( command.request );
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * A request the session refused - the connection started draining between the
-                     * mailbox check and here, or the request was malformed. It is answered rather
-                     * than thrown, because one bad request must not take the connection down
-                     */
-
-                    failSubmission(
-                        command,
-                        eh::errc::make_error_code( eh::errc::invalid_argument ),
-                        true /* isRetryable */
-                        );
-
-                    return;
-                }
-
                 auto& state = m_streams[ command.handle ];
 
                 state.sink = command.sink;
-                state.streamId = streamId;
                 state.uploadEnded = ! command.hasBodySource;
 
                 /*
-                 * A request with no body at all had END_STREAM on its HEADERS, so the stream is
-                 * already ended locally and the engine refuses - loudly, and rightly - any body
+                 * A request with no body at all has END_STREAM on its HEADERS, so the stream is
+                 * ended locally from the start and the engine refuses - loudly, and rightly - any body
                  * offered for it afterwards. Only a request which declared one is ever pumped
                  */
 
                 state.isEndQueued = ! command.request.hasBody;
 
-                if( command.data )
-                {
-                    state.pendingUpload.assign(
-                        command.data -> begin() + command.data -> offset1(),
-                        command.data -> begin() + command.data -> size()
-                        );
-                }
+                state.upload.push( command.data );
+                state.request = std::move( command.request );
 
-                m_handles[ streamId ] = command.handle;
+                m_waiting.push_back( command.handle );
 
                 cancelIdleTimer();
 
-                pumpBody( command.handle );
+                publishFreeStreamSlots();
+            }
+
+            /**
+             * @brief How many streams the server lets this connection have open at once
+             */
+
+            std::size_t peerStreamLimit() const NOEXCEPT
+            {
+                return m_session -> peerLimitsConcurrentStreams() ?
+                    static_cast< std::size_t >( m_session -> peerMaxConcurrentStreams() ) :
+                    std::numeric_limits< std::size_t >::max();
+            }
+
+            /**
+             * @brief Opens a stream for each waiting request the connection may carry now - called right
+             * before pumpWrites( ), whose produce( ) then writes their headers (see the class comment)
+             *
+             * It does nothing while a write runs, since nothing would take the headers, nor while the
+             * connection is being checked, since a request which was not sent can still go elsewhere. A
+             * request above the server's limit goes on waiting: it was not sent, so nothing is lost,
+             * where one which is sent over the limit costs the connection.
+             *
+             * A request which is not well formed cannot be sent on any connection: it is answered, for
+             * good, and the next one has its turn. NOTHING WHICH submitRequest( ) THROWS IS HANDLED HERE.
+             * It is no fault of the request then, but a lack of memory or a broken invariant, with a
+             * stream half opened or a block in the encoder's table which nobody sent. The connection
+             * cannot be used any more: the handler fails it, and every request is answered as at any
+             * other end
+             */
+
+            void openWaitingStreams()
+            {
+                if( m_isWriteInFlight || m_isSuspect || base_type::isClosing() || ! m_session )
+                {
+                    return;
+                }
+
+                bool isAnyClosed = false;
+
+                while( ! m_waiting.empty() )
+                {
+                    if( ! canOpenStream() )
+                    {
+                        chkPublishDraining();
+
+                        failWaitingStreams();
+
+                        isAnyClosed = true;
+
+                        break;
+                    }
+
+                    if( m_handles.size() >= peerStreamLimit() )
+                    {
+                        break;
+                    }
+
+                    const auto handle = m_waiting.front();
+
+                    auto& state = m_streams.find( handle ) -> second;
+
+                    if( ! http2::Session::isRequestWellFormed( state.request ) )
+                    {
+                        BL_LOG(
+                            Logging::debug(),
+                            BL_MSG()
+                                << "An HTTP/2 request to '"
+                                << base_type::key().host
+                                << "' was refused, since it has no method, no scheme or no path"
+                            );
+
+                        closeStream(
+                            handle,
+                            eh::errc::make_error_code( eh::errc::invalid_argument ),
+                            false /* isRetryable */
+                            );
+
+                        isAnyClosed = true;
+
+                        continue;
+                    }
+
+                    const auto streamId = m_session -> submitRequest( state.request );
+
+                    if( m_openingUnderway && ! m_isAnyStreamOpened )
+                    {
+                        m_openingUnderway -> askedHeadersWeight = state.request.headersWeight;
+                    }
+
+                    m_isAnyStreamOpened = true;
+
+                    m_waiting.pop_front();
+
+                    state.streamId = streamId;
+                    state.request = http2::SessionRequest();
+
+                    m_handles[ streamId ] = handle;
+
+                    pumpBody( handle );
+                }
 
                 chkPublishDraining();
 
                 publishFreeStreamSlots();
+
+                if( isAnyClosed )
+                {
+                    chkStreamsDrained();
+                }
             }
 
             /**
              * @brief Resets one stream - design 5.7: cancelling a request never closes the
              * connection
              *
-             * A CANCEL WHICH ARRIVES BEFORE THE REQUEST HAS BEEN WRITTEN IS HELD BACK, and that is
-             * not an optimization. Session::produce( ) writes the control queue before the header
-             * block queue, so a RST_STREAM queued while the stream's own HEADERS are still waiting
-             * would OVERTAKE them - the peer would see a RST_STREAM on a stream it has never heard
-             * of, which RFC 9113 5.1 makes a connection error of type PROTOCOL_ERROR. "Submit,
-             * then immediately cancel" is the ordinary shape of a request whose deadline expired
-             * while it was queued, so this is reachable rather than theoretical
+             * A WAITING REQUEST IS CLOSED HERE AND THE SERVER NEVER HEARS OF IT. An open one has its
+             * headers in a write already, since the handler which opens a stream pumps before it
+             * returns, so its RST_STREAM goes out behind them. That order is this driver's to keep:
+             * Session::produce( ) writes the control queue ahead of the header blocks, and a reset
+             * which overtook its stream's own HEADERS would reach the server on an idle stream, which
+             * RFC 9113 5.1 makes a connection error
              *
-             * The reset is queued instead by onHeaderBlocksProduced( ), which runs when the block
-             * really has gone into a write buffer
+             * A TIMEOUT ON A CONNECTION WHICH HAS GONE SILENT ALSO ASKS WHETHER THE SERVER IS STILL THERE,
+             * or gives the connection up, where the profile sends no PING - see beginLivenessCheck( ). The
+             * code tells a timeout from a caller's own cancel, which asks nothing. Nor does the timeout of
+             * a waiting request, of which the server knows nothing. What counts is what has come since the
+             * stream's last event, once it had one, so a timeout which cuts a response that is still coming
+             * in asks as well, and the next read answers it. The check comes before the reset, because the
+             * sink's onClosed( ) lets the pool look at this connection at once
              */
 
             void applyCancel( SAA_inout Command& command )
@@ -829,9 +1222,11 @@ namespace bl
                     return;
                 }
 
-                if( ! it -> second.isHeadersProduced )
+                if( 0U == it -> second.streamId )
                 {
-                    it -> second.isCancelPending = true;
+                    closeStream( command.handle, asio::error::operation_aborted, true /* isRetryable */ );
+
+                    chkStreamsDrained();
 
                     return;
                 }
@@ -845,8 +1240,16 @@ namespace bl
                  * is deliberately not forwarded to the peer and not substituted for the closure
                  * the session is about to emit
                  *
-                 * That closure is what answers the sink, so nothing is delivered from here
+                 * That closure is what answers the sink, so nothing is delivered from here. It looks
+                 * like one of the server's, and the caller needs no explanation for its own cancel
                  */
+
+                it -> second.isCancelled = true;
+
+                if( eh::errc::timed_out == command.errorCode && m_reads == it -> second.readsSeen )
+                {
+                    beginLivenessCheck();
+                }
 
                 m_session -> resetStream(
                     it -> second.streamId,
@@ -854,52 +1257,22 @@ namespace bl
                     );
 
                 drainSessionEvents();
-            }
 
-            /**
-             * @brief Called once produce( ) has drained the header block queue into a write
-             *
-             * produce( ) takes the WHOLE queue, so every stream which had a block waiting has it
-             * in the buffer which is about to go on the wire. That is the point at which a held
-             * back cancel becomes sendable, and the point at which a later one may go straight out
-             */
-
-            void onHeaderBlocksProduced()
-            {
-                for( auto it = m_streams.begin(); it != m_streams.end(); ++it )
+                if( m_isSuspect )
                 {
-                    it -> second.isHeadersProduced = true;
+                    /*
+                     * Behind the reset. While one is out already this does nothing
+                     */
+
+                    sendPing();
                 }
-
-                std::vector< std::uint32_t > toReset;
-
-                for( auto it = m_streams.begin(); it != m_streams.end(); ++it )
-                {
-                    if( it -> second.isCancelPending )
-                    {
-                        it -> second.isCancelPending = false;
-
-                        toReset.push_back( it -> second.streamId );
-                    }
-                }
-
-                for( std::size_t i = 0U; i < toReset.size(); ++i )
-                {
-                    m_session -> resetStream( toReset[ i ], http2::Globals::ERROR_CODE_CANCEL );
-                }
-
-                /*
-                 * The events that produced are drained by the handler which called the pump - it
-                 * drains before it pumps again, and this cannot be the last thing that happens:
-                 * the write it belongs to still has to complete
-                 */
             }
 
             void applyConsumed( SAA_inout Command& command )
             {
                 const auto it = m_streams.find( command.handle );
 
-                if( it == m_streams.end() || ! m_session )
+                if( it == m_streams.end() || ! m_session || 0U == it -> second.streamId )
                 {
                     return;
                 }
@@ -929,20 +1302,14 @@ namespace bl
                 const bool isEmptyAnswer =
                     ! command.data || command.data -> size() == command.data -> offset1();
 
-                if( command.data )
-                {
-                    state.pendingUpload.append(
-                        command.data -> begin() + command.data -> offset1(),
-                        command.data -> begin() + command.data -> size()
-                        );
-                }
+                state.upload.push( command.data );
 
                 if( command.endStream )
                 {
                     state.uploadEnded = true;
                 }
 
-                if( isEmptyAnswer && ! command.endStream && state.pendingUpload.empty() )
+                if( isEmptyAnswer && ! command.endStream && state.upload.empty() )
                 {
                     /*
                      * THE SOURCE HAD NOTHING RIGHT NOW, which ClientStreamEventSink documents as a
@@ -979,13 +1346,19 @@ namespace bl
              * having is that it is raised only when this stream has actually run dry: mid-loop
              * there is still pending upload to place and asking for more would refill the very
              * buffer the event exists to keep empty
+             *
+             * ONE ROUND TAKES AT MOST WHAT IS LEFT OF THE FIRST BLOCK, and the next one goes on with the
+             * block behind it. The engine joins what it is handed until it has a frame's worth, so the
+             * frames do not show where a block ended. Whether a piece is the last one is judged over
+             * all the blocks. A waiting request has no stream to place anything in, so for it nothing
+             * happens until it is opened
              */
 
             void pumpBody( SAA_in const stream_handle_t handle )
             {
                 const auto it = m_streams.find( handle );
 
-                if( it == m_streams.end() || ! m_session )
+                if( it == m_streams.end() || ! m_session || 0U == it -> second.streamId )
                 {
                     return;
                 }
@@ -996,10 +1369,12 @@ namespace bl
                 {
                     const auto wanted = m_session -> bodyBytesWanted( state.streamId );
 
-                    const auto take = std::min< std::size_t >( wanted, state.pendingUpload.size() );
+                    const auto front = state.upload.front();
+
+                    const auto take = std::min< std::size_t >( wanted, front.second );
 
                     const bool isLast =
-                        state.uploadEnded && take == state.pendingUpload.size();
+                        state.uploadEnded && take == state.upload.size();
 
                     if( 0U == take && ! isLast )
                     {
@@ -1008,14 +1383,12 @@ namespace bl
 
                     m_session -> provideBody(
                         state.streamId,
-                        0U == take ?
-                            nullptr :
-                            reinterpret_cast< const std::uint8_t* >( state.pendingUpload.data() ),
+                        0U == take ? nullptr : front.first,
                         take,
                         isLast
                         );
 
-                    state.pendingUpload.erase( 0U, take );
+                    state.upload.consume( take );
 
                     if( isLast )
                     {
@@ -1053,7 +1426,7 @@ namespace bl
             {
                 const auto it = m_streams.find( handle );
 
-                if( it == m_streams.end() || ! m_session )
+                if( it == m_streams.end() || ! m_session || 0U == it -> second.streamId )
                 {
                     return;
                 }
@@ -1064,7 +1437,7 @@ namespace bl
                     state.isEndQueued ||
                     state.uploadEnded ||
                     state.isBodyWantedOutstanding ||
-                    ! state.pendingUpload.empty()
+                    ! state.upload.empty()
                     )
                 {
                     return;
@@ -1224,6 +1597,132 @@ namespace bl
                 return eh::errc::make_error_code( eh::errc::protocol_error );
             }
 
+            /*************************************************************************************
+             * Why a request failed - ClientStreamEventSink::onFailure( ). Each request gets an exception
+             * of its own, the links of its chain included, since it goes to another thread ( OwnFailure )
+             */
+
+            /**
+             * @brief The engine closed one stream: a reset, or a response which breaks the rules
+             */
+
+            static auto makeStreamCause(
+                SAA_in              const std::uint32_t                         errorCode,
+                SAA_in              const std::uint32_t                         streamId,
+                SAA_in              const std::string&                          reason
+                )
+                -> std::exception_ptr
+            {
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        Http2StreamException()
+                            << eh::errinfo_http2_error_code( errorCode )
+                            << eh::errinfo_http2_stream_id( streamId ),
+                        resolveMessage(
+                            BL_MSG()
+                                << "The HTTP/2 stream was closed with "
+                                << http2::Globals::errorCodeToString( errorCode )
+                                << ": "
+                                << reason
+                            )
+                        )
+                    );
+            }
+
+            /**
+             * @brief The server's GOAWAY. Its text can be sensitive (RFC 9113 6.8): it is an error info of its own,
+             * and never a part of a message or of a line in the log
+             */
+
+            auto makeGoAwayCause() const -> std::exception_ptr
+            {
+                Http2ProtocolException exception;
+
+                exception
+                    << eh::errinfo_http2_error_code( m_goAway.errorCode )
+                    << eh::errinfo_http2_goaway_last_stream_id( m_goAway.lastStreamId );
+
+                if( ! m_goAway.debugData.empty() )
+                {
+                    exception << eh::errinfo_http2_debug_data( m_goAway.debugData );
+                }
+
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        exception,
+                        resolveMessage(
+                            BL_MSG()
+                                << "The server ended the HTTP/2 connection with GOAWAY and the code "
+                                << http2::Globals::errorCodeToString( m_goAway.errorCode )
+                            )
+                        )
+                    );
+            }
+
+            /**
+             * @brief The engine's connection error, for the requests and for the failure of this task
+             */
+
+            auto makeConnectionErrorCause() const -> std::exception_ptr
+            {
+                Http2ProtocolException exception;
+
+                exception << eh::errinfo_http2_error_code( m_connectionErrorCode );
+
+                if( m_connectionErrorException )
+                {
+                    exception << eh::errinfo_nested_exception_ptr(
+                        httpclient::OwnFailure::copyOf( m_connectionErrorException )
+                        );
+                }
+
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        exception,
+                        resolveMessage( BL_MSG() << "The HTTP/2 connection failed: " << m_connectionErrorReason )
+                        )
+                    );
+            }
+
+            /**
+             * @brief Why a request which ends with its connection failed, or null where only the failure of this
+             * task can say it: the request task finds that one by itself
+             *
+             * What the server did last is not always what ended the connection: behind a GOAWAY its close was to be
+             * expected, and the GOAWAY has the reason
+             *
+             * @param isAnswered whether the final header block of the response has come
+             */
+
+            auto connectionCause( SAA_in const bool isAnswered ) const -> std::exception_ptr
+            {
+                if( ! m_connectionErrorReason.empty() )
+                {
+                    return makeConnectionErrorCause();
+                }
+
+                if( m_goAway.isReceived )
+                {
+                    return makeGoAwayCause();
+                }
+
+                if( ConnectionEnd::None == m_connectionEnd )
+                {
+                    return nullptr;
+                }
+
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        Http2ProtocolException(),
+                        ConnectionEnd::PingNotAnswered == m_connectionEnd ?
+                            "The server did not answer a PING, so the connection was given up" :
+                            isAnswered ?
+                                "The server closed the connection in the middle of the response" :
+                                "The server closed the connection before it answered"
+                        )
+                    );
+            }
+
             /**
              * @brief Answers a request which never reached a stream at all
              */
@@ -1231,13 +1730,19 @@ namespace bl
             void failSubmission(
                 SAA_inout           Command&                                    command,
                 SAA_in              const eh::error_code&                       errorCode,
-                SAA_in              const bool                                  isRetryable
+                SAA_in              const bool                                  isRetryable,
+                SAA_in_opt          const std::exception_ptr&                   cause
                 ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
                 if( command.sink )
                 {
+                    if( cause )
+                    {
+                        command.sink -> onFailure( command.handle, cause );
+                    }
+
                     command.sink -> onClosed( command.handle, errorCode, isRetryable );
                 }
 
@@ -1245,13 +1750,52 @@ namespace bl
             }
 
             /**
-             * @brief Closes one stream out, tells its sink and forgets it
+             * @brief Answers the submissions in a batch of commands which nobody will apply any more
+             *
+             * Answered rather than dropped: a request whose command never reached the table was never
+             * written, so it is provably unprocessed and the layer above may replay it
+             *
+             * @param cause why, or null. Each gets a copy
+             */
+
+            void failSubmissions(
+                SAA_inout           std::deque< Command >&                      commands,
+                SAA_in_opt          const std::exception_ptr&                   cause
+                ) NOEXCEPT
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                while( ! commands.empty() )
+                {
+                    auto& command = commands.front();
+
+                    if( CommandKind::Submit == command.kind )
+                    {
+                        failSubmission(
+                            command,
+                            eh::errc::make_error_code( eh::errc::connection_aborted ),
+                            true /* isRetryable */,
+                            httpclient::OwnFailure::copyOf( cause )
+                            );
+                    }
+
+                    commands.pop_front();
+                }
+
+                BL_NOEXCEPT_END()
+            }
+
+            /**
+             * @brief Closes one stream out, or one waiting request, tells its sink and forgets it
+             *
+             * @param cause why it failed, or null where it did not or where nothing is known here
              */
 
             void closeStream(
                 SAA_in              const stream_handle_t                       handle,
                 SAA_in              const eh::error_code&                       errorCode,
-                SAA_in              const bool                                  isRetryable
+                SAA_in              const bool                                  isRetryable,
+                SAA_in_opt          const std::exception_ptr&                   cause = nullptr
                 ) NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
@@ -1265,7 +1809,20 @@ namespace bl
 
                 const auto sink = it -> second.sink;
 
-                m_handles.erase( it -> second.streamId );
+                if( 0U == it -> second.streamId )
+                {
+                    const auto pos = std::find( m_waiting.begin(), m_waiting.end(), handle );
+
+                    if( pos != m_waiting.end() )
+                    {
+                        m_waiting.erase( pos );
+                    }
+                }
+                else
+                {
+                    m_handles.erase( it -> second.streamId );
+                }
+
                 m_streams.erase( it );
 
                 /*
@@ -1285,22 +1842,34 @@ namespace bl
 
                 if( sink )
                 {
+                    if( cause )
+                    {
+                        sink -> onFailure( handle, cause );
+                    }
+
                     sink -> onClosed( handle, errorCode, isRetryable );
                 }
 
                 BL_NOEXCEPT_END()
             }
 
-            void closeAllStreams(
-                SAA_in              const eh::error_code&                       errorCode,
-                SAA_in              const bool                                  isRetryable
-                ) NOEXCEPT
+            /**
+             * @brief Answers every waiting request, once the connection will open no stream any more -
+             * nothing of them was sent, so each may go to another connection
+             */
+
+            void failWaitingStreams() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
-                while( ! m_streams.empty() )
+                while( ! m_waiting.empty() )
                 {
-                    closeStream( m_streams.begin() -> first, errorCode, isRetryable );
+                    closeStream(
+                        m_waiting.front(),
+                        eh::errc::make_error_code( eh::errc::connection_aborted ),
+                        true /* isRetryable */,
+                        connectionCause( false /* isAnswered */ )
+                        );
                 }
 
                 BL_NOEXCEPT_END()
@@ -1310,15 +1879,20 @@ namespace bl
              * @brief Closes every live stream, deciding retryability per stream
              *
              * Design 5.4's third limb is "the connection failed before any byte of the request was
-             * written", and isHeadersProduced is exactly that fact: a stream whose opening header
-             * block is still in the header block queue - which is what a submit made while a write
-             * was in flight leaves behind - has had nothing of it put on the wire, so it is
-             * PROVABLY unprocessed and the layer above may replay it. closeSubmissions( ) already
-             * says the same thing one step earlier, for a command which never reached a stream
+             * written", and isHeadersProduced is exactly that fact: a request which waits has had
+             * nothing of it put on the wire, so it is PROVABLY unprocessed and the layer above may
+             * replay it. closeSubmissions( ) already says the same thing one step earlier, for a
+             * command which never reached the table
              *
              * The flag is the conservative side of the line and not a guess: a block which WAS
              * handed to a write, and that write then failed part way, is not provably unwritten,
              * and such a stream stays non-retryable
+             *
+             * A STREAM WHOSE RESPONSE IS COMPLETE HAS NOT FAILED, whatever its connection came to. Its
+             * upload can still be under way, since a server may answer before it has read the request
+             * to its end (RFC 9113 8.1). It is told from what the SINK has been told and not from the
+             * engine: when an exception cuts the delivery short, the engine knows of data the sink
+             * never got
              */
 
             void closeAllStreamsUnwrittenRetryable(
@@ -1332,9 +1906,22 @@ namespace bl
                     const auto it = m_streams.begin();
 
                     const auto handle = it -> first;
+
+                    if( it -> second.isResponseEnded )
+                    {
+                        closeStream( handle, eh::error_code(), false /* isRetryable */ );
+
+                        continue;
+                    }
+
                     const bool isRetryable = ! it -> second.isHeadersProduced;
 
-                    closeStream( handle, errorCode, isRetryable );
+                    closeStream(
+                        handle,
+                        errorCode,
+                        isRetryable,
+                        connectionCause( it -> second.isAnswered )
+                        );
                 }
 
                 BL_NOEXCEPT_END()
@@ -1367,23 +1954,18 @@ namespace bl
 
                 m_isDrainingEvents = true;
 
-                try
-                {
-                    while( m_session -> hasEvents() )
+                BL_SCOPE_EXIT(
                     {
-                        dispatchEvent( m_session -> frontEvent() );
-
-                        m_session -> popEvent();
+                        m_isDrainingEvents = false;
                     }
-                }
-                catch( ... )
+                    );
+
+                while( m_session -> hasEvents() )
                 {
-                    m_isDrainingEvents = false;
+                    dispatchEvent( m_session -> frontEvent() );
 
-                    throw;
+                    m_session -> popEvent();
                 }
-
-                m_isDrainingEvents = false;
             }
 
             void dispatchEvent( SAA_in const http2::SessionEvent& event )
@@ -1425,12 +2007,16 @@ namespace bl
 
                     case http2::SessionEventType::PingAcknowledged:
 
-                        onPingAcknowledged();
+                        /*
+                         * Every read says that the server is there, and the one which brought this has
+                         * ended the wait for it - see endLivenessCheck( )
+                         */
+
                         break;
 
                     case http2::SessionEventType::GoAwayReceived:
 
-                        onGoAwayReceived();
+                        onGoAwayReceived( event );
                         break;
 
                     case http2::SessionEventType::ConnectionError:
@@ -1467,6 +2053,33 @@ namespace bl
                     httpclient::ClientConnection::INVALID_STREAM_HANDLE : handleIt -> second;
             }
 
+            /**
+             * @brief Remembers what the sink has been told, behind the delivery: that the server has just
+             * spoken on this stream, and whether this was the end of its response
+             */
+
+            void onDelivered( SAA_in const http2::SessionEvent& event )
+            {
+                const auto it = m_streams.find( handleOf( event.streamId ) );
+
+                if( it == m_streams.end() )
+                {
+                    return;
+                }
+
+                it -> second.readsSeen = m_reads.value();
+
+                if( http2::SessionEventType::Headers == event.type && ! event.isInformational )
+                {
+                    it -> second.isAnswered = true;
+                }
+
+                if( event.endStream )
+                {
+                    it -> second.isResponseEnded = true;
+                }
+            }
+
             void onHeadersEvent( SAA_in const http2::SessionEvent& event )
             {
                 const auto sink = sinkOf( event.streamId );
@@ -1482,6 +2095,8 @@ namespace bl
                 {
                     sink -> onTrailers( handle, headerListOf( event.fields ) );
 
+                    onDelivered( event );
+
                     return;
                 }
 
@@ -1491,6 +2106,8 @@ namespace bl
                     headerListOf( event.fields ),
                     event.isInformational
                     );
+
+                onDelivered( event );
             }
 
             void onDataEvent( SAA_in const http2::SessionEvent& event )
@@ -1509,10 +2126,14 @@ namespace bl
                      * is what says so - there is nothing to deliver
                      */
 
+                    onDelivered( event );
+
                     return;
                 }
 
                 sink -> onData( handleOf( event.streamId ), blockOf( event.data ) );
+
+                onDelivered( event );
             }
 
             void onStreamClosedEvent( SAA_in const http2::SessionEvent& event )
@@ -1524,8 +2145,49 @@ namespace bl
                     return;
                 }
 
-                closeStream( handle, errorCodeOf( event ), event.isRetryable );
+                if( m_session -> isClosed() )
+                {
+                    /*
+                     * The engine has ended the connection. It closes the streams first and reports the
+                     * connection error behind them, and the state is published BEFORE ANYBODY IS
+                     * ANSWERED: the request task reads it when it applies onClosed( ), as it does on
+                     * every other ending
+                     */
 
+                    publishState( ConnectionState::Draining );
+                }
+
+                const auto errorCode = errorCodeOf( event );
+
+                closeStream(
+                    handle,
+                    errorCode,
+                    event.isRetryable,
+                    errorCode && ! m_streams.find( handle ) -> second.isCancelled ?
+                        (
+                            m_goAway.isReceived && event.streamId > m_goAway.lastStreamId ?
+                                makeGoAwayCause() : makeStreamCause( event.errorCode, event.streamId, event.reason )
+                        ) :
+                        nullptr
+                    );
+
+                /*
+                 * An end of the connection is left to the event of the connection error, which knows the reason
+                 */
+
+                if( ! m_session -> isClosed() )
+                {
+                    chkStreamsDrained();
+                }
+            }
+
+            /**
+             * @brief What follows once a stream or a waiting request has been closed out: with nothing
+             * left the connection is idle, and if it is draining it is done
+             */
+
+            void chkStreamsDrained()
+            {
                 chkArmIdleTimer();
 
                 if( m_streams.empty() && ConnectionState::Draining == m_connectionState.load() )
@@ -1539,11 +2201,34 @@ namespace bl
                 }
             }
 
-            void onGoAwayReceived()
+            /**
+             * @brief The server ends the connection. The streams above its last stream id are closed by the events
+             * which follow this one
+             *
+             * With several of them the last id is always the latest one's, which the engine has taken for the smallest
+             * so far. The code and the text are the latest one's too, but a GOAWAY which says that all is well does not
+             * take the place of one which said what went wrong
+             */
+
+            void onGoAwayReceived( SAA_in const http2::SessionEvent& event )
             {
+                if(
+                    http2::Globals::ERROR_CODE_NO_ERROR != event.errorCode ||
+                    http2::Globals::ERROR_CODE_NO_ERROR == m_goAway.errorCode
+                    )
+                {
+                    m_goAway.errorCode = event.errorCode;
+                    m_goAway.debugData = PeerText::printable( event.debugData, MAX_DEBUG_DATA_SIZE );
+                }
+
+                m_goAway.isReceived = true;
+                m_goAway.lastStreamId = event.lastStreamId;
+
                 publishState( ConnectionState::Draining );
 
                 publishFreeStreamSlots();
+
+                failWaitingStreams();
 
                 if( m_streams.empty() )
                 {
@@ -1568,7 +2253,7 @@ namespace bl
                  * answered by the StreamClosed events which preceded this one
                  *
                  * The CONNECTION, however, did not end because it was done, and the pool must not
-                 * be told it did - so the reason is remembered and thrown from chkFinishClose( ),
+                 * be told it did - so the reason is remembered and thrown from closeNow( ),
                  * AFTER the GOAWAY which RFC 9113 5.4.1 asks for has gone out. Throwing here would
                  * take the task down with the GOAWAY still in the queue
                  */
@@ -1578,6 +2263,9 @@ namespace bl
                 m_isCloseWhenDrained = true;
                 m_connectionErrorCode = event.errorCode;
                 m_connectionErrorReason = event.reason;
+                m_connectionErrorException = event.exception;
+
+                closeSubmissions();
 
                 cancelKeepAliveTimers();
                 cancelIdleTimer();
@@ -1592,7 +2280,7 @@ namespace bl
             /**
              * @brief Arms the read which is in flight for the whole life of this connection
              *
-             * THE TRY / CATCH IS THE ACCOUNTING'S, NOT THE SOCKET'S, and it is the shape every one
+             * THE SCOPE GUARD IS THE ACCOUNTING'S, NOT THE SOCKET'S, and it is the shape every one
              * of this class's eight beginOperation( ) sites carries. An operation which was begun
              * and then never started has to be given back here or the pending count never reaches
              * zero again - and a task whose count cannot reach zero can never take its terminal
@@ -1600,8 +2288,8 @@ namespace bl
              * site: the allocation the initiating call makes, since asio reports I/O failure
              * through the handler
              *
-             * IT GIVES THE OPERATION BACK AND RETHROWS; IT DOES NOT COMPLETE IT, which is where
-             * this departs from h1's catch. Completing inline is safe only where the count cannot
+             * IT GIVES THE OPERATION BACK AND LETS THE EXCEPTION PASS; IT DOES NOT COMPLETE IT, which is
+             * where this departs from h1's catch. Completing inline is safe only where the count cannot
              * reach zero, and ONE of these eight sites refutes that: onProtocolNegotiated( ) runs
              * under the establisher's task lock with the count at ZERO, and pumpWrites( ) arms the
              * SETTINGS deadline through chkArmSettingsTimer( ) BEFORE it begins the write.
@@ -1612,11 +2300,11 @@ namespace bl
              * ONE SITE IS ENOUGH TO RULE THE SHAPE OUT, and once two shapes would be needed the
              * one that is safe everywhere is the better design: the settings timer's safety rests
              * on nothing but the order inside pumpWrites( ), which a reorder could take away in
-             * silence. No other site ON THE STRAND is reachable with the count at zero - the
-             * negotiation chain drains no events, because applyCancel( ) is held behind
-             * isHeadersProduced and a connection error is raised only from Session::feed( ) and
-             * Session::onTimer( ). postCommand( ), the eighth, holds no task lock and is its own
-             * case: it CAN begin at zero, and its own catch says what that costs
+             * silence. One more site can be reached from the negotiation chain with the count at zero:
+             * a request which waits there is closed when it was cancelled or is at fault, and
+             * chkStreamsDrained( ) then arms the idle timer. Giving the operation back is right for it
+             * as well. postCommand( ), the eighth, holds no task lock and is its own case: it CAN begin
+             * at zero, and its own guard says what that costs
              *
              * h1 IS NOT THE COUNTER-EXAMPLE IT LOOKS LIKE. Its scheduleRead( ) reached from
              * scheduleTask( ) with the count at zero was the defect design 4 records as A4; it now
@@ -1636,24 +2324,23 @@ namespace bl
 
                 base_type::beginOperation();
 
-                try
-                {
-                    base_type::getStream().async_read_some(
-                        asio::buffer( m_readBlock -> begin(), m_readBlock -> capacity() ),
-                        cpp::bind(
-                            &this_type::onRead,
-                            self_ref_t::acquireRef( this ),
-                            asio::placeholders::error,
-                            asio::placeholders::bytes_transferred
-                            )
-                        );
-                }
-                catch( std::exception& )
-                {
-                    base_type::abandonOperation();
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        base_type::abandonOperation();
+                    }
+                    );
 
-                    throw;
-                }
+                base_type::getStream().async_read_some(
+                    asio::buffer( m_readBlock -> begin(), m_readBlock -> capacity() ),
+                    cpp::bind(
+                        &this_type::onRead,
+                        self_ref_t::acquireRef( this ),
+                        asio::placeholders::error,
+                        asio::placeholders::bytes_transferred
+                        )
+                    );
+
+                guard.dismiss();
             }
 
             /**
@@ -1737,6 +2424,18 @@ namespace bl
                 }
                 else
                 {
+                    /*
+                     * A cancel which comes while a read has completed and this handler waits for its turn
+                     * finds no read to reap. It is answered here, or the read which is armed below would
+                     * go on until the peer ends it
+                     */
+
+                    BL_TASKS_HANDLER_CHK_CANCEL_IMPL()
+
+                    ++m_reads.lvalue();
+
+                    endLivenessCheck();
+
                     m_session -> feed(
                         reinterpret_cast< const std::uint8_t* >( m_readBlock -> begin() ),
                         bytesTransferred,
@@ -1750,6 +2449,8 @@ namespace bl
                     pumpAllBodies();
 
                     chkArmSettingsTimer();
+
+                    openWaitingStreams();
 
                     pumpWrites();
 
@@ -1772,6 +2473,8 @@ namespace bl
 
             void onPeerClosed()
             {
+                m_connectionEnd = ConnectionEnd::PeerClosed;
+
                 publishState( ConnectionState::Draining );
 
                 closeAllStreamsUnwrittenRetryable(
@@ -1782,9 +2485,7 @@ namespace bl
 
                 cancelTimers();
 
-                publishState( ConnectionState::Closed );
-
-                base_type::beginClose();
+                closeNow();
             }
 
             /*************************************************************************************
@@ -1948,7 +2649,19 @@ namespace bl
 
                 m_session -> produce( m_writeBuffer, now() );
 
-                onHeaderBlocksProduced();
+                /*
+                 * produce( ) takes the WHOLE header block queue, so every open stream has its headers
+                 * in the buffer which is about to go on the wire
+                 */
+
+                for( auto it = m_streams.begin(); it != m_streams.end(); ++it )
+                {
+                    if( 0U != it -> second.streamId && ! it -> second.isHeadersProduced )
+                    {
+                        it -> second.isHeadersProduced = true;
+                        it -> second.readsSeen = m_reads.value();
+                    }
+                }
 
                 if( m_writeBuffer.empty() )
                 {
@@ -1967,37 +2680,36 @@ namespace bl
 
                 base_type::beginOperation();
 
-                try
-                {
-                    asio::async_write(
-                        base_type::getStream(),
-                        asio::buffer( &m_writeBuffer[ 0 ], m_writeBuffer.size() ),
-                        cpp::bind(
-                            &this_type::onWrite,
-                            self_ref_t::acquireRef( this ),
-                            asio::placeholders::error,
-                            asio::placeholders::bytes_transferred
-                            )
-                        );
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * The accounting guard of scheduleRead( ). m_isWriteInFlight goes back with
-                     * the operation - no handler is owed, which is the premise this catch already
-                     * rests on - and what it costs if it does not is initiateClose( ): the flag is
-                     * that function's gate for the FORCEFUL shutdown, so a write which never
-                     * started would take the FAILURE close's close_notify with it - no deliberate
-                     * close can follow a recorded first error. Not, as this comment first said, a
-                     * later pump being refused: the epilog closes and every pump returns at its head
-                     */
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        /*
+                         * The accounting guard of scheduleRead( ). m_isWriteInFlight goes back with
+                         * the operation - no handler is owed, which is the premise this guard already
+                         * rests on - and what it costs if it does not is initiateClose( ): the flag is
+                         * that function's gate for the FORCEFUL shutdown, so a write which never
+                         * started would take the FAILURE close's close_notify with it - no deliberate
+                         * close can follow a recorded first error. Not, as this comment first said, a
+                         * later pump being refused: the epilog closes and every pump returns at its head
+                         */
 
-                    m_isWriteInFlight = false;
+                        m_isWriteInFlight = false;
 
-                    base_type::abandonOperation();
+                        base_type::abandonOperation();
+                    }
+                    );
 
-                    throw;
-                }
+                asio::async_write(
+                    base_type::getStream(),
+                    asio::buffer( &m_writeBuffer[ 0 ], m_writeBuffer.size() ),
+                    cpp::bind(
+                        &this_type::onWrite,
+                        self_ref_t::acquireRef( this ),
+                        asio::placeholders::error,
+                        asio::placeholders::bytes_transferred
+                        )
+                    );
+
+                guard.dismiss();
             }
 
             void onWrite(
@@ -2096,7 +2808,17 @@ namespace bl
                         /*
                          * The peer ended it, and onRead( ) is what classifies that ending - see
                          * above for why saying nothing here is the whole of the answer
+                         *
+                         * BUT NOTHING IS OPENED ANY MORE. A command which comes before that read would
+                         * otherwise open a waiting request onto a connection which is dead, and it would
+                         * lose its right to a retry; and the pool must not hand this connection out again.
+                         * What is refused until then is told why
                          */
+
+                        m_isPeerGoneOnWrite = true;
+                        m_connectionEnd = ConnectionEnd::PeerClosed;
+
+                        publishFreeStreamSlots();
                     }
                     else
                     {
@@ -2142,6 +2864,8 @@ namespace bl
 
                     pumpAllBodies();
 
+                    openWaitingStreams();
+
                     pumpWrites();
                 }
 
@@ -2151,6 +2875,23 @@ namespace bl
             /*************************************************************************************
              * The connection level timers of design 5.7, every one of them on the strand
              */
+
+            /**
+             * @brief Whether a timer has expired. The other end of a wait is its cancel, and any other
+             * code is a failure of the connection
+             */
+
+            static bool isExpired( SAA_in const eh::error_code& ec )
+            {
+                if( asio::error::operation_aborted == ec )
+                {
+                    return false;
+                }
+
+                BL_CHK_EC( ec, BL_MSG() << "A timer of an HTTP/2 connection failed" );
+
+                return true;
+            }
 
             /**
              * @brief Arms the SETTINGS acknowledgement deadline while a frame of ours is unacked
@@ -2193,33 +2934,32 @@ namespace bl
 
                 base_type::beginOperation();
 
-                try
-                {
-                    m_settingsTimer -> async_wait(
-                        cpp::bind(
-                            &this_type::onSettingsDeadline,
-                            self_ref_t::acquireRef( this ),
-                            asio::placeholders::error
-                            )
-                        );
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * The accounting guard of scheduleRead( ), and THE SITE THAT SETTLES ITS
-                     * SHAPE: this one is reached from onProtocolNegotiated( ), through
-                     * pumpWrites( ), with the count at zero and the task lock held
-                     *
-                     * The armed flag goes back with the operation - no handler is owed, so a later
-                     * pump must be free to arm this deadline again
-                     */
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        /*
+                         * The accounting guard of scheduleRead( ), and THE SITE THAT SETTLES ITS
+                         * SHAPE: this one is reached from onProtocolNegotiated( ), through
+                         * pumpWrites( ), with the count at zero and the task lock held
+                         *
+                         * The armed flag goes back with the operation - no handler is owed, so a later
+                         * pump must be free to arm this deadline again
+                         */
 
-                    m_isSettingsTimerArmed = false;
+                        m_isSettingsTimerArmed = false;
 
-                    base_type::abandonOperation();
+                        base_type::abandonOperation();
+                    }
+                    );
 
-                    throw;
-                }
+                m_settingsTimer -> async_wait(
+                    cpp::bind(
+                        &this_type::onSettingsDeadline,
+                        self_ref_t::acquireRef( this ),
+                        asio::placeholders::error
+                        )
+                    );
+
+                guard.dismiss();
             }
 
             void chkDisarmSettingsTimer() NOEXCEPT
@@ -2249,7 +2989,7 @@ namespace bl
 
                 m_isSettingsTimerArmed = false;
 
-                if( ! ec && m_session && ! base_type::isClosing() )
+                if( isExpired( ec ) && m_session && ! base_type::isClosing() )
                 {
                     /*
                      * The engine decides, not this timer: onTimer( ) raises SETTINGS_TIMEOUT only
@@ -2291,36 +3031,142 @@ namespace bl
 
                 base_type::beginOperation();
 
-                try
-                {
-                    m_keepAliveTimer -> async_wait(
-                        cpp::bind(
-                            &this_type::onKeepAlive,
-                            self_ref_t::acquireRef( this ),
-                            asio::placeholders::error
-                            )
-                        );
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * The accounting guard of scheduleRead( )
-                     */
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        /*
+                         * The accounting guard of scheduleRead( )
+                         */
 
-                    base_type::abandonOperation();
+                        base_type::abandonOperation();
+                    }
+                    );
 
-                    throw;
-                }
+                m_keepAliveTimer -> async_wait(
+                    cpp::bind(
+                        &this_type::onKeepAlive,
+                        self_ref_t::acquireRef( this ),
+                        m_keepAliveArming.arm(),
+                        asio::placeholders::error
+                        )
+                    );
+
+                guard.dismiss();
             }
 
-            void onKeepAlive( SAA_in const eh::error_code& ec ) NOEXCEPT
+            /**
+             * @brief The keepalive's interval is over. It is a counted operation, as every timer here is, so
+             * a late expiry does not return early (see TimerArming)
+             */
+
+            void onKeepAlive(
+                SAA_in              const TimerArming::number_t                 number,
+                SAA_in              const eh::error_code&                       ec
+                ) NOEXCEPT
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( ! ec && m_session && ! base_type::isClosing() && ! m_isCloseWhenDrained )
+                if( isExpired( ec ) && m_keepAliveArming.isCurrent( number ) && m_session )
                 {
-                    std::uint8_t opaque[ 8 ];
+                    sendPing();
 
+                    pumpWrites();
+                }
+
+                BL_TASKS_HANDLER_END_MULTIOP()
+            }
+
+            /**
+             * @brief A request timed out, and since it last heard of its server nothing at all has come on
+             * this connection. It takes no request until something does, and what has not been sent yet
+             * keeps its right to go elsewhere
+             *
+             * How the server is asked is the profile's ( LivenessCheck ). applyCancel( ) sends the PING, behind
+             * the reset of the stream; a keepalive's which is out already becomes the check, with the
+             * deadline which it has. Without a PING there is nothing to wait for, so the connection is given
+             * up: the streams which are left may end, and the last of them closes it
+             */
+
+            void beginLivenessCheck()
+            {
+                if( http2::LivenessCheck::NoPing == m_h2config.profile.livenessCheck )
+                {
+                    if( ConnectionState::Ready == m_connectionState.load() )
+                    {
+                        /*
+                         * Behind an earlier such timeout, or a GOAWAY, it is on its way out already
+                         */
+
+                        BL_LOG(
+                            Logging::debug(),
+                            BL_MSG()
+                                << "An HTTP/2 connection to '"
+                                << base_type::key().host
+                                << "' is given up, since a request timed out on it in silence"
+                            );
+                    }
+
+                    publishState( ConnectionState::Draining );
+
+                    failWaitingStreams();
+
+                    return;
+                }
+
+                if( ! isEnabled( m_h2config.keepAlivePingReplyTimeout ) )
+                {
+                    /*
+                     * Without a deadline a check would not end on a server which is gone
+                     */
+
+                    return;
+                }
+
+                m_isSuspect = true;
+
+                publishFreeStreamSlots();
+            }
+
+            /**
+             * @brief Something was read, so the server is there, whatever it said: a server whose answer to
+             * the PING has to wait behind a large upload is not taken for a dead one
+             *
+             * The two flags are cleared together, here and nowhere else. The next silence then gets a PING
+             * and a deadline of its own
+             */
+
+            void endLivenessCheck()
+            {
+                if( ! m_isPingOutstanding )
+                {
+                    return;
+                }
+
+                cancelPingDeadline();
+
+                m_isPingOutstanding = false;
+                m_isSuspect = false;
+
+                publishFreeStreamSlots();
+
+                chkArmKeepAlive();
+            }
+
+            /**
+             * @brief Sends a PING and arms the deadline for the answer, unless one is out already, whose
+             * deadline stands
+             */
+
+            void sendPing()
+            {
+                if( m_isPingOutstanding || m_isCloseWhenDrained || base_type::isClosing() )
+                {
+                    return;
+                }
+
+                std::uint8_t opaque[ 8 ] = { 0U };
+
+                if( http2::LivenessCheck::ZeroPing != m_h2config.profile.livenessCheck )
+                {
                     m_pingCounter = m_pingCounter.value() + 1U;
 
                     const auto value = m_pingCounter.value();
@@ -2330,15 +3176,13 @@ namespace bl
                         opaque[ i ] =
                             static_cast< std::uint8_t >( ( value >> ( 8U * ( 7U - i ) ) ) & 0xFFU );
                     }
-
-                    m_session -> ping( opaque );
-
-                    armPingDeadline();
-
-                    pumpWrites();
                 }
 
-                BL_TASKS_HANDLER_END_MULTIOP()
+                m_session -> ping( opaque );
+
+                m_isPingOutstanding = true;
+
+                armPingDeadline();
             }
 
             void armPingDeadline()
@@ -2354,63 +3198,53 @@ namespace bl
 
                 base_type::beginOperation();
 
-                try
-                {
-                    m_pingDeadlineTimer -> async_wait(
-                        cpp::bind(
-                            &this_type::onPingDeadline,
-                            self_ref_t::acquireRef( this ),
-                            asio::placeholders::error
-                            )
-                        );
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * The accounting guard of scheduleRead( )
-                     */
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        /*
+                         * The accounting guard of scheduleRead( )
+                         */
 
-                    base_type::abandonOperation();
+                        base_type::abandonOperation();
+                    }
+                    );
 
-                    throw;
-                }
+                m_pingDeadlineTimer -> async_wait(
+                    cpp::bind(
+                        &this_type::onPingDeadline,
+                        self_ref_t::acquireRef( this ),
+                        m_pingArming.arm(),
+                        asio::placeholders::error
+                        )
+                    );
+
+                guard.dismiss();
             }
 
             /**
-             * @brief The peer answered our PING - the connection is alive, so start waiting again
-             *
-             * Any acknowledgement disarms the deadline rather than only the matching one. A PING
-             * ack is only ever produced for a PING WE sent (one the peer sends is answered by the
-             * engine and produces no event), so a mismatch would mean a peer echoing the wrong
-             * eight octets - a protocol defect which says nothing about liveness, which is the one
-             * thing this timer is asking about
+             * @brief Nothing at all was read since the PING went out
              */
 
-            void onPingAcknowledged()
-            {
-                cancelPingDeadline();
-
-                chkArmKeepAlive();
-            }
-
-            void onPingDeadline( SAA_in const eh::error_code& ec ) NOEXCEPT
+            void onPingDeadline(
+                SAA_in              const TimerArming::number_t                 number,
+                SAA_in              const eh::error_code&                       ec
+                ) NOEXCEPT
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( ! ec && ! base_type::isClosing() )
+                if( isExpired( ec ) && m_pingArming.isCurrent( number ) && ! base_type::isClosing() )
                 {
                     BL_LOG(
                         Logging::debug(),
                         BL_MSG()
                             << "An HTTP/2 connection to '"
                             << base_type::key().host
-                            << "' did not answer a keepalive PING within "
+                            << "' did not answer a PING within "
                             << m_h2config.keepAlivePingReplyTimeout
                         );
 
                     /*
                      * A peer which does not answer a PING is not a peer we close gracefully with:
-                     * the GOAWAY would go into the same silence. Every live stream is failed and
+                     * the GOAWAY would go into the same silence. Every live stream is answered and
                      * the task is cancelled, which is the external-cancel path of design 3.2 and
                      * completes the connection FAILED - which is what the pool has to see
                      *
@@ -2418,15 +3252,16 @@ namespace bl
                      * request task reads state( ) when it applies onClosed( ) and reports its
                      * connection unusable on anything but Ready, so answering first would let it
                      * read the Ready this route is entered from. It costs nothing to publish here
-                     * - publishState( ) is monotone and neither closeAllStreams( ) nor
-                     * closeSubmissions( ) reads the state
+                     * - publishState( ) is monotone and neither
+                     * closeAllStreamsUnwrittenRetryable( ) nor closeSubmissions( ) reads the state
                      */
+
+                    m_connectionEnd = ConnectionEnd::PingNotAnswered;
 
                     publishState( ConnectionState::Closed );
 
-                    closeAllStreams(
-                        eh::errc::make_error_code( eh::errc::timed_out ),
-                        false /* isRetryable */
+                    closeAllStreamsUnwrittenRetryable(
+                        eh::errc::make_error_code( eh::errc::timed_out )
                         );
 
                     closeSubmissions();
@@ -2441,6 +3276,8 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
+                m_pingArming.retire();
+
                 if( m_pingDeadlineTimer )
                 {
                     eh::error_code ec;
@@ -2454,6 +3291,9 @@ namespace bl
             void cancelKeepAliveTimers() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                m_keepAliveArming.retire();
+                m_pingArming.retire();
 
                 eh::error_code ec;
 
@@ -2474,9 +3314,9 @@ namespace bl
              * @brief The connection idle timer - armed only while no stream is in flight
              *
              * Idle is a STATE and not an elapsed time here: the timer is armed when the last
-             * stream closes and cancelled when a stream opens, so what it measures is exactly the
-             * span design 5.4 calls the connection's idle lifetime. Its value is the pool's, which
-             * is why it is a parameter of this task and not a constant in it
+             * request is over and cancelled when one is accepted, whether or not it has to wait, so
+             * what it measures is exactly the span design 5.4 calls the connection's idle lifetime. Its
+             * value is the pool's, which is why it is a parameter of this task and not a constant in it
              */
 
             void chkArmIdleTimer()
@@ -2497,28 +3337,26 @@ namespace bl
 
                 base_type::beginOperation();
 
-                try
-                {
-                    m_idleTimer -> async_wait(
-                        cpp::bind(
-                            &this_type::onIdleDeadline,
-                            self_ref_t::acquireRef( this ),
-                            asio::placeholders::error
-                            )
-                        );
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * The accounting guard of scheduleRead( ). Both callers - onStreamClosedEvent( )
-                     * and onProtocolNegotiated( ), after the write and the read - hold at least one
-                     * operation, so the count here cannot reach zero
-                     */
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        /*
+                         * The accounting guard of scheduleRead( ), whose comment names this site as one
+                         * which can be reached with the count at zero
+                         */
 
-                    base_type::abandonOperation();
+                        base_type::abandonOperation();
+                    }
+                    );
 
-                    throw;
-                }
+                m_idleTimer -> async_wait(
+                    cpp::bind(
+                        &this_type::onIdleDeadline,
+                        self_ref_t::acquireRef( this ),
+                        asio::placeholders::error
+                        )
+                    );
+
+                guard.dismiss();
             }
 
             void cancelIdleTimer() NOEXCEPT
@@ -2539,7 +3377,7 @@ namespace bl
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( ! ec && m_streams.empty() && ! base_type::isClosing() )
+                if( isExpired( ec ) && m_streams.empty() && ! base_type::isClosing() )
                 {
                     BL_LOG(
                         Logging::trace(),
@@ -2581,6 +3419,9 @@ namespace bl
             void cancelTimers() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                m_keepAliveArming.retire();
+                m_pingArming.retire();
 
                 eh::error_code ec;
 
@@ -2628,7 +3469,8 @@ namespace bl
              * So the drain has a deadline of its own, armed wherever m_isCloseWhenDrained is set
              * and disarmed by cancelTimers( ) once the close is taken. On expiry the task is
              * cancelled, which is the PING deadline's ending and for the same reason - a peer
-             * which is not reading will not read a GOAWAY either
+             * which is not reading will not read a GOAWAY either. A connection which has failed
+             * already ends with its connection error then
              */
 
             void armDrainDeadline()
@@ -2653,43 +3495,42 @@ namespace bl
 
                 base_type::beginOperation();
 
-                try
-                {
-                    m_drainTimer -> async_wait(
-                        cpp::bind(
-                            &this_type::onDrainDeadline,
-                            self_ref_t::acquireRef( this ),
-                            asio::placeholders::error
-                            )
-                        );
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * The accounting guard of scheduleRead( ). Both callers - onConnectionErrorEvent( )
-                     * and closeGracefully( ) - run from a handler body, so the count here cannot
-                     * reach zero
-                     *
-                     * THE TIMER'S PRESENCE GOES BACK WITH THE OPERATION, because this function
-                     * makes it the gate: "a connection drains once". Left set, a drain which was
-                     * never bounded could never be bounded again. Nothing reaches this function
-                     * twice after the rethrow today - every re-arm is behind isClosing( ) - so
-                     * this is the principle and not a defect
-                     */
+                auto guard = BL_SCOPE_GUARD(
+                    {
+                        /*
+                         * The accounting guard of scheduleRead( ). Both callers - onConnectionErrorEvent( )
+                         * and closeGracefully( ) - run from a handler body, so the count here cannot
+                         * reach zero
+                         *
+                         * THE TIMER'S PRESENCE GOES BACK WITH THE OPERATION, because this function
+                         * makes it the gate: "a connection drains once". Left set, a drain which was
+                         * never bounded could never be bounded again. Nothing reaches this function
+                         * twice after an exception today - every re-arm is behind isClosing( ) - so
+                         * this is the principle and not a defect
+                         */
 
-                    m_drainTimer.reset();
+                        m_drainTimer.reset();
 
-                    base_type::abandonOperation();
+                        base_type::abandonOperation();
+                    }
+                    );
 
-                    throw;
-                }
+                m_drainTimer -> async_wait(
+                    cpp::bind(
+                        &this_type::onDrainDeadline,
+                        self_ref_t::acquireRef( this ),
+                        asio::placeholders::error
+                        )
+                    );
+
+                guard.dismiss();
             }
 
             void onDrainDeadline( SAA_in const eh::error_code& ec ) NOEXCEPT
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( ! ec && ! base_type::isClosing() )
+                if( isExpired( ec ) && ! base_type::isClosing() )
                 {
                     BL_LOG(
                         Logging::debug(),
@@ -2704,6 +3545,10 @@ namespace bl
                      * Every live stream is failed and the task is cancelled, which completes the
                      * connection FAILED - it did not end because it was done, it ended because the
                      * peer stopped taking what we had already decided to say
+                     *
+                     * Where that was the GOAWAY of a connection error, nobody has cancelled anything:
+                     * the error is what ended the connection, and the close shuts the socket down
+                     * under the write which is stuck
                      */
 
                     closeAllStreamsUnwrittenRetryable(
@@ -2712,9 +3557,16 @@ namespace bl
 
                     closeSubmissions();
 
-                    publishState( ConnectionState::Closed );
+                    if( ! m_connectionErrorReason.empty() )
+                    {
+                        closeNow();
+                    }
+                    else
+                    {
+                        publishState( ConnectionState::Closed );
 
-                    TaskBase::requestCancelInternal();
+                        TaskBase::requestCancelInternal();
+                    }
                 }
 
                 BL_TASKS_HANDLER_END_MULTIOP()
@@ -2769,11 +3621,24 @@ namespace bl
                     return;
                 }
 
-                closeAllStreams(
-                    eh::errc::make_error_code( eh::errc::connection_aborted ),
-                    false /* isRetryable */
+                closeAllStreamsUnwrittenRetryable(
+                    eh::errc::make_error_code( eh::errc::connection_aborted )
                     );
 
+                closeNow();
+            }
+
+            /**
+             * @brief Closes the connection, and fails it with the engine's connection error where there was one
+             *
+             * That one is thrown at the end and not when it happens, since its GOAWAY has to go out first. But the
+             * server can close before that, or the write can fail with it, and then its close is what ends the
+             * connection; and where the server does not read, the deadline of the drain is. So all three ways out go
+             * through here
+             */
+
+            void closeNow()
+            {
                 publishState( ConnectionState::Closed );
 
                 base_type::beginClose();
@@ -2789,26 +3654,13 @@ namespace bl
                      * clean end nor an external cancel
                      */
 
-                    const auto reason = m_connectionErrorReason;
-                    const auto errorCode = m_connectionErrorCode.value();
-
-                    m_connectionErrorReason.clear();
-
-                    BL_THROW(
-                        Http2ProtocolException()
-                            << eh::errinfo_http2_error_code( errorCode ),
-                        BL_MSG()
-                            << "The HTTP/2 connection failed: "
-                            << reason
-                        );
+                    cpp::safeRethrowException( makeConnectionErrorCause() );
                 }
             }
 
             /**
-             * @brief Refuses anything further and hands back what the mailbox still holds
-             *
-             * Answered rather than dropped: a request whose command never reached a stream was
-             * never written, so it is provably unprocessed and the layer above may replay it
+             * @brief Refuses anything further and hands back what the mailbox still holds, and with it
+             * every request which waits - nothing of either was written
              */
 
             void closeSubmissions() NOEXCEPT
@@ -2827,21 +3679,9 @@ namespace bl
 
                 m_freeStreamSlots.store( 0U );
 
-                while( ! commands.empty() )
-                {
-                    auto& command = commands.front();
+                failSubmissions( commands, connectionCause( false /* isAnswered */ ) );
 
-                    if( CommandKind::Submit == command.kind )
-                    {
-                        failSubmission(
-                            command,
-                            eh::errc::make_error_code( eh::errc::connection_aborted ),
-                            true /* isRetryable */
-                            );
-                    }
-
-                    commands.pop_front();
-                }
+                failWaitingStreams();
 
                 BL_NOEXCEPT_END()
             }
@@ -2890,10 +3730,10 @@ namespace bl
              * stream of retryable bounces the reserve exists to prevent, arriving one reserve
              * later rather than not at all.
              *
-             * It is called at BOTH answers of applySubmit( ): after a submission which took the
-             * identifier that crossed the margin, and after one refused because the margin had
-             * already been crossed - the second of which is what a session configured draining
-             * from birth would otherwise never publish
+             * openWaitingStreams( ) calls it after the streams it opened, one of which can take the
+             * identifier that crosses the margin; and it is called where a request is refused because
+             * the margin has been crossed already, there and in applySubmit( ) - which is what a
+             * session configured draining from birth would otherwise never publish
              */
 
             void chkPublishDraining() NOEXCEPT
@@ -2904,9 +3744,41 @@ namespace bl
                 }
             }
 
+            /**
+             * @brief The limit which the peer has stated, or LIMIT_UNKNOWN until it has
+             *
+             * A peer which has named a limit is honoured at its own number, and one which has sent its
+             * SETTINGS without that setting has said that it has none, so our own ceiling applies
+             */
+
+            std::size_t peerStatedLimit() const NOEXCEPT
+            {
+                typedef httpclient::ConnectionStreamLimitSource source_t;
+
+                if( m_session && m_session -> peerLimitsConcurrentStreams() )
+                {
+                    /*
+                     * A peer may state 2^32 - 1, which is LIMIT_UNKNOWN itself on a 32-bit build
+                     */
+
+                    return std::min< std::size_t >(
+                        m_session -> peerMaxConcurrentStreams(),
+                        static_cast< std::size_t >( source_t::LIMIT_UNKNOWN ) - 1U
+                        );
+                }
+
+                return m_session && m_isPeerSettingsSeen ?
+                    static_cast< std::size_t >( ASSUMED_MAX_CONCURRENT_STREAMS ) :
+                    static_cast< std::size_t >( source_t::LIMIT_UNKNOWN );
+            }
+
             void publishFreeStreamSlots() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                const auto stated = peerStatedLimit();
+
+                m_streamLimit.store( stated );
 
                 /*
                  * canOpenStream( ) and not just the published state, so that a connection which
@@ -2915,7 +3787,7 @@ namespace bl
                  * strand, while the refusal is decided per submission
                  */
 
-                if( ! canOpenStream() || ConnectionState::Ready != m_connectionState.load() )
+                if( ! canOpenStream() || m_isSuspect || ConnectionState::Ready != m_connectionState.load() )
                 {
                     m_freeStreamSlots.store( 0U );
 
@@ -2923,26 +3795,15 @@ namespace bl
                 }
 
                 /*
-                 * ONE UNTIL THE PEER HAS SPOKEN ( design 5.1, L5 finding 5(c) ), and the three
-                 * answers are three different facts. A peer which has named a concurrency limit
-                 * is honoured at its own number; a peer which has sent its SETTINGS without that
-                 * setting has told us it has no limit, so our own ceiling applies; and a peer
-                 * which has not spoken at all has told us nothing, so exactly one stream - the one
-                 * which rides the preface - is offered.
-                 *
-                 * THE THIRD ANSWER IS WHAT THE POOL READS THE PEER'S LIMIT FROM. Reporting ASSUMED
-                 * there instead, as this did, publishes a number the pool cannot tell apart from a
-                 * peer which allows exactly that many - which is what the pool's settle window
-                 * existed for and what it no longer needs
+                 * ONE UNTIL THE PEER HAS SPOKEN ( design 5.1, L5 finding 5(c) ): it has told us nothing
+                 * yet, so exactly one stream - the one which rides the preface - is offered
                  */
 
-                const std::size_t limit = m_session -> peerLimitsConcurrentStreams() ?
-                    static_cast< std::size_t >( m_session -> peerMaxConcurrentStreams() ) :
-                    (
-                        m_isPeerSettingsSeen ?
-                            static_cast< std::size_t >( ASSUMED_MAX_CONCURRENT_STREAMS ) :
-                            static_cast< std::size_t >( UNCONFIRMED_MAX_CONCURRENT_STREAMS )
-                    );
+                const std::size_t limit =
+                    static_cast< std::size_t >(
+                        httpclient::ConnectionStreamLimitSource::LIMIT_UNKNOWN
+                        ) == stated ?
+                        static_cast< std::size_t >( UNCONFIRMED_MAX_CONCURRENT_STREAMS ) : stated;
 
                 const auto used = m_streams.size();
 
@@ -2989,7 +3850,7 @@ namespace bl
                  * the first moment the preface really is away
                  *
                  * If that write never completes, the deadline is what ends the task; if it fails,
-                 * the handler completes the task and the base disarms from onTaskStoppedNothrow( )
+                 * the handler completes the task and the base disarms it, as at every attempt's end
                  */
 
                 m_isPrefaceWritePending = true;
@@ -3031,10 +3892,10 @@ namespace bl
                 }
 
                 /*
-                 * Ready BEFORE the commands are drained, so that the first request's HEADERS can
-                 * join the preface which the session queued in its constructor. The negotiated
-                 * value was published before this, by continueAfterConnected( ) (see the class
-                 * comment): Ready follows the value's own publication, and releases nothing of it
+                 * Ready BEFORE the commands are drained and a stream is opened, so that the first
+                 * request's HEADERS can join the preface which the session queued in its constructor.
+                 * The negotiated value was published before this, by continueAfterConnected( ) (see the
+                 * class comment): Ready follows the value's own publication, and releases nothing of it
                  */
 
                 publishState( ConnectionState::Ready );
@@ -3049,7 +3910,7 @@ namespace bl
 
                 applyCommands();
 
-                pumpAllBodies();
+                openWaitingStreams();
 
                 /*
                  * ONE produce( ), ONE async_write: preface, SETTINGS, connection WINDOW_UPDATE,
@@ -3111,9 +3972,12 @@ namespace bl
                         TcpSocketCommonBase::shutdownSocket( base_type::getSocket() );
                     }
 
-                    eh::error_code ec;
+                    /*
+                     * The overload which throws, since the task ends only when this has woken the read: a
+                     * failure here would leave it waiting for good, without a word
+                     */
 
-                    base_type::getSocket().cancel( ec );
+                    base_type::getSocket().cancel();
                 }
             }
 
@@ -3166,7 +4030,7 @@ namespace bl
                  * The last word on every stream, and it USUALLY runs on the strand: the terminal
                  * notifyReady of the mix-in is taken from the handler of the operation which
                  * completed last, which for this task is a strand handler - except on the one
-                 * route postCommand( )'s catch describes, where a caller's thread gives back the
+                 * route postCommand( )'s guard describes, where a caller's thread gives back the
                  * last operation of a task already closing and takes the due terminal itself. A
                  * sink never told its stream ended leaves a request task waiting for good
                  */
@@ -3246,21 +4110,15 @@ namespace bl
                 command.hasBodySource = ( nullptr != request.bodySource() );
                 command.sink = eventSink;
 
-                {
-                    /*
-                     * The handle is minted under the mailbox lock so that it is minted in the
-                     * order the commands are queued in - which is what makes a cancel of a handle
-                     * that has not reached the strand yet meaningful
-                     */
+                /*
+                 * Minted by the mailbox as it queues the command, so that the handles are in the order
+                 * of the queue - which is what makes a cancel of a handle that has not reached the
+                 * strand yet meaningful
+                 */
 
-                    BL_MUTEX_GUARD( m_commandsLock );
+                stream_handle_t handle = httpclient::ClientConnection::INVALID_STREAM_HANDLE;
 
-                    command.handle = ++m_nextHandle;
-                }
-
-                const auto handle = command.handle.value();
-
-                if( ! postCommand( std::move( command ) ) )
+                if( ! postCommand( std::move( command ), &handle ) )
                 {
                     return httpclient::ClientConnection::INVALID_STREAM_HANDLE;
                 }
@@ -3324,6 +4182,15 @@ namespace bl
             virtual std::size_t freeStreamSlots() const NOEXCEPT OVERRIDE
             {
                 return m_freeStreamSlots.load();
+            }
+
+            /**
+             * @brief The limit which the peer has stated - httpclient::ConnectionStreamLimitSource
+             */
+
+            virtual std::size_t streamLimit() const NOEXCEPT OVERRIDE
+            {
+                return m_streamLimit.load();
             }
 
             virtual ConnectionState state() const NOEXCEPT OVERRIDE
@@ -3430,19 +4297,12 @@ namespace bl
             /**
              * @brief Makes a caller's protocol-neutral header list into a legal HTTP/2 one - H16
              *
-             * THE h1 DRIVER ALREADY DOES THIS AND THE h2 PATH DID NOT, which is the whole
-             * finding: it refuses Transfer-Encoding (in submit( ) since CS-13), and its
-             * serializeRequestHead( ) sets Host from the URL and SETS Content-Length from the body
-             * that will actually be written, while this side copied request.headers( ) through
-             * unchanged and submitRequest( ) appended every field.
-             *
-             * THE INTERNAL TRIGGER IS REAL AND IS THREE STATUS CODES, NOT ONE.
-             * RedirectPolicy::rewriteMethod( ) sets dropBody for a 303 on any method but GET and
-             * HEAD, AND for a 301 or 302 on POST; chkPrepareNextHop( ) then drops the body and
-             * leaves the headers alone. So a POST with an explicit Content-Length becomes a GET
-             * that still declares one, and this driver sent END_STREAM with no DATA behind it -
-             * malformed under RFC 9113 8.1.1. The same redirect over HTTP/1.1 is harmless,
-             * because the renderer there removes the field.
+             * What becomes of each field is said at its arm below. The HTTP/1.1 driver does the same
+             * for its own protocol: it refuses Transfer-Encoding in submit( ), and its
+             * serializeRequestHead( ) puts the URL's authority in for Host. The fields on the content
+             * follow one rule in both drivers ( http::RequestFields::setContentFields( ) ), and here a
+             * length which the DATA frames do not add up to makes the request malformed, also where
+             * there are none (RFC 9113 8.1.1).
              *
              * NORMALIZED RATHER THAN REJECTED, except where normalizing would misrepresent the
              * request. A 'Connection: keep-alive' from a caller is legal protocol-neutral input,
@@ -3543,24 +4403,20 @@ namespace bl
                 }
 
                 /*
-                 * (3) content-length, from the body which will actually be written. A BodySource
+                 * (3) content-length and expect, from the body which will actually be written. A BodySource
                  * is the one place this is weaker than the h1 renderer: its length is not known
                  * at this layer, so the caller's framing claim stays the caller's
                  */
 
-                if( ! request.hasBody() )
-                {
-                    ( void ) result.headers.removeAll( "content-length" );
-                }
-                else if( request.body() )
-                {
-                    const auto& body = request.body();
+                const auto& body = request.body();
 
-                    result.headers.set(
-                        "content-length",
-                        utils::lexical_cast< std::string >( body -> size() - body -> offset1() )
-                        );
-                }
+                http::RequestFields::setContentFields(
+                    request.method(),
+                    body ? http::RequestContent::Buffered :
+                        request.hasBody() ? http::RequestContent::Streamed : http::RequestContent::None,
+                    body ? body -> size() - body -> offset1() : 0U,
+                    result.headers
+                    );
 
                 /*
                  * (4) host, which RFC 9113 8.3.1 replaces with :authority for a client generating
@@ -3611,7 +4467,7 @@ namespace bl
 
                 result.method = request.method();
                 result.scheme = request.url().scheme();
-                result.authority = request.url().authority();
+                result.authority = http::RequestFields::requestAuthority( request.url() );
                 result.path = request.url().pathAndQuery();
                 result.headers = request.headers();
                 result.hasBody = request.hasBody();
@@ -3620,6 +4476,7 @@ namespace bl
 
                 result.priority.urgency = request.priority().urgency;
                 result.priority.incremental = request.priority().isIncremental;
+                result.headersWeight = request.http2HeadersWeight();
 
                 return result;
             }

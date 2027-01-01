@@ -627,9 +627,12 @@ namespace utest
             virtual void acquire(
                 SAA_in          const bl::httpclient::ConnectionKey&            key,
                 SAA_in          const bl::httpclient::ClientRequest&            request,
-                SAA_in          on_ready_callback_t&&                           onReady
+                SAA_in          on_ready_callback_t&&                           onReady,
+                SAA_in_opt      const bl::om::ObjPtrCopyable< bl::tasks::TaskControlToken >&
+                                                                                controlToken = nullptr
                 ) OVERRIDE
             {
+                BL_UNUSED( controlToken );
                 BL_UNUSED( key );
                 BL_UNUSED( request );
 

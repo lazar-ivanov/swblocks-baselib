@@ -235,7 +235,7 @@ only**: the order is the session's, which `buildRequestHeaders( )` already made.
   `buildRequestHeaders( )` renders each name through the kind's `http1CaseMap` as it appends it, using
   `Http1RequestSerializer::renderName( )`, made public: C1's "route through `Http1Codec`'s lookup". So the map needs
   no field on the public `ClientRequest`, and `Http1ConnectionTask.h` does not change. `orderHeaders( )` has no
-  caller and stays unused (F6).
+  caller and stays unused (F6). *CS-32 took it out on 2026-12-30.*
 - **It is safe on HTTP/2.** The HPACK encoder lowercases every name it writes (`HpackEncoder.h:354-358`), and
   `http::HeaderList` compares names without case.
 - **What it costs.** `ClientRequestTask::request( )` reports the profile's casing even for a request that went over
@@ -245,8 +245,9 @@ only**: the order is the session's, which `buildRequestHeaders( )` already made.
 - **Two HTTP/1.1 positions are the driver's and not the profile's** *(R1-18)*. `Content-Length`, which a profile may
   not carry (`BrowserProfiles.h:1258-1269`), goes where `HeaderList::set( )` puts it: in a caller's field, or last
   (`HeaderList.h:443-470`, `Http1ConnectionTask.h:542-554`). A profile without the `host` marker gets `Host` last
-  (`:534-540`). The report lists both as deviations (L7-G's). A position marker for `content-length` was the shape
-  that would close the first, and the deviation was accepted instead (§9 Q8, taken 2026-12-22).
+  (`:534-540`); *since CS-30 (2026-12-30), first.* The report lists both as deviations (L7-G's). A position marker for
+  `content-length` was the shape that would close the first, and the deviation was accepted instead (§9 Q8, taken
+  2026-12-22).
 
 ### 3.6 The API
 
@@ -746,3 +747,7 @@ holds. Q3 to Q8 are shapes inside L7-F. Each was assessed by review Round 1 befo
 - **The undecided part:** whether the deviation is accepted.
 - **Recommendation: accept the deviation, and do not add the marker.** It reverses if the position is wanted exact.
 - **Taken 2026-12-22 by the maintainer: accept the deviation, as recommended.**
+- *Reversed 2026-12-28 by the maintainer* (decision D of `http2-full-review-2026-12-27-record.md`), and *built
+  2026-12-30, CS-35 of `../http2-full-review-implementation-plan.md`:* P-5's marker, as `ProfileHeaderPlace`. There are
+  two for the length, because Firefox puts the zero of a request without a body elsewhere, and one more for `cookie`,
+  `origin` and `referer`.

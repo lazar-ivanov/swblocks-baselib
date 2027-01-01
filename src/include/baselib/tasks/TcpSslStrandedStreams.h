@@ -190,7 +190,11 @@ namespace bl
                         );
                 }
 
-                base_type::configureClientStream( hostName );
+                /*
+                 * A context of its own is a browser profile's, and Chromium sends the name as it was written
+                 */
+
+                base_type::configureClientStream( hostName, nullptr != m_clientContext );
             }
 
             /**

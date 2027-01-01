@@ -20,6 +20,7 @@
 #include <baselib/httpclient/impersonation/TlsProfileContext.h>
 #include <baselib/httpclient/impersonation/FidelityReport.h>
 #include <baselib/httpclient/impersonation/BrowserProfile.h>
+#include <baselib/httpclient/impersonation/ChromiumHeaderOrder.h>
 #include <baselib/httpclient/ConnectionPool.h>
 #include <baselib/httpclient/HttpClientRequestTask.h>
 #include <baselib/httpclient/Http1ConnectionTask.h>
@@ -29,6 +30,7 @@
 #include <baselib/httpclient/CookieJar.h>
 #include <baselib/httpclient/RedirectPolicy.h>
 #include <baselib/httpclient/HeaderProfile.h>
+#include <baselib/httpclient/HeaderProfileRules.h>
 #include <baselib/httpclient/ClientTypes.h>
 #include <baselib/httpclient/ClientConnection.h>
 
@@ -39,6 +41,7 @@
 #include <baselib/tasks/TaskBase.h>
 
 #include <baselib/core/Uri.h>
+#include <baselib/core/HostSpelling.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
 #include <baselib/core/BaseIncludes.h>
@@ -188,9 +191,13 @@ namespace bl
             /**
              * @brief Makes the task for one request; it is not scheduled
              *
-             * @throw ArgumentException when the URL is not an absolute http or https URL
+             * The task runs once: a second run fails with an UnexpectedException, whatever became of the first
+             *
+             * @throw ArgumentException when the URL is not an absolute http or https URL, or when a
+             * request with a streamed body has more than one Content-Length
              * @throw NotSupportedException when the URL's scheme is not the one this session's
-             * transport speaks, or when the request cannot be carried at all - see the
+             * transport speaks, when no connection would go where the URL says (SessionHeaders::
+             * isHostSupported( )), or when the request cannot be carried at all - see the
              * BodySource rule at ClientSessionT
              * @throw ArgumentException, or InvalidDataFormatException for one which does not parse,
              * when the request's initiatorOrigin( ) is not an absolute URI with a host - for any
@@ -239,6 +246,9 @@ namespace bl
             /**
              * @brief Replaces the header layer only - after a browser profile too, whose TLS and
              * HTTP/2 layers then stay in force (the L7-F note, 3.6), which browserProfile( ) says
+             *
+             * @throw ArgumentException for a profile which breaks a rule of HeaderProfileRules, before anything
+             * changes. The constructor holds the configured one to the same rules
              */
 
             virtual void profile( SAA_in HeaderProfile profile ) = 0;
@@ -265,9 +275,10 @@ namespace bl
              * @throw SecurityException from TlsProfileContext::create( ), naming a TLS name the
              * linked OpenSSL refuses
              * @throw UnexpectedException, the HTTP/2 engine's own, when the profile's HTTP/2 layer
-             * names a stream above http2::Globals::MAX_PROFILE_STREAM_ID, advertises
-             * SETTINGS_ENABLE_PUSH other than zero, or asks for a connection WINDOW_UPDATE past the
-             * window's ceiling (http2::Session::chkClientProfile( ))
+             * breaks a rule of http2::Session::chkClientProfile( ): a stream which no profile may name, a
+             * setting, a window or a threshold out of its range, or an order of the pseudo-headers which
+             * does not have each of them once
+             * @throw ArgumentException when its header layer breaks one of HeaderProfileRules
              */
 
             virtual void profile( SAA_in impersonation::BrowserProfile profile ) = 0;
@@ -488,6 +499,9 @@ namespace bl
              * An empty value means "nothing to compute from", and then the profile's literal is
              * sent - except for host, which has no literal: a host marker with no value computed
              * is left out, and the driver writes the hop's own
+             *
+             * 'bodyLength' is the length of the request's body, or empty where there is no body or nobody knows its
+             * length. 'isEmptyBodyLengthDue' says that there is none and that a browser says so, with a zero
              */
 
             struct ComputedValues
@@ -495,6 +509,8 @@ namespace bl
                 std::string                                                     host;
                 std::string                                                     acceptLanguage;
                 std::string                                                     secFetchSite;
+                std::string                                                     bodyLength;
+                cpp::ScalarTypeIniter< bool >                                   isEmptyBodyLengthDue;
             };
 
             /**
@@ -834,6 +850,20 @@ namespace bl
              * caller value does - so a caller's Host routes a profiled session as it routes any
              * other - except accept-encoding, which is always the session's
              *
+             * THE MARKS ( ProfileHeaderPlace ). A mark for origin or referer is where the caller's own one goes, all of
+             * them if there are several, and nothing goes out without one. A mark for cookie is where the one Cookie
+             * field goes, which is last without a mark. The marks for content-length take the computed length and the
+             * computed zero, and with either of them in the list the caller's own content-length goes nowhere: the
+             * session knows the length, or has taken it from there
+             *
+             * CHROMIUM'S TABLE ( CallerHeaderPlacement::ChromiumMap ). What the list places nowhere is mixed with the
+             * defaults of the kind's headerMap, in the order which ChromiumHeaderOrder gives. The caller's value for
+             * one of them goes out in its place, and several values of one name go out as one field, joined with ", ",
+             * because the table has each name once. So has the caller's own accept and accept-language: Chromium puts
+             * its defaults for these two behind the table, and only if they are missing. It treats priority the same,
+             * but the caller's own stays where the list has it: a page hardly gives one, and a program has it from a
+             * browser's request, where it is last
+             *
              * THE CASING (the L7-F note, 3.5). Every name is rendered through the kind's
              * http1CaseMap as it is appended, so the HTTP/1.1 driver sends the profile's casing;
              * HTTP/2 lowercases every name it writes, and http::HeaderList compares names without
@@ -850,107 +880,40 @@ namespace bl
                 SAA_in_opt      const ComputedValues&                           computed = ComputedValues()
                 )
             {
-                http::HeaderList result;
-
                 std::string callerCookieValue;
 
-                if( const auto* const value = callerHeaders.tryGet( g_headerCookie ) )
+                for( const auto& value : callerHeaders.getAll( g_headerCookie ) )
                 {
-                    callerCookieValue = *value;
+                    appendCookiePair( callerCookieValue, value );
                 }
 
+                const auto cookieValue = mergeCookieValues( callerCookieValue, jarCookieValue );
+
                 /*
-                 * The profile's defaults first, in the profile's own order, with accept-encoding and
-                 * the marked names computed rather than copied and a default the caller also names
-                 * taking the caller's value IN THE PROFILE'S POSITION - placement is part of the
-                 * fingerprint (design 6.5), so a caller header which the browser also sends belongs
-                 * where the browser sends it
+                 * What the profile places anywhere, with the caller's value for it IN THE PROFILE'S POSITION -
+                 * placement is part of the fingerprint (design 6.5), so a caller header which the browser also
+                 * sends belongs where the browser sends it. The rest of the caller's goes where the profile puts
+                 * what it does not know, in the caller's order
+                 *
+                 * accept-encoding is always the session's where the profile names it (the L7-F note's R1-9; CS-15),
+                 * so a caller's own one never goes out - not beside the session's value, and not in place of its
+                 * choice to send none. An absent field does not stop a server coding the body (RFC 9110 12.5.3, and
+                 * the note of ContentDecoderRegistryT): one this session cannot decode is handed back as it
+                 * arrived, labelled
                  */
 
                 std::vector< std::string > placed;
 
                 if( kindProfile )
                 {
-                    for( std::size_t i = 0U; i < kindProfile -> defaultHeaders.size(); ++i )
+                    for( const auto& header : kindProfile -> defaultHeaders )
                     {
-                        const auto& header = kindProfile -> defaultHeaders[ i ];
-
-                        if( isIgnoredCallerHeader( header.name ) )
+                        if( ! isInTheTable( header.name, kindProfile, callerHeaders ) )
                         {
-                            continue;
-                        }
-
-                        if( equalsIgnoreCase( header.name, g_headerAcceptEncoding ) )
-                        {
-                            const auto value = acceptEncodingValue(
-                                profileCodings,
-                                registeredCodings,
-                                isStrict
-                                );
-
-                            if( ! value.empty() )
-                            {
-                                result.append( renderedName( header.name, kindProfile ), cpp::copy( value ) );
-                            }
-
-                            /*
-                             * Placed whatever its value: accept-encoding is always the session's
-                             * (the L7-F note's R1-9; CS-15), so a caller's own one never goes out -
-                             * not beside the session's value, and not in place of its choice to
-                             * send none. An absent field does not stop a server coding the body
-                             * (RFC 9110 12.5.3, and the note of ContentDecoderRegistryT): one this
-                             * session cannot decode is handed back as it arrived, labelled
-                             */
-
                             placed.push_back( str::ascii::to_lower_copy( header.name ) );
-
-                            continue;
                         }
-
-                        const auto* const callerValue = callerHeaders.tryGet( header.name );
-
-                        std::string value;
-
-                        if( callerValue )
-                        {
-                            value = *callerValue;
-                        }
-                        else if( header.isComputed )
-                        {
-                            value = computedValueOf( header, computed );
-
-                            if( value.empty() )
-                            {
-                                /*
-                                 * A marker with nothing computed and no literal - host always,
-                                 * accept-language and sec-fetch-site only in a profile built in
-                                 * code - is left out, and for host the driver writes the hop's
-                                 * own Host where it writes it
-                                 */
-
-                                continue;
-                            }
-                        }
-                        else
-                        {
-                            value = header.value;
-                        }
-
-                        result.append( renderedName( header.name, kindProfile ), std::move( value ) );
-
-                        placed.push_back( str::ascii::to_lower_copy( header.name ) );
                     }
                 }
-
-                /*
-                 * Then the caller's own, in the caller's order, wherever the profile says they go
-                 */
-
-                const auto placement = kindProfile
-                    ? kindProfile -> callerHeaderPlacement.value()
-                    : CallerHeaderPlacement::Appended;
-
-                const auto anchor = kindProfile ? kindProfile -> callerHeaderAnchor : std::string();
 
                 http::HeaderList callerRemaining;
 
@@ -958,12 +921,7 @@ namespace bl
                 {
                     const auto& header = callerHeaders.at( i );
 
-                    if( isIgnoredCallerHeader( header.name() ) )
-                    {
-                        continue;
-                    }
-
-                    if( contains( placed, str::ascii::to_lower_copy( header.name() ) ) )
+                    if( isIgnoredCallerHeader( header.name() ) || contains( placed, header.name() ) )
                     {
                         continue;
                     }
@@ -971,21 +929,166 @@ namespace bl
                     callerRemaining.append( renderedName( header.name(), kindProfile ), cpp::copy( header.value() ) );
                 }
 
-                auto merged = spliceCallerHeaders( result, callerRemaining, placement, anchor );
-
-                /*
-                 * And exactly one Cookie field, last, so that a caller reading the wire sees it
-                 * where a browser puts it - after the request's own headers
-                 */
-
-                const auto cookieValue = mergeCookieValues( callerCookieValue, jarCookieValue );
-
-                if( ! cookieValue.empty() )
+                if( ! kindProfile )
                 {
-                    merged.append( renderedName( g_headerCookie, kindProfile ), cpp::copy( cookieValue ) );
+                    if( ! cookieValue.empty() )
+                    {
+                        callerRemaining.append( cpp::copy( g_headerCookie ), cpp::copy( cookieValue ) );
+                    }
+
+                    return callerRemaining;
                 }
 
-                return merged;
+                /*
+                 * One walk over the profile's list, in the profile's own order
+                 */
+
+                const auto placement = kindProfile -> callerHeaderPlacement.value();
+
+                http::HeaderList result;
+
+                bool isCookiePlaced = false;
+                bool isRemainderPlaced = false;
+
+                const auto placeTheRemainder = [ & ]() -> void
+                {
+                    if( isRemainderPlaced )
+                    {
+                        return;
+                    }
+
+                    isRemainderPlaced = true;
+
+                    if( CallerHeaderPlacement::ChromiumMap == placement )
+                    {
+                        appendTheTable( result, callerRemaining, *kindProfile, computed );
+                    }
+                    else
+                    {
+                        appendAll( result, callerRemaining );
+                    }
+                };
+
+                if( CallerHeaderPlacement::Prepended == placement )
+                {
+                    placeTheRemainder();
+                }
+
+                for( const auto& header : kindProfile -> defaultHeaders )
+                {
+                    if( isInTheTable( header.name, kindProfile, callerHeaders ) )
+                    {
+                        if( contains( kindProfile -> headerMap, header.name ) )
+                        {
+                            placeTheRemainder();
+                        }
+
+                        continue;
+                    }
+
+                    if(
+                        CallerHeaderPlacement::BeforeAnchor == placement &&
+                        equalsIgnoreCase( header.name, kindProfile -> callerHeaderAnchor )
+                        )
+                    {
+                        placeTheRemainder();
+                    }
+
+                    const auto append = [ & ]( SAA_in const std::string& value ) -> void
+                    {
+                        result.append( renderedName( header.name, kindProfile ), cpp::copy( value ) );
+                    };
+
+                    if( equalsIgnoreCase( header.name, g_headerCookie ) )
+                    {
+                        isCookiePlaced = true;
+
+                        if( ! cookieValue.empty() )
+                        {
+                            append( cookieValue );
+                        }
+                    }
+                    else if( isIgnoredCallerHeader( header.name ) )
+                    {
+                        continue;
+                    }
+                    else if( ProfileHeaderPlace::Body == header.place )
+                    {
+                        if( ! computed.bodyLength.empty() )
+                        {
+                            append( computed.bodyLength );
+                        }
+                    }
+                    else if( ProfileHeaderPlace::EmptyBody == header.place )
+                    {
+                        if( computed.isEmptyBodyLengthDue )
+                        {
+                            append( "0" );
+                        }
+                    }
+                    else if( equalsIgnoreCase( header.name, g_headerAcceptEncoding ) )
+                    {
+                        const auto value = acceptEncodingValue( profileCodings, registeredCodings, isStrict );
+
+                        if( ! value.empty() )
+                        {
+                            append( value );
+                        }
+                    }
+                    else if( nullptr != callerHeaders.tryGet( header.name ) )
+                    {
+                        /*
+                         * A caller who gave several gets all of them there, in their order, one field each. No
+                         * profile names a field twice ( HeaderProfileRules )
+                         */
+
+                        for( const auto& callerValue : callerHeaders.getAll( header.name ) )
+                        {
+                            append( callerValue );
+                        }
+                    }
+                    else if( ProfileHeaderPlace::None == header.place )
+                    {
+                        appendDefault( result, header, *kindProfile, computed );
+                    }
+                }
+
+                /*
+                 * Last, when nothing above was the place for it
+                 */
+
+                placeTheRemainder();
+
+                if( ! isCookiePlaced && ! cookieValue.empty() )
+                {
+                    result.append( renderedName( g_headerCookie, kindProfile ), cpp::copy( cookieValue ) );
+                }
+
+                return result;
+            }
+
+            /**
+             * @brief Whether a connection to the URL's host would go where the URL says
+             *
+             * Two kinds of host are refused. One in brackets which is no IPv6 address ( RFC 3986's IPvFuture )
+             * would be looked up as the name without them, and share that name's connections and cookies. One
+             * made of numbers alone which is not an IPv4 address in its usual spelling ( net::IPv4Spelling ) is
+             * read by the resolver in a way of its own: 010.0.0.1 is 8.0.0.1. A browser rewrites such a host to
+             * the plain address before it sends anything
+             */
+
+            static bool isHostSupported( SAA_in const net::Uri& url )
+            {
+                if( ! url.isIpLiteral() )
+                {
+                    return ! net::isUnusualIPv4Spelling( url.host() );
+                }
+
+                eh::error_code ec;
+
+                const auto address = asio::ip::make_address( url.host(), ec );
+
+                return ! ec && address.is_v6();
             }
 
             /**
@@ -1015,13 +1118,56 @@ namespace bl
 
                 if( kindProfile )
                 {
+                    ComputedValues computed;
+
+                    computed.acceptLanguage = acceptLanguageValue( languages, headerProfile.acceptLanguageQValues );
+                    computed.secFetchSite = fetchSite;
+
                     for( std::size_t i = 0U; i < kindProfile -> defaultHeaders.size(); ++i )
                     {
                         const auto& header = kindProfile -> defaultHeaders[ i ];
 
+                        if( ProfileHeaderPlace::None != header.place )
+                        {
+                            /*
+                             * A mark: what goes there is the request's own, and no default of the profile's
+                             */
+
+                            if( ProfileHeaderPlace::Body == header.place )
+                            {
+                                facts.isContentLengthPlaced = true;
+                            }
+
+                            continue;
+                        }
+
                         if( equalsIgnoreCase( header.name, g_headerAcceptEncoding ) )
                         {
                             facts.isAcceptEncodingNamed = true;
+
+                            continue;
+                        }
+
+                        const auto callerValues = callerHeaders.getAll( header.name );
+
+                        if( ! callerValues.empty() )
+                        {
+                            /*
+                             * A caller who writes what the profile sends has replaced nothing, and a Host is
+                             * the URL's authority, whoever writes it
+                             */
+
+                            if(
+                                ! equalsIgnoreCase( header.name, g_headerHost ) &&
+                                (
+                                    callerValues.size() > 1U ||
+                                    callerValues.front() !=
+                                        ( header.isComputed ? computedValueOf( header, computed ) : header.value )
+                                )
+                                )
+                            {
+                                facts.replacedDefaults.push_back( header.name );
+                            }
 
                             continue;
                         }
@@ -1031,14 +1177,14 @@ namespace bl
                          * there was something to compute it from - computedValueOf( )'s rule
                          */
 
-                        if( ! header.isComputed || nullptr != callerHeaders.tryGet( header.name ) )
+                        if( ! header.isComputed )
                         {
                             continue;
                         }
 
                         if( equalsIgnoreCase( header.name, g_headerAcceptLanguage ) )
                         {
-                            if( ! acceptLanguageValue( languages, headerProfile.acceptLanguageQValues ).empty() )
+                            if( ! computed.acceptLanguage.empty() )
                             {
                                 facts.renderedLanguages = languages.size();
                             }
@@ -1057,7 +1203,7 @@ namespace bl
                 }
 
                 facts.hasBody = nullptr != sent.body().get();
-                facts.isHostAppended = nullptr == sent.headers().tryGet( g_headerHost );
+                facts.isHostPutByTheDriver = nullptr == sent.headers().tryGet( g_headerHost );
 
                 return facts;
             }
@@ -1203,53 +1349,118 @@ namespace bl
                 return header.value;
             }
 
-            static http::HeaderList spliceCallerHeaders(
-                SAA_in          const http::HeaderList&                         profileHeaders,
-                SAA_in          const http::HeaderList&                         callerHeaders,
-                SAA_in          const CallerHeaderPlacement                     placement,
-                SAA_in          const std::string&                              anchor
+            /**
+             * @brief Whether a name of the profile's list goes into Chromium's table for this request: a member of
+             * the kind's headerMap always, and accept and accept-language when the caller gives them
+             */
+
+            static bool isInTheTable(
+                SAA_in          const std::string&                              name,
+                SAA_in          const HeaderProfileForKind*                     kindProfile,
+                SAA_in          const http::HeaderList&                         callerHeaders
                 )
             {
-                http::HeaderList result;
+                return
+                    CallerHeaderPlacement::ChromiumMap == kindProfile -> callerHeaderPlacement &&
+                    (
+                        contains( kindProfile -> headerMap, name ) ||
+                        (
+                            (
+                                equalsIgnoreCase( name, g_headerAccept ) ||
+                                equalsIgnoreCase( name, g_headerAcceptLanguage )
+                            ) &&
+                            nullptr != callerHeaders.tryGet( name )
+                        )
+                    );
+            }
 
-                if( CallerHeaderPlacement::Prepended == placement )
+            /**
+             * @brief Appends a default of the profile's with its value, or nothing for a marker with nothing
+             * computed and no literal - host always, accept-language and sec-fetch-site only in a profile built in
+             * code. For host the driver writes the hop's own Host where it writes it
+             */
+
+            static void appendDefault(
+                SAA_inout       http::HeaderList&                               target,
+                SAA_in          const ProfileHeader&                            header,
+                SAA_in          const HeaderProfileForKind&                     kindProfile,
+                SAA_in          const ComputedValues&                           computed
+                )
+            {
+                auto value = header.isComputed ? computedValueOf( header, computed ) : header.value;
+
+                if( header.isComputed && value.empty() )
                 {
-                    appendAll( result, callerHeaders );
-                    appendAll( result, profileHeaders );
-
-                    return result;
+                    return;
                 }
 
-                if( CallerHeaderPlacement::BeforeAnchor == placement && ! anchor.empty() )
+                target.append( renderedName( header.name, &kindProfile ), std::move( value ) );
+            }
+
+            /**
+             * @brief Appends what Chromium holds in its hash table: the caller's fields, one for each name, and the
+             * defaults of the kind's headerMap which the caller does not give
+             */
+
+            static void appendTheTable(
+                SAA_inout       http::HeaderList&                               target,
+                SAA_in          const http::HeaderList&                         callerHeaders,
+                SAA_in          const HeaderProfileForKind&                     kindProfile,
+                SAA_in          const ComputedValues&                           computed
+                )
+            {
+                std::vector< std::string > callerNames;
+
+                for( std::size_t i = 0U; i < callerHeaders.size(); ++i )
                 {
-                    bool isPlaced = false;
-
-                    for( std::size_t i = 0U; i < profileHeaders.size(); ++i )
+                    if( ! contains( callerNames, callerHeaders.at( i ).name() ) )
                     {
-                        const auto& header = profileHeaders.at( i );
+                        callerNames.push_back( callerHeaders.at( i ).name() );
+                    }
+                }
 
-                        if( ! isPlaced && equalsIgnoreCase( header.name(), anchor ) )
+                const auto names = impersonation::ChromiumHeaderOrder::order( callerNames, kindProfile.headerMap );
+
+                for( const auto& name : names )
+                {
+                    const auto values = callerHeaders.getAll( name );
+
+                    if( ! values.empty() )
+                    {
+                        /*
+                         * An empty value leaves its comma, and no space at the end, as in Chromium
+                         */
+
+                        std::string joined = values.front();
+
+                        for( std::size_t i = 1U; i < values.size(); ++i )
                         {
-                            appendAll( result, callerHeaders );
-
-                            isPlaced = true;
+                            joined += ", " + values[ i ];
                         }
 
-                        result.append( cpp::copy( header.name() ), cpp::copy( header.value() ) );
+                        joined = str::ascii::trim_ws_copy( joined );
+
+                        for( const auto& callerName : callerNames )
+                        {
+                            if( equalsIgnoreCase( callerName, name ) )
+                            {
+                                target.append( cpp::copy( callerName ), std::move( joined ) );
+
+                                break;
+                            }
+                        }
+
+                        continue;
                     }
 
-                    if( ! isPlaced )
+                    for( const auto& header : kindProfile.defaultHeaders )
                     {
-                        appendAll( result, callerHeaders );
+                        if( equalsIgnoreCase( header.name, name ) )
+                        {
+                            appendDefault( target, header, kindProfile, computed );
+                        }
                     }
-
-                    return result;
                 }
-
-                appendAll( result, profileHeaders );
-                appendAll( result, callerHeaders );
-
-                return result;
             }
 
             static void appendAll(
@@ -1269,6 +1480,7 @@ namespace bl
             static const std::string                                            g_headerAcceptEncoding;
             static const std::string                                            g_headerProxyAuthorization;
             static const std::string                                            g_headerHost;
+            static const std::string                                            g_headerAccept;
             static const std::string                                            g_headerAcceptLanguage;
             static const std::string                                            g_headerSecFetchSite;
             static const std::string                                            g_fetchSiteSameOrigin;
@@ -1281,6 +1493,7 @@ namespace bl
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptEncoding )    = "accept-encoding";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerProxyAuthorization ) = "proxy-authorization";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerHost )              = "host";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAccept )            = "accept";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptLanguage )    = "accept-language";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerSecFetchSite )      = "sec-fetch-site";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_fetchSiteSameOrigin )     = "same-origin";
@@ -1355,6 +1568,13 @@ namespace bl
 
             cpp::ScalarTypeIniter< std::size_t >                                m_hops;
 
+            /*
+             * Whether a redirect of this chain has dropped the body, and with it the fields which describe
+             * one. The hops behind it, and their retries, have none either, so nothing clears this
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_isContentDropped;
+
             /**
              * @brief How many attempts THIS hop has already spent - the dispatched half of the
              * retry of design 5.4
@@ -1371,9 +1591,22 @@ namespace bl
              * through them the bound is the per-hop timeout times the retry budget times the hop
              * limit - thirty minutes becomes forty hours, and a peer which answers slowly and then
              * redirects can hold a caller for as long as it likes
+             *
+             * It is set when the task is first scheduled, from the budget which the constructor worked out: a
+             * caller may make a request long before it is run. Every hop gets it as it is, and not what is left
+             * of it, which would start anew wherever the hop has to wait
              */
 
-            const time::ptime                                                   m_deadline;
+            const time::time_duration                                           m_budget;
+            time::ptime                                                         m_deadline;
+
+            /*
+             * Under the wrapper's lock, with the hop: whether the task has been scheduled, and whether its chain
+             * is over, whatever became of it. It runs only once - see scheduleNothrow( )
+             */
+
+            cpp::ScalarTypeIniter< bool >                                       m_wasScheduled;
+            cpp::ScalarTypeIniter< bool >                                       m_isChainOver;
 
             om::ObjPtr< HttpClientRequestTaskImpl >                             m_hop;
 
@@ -1409,7 +1642,7 @@ namespace bl
                 m_plan( BL_PARAM_FWD( plan ) ),
                 m_bodySink( BL_PARAM_FWD( bodySink ) ),
                 m_next( BL_PARAM_FWD( request ) ),
-                m_deadline( deadlineFor( m_next, m_plan.requestConfig ) ),
+                m_budget( budgetFor( m_next, m_plan.requestConfig ) ),
                 m_cancelRequested( false )
             {
                 if( ! m_next.initiatorOrigin().empty() )
@@ -1430,7 +1663,7 @@ namespace bl
                     }
                 }
 
-                startHop();
+                startHop( m_budget );
             }
 
             /**
@@ -1444,7 +1677,7 @@ namespace bl
             }
 
             /**
-             * @brief When the chain's budget runs out, from the caller's request and the config
+             * @brief How long the chain may take, from the caller's request and the config, or neg_infin
              *
              * The effective duration is the request's own when it set one and the session's
              * otherwise, which is HttpClientRequestTaskT::effectiveTimeout( )'s rule - it is not
@@ -1456,23 +1689,18 @@ namespace bl
              * behaviour this client never had
              */
 
-            static auto deadlineFor(
+            static auto budgetFor(
                 SAA_in          const ClientRequest&                            request,
                 SAA_in          const HttpClientRequestConfig&                  config
                 )
-                -> time::ptime
+                -> time::time_duration
             {
                 const auto total =
                     request.totalTimeout().is_special()
                         ? config.totalTimeout
                         : request.totalTimeout();
 
-                if( ! HttpClientRequestConfig::isArmed( total ) )
-                {
-                    return time::ptime();
-                }
-
-                return time::microsec_clock::universal_time() + total;
+                return HttpClientRequestConfig::isArmed( total ) ? total : time::time_duration( time::neg_infin );
             }
 
             /**
@@ -1490,16 +1718,12 @@ namespace bl
 
             auto chkRemainingBudget() const -> time::time_duration
             {
-                if( m_deadline.is_special() )
-                {
-                    return time::neg_infin;
-                }
-
-                const auto remaining = m_deadline - time::microsec_clock::universal_time();
+                const auto remaining =
+                    HttpClientRequestTaskImpl::timeLeft( m_deadline, time::microsec_clock::universal_time() );
 
                 BL_CHK_T(
                     false,
-                    HttpClientRequestConfig::isArmed( remaining ),
+                    remaining.is_special() || HttpClientRequestConfig::isArmed( remaining ),
                     TimeoutException() << eh::errinfo_is_expected( true ),
                     BL_MSG()
                         << "HTTP "
@@ -1566,6 +1790,9 @@ namespace bl
                     m_plan.headerProfile.acceptLanguageQValues
                     );
                 computed.secFetchSite = m_fetchSite;
+                computed.bodyLength = bodyLengthOf( next );
+                computed.isEmptyBodyLengthDue =
+                    ! next.hasBody() && ( "POST" == next.method() || "PUT" == next.method() );
 
                 auto headers = SessionHeaders::buildRequestHeaders(
                     next.headers(),
@@ -1577,22 +1804,95 @@ namespace bl
                     computed
                     );
 
+                if( m_isContentDropped )
+                {
+                    /*
+                     * Here and not where the body is dropped, since a profile's defaults can name one of
+                     * these fields too, and the merge would bring it back
+                     */
+
+                    RedirectPolicy::dropContentHeaders( headers );
+                }
+
+                if( ! kindProfile && ! next.hasBody() && http::RequestFields::isContentExpected( next.method() ) )
+                {
+                    /*
+                     * A server may answer 411 to such a request which does not say that it is empty. Under a
+                     * profile it is the profile's to say what its browser sends, and the drivers cannot tell
+                     * whether there is one
+                     */
+
+                    headers.set( "Content-Length", "0" );
+                }
+
                 request.headers( std::move( headers ) );
+
+                if( kindProfile )
+                {
+                    request.http2HeadersWeight( kindProfile -> http2HeadersWeight );
+
+                    if( kindProfile -> isEmptyBodySentAsData && computed.isEmptyBodyLengthDue )
+                    {
+                        /*
+                         * A body which is empty and not missing: over HTTP/2 it is an empty DATA frame which ends
+                         * the stream, and over HTTP/1.1 nothing
+                         */
+
+                        auto empty = data::DataBlock::createInstance( 1U /* capacity */ );
+
+                        empty -> setSize( 0U );
+
+                        request.body( om::ObjPtrCopyable< data::DataBlock >( empty ) );
+                    }
+                }
 
                 return request;
             }
 
-            void startHop()
+            /**
+             * @brief The length of a request's body as its Content-Length says it, or empty where it has none
+             *
+             * @throw ArgumentException if the caller gives two for a streamed body. The drivers refuse that too, but
+             * under a profile which has a place for the length they see one
+             */
+
+            static std::string bodyLengthOf( SAA_in const ClientRequest& request )
             {
-                /*
-                 * ASKED FOR FIRST, because it can throw and nothing of this task's state may have
-                 * moved when it does - the queue turns a throw out of continuationTask( ) into
-                 * this task's failure, and a half started hop would be observed by whatever looks
-                 * at it afterwards
-                 */
+                if( const auto& body = request.body() )
+                {
+                    return std::to_string( body -> size() - body -> offset1() );
+                }
 
-                const auto remaining = chkRemainingBudget();
+                if( ! request.hasBody() )
+                {
+                    return std::string();
+                }
 
+                auto headers = request.headers();
+
+                http::RequestFields::setContentFields(
+                    request.method(),
+                    http::RequestContent::Streamed,
+                    0U /* bufferedSize */,
+                    headers
+                    );
+
+                const auto* const length = headers.tryGet( "content-length" );
+
+                return length ? *length : std::string();
+            }
+
+            /**
+             * @brief Makes the task of the next hop
+             *
+             * @param remaining what is left of the chain's budget, or neg_infin where there is none. The caller
+             * asks chkRemainingBudget( ) for it FIRST, because that can throw and nothing of this task's state may
+             * have moved when it does - the queue turns a throw out of continuationTask( ) into this task's
+             * failure, and a half started hop would be observed by whatever looks at it afterwards
+             */
+
+            void startHop( SAA_in const time::time_duration& remaining )
+            {
                 advanceFetchSite( m_next.url() );
 
                 m_request = prepareRequest( m_next );
@@ -1601,9 +1901,9 @@ namespace bl
                 {
                     /*
                      * Stamped on the request which actually GOES OUT and not on m_next, which is
-                     * the caller's own and is carried forward from hop to hop: what each hop gets
-                     * is what was left when it started, and the caller's own value is what the
-                     * whole chain was budgeted from
+                     * the caller's own and is carried forward from hop to hop. It says what was left
+                     * when the hop was made, for request( ) and for the message of a timeout. What
+                     * ends the hop is the deadline, which it gets below
                      */
 
                     m_request.totalTimeout( remaining );
@@ -1616,6 +1916,8 @@ namespace bl
                     m_plan.requestConfig,
                     m_bodySink
                     );
+
+                m_hop -> deadline( m_deadline );
 
                 /*
                  * THE WRAPPED TASK IS ASSIGNED DIRECTLY AND NOT THROUGH setWrappedTask( ), and
@@ -2036,6 +2338,15 @@ namespace bl
                     return false;
                 }
 
+                if( ! SessionHeaders::isHostSupported( decision.target ) )
+                {
+                    /*
+                     * As for another scheme, and for the same reason: the Location is the server's
+                     */
+
+                    return false;
+                }
+
                 auto headers = m_next.headers();
 
                 if( decision.dropCredentials )
@@ -2044,12 +2355,14 @@ namespace bl
                 }
 
                 m_next.headers( std::move( headers ) );
-                m_next.url( cpp::copy( decision.target ) );
+                m_next.url( withFragmentOf( decision.target, m_request.url() ) );
                 m_next.method( cpp::copy( decision.method ) );
 
                 if( decision.dropBody )
                 {
                     m_next.body( om::ObjPtrCopyable< data::DataBlock >() );
+
+                    m_isContentDropped = true;
                 }
                 else if( nullptr != m_next.bodySource() )
                 {
@@ -2062,6 +2375,21 @@ namespace bl
                 }
 
                 return true;
+            }
+
+            /**
+             * @brief A redirect's target, with the fragment of the URL it came from where it has none itself - RFC
+             * 9110 10.2.2. No request carries it, but the caller reads the last URL from request( )
+             */
+
+            static auto withFragmentOf(
+                SAA_in              const net::Uri&                             target,
+                SAA_in              const net::Uri&                             from
+                )
+                -> net::Uri
+            {
+                return target.hasFragment() || ! from.hasFragment() ?
+                    target : net::Uri::parse( target.toString() + "#" + from.fragment() );
             }
 
             /**
@@ -2113,6 +2441,60 @@ namespace bl
 
         public:
 
+            /**
+             * @brief The first call starts the clock of the budget, and one behind the chain's end is refused
+             *
+             * It is called once for each hop, because this task goes back to its queue with each. A second RUN is
+             * something else: the hop which it would run again has completed, and the response's cookies would be
+             * stored a second time. So a task which fails in place of the hop says so, whatever became of the first
+             * run, one which was cancelled before it began included. The hop and the response stay what they were
+             */
+
+            virtual void scheduleNothrow(
+                SAA_in                  const std::shared_ptr< tasks::ExecutionQueue >& eq,
+                SAA_in                  cpp::void_callback_noexcept_t&&             callbackReady
+                ) NOEXCEPT OVERRIDE
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                {
+                    /*
+                     * Given back before the base is called, which takes it itself
+                     */
+
+                    BL_MUTEX_GUARD( base_type::m_lock );
+
+                    if( m_isChainOver )
+                    {
+                        base_type::m_wrappedTask = tasks::SimpleTaskImpl::createInstance< tasks::Task >(
+                            []() -> void
+                            {
+                                BL_THROW(
+                                    UnexpectedException(),
+                                    BL_MSG()
+                                        << "An HTTP client request can be executed only once"
+                                    );
+                            }
+                            );
+                    }
+                    else if( ! m_wasScheduled )
+                    {
+                        m_wasScheduled = true;
+
+                        if( ! m_budget.is_special() )
+                        {
+                            m_deadline = time::microsec_clock::universal_time() + m_budget;
+                        }
+
+                        m_hop -> deadline( m_deadline );
+                    }
+                }
+
+                base_type::scheduleNothrow( eq, BL_PARAM_FWD( callbackReady ) );
+
+                BL_NOEXCEPT_END()
+            }
+
             virtual void requestCancel() NOEXCEPT OVERRIDE
             {
                 m_cancelRequested = true;
@@ -2136,6 +2518,26 @@ namespace bl
 
                 BL_MUTEX_GUARD( base_type::m_lock );
 
+                if( m_isChainOver )
+                {
+                    /*
+                     * The end of a second run - see scheduleNothrow( )
+                     */
+
+                    return nullptr;
+                }
+
+                /*
+                 * The chain ends on every way out from here on but the two which start a hop - also where an
+                 * exception is the way out, since a decoder can throw
+                 */
+
+                auto chainIsOver = BL_SCOPE_GUARD(
+                    {
+                        m_isChainOver = true;
+                    }
+                    );
+
                 absorbResponse();
 
                 if( m_hop -> exception() )
@@ -2157,7 +2559,9 @@ namespace bl
                         return nullptr;
                     }
 
-                    startHop();
+                    startHop( chkRemainingBudget() );
+
+                    chainIsOver.dismiss();
 
                     return om::copyAs< tasks::Task >( this );
                 }
@@ -2222,7 +2626,9 @@ namespace bl
 
                 m_attempts = 0U;
 
-                startHop();
+                startHop( chkRemainingBudget() );
+
+                chainIsOver.dismiss();
 
                 return om::copyAs< tasks::Task >( this );
             }
@@ -2532,7 +2938,18 @@ namespace bl
                     "hpackIndexingPolicy",
                     static_cast< unsigned >( profile.hpackIndexingPolicy.value() )
                     );
+                appendNumber(
+                    text,
+                    "hpackSensitiveFields",
+                    static_cast< unsigned >( profile.hpackSensitiveFields.value() )
+                    );
+                appendNumber(
+                    text,
+                    "hpackPseudoHeaders",
+                    static_cast< unsigned >( profile.hpackPseudoHeaders.value() )
+                    );
                 appendNumber( text, "cookieCrumbling", profile.cookieCrumbling ? 1U : 0U );
+                appendNumber( text, "livenessCheck", static_cast< unsigned >( profile.livenessCheck.value() ) );
 
                 return text;
             }
@@ -2778,6 +3195,9 @@ namespace bl
                 m_registry( std::make_shared< SessionProfileRegistry >() )
             {
                 chkAcceptLanguages( m_config.acceptLanguages );
+
+                HeaderProfileRules::chkHeaderProfile( m_config.headerProfile );
+                http2::Session::chkClientProfile( m_config.http2Config.profile );
 
                 /*
                  * THE SESSION'S HALF OF L6 FINDING 4a ( astra H21 ), AND IT IS THE ONLY LAYER
@@ -3119,6 +3539,15 @@ namespace bl
 
                 BL_CHK_T(
                     false,
+                    SessionHeaders::isHostSupported( request.url() ),
+                    NotSupportedException(),
+                    BL_MSG()
+                        << "A session cannot connect to the host of the URL: one in brackets has to be an IPv6 "
+                        << "address, and one made of numbers alone an IPv4 address in its usual spelling"
+                    );
+
+                BL_CHK_T(
+                    false,
                     nullptr == request.bodySource() || canCarryBodySource(),
                     NotSupportedException(),
                     BL_MSG()
@@ -3188,6 +3617,8 @@ namespace bl
 
             virtual void profile( SAA_in HeaderProfile profile ) OVERRIDE
             {
+                HeaderProfileRules::chkHeaderProfile( profile );
+
                 m_config.headerProfile = BL_PARAM_FWD( profile );
 
                 m_isBrowserHeaderLayer = false;
@@ -3298,8 +3729,8 @@ namespace bl
             /**
              * @brief profile( BrowserProfile ) on a TLS session (the L7-F note, 3.0 to 3.6)
              *
-             * EVERY REFUSAL COMES BEFORE ANYTHING CHANGES: the OpenSSL version, the HTTP/2 engine's
-             * three refusals of a client profile (http2::Session::chkClientProfile( )), the ALPN
+             * EVERY REFUSAL COMES BEFORE ANYTHING CHANGES: the OpenSSL version, the rules for a profile's
+             * HTTP/2 and header layers (http2::Session::chkClientProfile( ), HeaderProfileRules), the ALPN
              * list's two refusals, and then TlsProfileContext::create( ), which refuses a name the
              * linked OpenSSL does not implement. Both registry entries are made before the
              * session's ids move. The context is therefore built even when the registry already
@@ -3326,6 +3757,7 @@ namespace bl
                     );
 
                 http2::Session::chkClientProfile( profile.http2 );
+                HeaderProfileRules::chkHeaderProfile( profile.headers );
 
                 auto offer = narrowedAlpnOffer( profile.tls.alpnProtocols, m_config.connectionConfig.alpnOffer );
 

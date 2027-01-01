@@ -23,6 +23,8 @@
 #include <baselib/httpclient/CookieJar.h>
 #include <baselib/httpclient/RedirectPolicy.h>
 #include <baselib/httpclient/ContentDecoder.h>
+#include <baselib/httpclient/OwnFailure.h>
+#include <baselib/httpclient/HeaderProfileRules.h>
 
 /*
  * httpclient/Http1Codec.h is NOT here, deliberately. It includes the HTTP/1.1 codec backend, which
@@ -46,7 +48,7 @@
  * which does not pool connections should not pay for the machinery that does, so the pool is
  * included by the modules which use it
  *
- * So this umbrella is not a complete index of httpclient/, and there are now six headers it does
+ * So this umbrella is not a complete index of httpclient/, and there are now seven headers it does
  * not list rather than one; httpclient/impersonation/ has no umbrella at all
  */
 

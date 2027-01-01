@@ -23,6 +23,8 @@ third, with W18 fixed, every module exited clean and one case of `utf_baselib_ta
 reproduced. Every result is in `astra-remediation-owed-work.md`'s rows W10 to W20, which is where to
 read them; sections A to D below are kept as the instructions they were.
 
+**OPEN, as of 2026-12-31:** every section from "L7-D, 2026-09-30" to the end of this file. None has a result yet.
+
 Everything here was found on Linux and **cannot be settled there**. Two of the items are things a
 Linux run *provably* cannot reach — not "has not yet", but cannot. The rest are measurements this
 host has no way to take.
@@ -1434,3 +1436,217 @@ Every other case of `utf_baselib_blobtransfer` and `utf_baselib_blobtransfer2` m
 - **Y3. Tier 3 reports the removal case.** `BlobTransfer_FilesPackagerInMemoryCancelRemoveTests` is on no list, and
   the committed passes hold 51 for it. So against them a tip containing CS-22 reports 51 to 59, which is CS-22's and
   expected until Y2's refresh re-captures it. Record the line, and that no other case of the module moved.
+
+## The full review of 2026-12-27 — what its change-sets owe Windows
+
+**Run only from a tip the maintainer has pushed** that contains the change-set in question, and record the tip in the
+result. The change-sets are those of `../http2-full-review-implementation-plan.md`. All of them have landed. Each one
+which owes something has its part here, and where a part and that plan's §7 differ, the part counts.
+
+### CS-23, 2026-12-29 — what each built-in profile sends for ordinary requests
+
+**What it changed:** tests and one document. The new module `utf_baselib_h2profiles6` holds what a loopback TLS peer
+receives from a session under each built-in profile to four files; the peer, `utests/baselib/TlsWirePeer.h`, learned to
+read a request's body, to answer by a request's path, and to say how a connection ended.
+
+**What Linux cannot settle:**
+- **Z1. The four files are the same on every flavor.** Run `utf_baselib_h2profiles6` and `utf_baselib_h2profiles5`. A
+  section which moved on one flavor alone is a finding; do not re-pin it there.
+- **Z2. How a cancelled HTTP/1.1 connection ends.** 50 runs of `ProfileShapes_*` with `--log_level=message`. Each run logs a
+  line for each family, "The cancelled request's HTTP/1.1 connection ended with …, by …": record how often each ending and
+  each code came. Linux has `none` by the truncation, until CS-32 also `close_notify`. The case fails when the code is
+  none which `sessionprofile::endingOf( )` knows, and prints it. Such a code belongs into that function through a
+  predicate of `core/NetUtils.h`, never as a comparison (`AGENTS.md`, "Networking Error Codes Are Not Portable"). A
+  `none` which stands for a reset proves nothing there, since a reset discards what the reader has not read yet, and
+  that can be a `close_notify`. Since CS-32 the files hold the ending to `none`, so say whether resets came at all.
+- **Z3. The size** of the module's object on `win-x86-vc143-debug` and `win-x86-ccl16-debug` (`make utests-sizes`).
+
+### CS-24, 2026-12-29 — the HTTP/2 driver opens a stream only when a write takes it
+
+**What it changed:** `http2/Http2ConnectionTask.h`. A request waits in the driver until a write is about to take it. And
+the end of a connection answers each request by what became of it: one whose response is complete succeeds, whatever ended
+the connection, and one which was never sent is retryable. Two older defects went with it: a cancel of the connection's
+task could get lost behind a completed read, and on a connection error the requests were answered before the state was
+published.
+
+**What Linux cannot settle:**
+- **AA1. A peer's close behind a complete response.** 50 runs of `H2Driver_ACompleteResponseSurvivesThePeersCloseTests`
+  and of its control, `H2Driver_ACutResponseStaysAFailureTests` (`utf_baselib_h2client17`). The peer closes in order,
+  resets, or stops answering `PING`s, or the connection's own task is cancelled. Which code a reset arrives with differs
+  there, and a reset may discard what the driver has not read, which the case rules out by a round trip ahead of it. A
+  red row names the ending: record the code the driver's read got.
+- **AA2. The driver's modules:** `utf_baselib_h2client2`, `utf_baselib_h2client6`, `utf_baselib_h2client16` and
+  `utf_baselib_h2client17`, whole. `H2Driver_ACancelBehindAStalledWriteSendsNothingTests` and
+  `HttpClientRequestTask_ATimeoutBehindAStalledWriteSendsNothingTests` rest on a write which stalls in small socket
+  buffers. If the case fails because no write stalled ("waitForBigWrite"), the buffers there are larger than asked for.
+- **AA3. The sizes** of `utf_baselib_h2client16` and `utf_baselib_h2client17` on both x86 debug flavors.
+
+### CS-25, 2026-12-29 — the pool dispatches by the limit which the server states
+
+**What it changed:** `httpclient/ConnectionPool.h`, with one interface in `httpclient/ClientConnection.h` which the HTTP/2
+driver implements, and the request task, which tells the pool when it gives up.
+
+**What Linux cannot settle:**
+- **AB1. A limit of 2^32 - 1 on a 32-bit build.** `H2Pool_ABusyClientStaysUnderTheLimitTests` (`utf_baselib_h2client17`) on
+  `win-x86`. There that number is the one which means "not known yet", so the driver states it one lower. A red second
+  half (`slotsInUse( )` of 1 and not 20) means that it does not.
+- **AB2. The pool's modules:** `utf_baselib_h2client4`, `utf_baselib_h2client5` and `utf_baselib_httpclient15`, whole.
+  `H2Pool_AFactoryWhichReturnsLateTests` keeps every thread of the general pool busy, and
+  `H2Pool_ACancelWhichMeetsTheDispatchTests` rests on two threads which start together: its message says how many
+  requests were served and how many cancelled, and neither should be 0.
+- **AB3. The sizes** of `utf_baselib_h2client17` and `utf_baselib_httpclient15` on both x86 debug flavors.
+
+### CS-27 and CS-28, 2026-12-30 — late timers, and a silent connection
+
+Neither changes how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AC1. The sizes** of `utf_baselib_http4`, `utf_baselib_h2client19` and `utf_baselib_httpclient14` on both x86 debug
+  flavors. The last one is 42.3 MB at clang debug (a64) with one case, and later change-sets add to it.
+
+### CS-29, 2026-12-30 — which host a certificate is asked for
+
+**What it changed:** the certificate check (`crypto/TlsPeerVerification.h`) and the server name (`tasks/TcpSslBaseTasks.h`)
+judge the spelling of an IPv4 address by a rule of this library, `core/HostSpelling.h`, and no longer by a parser's.
+
+**What Linux cannot settle:**
+- **AD1. How the resolver there reads such a spelling.** One `getaddrinfo` for each of `127.1`, `0x7f000001`,
+  `010.0.0.1`, `16909060`, `1.2.3`, `10.08.0.1`, `127.0.0.1.` and `256.1.1.1`, and what it answers. The rule treats all
+  eight alike, so no answer makes it wrong. One which reads a spelling that the rule calls a name would: try `1..2`,
+  `0x` and `1.2.3.4a` as well, which have to fail.
+- **AD2. `HostSpelling_IPv4Tests`, `TlsPeerVerification_NamesWhichMatchNothingTests` and
+  `TcpSslTask_WhichServerNameIsSentTests`** (`utf_baselib_http2`), and `ClientSession_ATrailingDotIsServedTests`
+  (`utf_baselib_h2profiles6`). The last one asks the resolver for `localhost.` first and is skipped, with a message, where
+  that is not known.
+
+### CS-32, 2026-12-30 — a cancel ends an HTTP/1.1 connection
+
+**What it changed:** a cancel which comes once the HTTP/1.1 driver has begun with a request shuts its socket down by
+force (`httpclient/Http1ConnectionTask.h`), so that the read which waits for the server ends.
+
+**What Linux cannot settle:**
+- **AE1. What that read ends with there.** `Http1Driver_ACancelAfterTheStartEndsTheConnectionTests`,
+  `Http1Driver_ACancelInTheMiddleOfTheContentTests` and `Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests`
+  (`utf_baselib_httpclient16`), 50 times each. On Linux it is asio's `operation_aborted`, which the driver excuses while
+  it closes, as it does a peer's close. Any other code makes a failure of the connection, and the cases print it. And
+  `utf_baselib_httpclient12`, whole: a cancel ahead of the driver's start still ends with a `close_notify`.
+- **AE2. The size** of `utf_baselib_httpclient16` on both x86 debug flavors.
+
+### CS-33, 2026-12-30 — why a request failed
+
+It does not change how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AF1. The size** of `utf_baselib_h2client18` on both x86 debug flavors. It has a whole client over TLS.
+- **AF2. A copy of an exception.** Requests which fail with the same connection get copies of its failure
+  (`httpclient/OwnFailure.h`). To make one, the original is rethrown, and there that copies the object and counts a
+  reference on its error infos with a plain int. The helper makes one copy at a time for that reason, which no run on
+  Linux can show to be enough. `H2Pool_FailedEstablishmentRetriesQueuedRequestsTests` (`utf_baselib_h2client4`),
+  `H2Driver_ACommandWhichThrowsLosesNoRequestTests` (`utf_baselib_h2client16`) and
+  `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_httpclient15`), 50 times each; and
+  `http2-l0-state/logs/cs33/review1/probe/StressMain.cpp`, with `MODE=facade`, `REQUESTS=8` and `ROUNDS=20`, since a
+  refused connect can take seconds there. It has to end, and to count no request which names another one's URL.
+
+### CS-38, 2026-12-30 — the old client
+
+**What it changed:** `http/SimpleHttpTask.h` takes an answer to `HEAD`, a 204 and a 304 for whole once their head is
+there, however the stream ends behind it, and checks a request before it is sent.
+
+**What Linux cannot settle:**
+- **AG1. How the stream ends there.** `utf_baselib_http5`, whole, 50 times, and `utf_baselib_http` and
+  `utf_baselib_http3` once. The rows of `SimpleHttp_NoBodyCanFollowTests` without a `close_notify` need the end to
+  arrive as the stream's truncation. One which arrives as a reset fails the request, as it does for every other response
+  of this client. The peer of the first two (`utests/baselib/RawHttpResponder.h`) ends the process on a code of its own
+  socket which does not say that the client has gone: record it. `RawFrameScriptPeer` (`utf_baselib_h2core`,
+  `utf_baselib_h2client2`, `utf_baselib_h2client8`) and the fake proxy of `utf_baselib_httpclient2` keep such a code
+  as their failure, which the cases show.
+- **AG2. The size** of `utf_baselib_http5` on both x86 debug flavors.
+- **AG3. Tier 3 reports one case.** `Client_SimpleHttpRequestFramingTests` (`utf_baselib_http`) makes one check of
+  `Host` where it made two, so the committed passes hold 25 for it, and a tip with CS-38 gives 24. That is expected
+  until the baseline is captured again. `NetUtils_tryParseEndpointTest` (`utf_baselib2`) has other rows and still
+  counts 35.
+
+### CS-39, 2026-12-30 — the HTTP server
+
+**What it changed:** the server answers where it closed the connection before, when a backend throws
+(`httpserver/HttpServer.h`), and an answer to `HEAD` ends behind its head.
+
+**What Linux cannot settle:**
+- **AH1. That the answer arrives.** `HttpServer_HeadIsAnsweredWithoutABodyTests` and
+  `HttpServer_AThrowingBackendIsAnsweredTests` (`utf_baselib_http4`), 50 times each, and `utf_baselib_http`,
+  `utf_baselib_http3` and `utf_baselib_security3` once. The client reads until the server ends the connection, and a
+  reset there would discard what it has not read yet.
+- **AH2. The size** of `utf_baselib_rest2` on both x86 debug flavors.
+- **AH3. Tier 3 reports three cases,** which have other rows. In `utf_baselib_http` `BaseLib_ParserHelpersParseHeader`
+  makes 31 checks, where the committed passes hold 29, and `BaseLib_HttpServerBackendResponseHeadersTest` 9 in place of
+  8. In `utf_baselib_rest` `RestServiceSslGatewayResponseMetadataTests` makes 27 in place of 28. That is expected until
+  the baseline is captured again. `BaseLib_ResponseHeaderValidationTest` has other rows and still counts 10.
+
+### CS-40, 2026-12-30 — the gateway, the REST backend and the echo example
+
+It does not change how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AJ1. Tier 3 reports one case more.** `RestServiceSslBackendAssortedTests` (`utf_baselib_rest`) makes 247 checks,
+  where the committed passes hold 245. That is expected until the baseline is captured again.
+  `RestServiceSslGatewayResponseMetadataTests`, `RestServiceSslRequestSizeEnvelopeTests`,
+  `EchoServerContentTypeHeaderLookupTests` and `RestUtils_HttpStatusMappingTests` have other rows or comments, and count
+  27 (as since CS-39), 25, 6 and 34. In `utf_baselib_tasks2` it reports the new
+  `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests` as added.
+- **AJ2. The size** of `utf_baselib_rest2` on both x86 debug flavors, with the cases which it has now.
+
+### CS-41, 2026-12-31 — a proxy's answer is read to its end and no further
+
+**What it changed:** the answer to a `CONNECT` is read in pieces of one to four octets (`tasks/TcpTunnelStage.h`).
+
+**What Linux cannot settle:**
+- **AI1. That the small reads end as they do here.** Run `utf_baselib_httpclient2`, and
+  `TcpTunnelStage_ReadsNoOctetOfTheOriginTests` 50 times: the ten octets behind the answer have to come out of the
+  tunnel, however the reads before them ended.
+
+### CS-42b and CS-42c, 2026-12-31 — two corrections in shared code
+
+Neither changes how a transport ends, so nothing is owed beyond the matrix, but for:
+- **AK1. Tier 3 reports one case more.** In `utf_baselib2` it reports the new `Uri_APathWhichLooksLikeAnAuthorityTests`
+  as added. That is expected until the baseline is captured again.
+
+### CS-43, 2026-12-31 — what tier 3 reports against the committed passes, for all of them together
+
+`utf_inventory.py` compared the tree of `4c7aea0` with this one, for the 28 modules which the committed passes cover.
+The changed cases which count otherwise are in the parts above (AG3, AH3, AJ1). Four more have changed text and count
+what they did, 9, 47, 22 and 4: `BaseLib_HttpServerBackendFailureStatusTest`,
+`Client_SimpleHttpSecureModeRedactionTests` and `Client_SimpleHttpTimeoutTests` (`utf_baselib_http`), and
+`RestServiceGatewayShutsDownWhenBackendDisconnectedTests` (`utf_baselib_rest`). Since CS-44 a fifth has, by its comments
+only: `Tasks_SimpleTaskControlTokenTests` (`utf_baselib_tasks`), with its 16 checks.
+
+- **AL1. These cases are new since `4c7aea0`,** and tier 3 reports them as added until the baseline is captured again:
+  - `utf_baselib_http2`: `HostSpelling_IPv4Tests`, `TcpBaseTasks_TheResolverGetsAPlainPortTests`,
+    `TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests`, `TcpSslTask_WhichServerNameIsSentTests`,
+    `TimerArming_OnlyTheLastOneCountsTests` and `TlsPeerVerification_NamesWhichMatchNothingTests`;
+  - `utf_baselib_utils`: `HttpCommandHelpers_HeadersTests`;
+  - `utf_baselib2`: `Uri_APathWhichLooksLikeAnAuthorityTests`;
+  - `utf_baselib_tasks2`: `Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests`, since CS-44
+    `Tasks_ControlTokenCancelsWithoutItsLockTests`, and since CS-45 `Tasks_NothingWaitsForTheHeartbeatTests` and
+    `Tasks_NothingWaitsForTheConversationsTimerTests`.
+- **AL2. And these came between the capture of the passes** (`cbbc2bb`, 2026-09-25) **and `4c7aea0`.** Tier 3 reports
+  them as added too. The parts above count them, and name six of the twenty:
+  - `utf_baselib_http2`, by the TLS isolation: `TlsShapedClientContext_MovableOptionBitsAreAcceptedTests`,
+    `TlsShapedClientContext_ShaperIsHandedTheLibraryPolicyTests`,
+    `TlsShapedClientContext_ShaperThatLeavesNoTls12SuiteIsRefusedTests`,
+    `TlsShapedClientContext_ShaperThatMovesTheFloorIsRefusedTests` and
+    `TlsShapedClientContext_UnshapedContextKeepsTheLibraryPolicyTests`;
+  - `utf_baselib_utils`, by the ASCII fold: `StringUtilsAscii_FoldAndTrimTests` and
+    `StringUtilsAscii_LocaleIndependenceTests`;
+  - `utf_baselib_utils`, by CS-18: `ProcessDisposables_ProcessRegistryTests`, `ProcessDisposables_RulesTests`,
+    `SimpleHttpResponseRules_CharsetAndDecodeTests`, `SimpleHttpResponseRules_ContentLengthTests`,
+    `SimpleHttpResponseRules_FieldTests`, `SimpleHttpResponseRules_LocaleIndependenceTests` and
+    `SimpleHttpResponseRules_RedirectUrlTests`;
+  - `utf_baselib_utils`, by CS-20: `BaseLib_LoggingAnEmptyLineLoggerDropsTheLineTests`,
+    `BaseLib_LoggingLineLoggerSwapWhileLoggingTests`, `UtfDebugLineLoggerFromOtherThreadsTests`,
+    `UtfOtherThreadsLinesStayOutOfBoostTestTests`, `UtfOtherThreadsWarningFailsTheCaseTests` and
+    `UtfOtherThreadsWarningChildTests`, which is skipped, so that the set of the skipped cases changes as well.
+
+  `Client_SimpleHttpContentLengthValidationTests` (`utf_baselib_http`), which CS-18 changed, makes 55 checks, where the
+  committed passes hold 37.
+
+A line of tier 3 which names a case that neither of these two lists nor an earlier part of this file has is a finding.
+
+### CS-45, 2026-12-31 — no message waits for a timer
+
+It ends no connection in a new way, so nothing is owed beyond the matrix, but for:
+- **AM1. The size** of `utf_baselib_tasks2` on both x86 debug flavors. It is about 34 MiB at a64 clang debug, which
+  makes 39 to 42 there by the ratio measured so far, so it may be over the 40 MB target.

@@ -19,11 +19,15 @@
 
 #include <baselib/http2/Http2ConnectionTask.h>
 
+#include <baselib/data/DataBlock.h>
+
+#include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <cstddef>
 #include <string>
 
+#include <utests/baselib/LocaleTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /**
@@ -126,6 +130,17 @@ UTF_AUTO_TEST_CASE( H2Driver_RequestFieldsAreRefusedAsOnEveryProtocolTests )
     }
 
     /*
+     * CONNECT is a token, but as an ordinary request it is malformed (RFC 9113 8.5) - CS-30 of
+     * notes/plans/http2-full-review-implementation-plan.md
+     */
+
+    UTF_CHECK_THROW_MESSAGE(
+        ( void ) driver_t::toSessionRequest( makeRequest( "https://example.com/p", "CONNECT" ) ),
+        NotSupportedException,
+        "To go through a proxy, configure it on the session"
+        );
+
+    /*
      * Controls, green on both sides: a token which is not one of the common methods goes out as
      * :method exactly as written
      */
@@ -146,6 +161,46 @@ UTF_AUTO_TEST_CASE( H2Driver_RequestFieldsAreRefusedAsOnEveryProtocolTests )
 
         UTF_CHECK_EQUAL( pseudoHeaderOf( fields, ":method" ), method );
     }
+}
+
+/**
+ * @brief The fields on the content are those of http::RequestFields::setContentFields( ), as over HTTP/1.1, and no
+ * locale of the program's reaches them - CS-30, for findings 7 and 10 of
+ * notes/plans/issues/http2-full-review-2026-12-27-record.md
+ *
+ * A content-length of 12,345 makes the request malformed
+ */
+
+UTF_AUTO_TEST_CASE( H2Driver_LocaleDoesNotReachTheRequestTests )
+{
+    using namespace bl;
+    using namespace utest::h2boundary;
+
+    const utest::ascii::GlobalLocaleGuard guard( utest::responserules::groupingLocale() );
+
+    auto request = makeRequest( "https://example.com:8443/p", "POST" );
+
+    request.headers().append( "Content-Length", "5" );
+    request.headers().append( "Expect", "100-continue" );
+
+    /*
+     * Without a body neither of the two goes out
+     */
+
+    UTF_CHECK_EQUAL( regularFieldsOf( emittedFields( request ) ), std::string() );
+
+    const std::string body( 12345U, 'b' );
+
+    request.body(
+        om::ObjPtrCopyable< data::DataBlock >( data::DataBlock::copy( body.data(), body.size() ) )
+        );
+
+    const auto sent = driver_t::toSessionRequest( request );
+
+    UTF_CHECK_EQUAL( sent.authority, std::string( "example.com:8443" ) );
+    UTF_REQUIRE_EQUAL( sent.headers.size(), 2U );
+    UTF_CHECK_EQUAL( sent.headers.at( 0U ).value(), std::string( "12345" ) );
+    UTF_CHECK_EQUAL( sent.headers.at( 1U ).value(), std::string( "100-continue" ) );
 }
 
 #endif /* __UTEST_TESTHTTP2REQUESTFIELDS_H_ */

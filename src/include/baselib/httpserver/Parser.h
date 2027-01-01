@@ -21,18 +21,27 @@
 
 #include <baselib/httpserver/Request.h>
 
+#include <baselib/http/SimpleHttpResponseRules.h>
 #include <baselib/http/Globals.h>
 
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/StringUtils.h>
-#include <baselib/core/Utils.h>
+#include <baselib/core/BaseIncludes.h>
+
+#include <cstddef>
+#include <string>
 
 namespace bl
 {
     namespace httpserver
     {
         /**
-         * @brief class Parser
+         * @brief class Parser - reads one request, in as many pieces as it comes
+         *
+         * A request is refused when somebody in front of this server could have understood it in another way:
+         * when it has a header twice which holds one value, a length which is not plain digits, a Transfer-Encoding,
+         * or a Host which is neither empty nor a host with or without a port. One which says HTTP/1.1 needs a Host
+         * (RFC 9112 3.2). Headers which hold a list are joined into one
          */
 
         template
@@ -56,6 +65,29 @@ namespace bl
         protected:
 
             Context                                             m_context;
+
+            /**
+             * @brief How many octets at the end of the buffer can be the beginning of the blank line which
+             * ends the headers
+             */
+
+            static std::size_t sizeOfSentinelsBeginning( SAA_in const std::string& buffer )
+            {
+                const auto& sentinel = HttpHeader::g_sentinel;
+
+                for( std::size_t size = sentinel.length() - 1U; size > 0U; --size )
+                {
+                    if(
+                        buffer.size() >= size &&
+                        0 == buffer.compare( buffer.size() - size, size, sentinel, 0U, size )
+                        )
+                    {
+                        return size;
+                    }
+                }
+
+                return 0U;
+            }
 
         public:
 
@@ -109,7 +141,7 @@ namespace bl
 
                 const auto bufferLength = m_context.m_buffer.size() + ( end - begin );
 
-                if( bufferLength > ( g_maxContentSize + g_maxHeadersSize ) )
+                if( bufferLength > ( g_maxContentSize + g_maxHeadersSize + HttpHeader::g_sentinel.length() ) )
                 {
                     return ParserHelpers::serverError(
                         BL_MSG()
@@ -129,8 +161,13 @@ namespace bl
 
                     const auto posSentinel = m_context.m_buffer.find( HttpHeader::g_sentinel );
 
+                    /*
+                     * What may be the beginning of the blank line does not belong to the headers
+                     */
+
                     const auto currentHeadersSize =
-                        posSentinel == std::string::npos ? bufferLength : posSentinel;
+                        posSentinel == std::string::npos ?
+                            bufferLength - sizeOfSentinelsBeginning( m_context.m_buffer ) : posSentinel;
 
                     if( currentHeadersSize > g_maxHeadersSize )
                     {
@@ -185,60 +222,60 @@ namespace bl
                         }
                     }
 
+                    /*
+                     * The names are in lower case ( ParserHelpers::parseHeader( ) )
+                     */
+
+                    const auto& received = m_context.m_headers;
+
+                    if( received.end() != received.find( str::ascii::to_lower_copy( HttpHeader::g_transferEncoding ) ) )
                     {
                         /*
                          * Chunked transfer encoding is not implemented by this server and a
                          * request carrying it must never be treated as a body-less request -
                          * the framing would then disagree with any intermediary which does
-                         * implement it (RFC 7230 section 3.3.3)
+                         * implement it (RFC 9112 6.3)
                          */
 
-                        const auto posTransferEncoding = std::find_if(
-                            m_context.m_headers.begin(),
-                            m_context.m_headers.end(),
-                            []( SAA_in const std::pair<std::string, std::string>& pair ) -> bool
-                            {
-                                return bl::str::iequals( pair.first, HttpHeader::g_transferEncoding );
-                            }
+                        return ParserHelpers::serverError(
+                            BL_MSG()
+                                << "The Transfer-Encoding header is not supported"
                             );
+                    }
 
-                        if( posTransferEncoding != m_context.m_headers.end() )
+                    {
+                        const auto pos = received.find( "host" );
+
+                        if(
+                            pos == received.end() ?
+                                m_context.m_isHttp11 : ! ParserHelpers::isValidHost( pos -> second )
+                            )
                         {
                             return ParserHelpers::serverError(
                                 BL_MSG()
-                                    << "The Transfer-Encoding header is not supported"
+                                    << "The Host header is missing, or it is not a host with or without a port"
                                 );
                         }
                     }
 
                     {
-                        const auto pos = std::find_if(
-                            m_context.m_headers.begin(),
-                            m_context.m_headers.end(),
-                            []( SAA_in const std::pair<std::string, std::string>& pair ) -> bool
-                            {
-                                return bl::str::iequals( pair.first, HttpHeader::g_contentLength );
-                            }
-                            );
+                        const auto pos = received.find( str::ascii::to_lower_copy( HttpHeader::g_contentLength ) );
 
-                        if( pos == m_context.m_headers.end() )
+                        if( pos == received.end() )
                         {
                             m_context.m_expectedBodyLength = 0U;
                         }
-                        else
+                        else if(
+                            ! http::SimpleHttpResponseRules::tryParseContentLength(
+                                pos -> second,
+                                m_context.m_expectedBodyLength
+                                )
+                            )
                         {
-                            try
-                            {
-                                m_context.m_expectedBodyLength = utils::lexical_cast< std::size_t >( pos -> second );
-                            }
-                            catch( utils::bad_lexical_cast& )
-                            {
-                                return ParserHelpers::serverError(
-                                    BL_MSG()
-                                        << "Invalid Content-Length value: "
-                                        << pos -> second
-                                    );
-                            }
+                            return ParserHelpers::serverError(
+                                BL_MSG()
+                                    << "Invalid Content-Length value"
+                                );
                         }
                     }
 

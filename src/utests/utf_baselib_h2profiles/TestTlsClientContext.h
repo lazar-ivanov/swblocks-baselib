@@ -263,18 +263,18 @@ namespace utest
         {
             ssl_ptr_t                                           client;
             ssl_ptr_t                                           server;
-            bool                                                completed = false;
         };
 
         /**
-         * @brief Drives a full handshake between two contexts over a BIO pair
+         * @brief Drives a full handshake between two contexts over a BIO pair, and throws what OpenSSL says
+         * where it does not complete
          *
          * Modeled on the equivalent helper of TestTlsProtocolPolicy.h in utf_baselib_http2; it
          * differs in that it hands the two SSL objects back rather than only a verdict, because
          * what is under test here is what was negotiated and not merely that something was
          */
 
-        inline auto tryHandshake(
+        inline auto completeHandshake(
             SAA_in          ::SSL_CTX*                          clientCtx,
             SAA_in          ::SSL_CTX*                          serverCtx
             )
@@ -285,20 +285,13 @@ namespace utest
             result.client = ssl_ptr_t::attach( ::SSL_new( clientCtx ) );
             result.server = ssl_ptr_t::attach( ::SSL_new( serverCtx ) );
 
-            if( ! result.client || ! result.server )
-            {
-                return result;
-            }
+            BL_CHK_CRYPTO_API_NM( result.client );
+            BL_CHK_CRYPTO_API_NM( result.server );
 
             ::BIO* clientBio = nullptr;
             ::BIO* serverBio = nullptr;
 
-            if( 1 != ::BIO_new_bio_pair( &clientBio, 0, &serverBio, 0 ) )
-            {
-                ( void ) ::ERR_clear_error();
-
-                return result;
-            }
+            BL_CHK_CRYPTO_API_NM( ::BIO_new_bio_pair( &clientBio, 0, &serverBio, 0 ) );
 
             /*
              * ::SSL_set_bio takes ownership of both BIOs it is given, and the two SSL objects are
@@ -342,18 +335,18 @@ namespace utest
 
                     const int error = ::SSL_get_error( parties[ j ], rc );
 
-                    if( SSL_ERROR_WANT_READ != error && SSL_ERROR_WANT_WRITE != error )
-                    {
-                        ( void ) ::ERR_clear_error();
-
-                        return result;
-                    }
+                    BL_CHK_CRYPTO_API_NM( SSL_ERROR_WANT_READ == error || SSL_ERROR_WANT_WRITE == error );
                 }
             }
 
             ( void ) ::ERR_clear_error();
 
-            result.completed = clientDone && serverDone;
+            BL_CHK(
+                false,
+                clientDone && serverDone,
+                BL_MSG()
+                    << "A handshake between two contexts made no progress"
+                );
 
             return result;
         }
@@ -411,17 +404,18 @@ namespace utest
         }
 
         /**
-         * @brief What the context builder did with a profile: the name its refusal names, or a
-         * description of what it did instead
+         * @brief What the context builder did with a profile: the name its refusal names, or that it was built
          *
          * A refusal is a SecurityException carrying the refused name, and it leaves the OpenSSL
-         * error queue empty (notes/plans/issues/l7-b-tls-spike-design.md 3.4). Anything else comes
-         * back described, so that a failing comparison prints what the builder did; and the queue
-         * is cleared whatever happened, so that one check cannot spill into the next
+         * error queue empty (notes/plans/issues/l7-b-tls-spike-design.md 3.4). Any other exception goes on, and
+         * fails the case with all it carries; and the queue is cleared whatever happened, so that one check
+         * cannot spill into the next
          */
 
         inline auto getRefusedName( SAA_in const bl::httpclient::impersonation::TlsClientProfile& profile ) -> std::string
         {
+            BL_SCOPE_EXIT( { ( void ) ::ERR_clear_error(); } );
+
             std::string result( "<built>" );
 
             try
@@ -434,16 +428,10 @@ namespace utest
 
                 result = name ? *name : std::string( "<a refusal which names nothing>" );
             }
-            catch( std::exception& e )
-            {
-                result = std::string( "<another exception: " ) + e.what() + ">";
-            }
 
             if( 0 != ::ERR_peek_error() )
             {
                 result += " <and the error queue left dirty>";
-
-                ( void ) ::ERR_clear_error();
             }
 
             return result;
@@ -524,8 +512,9 @@ UTF_AUTO_TEST_CASE( TlsClientContext_ProfileContextKeepsTheLibraryFloorTests )
 
     /*
      * Step 3 is the same trust anchors as the process global client context, shared and not
-     * copied: the two contexts hold the very same X509_STORE, so a root registered after this
-     * context was built is visible through it and the two paths cannot diverge
+     * copied: the two contexts hold the very same X509_STORE, so the two paths cannot diverge. A
+     * root which is registered after crypto was initialized is in neither of them
+     * (CryptoUtils_TrustedRootRegistrationOrdering, utf_baselib_security2)
      */
 
     UTF_REQUIRE(
@@ -829,12 +818,10 @@ UTF_AUTO_TEST_CASE( TlsClientContext_NegotiatedParametersFloorTests )
     const auto profileContext = httpclient::impersonation::TlsProfileContext::create( createTestProfile() );
 
     {
-        const auto handshake = tryHandshake(
+        const auto handshake = completeHandshake(
             profileContext -> native_handle(),
             serverContext -> native_handle()
             );
-
-        UTF_REQUIRE( handshake.completed );
 
         UTF_REQUIRE_EQUAL(
             static_cast< int >( TLS1_3_VERSION ),
@@ -859,12 +846,10 @@ UTF_AUTO_TEST_CASE( TlsClientContext_NegotiatedParametersFloorTests )
             ::SSL_CTX_set_max_proto_version( tls12Context -> native_handle(), TLS1_2_VERSION )
             );
 
-        const auto handshake = tryHandshake(
+        const auto handshake = completeHandshake(
             tls12Context -> native_handle(),
             serverContext -> native_handle()
             );
-
-        UTF_REQUIRE( handshake.completed );
 
         UTF_REQUIRE_EQUAL(
             static_cast< int >( TLS1_2_VERSION ),
@@ -885,9 +870,7 @@ UTF_AUTO_TEST_CASE( TlsClientContext_NegotiatedParametersFloorTests )
         const auto belowFloorServer =
             createBelowFloorContext( "AES128-GCM-SHA256", true /* isServer */ );
 
-        const auto handshake = tryHandshake( staticRsaAead.get(), belowFloorServer.get() );
-
-        UTF_REQUIRE( handshake.completed );
+        const auto handshake = completeHandshake( staticRsaAead.get(), belowFloorServer.get() );
 
         const auto* const negotiated = ::SSL_get_current_cipher( handshake.client.get() );
 
