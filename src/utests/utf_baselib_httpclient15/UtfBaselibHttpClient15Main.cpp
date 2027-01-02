@@ -49,3 +49,4 @@
 #include "TestHttpClientRequestTaskLife.h"
 #include "TestHttpClientRequestTaskCause.h"
 #include "TestOwnFailure.h"
+#include "TestHttpClientRequestTaskNoResponse.h"

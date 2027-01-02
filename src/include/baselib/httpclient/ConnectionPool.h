@@ -1417,7 +1417,15 @@ namespace bl
                         eptr = entry -> attempt.task -> exception();
                     }
 
-                    failure = eptr ? eptr : makeException< UnexpectedException >(
+                    /*
+                     * AN HttpException AND NOT AN UnexpectedException, here and in the other places below
+                     * where a connection was lost and has no failure of its own to tell: a server which
+                     * drops its connections is a failure of the network, as it is for a request which the
+                     * connection had already taken. A caller has to be able to tell it from a failure
+                     * which nobody expects, for instance to make the request again
+                     */
+
+                    failure = eptr ? eptr : makeException< HttpException >(
                         resolveMessage(
                             BL_MSG()
                                 << "A connection to '"
@@ -1582,7 +1590,7 @@ namespace bl
                                 const auto eptr = entry -> attempt.task ?
                                     entry -> attempt.task -> exception() : std::exception_ptr();
 
-                                failure = eptr ? eptr : makeException< UnexpectedException >(
+                                failure = eptr ? eptr : makeException< HttpException >(
                                     resolveMessage(
                                         BL_MSG()
                                             << "A connection to '"
@@ -1682,7 +1690,7 @@ namespace bl
 
                         auto eptr = entry -> attempt.task -> exception();
 
-                        failure = eptr ? eptr : makeException< UnexpectedException >(
+                        failure = eptr ? eptr : makeException< HttpException >(
                             resolveMessage(
                                 BL_MSG()
                                     << "A connection to '"

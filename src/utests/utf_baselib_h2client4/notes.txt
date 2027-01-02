@@ -65,3 +65,7 @@
 --log_level=test_suite --run_test=H2Pool_AnUnchargedFailureWaitsForTheTickTests
 --log_level=test_suite --run_test=H2Pool_AFallbackDriverWaitsForItsRequestTests
 --log_level=test_suite --run_test=H2Pool_DisposalReachesAnAdoptedDriverTests
+
+# a connection which the server drops before it has carried a request fails those who waited for it
+# with an HttpException
+--log_level=test_suite --run_test=H2Pool_ADroppedConnectionIsAnHttpFailureTests

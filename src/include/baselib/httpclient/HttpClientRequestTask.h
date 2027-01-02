@@ -1164,10 +1164,17 @@ namespace bl
                     {
                         m_outcome = RequestOutcome::ConnectionUnusable;
 
+                        /*
+                         * The connection has closed, or is about to, since the pool handed it out. That is a
+                         * failure of the network, as it is for a request which the connection took just
+                         * before, and a caller has to be able to tell it from a failure which nobody
+                         * expects
+                         */
+
                         failWith(
                             std::make_exception_ptr(
                                 BL_EXCEPTION(
-                                    UnexpectedException(),
+                                    HttpException(),
                                     "The connection refused the request it was acquired for"
                                     )
                                 ),
@@ -1895,10 +1902,15 @@ namespace bl
 
                 if( ! m_isFinalHeadersSeen )
                 {
+                    /*
+                     * The server has failed the request, as with an error code above, and a caller has to
+                     * be able to tell that from a failure which nobody expects
+                     */
+
                     failWith(
                         std::make_exception_ptr(
                             BL_EXCEPTION(
-                                UnexpectedException(),
+                                HttpException(),
                                 "The HTTP stream ended before any response header block"
                                 )
                             ),

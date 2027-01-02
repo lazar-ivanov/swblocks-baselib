@@ -19,3 +19,8 @@
 # CS-33 of the same plan - a failed request says why
 --log_level=test_suite --run_test=HttpClientRequestTask_TheStreamsReasonIsChainedTests
 --log_level=test_suite --run_test=OwnFailure_ACopyIsWholeAndApartTests
+
+# a stream which ends without a response fails its request with an HttpException, and so does a connection
+# which refuses it
+--log_level=test_suite --run_test=HttpClientRequestTask_AStreamWithoutAResponseIsAnHttpFailureTests
+--log_level=test_suite --run_test=HttpClientRequestTask_ARefusedRequestIsAnHttpFailureTests
