@@ -69,3 +69,7 @@
 # CS-46 of notes/plans/http2-branch-review-implementation-plan.md - what the pool takes for a limit
 --log_level=test_suite --run_test=H2Pool_ATimeoutBelowAMillisecondTests
 --log_level=test_suite --run_test=H2Pool_AZeroAmongTheLimitsIsRefusedTests
+
+# a connection which the server drops before it has carried a request fails those who waited for it
+# with an HttpException
+--log_level=test_suite --run_test=H2Pool_ADroppedConnectionIsAnHttpFailureTests

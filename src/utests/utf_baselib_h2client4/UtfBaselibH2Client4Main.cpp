@@ -81,3 +81,4 @@
 #include "TestConnectionPoolRequestTask.h"
 #include "TestConnectionPoolWaiters.h"
 #include "TestConnectionPoolLimits.h"
+#include "TestConnectionPoolFailureType.h"

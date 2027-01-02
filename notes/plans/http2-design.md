@@ -1609,6 +1609,14 @@ What explains the code is chained to it as `errinfo_nested_exception_ptr`. The d
 - *Otherwise* the failure of the connection's own task is chained, as before: a refused connect, a certificate. A
   request which its caller gave up, and one which timed out, have their own exception and no cause.
 
+Three failures have no code, since nothing gave one, and are an `HttpException` as well: that of a request which waited
+for a connection that was lost without a failure of its own, that of one whose connection closed after the pool had
+handed it out and before the request was given to it, and that of one whose stream ended in good order without a
+response. A request which waited for a connection that failed with an error of its own gets that error as it is, such as
+a `SystemException` for a refused connect or an `Http2ProtocolException` for a server which broke the protocol. So a
+caller can tell every failure of the network from an `UnexpectedException`, which is left for a cancel, for misuse and
+for what nobody expects.
+
 **No two requests share an exception,** nor a link of its chain (`httpclient/OwnFailure.h`). A connection fails once,
 and everybody who was on it, or waited for it in the pool, fails with that. But a task adds to the exception it fails
 with, printing one writes into each link, and each request does both on a thread of its own.

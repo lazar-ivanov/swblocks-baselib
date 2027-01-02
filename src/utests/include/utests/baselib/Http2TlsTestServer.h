@@ -17,7 +17,7 @@
 #ifndef __UTEST_HTTP2TLSTESTSERVER_H_
 #define __UTEST_HTTP2TLSTESTSERVER_H_
 
-#include <baselib/tasks/TcpSslBaseTasks.h>
+#include <baselib/tasks/TcpSslStrandedStreams.h>
 #include <baselib/tasks/SimpleTaskControlToken.h>
 
 #include <baselib/crypto/CryptoBase.h>
@@ -62,6 +62,10 @@ namespace utest
          * its entry point. Everything else is the cleartext peer - which is the point, since
          * TcpServerBase is what performs the server side handshake and Http2TestConnectionT is written
          * against a stream policy
+         *
+         * THE POLICY IS THE STRANDED ONE, as the client's is: a connection of this peer reads and writes at
+         * the same time, and a TLS stream may not be used by two threads at once. Without the strand, a case
+         * whose peer closes many connections sometimes aborted inside OpenSSL
          */
 
         template
@@ -69,13 +73,13 @@ namespace utest
             typename E = void
         >
         class TlsHttp2TestServerT :
-            public Http2TestServerT< bl::tasks::TcpSslSocketAsyncBase >
+            public Http2TestServerT< bl::tasks::TcpSslSocketAsyncStrandedBase >
         {
             BL_DECLARE_OBJECT_IMPL( TlsHttp2TestServerT )
 
         public:
 
-            typedef Http2TestServerT< bl::tasks::TcpSslSocketAsyncBase >        base_type;
+            typedef Http2TestServerT< bl::tasks::TcpSslSocketAsyncStrandedBase > base_type;
 
         protected:
 

@@ -23,3 +23,8 @@
 # CS-46 of notes/plans/http2-branch-review-implementation-plan.md - a limit below a millisecond, and a failure behind the first one
 --log_level=test_suite --run_test=HttpClientRequestTask_ATimeoutBelowAMillisecondTests
 --log_level=test_suite --run_test=HttpClientRequestTask_ALaterFailureIsLoggedTests
+
+# a stream which ends without a response fails its request with an HttpException, and so does a connection
+# which refuses it
+--log_level=test_suite --run_test=HttpClientRequestTask_AStreamWithoutAResponseIsAnHttpFailureTests
+--log_level=test_suite --run_test=HttpClientRequestTask_ARefusedRequestIsAnHttpFailureTests
