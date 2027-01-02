@@ -741,7 +741,10 @@ namespace bl
                              *
                              * The rejected document is dumped at trace level only: it is whatever
                              * arrived on the wire and may carry credentials, so it must not reach
-                             * a log which is enabled in normal operation
+                             * a log which is enabled in normal operation. That it goes there at
+                             * all is the one exception which the rules on secrets have, decided by
+                             * the maintainer on 2027-01-01 (D9 of
+                             * notes/plans/http2-branch-review-implementation-plan.md)
                              */
 
                             BL_LOG_MULTILINE(
@@ -765,9 +768,25 @@ namespace bl
                 {
                     input.exceptions( std::ios::badbit );
 
+                    /*
+                     * Into a text first. It is parsed twice where it is malformed, and the second time, which is
+                     * there to say what is wrong and where, would find the stream at its end. A failure of the
+                     * stream is thrown here, as what it is
+                     */
+
+                    std::string text;
+                    std::vector< char > buffer( 2048U );
+
+                    while( input )
+                    {
+                        input.read( buffer.data(), static_cast< std::streamsize >( buffer.size() ) );
+
+                        text.append( buffer.data(), static_cast< std::size_t >( input.gcount() ) );
+                    }
+
                     return readWrapper(
-                        cpp::bind( &read_stream_or_throw< STREAM, spirit_value >, cpp::ref( input ), _1 ),
-                        cpp::bind( &read_stream< STREAM, spirit_value >, cpp::ref( input ), _1 ), /* fast CB */
+                        cpp::bind( &read_string_or_throw< std::string, spirit_value >, cpp::cref( text ), _1 ),
+                        cpp::bind( &read_string< std::string, spirit_value >, cpp::cref( text ), _1 ), /* fast CB */
                         []() -> void
                         {
                             /*
@@ -1035,6 +1054,10 @@ namespace bl
                      * when the requested type from a getter doesn't match the underlying
                      * variant value - see check_type() in json_spirit_value.h.
                      * Translate this to more informational exception here.
+                     *
+                     * By its text, since json-spirit gives nothing else. That is the one exception from the
+                     * rule that no condition is detected by the text of a message, decided by the maintainer
+                     * on 2027-01-01 (D12 of notes/plans/http2-branch-review-implementation-plan.md)
                      */
 
                     bool isUserFriendly = false;
@@ -1060,7 +1083,13 @@ namespace bl
                     }
                     else
                     {
-                        message = e.what();
+                        message = resolveMessage(
+                            BL_MSG()
+                                << "JSON parsing error: "
+                                << e.what()
+                                << " for "
+                                << context
+                            );
                     }
 
                     if( userException )
@@ -1090,8 +1119,6 @@ namespace bl
                                 );
                         }
                     }
-
-                    throw e;
                 }
             };
 

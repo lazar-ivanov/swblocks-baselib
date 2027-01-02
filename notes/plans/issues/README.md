@@ -182,14 +182,17 @@ guard would say the same with less code.
 
 - `throw e;` in [JsonSpiritImpl.h](../../../src/include/baselib/core/detail/JsonSpiritImpl.h#L1083) throws a copy as
   `std::runtime_error`, so a more specific exception loses its type and its details. This one is a defect.
+  *Done on the branch `http2`, 2027-01-02, by CS-53:* it was never reached, and is gone.
 - `throw;` stands outside a handler in
   [ProxyDataChunkStorageImpl.h](../../../src/include/baselib/messaging/ProxyDataChunkStorageImpl.h#L580) and
   [ConversationProcessingBaseImpl.h](../../../src/include/baselib/messaging/asyncrpc/ConversationProcessingBaseImpl.h#L766),
   in callbacks which `tryCatchLog( )` calls from its own handler. It works, but the rules want it in the handler itself.
 - `tryRetryOnAllErrors( )` in [Utils.h](../../../src/include/baselib/core/Utils.h#L205) answers `false` to every failure,
   and logs it only when the caller asks. In this repository only tests call it.
+  *Done on the branch `http2`, 2027-01-02, by CS-53:* it is gone, by the maintainer's decision. `retryOnAllErrors( )`
+  throws.
 - `setAbstractPriority( )` in [OSImplWindows.h](../../../src/include/baselib/core/detail/OSImplWindows.h#L3172) says
-  nothing when the old priority cannot be restored.
+  nothing when the old priority cannot be restored. *Done on the branch `http2`, 2027-01-02, by CS-53:* it is a warning.
 - `copyForTarget( )` in [InputConnector.h](../../../src/include/baselib/reactive/InputConnector.h#L175) returns a null
   pointer when an exception cannot be copied.
 - `javaCallback( )` in [JavaBridge.h](../../../src/include/baselib/jni/JavaBridge.h#L292) gives Java only `e.what( )`, and
@@ -204,14 +207,15 @@ guard would say the same with less code.
   selected" when something in it failed. Only test servers use it. *Done on the branch `http2`, in `e6a0d8e`:* it gets its
   list directly, and nothing in it can fail any more.
 - `processException( )` in [EhUtils.h](../../../src/include/baselib/cmdline/EhUtils.h#L142) does not say why the file with
-  the details could not be written.
+  the details could not be written. *Done on the branch `http2`, 2027-01-02, by CS-53.*
 - A cancel which fails is logged at debug level and dropped, so what it had to wake goes on waiting and nobody is told:
   `requestCancelInternal( )` and `requestCancelOrReissueInternal( )` in
   [TaskBase.h](../../../src/include/baselib/tasks/TaskBase.h#L1050), and `shutdownSocket( )` in
   [TcpBaseTasks.h](../../../src/include/baselib/tasks/TcpBaseTasks.h#L373). None failed in the test runs of the branch
   `http2` on Linux. *Done on the branch `http2`, 2027-01-01, by CS-51:* the line is at level `error`.
 - `remoteEndpointIdNoWait( )` in [NetUtils.h](../../../src/include/baselib/core/NetUtils.h#L167) answers `<unknown>` to every
-  error code. Only log lines of the HTTP server use it.
+  error code. Only log lines of the HTTP server use it. *Done on the branch `http2`, 2027-01-02, by CS-53:* it does so
+  only where there is no connection, and names any other code.
 - Three deadlines cancel their task and do not say so. It fails with "Operation canceled" and nothing more:
   `onProtocolTimer( )` in [TcpSslBaseTasks.h](../../../src/include/baselib/tasks/TcpSslBaseTasks.h#L151), for a TLS handshake
   or shutdown, and the two `onTimer( )` in [HttpServer.h](../../../src/include/baselib/httpserver/HttpServer.h#L119).

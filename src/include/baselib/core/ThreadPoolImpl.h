@@ -67,7 +67,6 @@ namespace bl
         std::atomic< std::size_t >                          m_threadsReady;
 
         std::atomic< bool >                                 m_shuttingDown;
-        const bool                                          m_abortIfUnhandled;
         eh::eh_callback_t                                   m_ehCB;
         std::exception_ptr                                  m_lastException;
 
@@ -109,10 +108,10 @@ namespace bl
                     }
                     );
 
-                if( ! m_abortIfUnhandled )
-                {
-                    BL_RIP_MSG( "An exception was caught in a thread pool thread" );
-                }
+                BL_RIP_FAILURE(
+                    "An exception was caught in a thread pool thread",
+                    eh::unrecoverableErrorText( eptr )
+                    );
             }
 
             return false;
@@ -250,14 +249,12 @@ namespace bl
         ThreadPoolImplT(
             SAA_in      const os::AbstractPriority          priority,
             SAA_in_opt  const std::size_t                   threadsCount = THREADS_COUNT_DEFAULT,
-            SAA_in_opt  const bool                          abortIfUnhandled = false,
             SAA_in_opt  eh::eh_callback_t&&                 ehCB = eh::eh_callback_t()
             )
             :
             m_priority( priority ),
             m_threadsReady( 0U ),
             m_shuttingDown( false ),
-            m_abortIfUnhandled( abortIfUnhandled ),
             m_ehCB( BL_PARAM_FWD( ehCB ) ),
             m_lastException( nullptr )
         {
@@ -282,17 +279,11 @@ namespace bl
 
         ~ThreadPoolImplT() NOEXCEPT
         {
-            try
-            {
-                disposeInternal( true /* force */ );
-            }
-            catch( std::exception& e )
-            {
-                if( ! m_abortIfUnhandled )
-                {
-                    BL_RIP_MSG( e.what() );
-                }
-            }
+            BL_NOEXCEPT_BEGIN()
+
+            disposeInternal( true /* force */ );
+
+            BL_NOEXCEPT_END()
         }
 
         static std::size_t limitThreadCount( SAA_in const std::size_t threadCount )

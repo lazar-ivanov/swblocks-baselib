@@ -33,6 +33,39 @@ namespace utest
          * @brief Test helpers for JSON abstraction testing
          */
 
+        /**
+         * @brief A stream which cannot be read, as a file on a broken disk
+         */
+
+        class BrokenSource : public std::streambuf
+        {
+        protected:
+
+            virtual int_type underflow() OVERRIDE
+            {
+                fail();
+
+                return traits_type::eof();
+            }
+
+            virtual std::streamsize xsgetn( SAA_out char* /* buffer */, SAA_in std::streamsize /* size */ ) OVERRIDE
+            {
+                fail();
+
+                return 0;
+            }
+
+        private:
+
+            static void fail()
+            {
+                throw bl::SystemException::create(
+                    bl::eh::errc::make_error_code( bl::eh::errc::io_error ),
+                    "the disk is broken"
+                    );
+            }
+        };
+
         /*
          * Log which JSON implementation is being used
          */
@@ -671,6 +704,79 @@ UTF_AUTO_TEST_CASE( JsonParseMalformed )
     UTF_REQUIRE_THROW( bl::json::readFromString( "{\"key\":}" ), bl::JsonException );
     UTF_REQUIRE_THROW( bl::json::readFromString( "\"unterminated" ), bl::JsonException );
     UTF_REQUIRE_THROW( bl::json::readFromString( "{" ), bl::JsonException );
+
+    /*
+     * What is wrong, and where, for a text and for a stream with the same octets
+     */
+
+    const std::string malformed( "{\n  \"first\": 1,\n  \"second\" 2\n}" );
+
+    const auto failureOf = [ &malformed ]( SAA_in const bool isStream ) -> std::exception_ptr
+    {
+        try
+        {
+            if( isStream )
+            {
+                bl::cpp::SafeInputStringStream input( malformed );
+
+                ( void ) bl::json::readFromStream( input );
+            }
+            else
+            {
+                ( void ) bl::json::readFromString( malformed );
+            }
+        }
+        catch( bl::JsonException& )
+        {
+            return std::current_exception();
+        }
+
+        return nullptr;
+    };
+
+    for( const bool isStream : { false, true } )
+    {
+        const auto failure = failureOf( isStream );
+
+        UTF_REQUIRE( failure );
+
+        try
+        {
+            bl::cpp::safeRethrowException( failure );
+        }
+        catch( bl::JsonException& e )
+        {
+#if ! defined( BL_USE_JSON_SPIRIT )
+            const auto* const nested = bl::eh::get_error_info< bl::eh::errinfo_nested_exception_ptr >( e );
+
+            UTF_REQUIRE( nested && *nested );
+
+            /*
+             * The parser's own exception quotes nothing of the text
+             */
+
+            UTF_CHECK( std::string::npos == bl::eh::diagnostic_information( *nested ).find( "second" ) );
+#else
+            const auto* const line = bl::eh::get_error_info< bl::eh::errinfo_parser_line >( e );
+            const auto* const column = bl::eh::get_error_info< bl::eh::errinfo_parser_column >( e );
+
+            UTF_REQUIRE( line && column );
+
+            UTF_CHECK_EQUAL( *line, 3U );
+            UTF_CHECK( *column > 1U );
+#endif
+        }
+    }
+
+    /*
+     * A stream which cannot be read is no fault of the text
+     */
+
+    utest::json::BrokenSource source;
+
+    std::istream broken( &source );
+
+    UTF_REQUIRE_THROW_MESSAGE( bl::json::readFromStream( broken ), bl::SystemException, "the disk is broken" );
 }
 
 UTF_AUTO_TEST_CASE( JsonParseUnicode )

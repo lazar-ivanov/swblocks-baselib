@@ -189,25 +189,6 @@ namespace bl
             detail::Utils::retryOnError< void, std::exception >( cb, retryCount, retryTimeout, logException );
         }
 
-        inline bool tryRetryOnAllErrors(
-            SAA_in          const cpp::void_callback_t&                 cb,
-            SAA_in_opt      const std::size_t                           retryCount = detail::Utils::RETRY_COUNT_DEFAULT,
-            SAA_in_opt      const time::time_duration&                  retryTimeout = timeoutNoDelay(),
-            SAA_in_opt      const bool                                  logException = false
-            )
-        {
-            try
-            {
-                detail::Utils::retryOnError< void, std::exception >( cb, retryCount, retryTimeout, logException );
-
-                return true;
-            }
-            catch( std::exception& )
-            {
-                return false;
-            }
-        }
-
         template
         <
             typename R,
@@ -235,30 +216,6 @@ namespace bl
             )
         {
             return detail::Utils::retryOnError< R, std::exception >( cb, retryCount, retryTimeout, logException );
-        }
-
-        template
-        <
-            typename R
-        >
-        inline auto tryRetryOnAllErrors(
-            SAA_in          cpp::function< R () >                       cb,
-            SAA_in_opt      const std::size_t                           retryCount = detail::Utils::RETRY_COUNT_DEFAULT,
-            SAA_in_opt      const time::time_duration&                  retryTimeout = timeoutNoDelay(),
-            SAA_in_opt      const bool                                  logException = false
-            ) -> std::pair< R, bool >
-        {
-            try
-            {
-                return std::make_pair(
-                    detail::Utils::retryOnError< R, std::exception >( cb, retryCount, retryTimeout, logException ),
-                    true
-                    );
-            }
-            catch( std::exception& )
-            {
-                return std::make_pair( R(), false );
-            }
         }
 
         template

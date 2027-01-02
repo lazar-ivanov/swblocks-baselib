@@ -51,7 +51,7 @@ UTF_AUTO_TEST_CASE( DateTimeValidation_ValidateTime )
     UTF_REQUIRE_THROW( DateTimeValidationUtils::validateTime( "00:00:60" ), UserMessageException );
 
     /*
-     * A non-numeric field reaches the catch( utils::bad_lexical_cast& ) fallback
+     * A field which is no number
      */
 
     UTF_REQUIRE_THROW( DateTimeValidationUtils::validateTime( "aa:00:00" ), UserMessageException );
@@ -64,11 +64,13 @@ UTF_AUTO_TEST_CASE( DateTimeValidation_ValidateTime )
     UTF_REQUIRE_THROW( DateTimeValidationUtils::validateTime( "1::23456" ), UserMessageException );
 
     /*
-     * A signed value is rejected by bad_lexical_cast because the cast target is unsigned,
-     * not by the upper limit comparison
+     * A field is two digits, and nothing else which a conversion would take for a number
      */
 
     UTF_REQUIRE_THROW( DateTimeValidationUtils::validateTime( "-1:00:00" ), UserMessageException );
+    UTF_REQUIRE_THROW( DateTimeValidationUtils::validateTime( "+1:00:00" ), UserMessageException );
+    UTF_REQUIRE_THROW( DateTimeValidationUtils::validateTime( "00:+1:00" ), UserMessageException );
+    UTF_REQUIRE_THROW( DateTimeValidationUtils::validateTime( "1 :00:00" ), UserMessageException );
 
     /*
      * The message names the offending value and the expected format

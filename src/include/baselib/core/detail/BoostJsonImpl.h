@@ -369,7 +369,10 @@ namespace bl
                         /*
                          * The rejected document is dumped at trace level only: it is whatever
                          * arrived on the wire and may carry credentials, so it must not reach a
-                         * log which is enabled in normal operation
+                         * log which is enabled in normal operation. That it goes there at all is
+                         * the one exception which the rules on secrets have, decided by the
+                         * maintainer on 2027-01-01 (D9 of
+                         * notes/plans/http2-branch-review-implementation-plan.md)
                          */
 
                         BL_LOG_MULTILINE(
@@ -382,8 +385,14 @@ namespace bl
                                         )
                             );
 
+                        /*
+                         * The parser's own exception has a code and a place in Boost's source, and
+                         * nothing of the input
+                         */
+
                         BL_THROW(
-                            JsonException(),
+                            JsonException()
+                                << eh::errinfo_nested_exception_ptr( std::current_exception() ),
                             BL_MSG()
                                 << "JSON parser error: "
                                 << e.what()
@@ -399,68 +408,58 @@ namespace bl
                 {
                     input.exceptions( std::ios::badbit );
 
-                    try
+                    /*
+                     * Around the calls of the parser alone: a failure of the stream is no fault of the text, and
+                     * goes on as what it is
+                     */
+
+                    const auto parse = []( SAA_in const cpp::void_callback_t& callback ) -> void
                     {
-                        /*
-                         * The duplicate member name handling is the same as on the one-shot path
-                         * above - the last of the equal members wins
-                         */
-
-                        boost::json::stream_parser parser( boost::json::storage_ptr(), parseOptions() );
-                        eh::error_code ec;
-                        std::array< char, 2048 > buffer;
-
-                        for( ;; )
+                        try
                         {
-                            input.read( buffer.data(), buffer.size() );
-                            const auto count = input.gcount();
-
-                            if( count > 0 )
-                            {
-                                parser.write( buffer.data(), static_cast< std::size_t >( count ), ec );
-
-                                if( ec )
-                                {
-                                    BL_THROW(
-                                        JsonException(),
-                                        BL_MSG() << "JSON parser error: " << ec.message()
-                                        );
-                                }
-                            }
-
-                            if( ! input )
-                            {
-                                break;
-                            }
+                            callback();
                         }
-
-                        parser.finish( ec );
-
-                        if( ec )
+                        catch( const boost::system::system_error& e )
                         {
+                            BL_LOG(
+                                Logging::debug(),
+                                BL_MSG()
+                                    << "Invalid JSON blob parsed from stream"
+                                );
+
                             BL_THROW(
-                                JsonException(),
-                                BL_MSG() << "JSON parser error: " << ec.message()
+                                JsonException()
+                                    << eh::errinfo_nested_exception_ptr( std::current_exception() ),
+                                BL_MSG()
+                                    << "JSON parser error: "
+                                    << e.what()
                                 );
                         }
+                    };
 
-                        return parser.release();
-                    }
-                    catch( const boost::system::system_error& e )
+                    /*
+                     * The duplicate member name handling is the same as on the one-shot path
+                     * above - the last of the equal members wins
+                     */
+
+                    boost::json::stream_parser parser( boost::json::storage_ptr(), parseOptions() );
+                    std::array< char, 2048 > buffer;
+
+                    while( input )
                     {
-                        BL_LOG(
-                            Logging::debug(),
-                            BL_MSG()
-                                << "Invalid JSON blob parsed from stream"
-                            );
+                        input.read( buffer.data(), buffer.size() );
 
-                        BL_THROW(
-                            JsonException(),
-                            BL_MSG()
-                                << "JSON parser error: "
-                                << e.what()
-                            );
+                        const auto count = static_cast< std::size_t >( input.gcount() );
+
+                        if( count )
+                        {
+                            parse( [ & ]() -> void { ( void ) parser.write( buffer.data(), count ); } );
+                        }
                     }
+
+                    parse( [ & ]() -> void { parser.finish(); } );
+
+                    return parser.release();
                 }
 
                 /*

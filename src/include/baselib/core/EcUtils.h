@@ -77,8 +77,13 @@ namespace bl
                         {
                             error = errorCode -> value();
                         }
-                        else
+
+                        if( ! error )
                         {
+                            /*
+                             * It has failed, so the answer cannot be the one for success
+                             */
+
                             error = eh::errc::no_message;
                         }
                     }

@@ -549,7 +549,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 526,
+   "line": 536,
    "module": "utf_baselib",
    "name": "BaseLib_AppInitDoneDefaultPoolsTests",
    "namespaces": []
@@ -561,7 +561,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8230,
+   "line": 8205,
    "module": "utf_baselib",
    "name": "BaseLib_Base64EncodingTests",
    "namespaces": []
@@ -573,7 +573,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8007,
+   "line": 7982,
    "module": "utf_baselib",
    "name": "BaseLib_Base64Tests",
    "namespaces": []
@@ -585,7 +585,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8358,
+   "line": 8333,
    "module": "utf_baselib",
    "name": "BaseLib_Base64UrlTests",
    "namespaces": []
@@ -621,7 +621,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7958,
+   "line": 7933,
    "module": "utf_baselib",
    "name": "BaseLib_ContainerHelperTests",
    "namespaces": []
@@ -633,7 +633,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10781,
+   "line": 10756,
    "module": "utf_baselib",
    "name": "BaseLib_CopyDirectoryWithContentTests",
    "namespaces": []
@@ -645,7 +645,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 488,
+   "line": 485,
    "module": "utf_baselib",
    "name": "BaseLib_DataBlockCheckedSettersTests",
    "namespaces": []
@@ -657,7 +657,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 566,
+   "line": 576,
    "module": "utf_baselib",
    "name": "BaseLib_DataBlockPoolAndCopyTests",
    "namespaces": []
@@ -717,19 +717,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 417,
+   "line": 414,
    "module": "utf_baselib",
    "name": "BaseLib_EcUtilsCheckErrorCodeAndRoundTrip",
    "namespaces": []
   },
   {
-   "body_sha": "114e75ff66f701e37085ef91c78dc630",
+   "body_sha": "f057664bd9e7b4ff75f788547aaa9d9c",
    "doc_sha": "f99b68a11c59ac407a322e40199df4c8",
    "file": "utf_baselib/TestBaselibDefault6.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 281,
+   "line": 280,
    "module": "utf_baselib",
    "name": "BaseLib_EcUtilsGetErrorCodeMapping",
    "namespaces": []
@@ -849,7 +849,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9087,
+   "line": 9062,
    "module": "utf_baselib",
    "name": "BaseLib_FloatingPointEqualTests",
    "namespaces": []
@@ -861,7 +861,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9395,
+   "line": 9370,
    "module": "utf_baselib",
    "name": "BaseLib_GetSPNEGOTokenTests",
    "namespaces": []
@@ -873,7 +873,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9296,
+   "line": 9271,
    "module": "utf_baselib",
    "name": "BaseLib_GetUserDomainTests",
    "namespaces": []
@@ -885,7 +885,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10067,
+   "line": 10042,
    "module": "utf_baselib",
    "name": "BaseLib_GroupByTest",
    "namespaces": []
@@ -897,7 +897,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9678,
+   "line": 9653,
    "module": "utf_baselib",
    "name": "BaseLib_HttpGlobalsTests",
    "namespaces": []
@@ -1065,7 +1065,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7721,
+   "line": 7696,
    "module": "utf_baselib",
    "name": "BaseLib_LfnPrefixesTests",
    "namespaces": []
@@ -1077,7 +1077,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7920,
+   "line": 7895,
    "module": "utf_baselib",
    "name": "BaseLib_LfnUNCPathTests",
    "namespaces": []
@@ -1089,7 +1089,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10671,
+   "line": 10646,
    "module": "utf_baselib",
    "name": "BaseLib_LoggableCounterTests",
    "namespaces": []
@@ -1137,7 +1137,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 213,
+   "line": 212,
    "module": "utf_baselib",
    "name": "BaseLib_LoggingLevelPrecedenceTests",
    "namespaces": []
@@ -1771,7 +1771,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10519,
+   "line": 10494,
    "module": "utf_baselib",
    "name": "BaseLib_OSRegistryValueTest",
    "namespaces": []
@@ -1785,7 +1785,7 @@
     "if ! defined( _WIN32 )"
    ],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 152,
+   "line": 162,
    "module": "utf_baselib",
    "name": "BaseLib_OSResourceLimitsTests",
    "namespaces": []
@@ -1845,7 +1845,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "d63b7a41afc39ba8a69f460f194bc0ee",
+   "body_sha": "01f31302ccf9977211694c827acbebac",
    "doc_sha": null,
    "file": "utf_baselib/TestBaselibDefault9.h",
    "fixture": null,
@@ -1931,7 +1931,7 @@
     "if ! defined( _WIN32 )"
    ],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 222,
+   "line": 232,
    "module": "utf_baselib",
    "name": "BaseLib_OSUserLookupTests",
    "namespaces": []
@@ -2051,7 +2051,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10828,
+   "line": 10803,
    "module": "utf_baselib",
    "name": "BaseLib_ProfilesDirectoryTests",
    "namespaces": []
@@ -2087,7 +2087,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9459,
+   "line": 9434,
    "module": "utf_baselib",
    "name": "BaseLib_RandomTests",
    "namespaces": []
@@ -2129,13 +2129,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "7b98fce99aff32726a808ac8c8213513",
+   "body_sha": "325078aa32df0ac89b09f180a7a30611",
    "doc_sha": "9876d915256fc6b03bd90bf09693c7ee",
    "file": "utf_baselib/TestBaselibDefault.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7323,
+   "line": 7330,
    "module": "utf_baselib",
    "name": "BaseLib_RetryOnErrorTests",
    "namespaces": []
@@ -2147,7 +2147,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9098,
+   "line": 9073,
    "module": "utf_baselib",
    "name": "BaseLib_SafeCoerceToTests",
    "namespaces": []
@@ -2159,7 +2159,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9776,
+   "line": 9751,
    "module": "utf_baselib",
    "name": "BaseLib_SafeStringStreamTests",
    "namespaces": []
@@ -2219,7 +2219,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10286,
+   "line": 10261,
    "module": "utf_baselib",
    "name": "BaseLib_SortedVectorHelperTests",
    "namespaces": []
@@ -2243,7 +2243,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 769,
+   "line": 857,
    "module": "utf_baselib",
    "name": "BaseLib_StdioTextLockTests",
    "namespaces": []
@@ -2279,7 +2279,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6844,
+   "line": 6851,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsFormatMessageTests",
    "namespaces": []
@@ -2291,7 +2291,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6858,
+   "line": 6865,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsFormatPercentTests",
    "namespaces": []
@@ -2305,7 +2305,7 @@
     "if defined( BL_DEVENV_VERSION ) && BL_DEVENV_VERSION < 6"
    ],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8671,
+   "line": 8646,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsFromUtfTests",
    "namespaces": []
@@ -2317,7 +2317,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6796,
+   "line": 6803,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsGetBeginning",
    "namespaces": []
@@ -2329,7 +2329,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6811,
+   "line": 6818,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsGetEnding",
    "namespaces": []
@@ -2341,7 +2341,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6410,
+   "line": 6417,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsJoinFormattedTests",
    "namespaces": []
@@ -2353,7 +2353,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6708,
+   "line": 6715,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsParsePropertiesListTests",
    "namespaces": []
@@ -2365,7 +2365,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6913,
+   "line": 6920,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsSecureStringWrapper",
    "namespaces": []
@@ -2377,7 +2377,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6455,
+   "line": 6462,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsSplitTests",
    "namespaces": []
@@ -2389,7 +2389,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6866,
+   "line": 6873,
    "module": "utf_baselib",
    "name": "BaseLib_StringUtilsWipe",
    "namespaces": []
@@ -2401,7 +2401,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10235,
+   "line": 10210,
    "module": "utf_baselib",
    "name": "BaseLib_TableTests",
    "namespaces": []
@@ -2413,7 +2413,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7202,
+   "line": 7209,
    "module": "utf_baselib",
    "name": "BaseLib_TaggedPoolTests",
    "namespaces": []
@@ -2527,7 +2527,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "879142fb58c3bfdc42c19ef30f19603a",
+   "body_sha": "5eeb4c456ea6f347de1f5434e8e5256a",
    "doc_sha": "2b0480995a5cdf5ad963a4ab0e6f211a",
    "file": "utf_baselib/TestBaselibDefault3.h",
    "fixture": null,
@@ -2677,9 +2677,79 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8856,
+   "line": 8831,
    "module": "utf_baselib",
    "name": "BaseLib_TextFilesEncodingTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "82fe8baba90940dca0daec2455446d4a",
+   "doc_sha": "e59ad32f9b7942ce682f90d8dd0d7da1",
+   "file": "utf_baselib_utils/TestLastWords.h",
+   "fixture": null,
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 196,
+   "module": "utf_baselib_utils",
+   "name": "BaseLib_TheLastWordsAreWholeTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "8988faaf802ca93a99c334768ea7b6ea",
+   "doc_sha": null,
+   "file": "utf_baselib_utils/TestLastWords.h",
+   "fixture": null,
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 150,
+   "module": "utf_baselib_utils",
+   "name": "BaseLib_TheLastWordsBesideAWriterChildTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "648b4d8645f822ef7969a2c46538d449",
+   "doc_sha": "90ae6addbcbd295a495bc3e6294c044b",
+   "file": "utf_baselib_utils/TestLastWords.h",
+   "fixture": null,
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 96,
+   "module": "utf_baselib_utils",
+   "name": "BaseLib_TheLastWordsChildTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "e3fe78d65350c4674d1c9d6d5401f0d3",
+   "doc_sha": null,
+   "file": "utf_baselib_utils/TestLastWords.h",
+   "fixture": null,
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 112,
+   "module": "utf_baselib_utils",
+   "name": "BaseLib_TheLastWordsOfAFunctionChildTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5a136482fcdff475478d8e6b4454976f",
+   "doc_sha": null,
+   "file": "utf_baselib_utils/TestLastWords.h",
+   "fixture": null,
+   "guards": [
+    "if BOOST_VERSION >= 105900"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 124,
+   "module": "utf_baselib_utils",
+   "name": "BaseLib_TheLastWordsOfAPoolChildTests",
    "namespaces": []
   },
   {
@@ -2713,13 +2783,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 416,
+   "line": 426,
    "module": "utf_baselib",
    "name": "BaseLib_ThreadPoolDefaultRegistryTests",
    "namespaces": []
   },
   {
-   "body_sha": "52e0adec2d9013fef4ba772c4d8c0e95",
+   "body_sha": "8daeb83112d6a16abf860d325e8ceaf7",
    "doc_sha": "d30a12685ab50e84362bb8cc25e5f0a7",
    "file": "utf_baselib/TestBaselibDefault6.h",
    "fixture": null,
@@ -2749,7 +2819,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10107,
+   "line": 10082,
    "module": "utf_baselib",
    "name": "BaseLib_TreeTests",
    "namespaces": []
@@ -2761,7 +2831,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 581,
+   "line": 669,
    "module": "utf_baselib",
    "name": "BaseLib_TryCatchLogTests",
    "namespaces": []
@@ -2773,7 +2843,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8697,
+   "line": 8672,
    "module": "utf_baselib",
    "name": "BaseLib_URIEncodeDecodeTests",
    "namespaces": []
@@ -2785,7 +2855,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7556,
+   "line": 7531,
    "module": "utf_baselib",
    "name": "BaseLib_UniqueHandleTests",
    "namespaces": []
@@ -2797,7 +2867,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9007,
+   "line": 8982,
    "module": "utf_baselib",
    "name": "BaseLib_UnorderedMapTests",
    "namespaces": []
@@ -2809,7 +2879,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 8510,
+   "line": 8485,
    "module": "utf_baselib",
    "name": "BaseLib_Utf8ToIso88591SimpleTests",
    "namespaces": []
@@ -2821,7 +2891,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7165,
+   "line": 7172,
    "module": "utf_baselib",
    "name": "BaseLib_UtilsFindLastTests",
    "namespaces": []
@@ -2859,7 +2929,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 10047,
+   "line": 10022,
    "module": "utf_baselib",
    "name": "BaseLib_copyDirectoryPermissions_Tests",
    "namespaces": []
@@ -5171,19 +5241,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 342,
+   "line": 371,
    "module": "utf_baselib_cmdline",
    "name": "CmdLineEhUtils_AsioErrorCallbackBranches",
    "namespaces": []
   },
   {
-   "body_sha": "b2074638a3a8686542f4bd1633351fce",
+   "body_sha": "98596d38682fe31a2b38ae869e76ae4b",
    "doc_sha": "bcd86e1fdc3ece1b78e534997aeeed9b",
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 122,
+   "line": 123,
    "module": "utf_baselib_cmdline",
    "name": "CmdLineEhUtils_ProcessExceptionWritesPrivateDumpFile",
    "namespaces": []
@@ -6155,7 +6225,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 171,
+   "line": 173,
    "module": "utf_baselib2",
    "name": "DateTimeValidation_GetDateAndGetDateTime",
    "namespaces": []
@@ -6167,7 +6237,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 200,
+   "line": 202,
    "module": "utf_baselib2",
    "name": "DateTimeValidation_GetDayOfWeek",
    "namespaces": []
@@ -6179,7 +6249,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 136,
+   "line": 138,
    "module": "utf_baselib2",
    "name": "DateTimeValidation_ValidateDayOfWeek",
    "namespaces": []
@@ -6191,13 +6261,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 84,
+   "line": 86,
    "module": "utf_baselib2",
    "name": "DateTimeValidation_ValidateStartEndRange",
    "namespaces": []
   },
   {
-   "body_sha": "4ab50004661261b146fb79ea00629624",
+   "body_sha": "b9a05374c1998a8785091ed601d49d8d",
    "doc_sha": "d3ebf0b81062979d25534a5c17c74bb1",
    "file": "utf_baselib2/TestDateTimeValidationUtils.h",
    "fixture": null,
@@ -6779,7 +6849,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 9891,
+   "line": 9866,
    "module": "utf_baselib",
    "name": "FsUtils_SafeFileStreamWrapperTests",
    "namespaces": []
@@ -6803,7 +6873,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6365,
+   "line": 6372,
    "module": "utf_baselib",
    "name": "FsUtils_TestCreateLockFile",
    "namespaces": []
@@ -6851,13 +6921,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6103,
+   "line": 6110,
    "module": "utf_baselib",
    "name": "FsUtils_TestNormalize",
    "namespaces": []
   },
   {
-   "body_sha": "f9ad09f5116ac45f26f459c18a0e51ef",
+   "body_sha": "29948396898ad7c0cc3609bab833a6e7",
    "doc_sha": null,
    "file": "utf_baselib/TestBaselibDefault.h",
    "fixture": null,
@@ -6875,7 +6945,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6040,
+   "line": 6047,
    "module": "utf_baselib",
    "name": "FsUtils_TestSafeRemoveAll",
    "namespaces": []
@@ -11777,7 +11847,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 979,
+   "line": 1085,
    "module": "utf_baselib_data",
    "name": "JsonAccessorGetBool",
    "namespaces": []
@@ -11789,7 +11859,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 990,
+   "line": 1096,
    "module": "utf_baselib_data",
    "name": "JsonAccessorGetIntegers",
    "namespaces": []
@@ -11801,7 +11871,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1024,
+   "line": 1130,
    "module": "utf_baselib_data",
    "name": "JsonAccessorGetReal",
    "namespaces": []
@@ -11813,7 +11883,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 965,
+   "line": 1071,
    "module": "utf_baselib_data",
    "name": "JsonAccessorGetStr",
    "namespaces": []
@@ -11825,7 +11895,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1041,
+   "line": 1147,
    "module": "utf_baselib_data",
    "name": "JsonAccessorValueTo",
    "namespaces": []
@@ -11837,7 +11907,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1198,
+   "line": 1304,
    "module": "utf_baselib_data",
    "name": "JsonArrayConstruction",
    "namespaces": []
@@ -11849,7 +11919,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1218,
+   "line": 1324,
    "module": "utf_baselib_data",
    "name": "JsonArrayElementAccess",
    "namespaces": []
@@ -11861,7 +11931,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1242,
+   "line": 1348,
    "module": "utf_baselib_data",
    "name": "JsonArrayIteration",
    "namespaces": []
@@ -11873,7 +11943,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1296,
+   "line": 1402,
    "module": "utf_baselib_data",
    "name": "JsonDeeplyNestedStructures",
    "namespaces": []
@@ -11885,7 +11955,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1623,
+   "line": 1729,
    "module": "utf_baselib_data",
    "name": "JsonEdgeCasesBoundaryValues",
    "namespaces": []
@@ -11897,7 +11967,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1669,
+   "line": 1775,
    "module": "utf_baselib_data",
    "name": "JsonEdgeCasesEmptyValues",
    "namespaces": []
@@ -11909,7 +11979,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1646,
+   "line": 1752,
    "module": "utf_baselib_data",
    "name": "JsonEdgeCasesSpecialNumbers",
    "namespaces": []
@@ -11921,7 +11991,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1694,
+   "line": 1800,
    "module": "utf_baselib_data",
    "name": "JsonEdgeCasesUnicode",
    "namespaces": []
@@ -11933,7 +12003,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1442,
+   "line": 1548,
    "module": "utf_baselib_data",
    "name": "JsonErrorExceptionContext",
    "namespaces": []
@@ -11945,7 +12015,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1406,
+   "line": 1512,
    "module": "utf_baselib_data",
    "name": "JsonErrorMalformedInput",
    "namespaces": []
@@ -11957,7 +12027,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1424,
+   "line": 1530,
    "module": "utf_baselib_data",
    "name": "JsonErrorTypeMismatch",
    "namespaces": []
@@ -11969,7 +12039,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1465,
+   "line": 1571,
    "module": "utf_baselib_data",
    "name": "JsonExceptionRemappingAndContext",
    "namespaces": []
@@ -11981,7 +12051,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1732,
+   "line": 1838,
    "module": "utf_baselib_data",
    "name": "JsonImplCompatibilityCanonical",
    "namespaces": []
@@ -11993,7 +12063,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1766,
+   "line": 1872,
    "module": "utf_baselib_data",
    "name": "JsonImplCompatibilityRoundTrip",
    "namespaces": []
@@ -12005,7 +12075,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1803,
+   "line": 1909,
    "module": "utf_baselib_data",
    "name": "JsonIntegrationDataModel",
    "namespaces": []
@@ -12017,7 +12087,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1327,
+   "line": 1433,
    "module": "utf_baselib_data",
    "name": "JsonLargeDocuments",
    "namespaces": []
@@ -12029,7 +12099,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1268,
+   "line": 1374,
    "module": "utf_baselib_data",
    "name": "JsonNestedComplexStructures",
    "namespaces": []
@@ -12041,7 +12111,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2098,
+   "line": 2204,
    "module": "utf_baselib_data",
    "name": "JsonNumericDoubleIntoIntegralIsRejected",
    "namespaces": []
@@ -12053,7 +12123,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2190,
+   "line": 2296,
    "module": "utf_baselib_data",
    "name": "JsonNumericIntegerReadsAsDouble",
    "namespaces": []
@@ -12065,7 +12135,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2064,
+   "line": 2170,
    "module": "utf_baselib_data",
    "name": "JsonNumericNegativeToUnsignedIsRejected",
    "namespaces": []
@@ -12077,7 +12147,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2207,
+   "line": 2313,
    "module": "utf_baselib_data",
    "name": "JsonNumericNegativeZero",
    "namespaces": []
@@ -12089,7 +12159,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2123,
+   "line": 2229,
    "module": "utf_baselib_data",
    "name": "JsonNumericOutOfRangeIntIsRejected",
    "namespaces": []
@@ -12101,7 +12171,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2743,
+   "line": 2849,
    "module": "utf_baselib_data",
    "name": "JsonNumericSmallUint64ReadsAsInt64",
    "namespaces": []
@@ -12113,7 +12183,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1071,
+   "line": 1177,
    "module": "utf_baselib_data",
    "name": "JsonObjectConstruction",
    "namespaces": []
@@ -12125,7 +12195,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1126,
+   "line": 1232,
    "module": "utf_baselib_data",
    "name": "JsonObjectIteration",
    "namespaces": []
@@ -12137,7 +12207,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2819,
+   "line": 2925,
    "module": "utf_baselib_data",
    "name": "JsonObjectJoinQuoteFormattedKeys",
    "namespaces": []
@@ -12149,7 +12219,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1153,
+   "line": 1259,
    "module": "utf_baselib_data",
    "name": "JsonObjectMacros",
    "namespaces": []
@@ -12161,7 +12231,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1094,
+   "line": 1200,
    "module": "utf_baselib_data",
    "name": "JsonObjectPropertyAccess",
    "namespaces": []
@@ -12173,7 +12243,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2313,
+   "line": 2419,
    "module": "utf_baselib_data",
    "name": "JsonParseDepthBeyondLimitIsRejected",
    "namespaces": []
@@ -12185,7 +12255,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2236,
+   "line": 2342,
    "module": "utf_baselib_data",
    "name": "JsonParseDepthWithinLimitIsAccepted",
    "namespaces": []
@@ -12197,7 +12267,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2621,
+   "line": 2727,
    "module": "utf_baselib_data",
    "name": "JsonParseDoublesAreCorrectlyRounded",
    "namespaces": []
@@ -12209,7 +12279,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2541,
+   "line": 2647,
    "module": "utf_baselib_data",
    "name": "JsonParseDuplicateKeysAreBackendDefined",
    "namespaces": []
@@ -12221,7 +12291,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 464,
+   "line": 497,
    "module": "utf_baselib_data",
    "name": "JsonParseEmptyValues",
    "namespaces": []
@@ -12233,7 +12303,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 513,
+   "line": 546,
    "module": "utf_baselib_data",
    "name": "JsonParseFromStream",
    "namespaces": []
@@ -12245,7 +12315,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2380,
+   "line": 2486,
    "module": "utf_baselib_data",
    "name": "JsonParseInvalidUtf8IsRejected",
    "namespaces": []
@@ -12257,19 +12327,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 701,
+   "line": 807,
    "module": "utf_baselib_data",
    "name": "JsonParseLargeNumbers",
    "namespaces": []
   },
   {
-   "body_sha": "fb0c1cefd8901b12b4e8f69f5b2dc675",
+   "body_sha": "a83447733af73d066ae8eb8d11272817",
    "doc_sha": null,
    "file": "utf_baselib_data/TestJsonAbstraction.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 662,
+   "line": 695,
    "module": "utf_baselib_data",
    "name": "JsonParseMalformed",
    "namespaces": []
@@ -12281,7 +12351,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 416,
+   "line": 449,
    "module": "utf_baselib_data",
    "name": "JsonParseNestedStructures",
    "namespaces": []
@@ -12293,7 +12363,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 446,
+   "line": 479,
    "module": "utf_baselib_data",
    "name": "JsonParsePrimitives",
    "namespaces": []
@@ -12305,7 +12375,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 397,
+   "line": 430,
    "module": "utf_baselib_data",
    "name": "JsonParseSimpleArray",
    "namespaces": []
@@ -12317,7 +12387,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 377,
+   "line": 410,
    "module": "utf_baselib_data",
    "name": "JsonParseSimpleObject",
    "namespaces": []
@@ -12329,7 +12399,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2346,
+   "line": 2452,
    "module": "utf_baselib_data",
    "name": "JsonParseTrailingDataIsRejected",
    "namespaces": []
@@ -12341,7 +12411,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 676,
+   "line": 782,
    "module": "utf_baselib_data",
    "name": "JsonParseUnicode",
    "namespaces": []
@@ -12437,7 +12507,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2408,
+   "line": 2514,
    "module": "utf_baselib_data",
    "name": "JsonPrettyPrintEmptyContainers",
    "namespaces": []
@@ -12449,7 +12519,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2458,
+   "line": 2564,
    "module": "utf_baselib_data",
    "name": "JsonPrettyPrintNestedLayout",
    "namespaces": []
@@ -12461,7 +12531,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1356,
+   "line": 1462,
    "module": "utf_baselib_data",
    "name": "JsonRoundTrip",
    "namespaces": []
@@ -12485,7 +12555,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1859,
+   "line": 1965,
    "module": "utf_baselib_data",
    "name": "JsonSerializeAlwaysEmitsRawUtf8",
    "namespaces": []
@@ -12497,7 +12567,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 768,
+   "line": 874,
    "module": "utf_baselib_data",
    "name": "JsonSerializeCanonical",
    "namespaces": []
@@ -12509,7 +12579,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 816,
+   "line": 922,
    "module": "utf_baselib_data",
    "name": "JsonSerializeCanonicalNestedLayout",
    "namespaces": []
@@ -12521,7 +12591,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 728,
+   "line": 834,
    "module": "utf_baselib_data",
    "name": "JsonSerializeCompact",
    "namespaces": []
@@ -12533,7 +12603,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1922,
+   "line": 2028,
    "module": "utf_baselib_data",
    "name": "JsonSerializeEscapesControlCharacters",
    "namespaces": []
@@ -12545,7 +12615,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 924,
+   "line": 1030,
    "module": "utf_baselib_data",
    "name": "JsonSerializeOptions",
    "namespaces": []
@@ -12557,7 +12627,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 748,
+   "line": 854,
    "module": "utf_baselib_data",
    "name": "JsonSerializePretty",
    "namespaces": []
@@ -12569,7 +12639,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2665,
+   "line": 2771,
    "module": "utf_baselib_data",
    "name": "JsonSerializeRejectsNonFiniteDoubles",
    "namespaces": []
@@ -12581,7 +12651,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1899,
+   "line": 2005,
    "module": "utf_baselib_data",
    "name": "JsonSerializeStreamAlsoEmitsRawUtf8",
    "namespaces": []
@@ -12593,7 +12663,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 905,
+   "line": 1011,
    "module": "utf_baselib_data",
    "name": "JsonSerializeToStream",
    "namespaces": []
@@ -12605,7 +12675,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2569,
+   "line": 2675,
    "module": "utf_baselib_data",
    "name": "JsonSerializeToStreamCanonical",
    "namespaces": []
@@ -12617,7 +12687,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 304,
+   "line": 337,
    "module": "utf_baselib_data",
    "name": "JsonValueTypeChecking",
    "namespaces": []
@@ -12629,7 +12699,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 278,
+   "line": 311,
    "module": "utf_baselib_data",
    "name": "JsonValueTypeCreation",
    "namespaces": []
@@ -12641,7 +12711,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 338,
+   "line": 371,
    "module": "utf_baselib_data",
    "name": "JsonValueTypeExtraction",
    "namespaces": []
@@ -12821,7 +12891,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 145,
+   "line": 204,
    "module": "utf_baselib2",
    "name": "NetUtils_IcmpHeaderTests",
    "namespaces": []
@@ -12833,19 +12903,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 263,
+   "line": 322,
    "module": "utf_baselib2",
    "name": "NetUtils_Ipv4HeaderTests",
    "namespaces": []
   },
   {
-   "body_sha": "ee4ee4db4dca018fc7e5031e231ab74f",
+   "body_sha": "8d9f32eddfbd3f701a17b43e039c8b2f",
    "doc_sha": null,
    "file": "utf_baselib2/TestNetUtils.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 87,
+   "line": 121,
    "module": "utf_baselib2",
    "name": "NetUtils_RemoteEndpointIdTests",
    "namespaces": []
@@ -19601,7 +19671,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "#define UTF_TEST_NORMALIZE( input, expected )               ",
-   "line": 6085,
+   "line": 6092,
    "module": "utf_baselib",
    "sha": "19d49e17c992a82b9393489d0b7443bd"
   },
@@ -19731,7 +19801,7 @@
     "ifndef SSL_R_SHORT_READ"
    ],
    "label": "#define SSL_R_SHORT_READ 219",
-   "line": 32,
+   "line": 33,
    "module": "utf_baselib_cmdline",
    "sha": "88d16e873405a3b17a6bbaa34ad113ba"
   },
@@ -19981,6 +20051,16 @@
    "module": "<shared>",
    "ns": "utest",
    "sha": "d1ea69fb367c23adb7862f34ad661b16"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/ChildProcessTestUtils.h",
+   "guards": [],
+   "label": "namespace childprocess",
+   "line": 43,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "7895ac5885756a2e7c94476ec4f83334"
   },
   {
    "conditional_only": false,
@@ -22303,7 +22383,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "std::string testFormatMessage(",
-   "line": 6828,
+   "line": 6835,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "7cd7485d441ccb5665469146a54769c9"
@@ -22313,7 +22393,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "void TestFileEncoding(",
-   "line": 8825,
+   "line": 8800,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "d8c3d9838642fe89f6694c9695ef0ea9"
@@ -22323,7 +22403,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "/*",
-   "line": 9245,
+   "line": 9220,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "96752ce91ff74976d363c44215154dae"
@@ -22333,7 +22413,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "std::string expectedUserDomainFromEnvironment()",
-   "line": 9253,
+   "line": 9228,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "dce12d20c51a4b6ec3658f7214865d9e"
@@ -22343,7 +22423,7 @@
    "file": "utf_baselib/TestBaselibDefault.h",
    "guards": [],
    "label": "bool isLocalUserOnWindows()",
-   "line": 9279,
+   "line": 9254,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "d3287bb8d6356d00fc8f76628876fa21"
@@ -22355,7 +22435,7 @@
     "if defined( _WIN32 )"
    ],
    "label": "/*",
-   "line": 9722,
+   "line": 9697,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "e92ce0c788b5fb2affed5dd20f6ecda9"
@@ -22367,7 +22447,7 @@
     "if defined( _WIN32 )"
    ],
    "label": "template",
-   "line": 9727,
+   "line": 9702,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "24909aaab1f68dfd616feb7964f10b7d"
@@ -22379,7 +22459,7 @@
     "if defined( _WIN32 )"
    ],
    "label": "typedef std::basic_istringstream< char, std::char_traits< ch",
-   "line": 9771,
+   "line": 9746,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "3bae68ecff9fcf1a1fc63f46ce6015ac"
@@ -22649,7 +22729,7 @@
    "file": "utf_baselib/TestBaselibDefault9.h",
    "guards": [],
    "label": "/*",
-   "line": 310,
+   "line": 320,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "76cd6b0e3354073317732b9e5edda9ee"
@@ -22659,7 +22739,7 @@
    "file": "utf_baselib/TestBaselibDefault9.h",
    "guards": [],
    "label": "struct UtfThreadPoolRegistryTag",
-   "line": 317,
+   "line": 327,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "9a3f889e967197faeeb0141d8c72371b"
@@ -22669,7 +22749,7 @@
    "file": "utf_baselib/TestBaselibDefault9.h",
    "guards": [],
    "label": "typedef bl::ThreadPoolDefaultT< UtfThreadPoolRegistryTag > T",
-   "line": 321,
+   "line": 331,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "2a5359c41c41d30ed8f34499bb67d032"
@@ -22679,7 +22759,7 @@
    "file": "utf_baselib/TestBaselibDefault9.h",
    "guards": [],
    "label": "/*",
-   "line": 323,
+   "line": 333,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "a1eccc92c31b2284702c4761ee60f668"
@@ -22689,7 +22769,7 @@
    "file": "utf_baselib/TestBaselibDefault9.h",
    "guards": [],
    "label": "template",
-   "line": 336,
+   "line": 346,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "c36e25f8dd1f224a472994d2f3d7b700"
@@ -22699,7 +22779,7 @@
    "file": "utf_baselib/TestBaselibDefault9.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< TestThreadPoolT<> > TestThreadPo",
-   "line": 412,
+   "line": 422,
    "module": "utf_baselib",
    "ns": "<anonymous>",
    "sha": "2876566e42ca82a018b865050d7fda78"
@@ -23013,6 +23093,16 @@
    "module": "utf_baselib2",
    "ns": "utest",
    "sha": "9cb0fe197930f65ff3bc5913481df1c1"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib2/TestNetUtils.h",
+   "guards": [],
+   "label": "namespace netutils",
+   "line": 89,
+   "module": "utf_baselib2",
+   "ns": "utest",
+   "sha": "68d694a52568d6f790c458c3fc50a958"
   },
   {
    "conditional_only": false,
@@ -24159,7 +24249,7 @@
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 37,
+   "line": 38,
    "module": "utf_baselib_cmdline",
    "ns": "<anonymous>",
    "sha": "ddd9093bc101d3a1ce39ec92849150b5"
@@ -24169,7 +24259,7 @@
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
    "guards": [],
    "label": "class EhUtilsExpectedErrorsScope",
-   "line": 46,
+   "line": 47,
    "module": "utf_baselib_cmdline",
    "ns": "<anonymous>",
    "sha": "bc7974de0be964f99fe24028a7d79138"
@@ -24179,7 +24269,7 @@
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 72,
+   "line": 73,
    "module": "utf_baselib_cmdline",
    "ns": "<anonymous>",
    "sha": "fb7d43f1c1d2d35f0b61fe84382cea9e"
@@ -24189,7 +24279,7 @@
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
    "guards": [],
    "label": "inline std::vector< bl::fs::path > ehUtilsListRegularFiles( ",
-   "line": 76,
+   "line": 77,
    "module": "utf_baselib_cmdline",
    "ns": "<anonymous>",
    "sha": "24c55ef342f074d9978e7f0ccd82f4de"
@@ -24199,7 +24289,7 @@
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
    "guards": [],
    "label": "/**",
-   "line": 91,
+   "line": 92,
    "module": "utf_baselib_cmdline",
    "ns": "<anonymous>",
    "sha": "423c00622370c1e62fd81d214636bc1f"
@@ -24209,7 +24299,7 @@
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
    "guards": [],
    "label": "inline void ehUtilsRestoreEnvironmentVariable(",
-   "line": 95,
+   "line": 96,
    "module": "utf_baselib_cmdline",
    "ns": "<anonymous>",
    "sha": "3c9b7cd735e014e7430bcdb6d05a4f76"
@@ -24252,14 +24342,14 @@
    "line": 30,
    "module": "utf_baselib_data",
    "ns": "utest",
-   "sha": "14df00f6d2988fa39d4e513d14c9cd4d"
+   "sha": "a956bafae35baef0217132cef35e435c"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_data/TestJsonAbstraction.h",
    "guards": [],
    "label": "/*",
-   "line": 486,
+   "line": 519,
    "module": "utf_baselib_data",
    "ns": "<anonymous>",
    "sha": "03118984c4607fdcbd4d35f9910bf996"
@@ -28934,6 +29024,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_utils/TestLastWords.h",
+   "guards": [],
+   "label": "namespace lastwords",
+   "line": 42,
+   "module": "utf_baselib_utils",
+   "ns": "utest",
+   "sha": "f75977f2b39bef750aa2ceaee45f9d38"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
    "guards": [],
    "label": "namespace loggingthreads",
@@ -30004,6 +30104,7 @@
       "<baselib/core/FileEncoding.h>",
       "<baselib/core/FsUtils.h>",
       "<baselib/core/OS.h>",
+      "<utests/baselib/LogCollector.h>",
       "<utests/baselib/Utf.h>",
       "<utests/baselib/UtfDirectoryFixture.h>"
      ],
@@ -36695,6 +36796,23 @@
     },
     {
      "includes": [
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/ThreadPoolImpl.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<exception>",
+      "<future>",
+      "<string>",
+      "<utests/baselib/ChildProcessTestUtils.h>",
+      "<utests/baselib/UtfArgsParser.h>",
+      "<utests/baselib/UtfConcurrent.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_utils/TestLastWords.h"
+    },
+    {
+     "includes": [
       "<baselib/core/Logging.h>",
       "<baselib/core/OS.h>",
       "<baselib/core/BaseIncludes.h>",
@@ -36764,7 +36882,8 @@
       "\"TestProcessDisposables.h\"",
       "\"TestSimpleHttpResponseRules.h\"",
       "\"TestLoggingOtherThreads.h\"",
-      "\"TestHttpCommandHelpers.h\""
+      "\"TestHttpCommandHelpers.h\"",
+      "\"TestLastWords.h\""
      ],
      "path": "utf_baselib_utils/UtfBaselibUtilsMain.cpp"
     }
@@ -36772,6 +36891,7 @@
    "notes_cases": [
     "BaseLib_LoggingAnEmptyLineLoggerDropsTheLineTests",
     "BaseLib_LoggingLineLoggerSwapWhileLoggingTests",
+    "BaseLib_TheLastWordsAreWholeTests",
     "HttpCommandHelpers_HeadersTests",
     "ProcessDisposables_ProcessRegistryTests",
     "ProcessDisposables_RulesTests",
@@ -36797,6 +36917,13 @@
    "module": "<shared>",
    "name": "utest",
    "sha": "d56b694f66b5584ffab4669c3ee1200e"
+  },
+  {
+   "file": "include/utests/baselib/ChildProcessTestUtils.h",
+   "line": 41,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "6d2d3acb50d9cbf8568138ecc84859cb"
   },
   {
    "file": "include/utests/baselib/DataModelTestUtils.h",
@@ -37178,28 +37305,28 @@
   },
   {
    "file": "utf_baselib/TestBaselibDefault.h",
-   "line": 6826,
+   "line": 6833,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "6221ae2ef0660199a40641737f1fdb28"
   },
   {
    "file": "utf_baselib/TestBaselibDefault.h",
-   "line": 8823,
+   "line": 8798,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "485df7081edcb1159a5880ee99e3d0c5"
   },
   {
    "file": "utf_baselib/TestBaselibDefault.h",
-   "line": 9243,
+   "line": 9218,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "82c3f3d18e6df05a38cec33ddc7ef8d0"
   },
   {
    "file": "utf_baselib/TestBaselibDefault.h",
-   "line": 9720,
+   "line": 9695,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "bbf1e4afcc61e2fd4dfe8e02647fd9b1"
@@ -37262,7 +37389,7 @@
   },
   {
    "file": "utf_baselib/TestBaselibDefault9.h",
-   "line": 308,
+   "line": 318,
    "module": "utf_baselib",
    "name": "<anonymous>",
    "sha": "eeff38d79c2e4d50728ea1a3591f85d4"
@@ -37343,6 +37470,13 @@
    "module": "utf_baselib2",
    "name": "utest",
    "sha": "12d3c06c8266730f5cee95676bdf212d"
+  },
+  {
+   "file": "utf_baselib2/TestNetUtils.h",
+   "line": 87,
+   "module": "utf_baselib2",
+   "name": "utest",
+   "sha": "09b869d4853a542b7af45ff55ca77c5c"
   },
   {
    "file": "utf_baselib2/TestUri.h",
@@ -37493,7 +37627,7 @@
   },
   {
    "file": "utf_baselib_cmdline/TestCmdLineEhUtils.h",
-   "line": 35,
+   "line": 36,
    "module": "utf_baselib_cmdline",
    "name": "<anonymous>",
    "sha": "4ce2a60c0ac7e132d21c5f5cb13f25d6"
@@ -37517,11 +37651,11 @@
    "line": 28,
    "module": "utf_baselib_data",
    "name": "utest",
-   "sha": "8a093fd9d715f8f39fc3450616369905"
+   "sha": "da2261608c0a562d69e0b5024974d3cd"
   },
   {
    "file": "utf_baselib_data/TestJsonAbstraction.h",
-   "line": 484,
+   "line": 517,
    "module": "utf_baselib_data",
    "name": "<anonymous>",
    "sha": "7ea2cfcaa8d855eaa39d5ce89d45b009"
@@ -39109,6 +39243,13 @@
    "sha": "1a005fa376ca33550f3ec1b425606ba8"
   },
   {
+   "file": "utf_baselib_utils/TestLastWords.h",
+   "line": 40,
+   "module": "utf_baselib_utils",
+   "name": "utest",
+   "sha": "c4752f4418b48d7ad9a767371d3572ab"
+  },
+  {
    "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
    "line": 43,
    "module": "utf_baselib_utils",
@@ -39152,6 +39293,20 @@
      "<utests/baselib/Utf.h>"
     ],
     "path": "include/utests/baselib/BlToolHttpClientTestUtils.h"
+   },
+   {
+    "includes": [
+     "<baselib/core/OS.h>",
+     "<baselib/core/BaseIncludes.h>",
+     "<istream>",
+     "<ostream>",
+     "<string>",
+     "<vector>",
+     "<sys/prctl.h>",
+     "<utests/baselib/UtfArgsParser.h>",
+     "<utests/baselib/Utf.h>"
+    ],
+    "path": "include/utests/baselib/ChildProcessTestUtils.h"
    },
    {
     "includes": [

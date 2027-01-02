@@ -660,7 +660,16 @@ namespace bl
                 SAA_noreturn
                 static void terminateHandler()
                 {
-                    BL_RIP_MSG( "Exception handling failure" );
+                    /*
+                     * Nobody has handled an exception, or a function which may not throw has thrown one, and this is
+                     * the last place which can say what it was. There is none where the process ends for another
+                     * reason, such as a thread which nobody has joined
+                     */
+
+                    BL_RIP_FAILURE(
+                        "Exception handling failure",
+                        eh::unrecoverableErrorText( std::current_exception() )
+                        );
                 }
             };
 

@@ -139,14 +139,28 @@ namespace bl
                             << fs::normalizePathParameterForPrint( filePath )
                         );
                 }
-                catch( std::exception& )
+                catch( std::exception& e )
                 {
-                    BL_LOG(
+                    /*
+                     * Whatever it is: what has to be reported is the first failure, and this one is said beside it
+                     */
+
+                    BL_LOG_MULTILINE(
                         Logging::error(),
                         BL_MSG()
                             << errorMessage
                             << ": "
                             << exception.what()
+                            << "\n"
+                            << "The technical details could not be written to a file: "
+                            << e.what()
+                        );
+
+                    BL_LOG_MULTILINE(
+                        Logging::debug(),
+                        BL_MSG()
+                            << "Why the technical details could not be written to a file:\n"
+                            << eh::diagnostic_information( e )
                         );
                 }
 

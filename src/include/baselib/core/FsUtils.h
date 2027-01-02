@@ -370,16 +370,35 @@ namespace bl
 
                 static eh::error_code trySafeRemove( SAA_in const path& path )
                 {
-                    if( os::onWindows() && isDirectoryJunction( path ) )
+                    if( os::onWindows() )
                     {
-                        try
+                        /*
+                         * Somebody else can remove it at any moment, and that is no failure here, as it is none on
+                         * Linux. So isDirectoryJunction( ) and deleteDirectoryJunction( ) are not for this function:
+                         * both throw an UnexpectedException for what is not there. A code which this answers with is
+                         * left to the removal below, which says it as well
+                         */
+
+                        eh::error_code ec;
+
+                        const auto type = fs::symlink_status( path, ec ).type();
+
+                        if( symlink_file == type || reparse_file == type )
                         {
-                            deleteDirectoryJunction( path );
-                            return eh::error_code();
-                        }
-                        catch( eh::system_error& e )
-                        {
-                            return e.code();
+                            try
+                            {
+                                if( os::isJunction( path ) )
+                                {
+                                    os::deleteJunction( path );
+                                }
+                            }
+                            catch( eh::system_error& e )
+                            {
+                                if( eh::errc::no_such_file_or_directory != e.code() )
+                                {
+                                    return e.code();
+                                }
+                            }
                         }
                     }
 
@@ -438,31 +457,43 @@ namespace bl
                             break;
 
                         case reparse_file:
-                            {
-                                if( false == os::onWindows() || false == isDirectoryJunction( path ) )
-                                {
-                                    /*
-                                     * This is unsupported reparse file (we only support directory junctions
-                                     * on Windows) or the OS is UNIX where such type (reparse_file) is invalid
-                                     */
-
-                                    reportUnexpectedFileType( path, type );
-                                }
-                            }
-                            break;
-
                         case symlink_file:
                             {
-                                if( os::onWindows() && ! isDirectoryJunction( path ) )
-                                {
-                                    /*
-                                     * We don't support real symlinks on Windows (only directory junctions)
-                                     *
-                                     * Older versions of Boost.Filesystem were returning reparse_file for
-                                     * directory junctions while newer versions are now returning
-                                     * symlink_file, so we need to handle both
-                                     */
+                                /*
+                                 * Older versions of Boost.Filesystem were returning reparse_file for
+                                 * directory junctions while newer versions are now returning
+                                 * symlink_file, so we need to handle both
+                                 *
+                                 * We don't support real symlinks on Windows (only directory junctions), and on
+                                 * UNIX the type reparse_file is invalid
+                                 */
 
+                                bool isSupported = symlink_file == type;
+
+                                if( os::onWindows() )
+                                {
+                                    try
+                                    {
+                                        isSupported = os::isJunction( path );
+                                    }
+                                    catch( eh::system_error& e )
+                                    {
+                                        /*
+                                         * Somebody else has removed it since its status was read, and the removal
+                                         * below has nothing to do then - see trySafeRemove( )
+                                         */
+
+                                        if( eh::errc::no_such_file_or_directory != e.code() )
+                                        {
+                                            return e.code();
+                                        }
+
+                                        isSupported = true;
+                                    }
+                                }
+
+                                if( ! isSupported )
+                                {
                                     reportUnexpectedFileType( path, type );
                                 }
                             }
@@ -650,7 +681,23 @@ namespace bl
 
                         auto g = BL_SCOPE_GUARD(
                             {
-                                ( void ) trySafeRename( newPath, path );
+                                const auto ec = trySafeRename( newPath, path );
+
+                                if( ec )
+                                {
+                                    BL_LOG(
+                                        Logging::warning(),
+                                        BL_MSG()
+                                            << "The directory "
+                                            << normalizePathParameterForPrint( path )
+                                            << " is now "
+                                            << normalizePathParameterForPrint( newPath )
+                                            << ", since it could not be renamed back: "
+                                            << eh::errorCodeToString( ec )
+                                            << " "
+                                            << str::quoteString( ec.message() )
+                                        );
+                                }
                             }
                             );
 

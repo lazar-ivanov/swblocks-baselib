@@ -572,6 +572,94 @@ UTF_AUTO_TEST_CASE( BaseLib_TestNestedExceptionDiagnostics )
     }
 
     UTF_REQUIRE( caught );
+
+    /*
+     * A chain with something in it which cannot be read comes out as far as it goes, and says that it ends there.
+     * Nothing is thrown, and the process goes on
+     */
+
+    const auto textWith = []( SAA_in const std::exception_ptr& cause ) -> std::string
+    {
+        bl::UnexpectedException exception;
+
+        exception
+            << bl::eh::errinfo_string_value( "marker-of-the-first" )
+            << bl::eh::errinfo_nested_exception_ptr( cause );
+
+        return bl::eh::diagnostic_information( exception );
+    };
+
+    const auto count = []( SAA_in const std::string& text, SAA_in const std::string& what ) -> std::size_t
+    {
+        std::size_t result = 0U;
+
+        for( auto pos = text.find( what ); std::string::npos != pos; pos = text.find( what, pos + what.size() ) )
+        {
+            ++result;
+        }
+
+        return result;
+    };
+
+    const auto text0 = textWith( std::exception_ptr() );
+
+    UTF_CHECK( bl::cpp::contains( text0, std::string( "marker-of-the-first" ) ) );
+    UTF_CHECK( bl::cpp::contains( text0, std::string( "None, though there is a place for one" ) ) );
+    UTF_CHECK_EQUAL( count( text0, "Nested exception:" ), 1U );
+
+    /*
+     * A chain of 40. Behind 32 causes the rest is left out
+     */
+
+    std::exception_ptr chain;
+
+    for( std::size_t i = 0U; i < 40U; ++i )
+    {
+        bl::UnexpectedException exception;
+
+        exception << bl::eh::errinfo_string_value( "link-" + std::to_string( 40U - i ) + "." );
+
+        if( chain )
+        {
+            exception << bl::eh::errinfo_nested_exception_ptr( chain );
+        }
+
+        chain = std::make_exception_ptr( exception );
+    }
+
+    const auto text = textWith( chain );
+
+    UTF_CHECK( bl::cpp::contains( text, std::string( "link-1." ) ) );
+    UTF_CHECK( bl::cpp::contains( text, std::string( "link-32." ) ) );
+    UTF_CHECK( ! bl::cpp::contains( text, std::string( "link-33." ) ) );
+    UTF_CHECK( bl::cpp::contains( text, std::string( "This one and the causes behind it are left out" ) ) );
+
+    /*
+     * A cause which is no std::exception, such as what json-spirit throws for a malformed text
+     */
+
+    std::exception_ptr foreign;
+
+    try
+    {
+        throw 4711;
+    }
+    catch( int )
+    {
+        foreign = std::current_exception();
+    }
+
+    const auto text1 = textWith( foreign );
+
+    UTF_CHECK( bl::cpp::contains( text1, std::string( "marker-of-the-first" ) ) );
+    UTF_CHECK( bl::cpp::contains( text1, std::string( "An exception which is no std::exception" ) ) );
+
+    UTF_CHECK(
+        bl::cpp::contains(
+            bl::eh::diagnostic_information( foreign ),
+            std::string( "An exception which is no std::exception" )
+            )
+        );
 }
 
 /************************************************************************

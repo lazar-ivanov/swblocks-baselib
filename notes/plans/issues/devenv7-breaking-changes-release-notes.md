@@ -1098,3 +1098,43 @@ header profile which was accepted before.
 
 **Who is affected:** whoever reads the report in the log, and a program which makes header profiles of its own, in code
 or as a JSON document. No built-in profile sends anything else than before.
+
+---
+
+## 28. Failures in `core/` say what they were (2027-01-02)
+
+**Presents as:** two compile errors, more lines in the last words of a process, and a few other answers.
+
+`core/CPP.h`, `core/ErrorHandling.h`, `core/ThreadPoolImpl.h`, `core/Utils.h`, `core/EcUtils.h`, `core/FsUtils.h`,
+`core/NetUtils.h`, `core/DateTimeValidationUtils.h`, `core/JsonUtils.h`, `cmdline/EhUtils.h`
+
+**What does not compile any more**
+
+- **`utils::tryRetryOnAllErrors( )`** is gone, both of them. It answered `false` to every failure. `retryOnAllErrors( )`
+  takes the same arguments, and throws the last failure when no try has succeeded.
+- **The argument `abortIfUnhandled` of `ThreadPoolImpl`** is gone. A failure in a thread of the pool which nobody
+  handles ends the process, as it always did, whatever the argument said. Leave it out.
+
+**What answers in another way**
+
+| What | Before | Now |
+|---|---|---|
+| A process which ends by an exception inside a `BL_NOEXCEPT` block, or in a thread of the pool | its text, the file and the line | the same line first, and behind it the type, the code, the error infos and the nested causes |
+| One which ends by an exception out of any other function which may not throw, or which nobody handles | "Exception handling failure", and nothing of the exception | the same line first, and the same behind it |
+| Either of them, while another thread writes to the log or to the console | the file alone | all of this too, but for the number of the line |
+| `eh::diagnostic_information( )`, for a chain of causes with a null in it | the process ends | the chain as far as it goes, and a word that the rest is left out. So it is behind 32 links |
+| The same, for an exception or a cause which is no `std::exception` | it throws that one | a sentence which says so |
+| A program which cannot write the file with the technical details of a failure | says that, and not why | says why |
+| `validateTime( )` with a sign, such as `+1:00:00` | accepted | refused |
+| A JSON stream which cannot be read | a `JsonException`, "JSON parser error" | the failure of the stream |
+| A JSON text which cannot be parsed, and a command line which cannot be split | the new exception alone | with the parser's own behind it, as its nested cause |
+| The text of the `JsonException` for a malformed stream | the parser's reason | with its code and its place in Boost behind that, as for a text |
+| With the older JSON backend, a malformed stream | always at line 1, column 1 | at its place, as for a text. The whole stream is read into memory first |
+| With the same backend, a value which cannot be converted, for a reason which the library does not know | the reason | the reason, and which property it was |
+| A plug-in which fails with an error code of zero | the program is told of a success | `no_message`, as for a failure without a code |
+| `net::remoteEndpointIdNoWait( )` | `<unknown>` for every failure | that where there is no connection, and `<unknown: ` with the code for any other one |
+| On Windows, `fs::safeRemove( )` and its kin for a file or a junction which somebody else has just removed | an `UnexpectedException` | no failure, as on Linux |
+| A directory which was renamed to hide it, and can be neither hidden nor renamed back | nothing | a warning with both names |
+
+**Who is affected:** a program which uses one of the two names, or whose tests pin one of the old answers. Whoever
+watches for the line "ERROR: RIP" finds it as before.

@@ -20,6 +20,7 @@
 #include <baselib/core/FsUtils.h>
 #include <baselib/core/OS.h>
 
+#include <utests/baselib/LogCollector.h>
 #include <utests/baselib/Utf.h>
 #include <utests/baselib/UtfDirectoryFixture.h>
 
@@ -328,6 +329,34 @@ UTF_AUTO_TEST_CASE( CmdLineEhUtils_ProcessExceptionWritesPrivateDumpFile )
         {
             UTF_REQUIRE_EQUAL( ehUtilsListRegularFiles( unwritableDir ).size(), 0U );
         }
+    }
+
+    /*
+     * And where the file cannot be written, the error says why, and the debug log has that whole
+     */
+
+    redirectTempDirectory( dir.path() / "not-there" );
+
+    {
+        const utest::LogCollector log;
+
+        try
+        {
+            BL_THROW( bl::UnexpectedException(), BL_MSG() << "distinctive-marker" );
+        }
+        catch( std::exception& e )
+        {
+            cmdline::EhUtils::processException( e, "user text", "debug context" );
+        }
+
+        UTF_CHECK_EQUAL( log.levelOf( "user text: distinctive-marker" ), Logging::Level( Logging::LL_ERROR ) );
+
+        UTF_CHECK_EQUAL(
+            log.levelOf( "The technical details could not be written to a file: " ),
+            Logging::Level( Logging::LL_ERROR )
+            );
+
+        UTF_CHECK_EQUAL( log.levelOf( "Throw in function" ), Logging::Level( Logging::LL_DEBUG ) );
     }
 }
 

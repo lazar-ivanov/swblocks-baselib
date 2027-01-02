@@ -84,6 +84,40 @@ UTF_AUTO_TEST_CASE( NetUtils_tryParseEndpointTest )
     UTF_CHECK_EQUAL( port, 80 );
 }
 
+namespace utest
+{
+    namespace netutils
+    {
+        /**
+         * @brief What the system says of a socket when it does not say who is at the other end
+         */
+
+        class SocketStandIn
+        {
+        public:
+
+            explicit SocketStandIn( SAA_in const bl::eh::error_code& answer )
+                :
+                m_answer( answer )
+            {
+            }
+
+            auto remote_endpoint( SAA_inout bl::eh::error_code& ec ) const -> bl::net::tcp::endpoint
+            {
+                ec = m_answer;
+
+                return bl::net::tcp::endpoint();
+            }
+
+        private:
+
+            const bl::eh::error_code                                            m_answer;
+        };
+
+    } // netutils
+
+} // utest
+
 UTF_AUTO_TEST_CASE( NetUtils_RemoteEndpointIdTests )
 {
     /*
@@ -110,6 +144,31 @@ UTF_AUTO_TEST_CASE( NetUtils_RemoteEndpointIdTests )
     UTF_REQUIRE_NO_THROW( unopenedId = bl::net::remoteEndpointIdNoWait( unopened ) );
 
     UTF_CHECK_EQUAL( std::string( "<unknown>" ), unopenedId );
+
+    /*
+     * Three codes say that there is no connection, each on some platform. Any other one is told
+     */
+
+    for( const auto& ec :
+        {
+            bl::asio::error::make_error_code( bl::asio::error::not_connected ),
+            bl::asio::error::make_error_code( bl::asio::error::invalid_argument ),
+            bl::asio::error::make_error_code( bl::asio::error::bad_descriptor )
+        }
+        )
+    {
+        UTF_CHECK_EQUAL(
+            bl::net::remoteEndpointIdNoWait( utest::netutils::SocketStandIn( ec ) ),
+            std::string( "<unknown>" )
+            );
+    }
+
+    const auto denied = bl::asio::error::make_error_code( bl::asio::error::access_denied );
+
+    UTF_CHECK_EQUAL(
+        bl::net::remoteEndpointIdNoWait( utest::netutils::SocketStandIn( denied ) ),
+        "<unknown: " + bl::eh::errorCodeToString( denied ) + ">"
+        );
 
     /*
      * A loopback round trip - no external DNS, no sleeps, no fixed ports and nothing

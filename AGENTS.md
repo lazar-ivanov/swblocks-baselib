@@ -255,6 +255,8 @@ cause.** Never weaken a runtime contract or an exception hierarchy without the m
   cancelled may say why, such as a deadline that reports a timeout.
 - **Keep secrets out.** No key, password, token, cookie or other credential goes into a message, error info
   or a log. Code that parses one throws fixed text and does not chain an error that quotes its input.
+  One exception: the JSON reader of `core/` writes a text which it cannot parse to the log at trace level, up to
+  a limit, since that is often the only trace of what the other side sent. Nothing else may.
 - **Apply these rules without asking.** A place that breaks them in a file you are changing is a defect:
   fix it, and the others of its kind there. No review finding, plan or existing pattern justifies a
   forbidden handler. First decide whether failing is the right outcome, which it usually is. An outcome
@@ -500,10 +502,12 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.24
+**Document Version:** 2.25
 **Last Updated:** 2027-01-02
 
 **Changelog:**
+- v2.25 (2027-01-02): "Keep secrets out" names its one exception, the JSON reader of `core/`, which logs at trace level
+  what it cannot parse
 - v2.24 (2027-01-02): The type of an exception says whose failure it is; one of the network, or of a server which is not
   ours, is never an `UnexpectedException`
 - v2.23 (2027-01-01): Ending the process is the right outcome in a state which the code does not expect and cannot handle; a finding that wants to survive it is declined

@@ -142,6 +142,16 @@ UTF_AUTO_TEST_CASE( BaseLib_OSSplitCommandLineArgumentsTests )
 
         UTF_REQUIRE( value );
         UTF_CHECK_EQUAL( *value, std::string( "foo" ) );
+
+        /*
+         * What the tokenizer found wrong stands behind it, and does not show the command line either
+         */
+
+        const auto* const nested = bl::eh::get_error_info< bl::eh::errinfo_nested_exception_ptr >( e );
+
+        UTF_REQUIRE( nested && *nested );
+
+        UTF_CHECK( ! bl::cpp::contains( bl::eh::diagnostic_information( *nested ), std::string( "bar" ) ) );
     }
 }
 

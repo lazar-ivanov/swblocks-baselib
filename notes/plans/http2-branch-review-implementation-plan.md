@@ -283,7 +283,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | done 2027-01-01 |
 | CS-59 | The type says whose failure it is | **ISSUE-4** | M | library | CS-51 and the merge of `hotfixes` | done 2027-01-02 |
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | done 2027-01-02 |
-| CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | |
+| CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | done 2027-01-02 |
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | |
 | CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | |
 | CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | |
@@ -1871,10 +1871,11 @@ header, `utf_baselib_utils`, `utf_baselib2`, and rows in `utf_baselib`, `utf_bas
       > One exception: the JSON reader of `core/` writes a text which it cannot parse to the log at trace level, up to
       > a limit, since that is often the only trace of what the other side sent. Nothing else may.
 
-11. **A failure which looks like success** (`core/EcUtils.h:65-84`, `getErrorCode( )`). It makes the exit code of a
-    program out of a failure. For one whose error code is a zero of the generic category it answers 0, which means
-    success (*tried*, `small-probes.txt`). It answers `eh::errc::no_message` there, as it does for a failure without
-    a code.
+11. **A failure which looks like success** (`core/EcUtils.h:65-84`, `getErrorCode( )`). It makes a number out of a
+    failure, which the functions of a plug-in return to the program (`core/PluginDefs.h:373`, `loader/Resolver.h:69`).
+    For one whose error code is a zero of the generic category it answers 0, which means success (*tried*,
+    `small-probes.txt`). It answers `eh::errc::no_message` there, as it does for a failure without a code. *(Corrected
+    2027-01-02: this plan took it for the exit code of a program.)*
 12. **Two places of `core/FsUtils.h`.**
     - *Removing a file which has just gone* (`trySafeRemove( )`, `:371`). On Windows it asks `isDirectoryJunction( )`
       first, and that throws an `UnexpectedException` for a path which is not there (`:855`), past a function whose
@@ -1900,6 +1901,22 @@ header, `utf_baselib_utils`, `utf_baselib2`, and rows in `utf_baselib`, `utf_bas
     where it says "unexpected error" otherwise (`data/eh/ServerErrorHelpers.h:171`). It stays, by D12. The comment
     there names the decision and says that json-spirit gives nothing but the text. What was not taken: accessors of
     `value_wrapper` (`core/detail/JsonSpiritImpl.h:114`) which ask for the type first.
+
+    *Found while it was done (2027-01-02):* where that backend does not know the text, its new exception left out which
+    property it was about, and `JsonExceptionRemappingAndContext` (data), which wants the same of both backends, is red
+    with it. It says so now, in the words of the other backend.
+
+**What the implementation adds** (2027-01-02), all from its first review, and all about step 1:
+- A cause which is no `std::exception` came out of `diagnostic_information( )`, and ended the process ahead of its last
+  words. It is a sentence in the text now.
+- *The terminate handler* (`core/detail/OSImplPlatformCommon.h:661`) said "Exception handling failure" and nothing of
+  the exception. That is the end of each process which an exception leaves by a thread, by `main( )` or by a function
+  which may not throw. It has the whole text behind that line now, as the other two places have.
+- *While another thread writes* (the stdio lock is not free then, and nobody may wait for it here), the last words were
+  the name of the file alone. They are whole now too, but for the number of the line: `BL_RIP_FAILURE( )` says them, in
+  all three places.
+- The first has a row in `BaseLib_TestNestedExceptionDiagnostics` (`utf_baselib`). `BaseLib_TheLastWordsAreWholeTests`
+  has a child for each of the other two, and one for a thread of the pool.
 
 **Traps**
 - *Step 1.* The macro is used in headers which come ahead of `ErrorHandling.h` (`MessageBuffer.h`, `Logging.h`,
@@ -1942,20 +1959,20 @@ header, `utf_baselib_utils`, `utf_baselib2`, and rows in `utf_baselib`, `utf_bas
 | the same case, with the older backend only | a malformed stream: the line and the column of the fault are the same as for the text | line 1, column 1 |
 | `DateTimeValidation_ValidateTime` (baselib2), rows more | `+1:00:00`, `00:+1:00`, `1 :00:00` | the first two are accepted. The third is a control |
 | `NetUtils_RemoteEndpointIdTests` (baselib2), rows more | a type with a `remote_endpoint( ec )` which gives the code of the row: the three above, and `access_denied` | all are `<unknown>` |
-| `BaseLib_EcUtilsGetErrorCodeMapping` (`utf_baselib/TestBaselibDefault6.h:281`), a row more | a failure with an error code of zero in the generic category | 0 |
+| `BaseLib_EcUtilsGetErrorCodeMapping` (`utf_baselib/TestBaselibDefault6.h:281`), its row on the zero | a failure with an error code of zero in the generic category. The row had the 0 as what is expected, and asked for a deliberate edit | 0 |
 | `FsUtils_TestSafeRemove` (`utf_baselib/TestBaselibDefault.h:5977`), a row more | `trySafeRemove( )` and `safeRemove( )` of a path which is not there: no error and no exception | red on Windows only. Here a control |
 
 These have no case: step 4 takes something away; step 5 and the second half of step 12 need a failure of the system;
-step 7 changes nothing; step 10 is about a text; and step 13, with a yes, about a comment.
+step 7 changes nothing; step 10 is about a text; and step 13 is about a comment, and has a case already.
 
 **Existing tests which change:** `BaseLib_ThreadPoolExceptionHandlingTests` (`utf_baselib`), by its argument and the
 comment on what happens without the callback. `BaseLib_RetryOnErrorTests` loses its three parts on
 `tryRetryOnAllErrors( )` (`utf_baselib/TestBaselibDefault.h:7519-7549`). What they check beside the answer is checked
-for the functions which stay.
+for the functions which stay. `BaseLib_EcUtilsGetErrorCodeMapping` by the row above.
 
 **Documents:** the audit; the root `AGENTS.md` (step 10); the entries of ISSUE-3 in `issues/README.md`; the release
 notes: the last words of a process, the thread pool's argument, `tryRetryOnAllErrors( )` with the function to take in
-its place, the time which is refused, a broken stream which is no JSON error any more, and the exit code.
+its place, the time which is refused, a broken stream which is no JSON error any more, and the code of a plug-in.
 
 **Windows:** step 5 compiles there only. Run `utf_baselib_setprio`; the first case, whose child must end by itself
 there and open no dialog; `FsUtils_TestSafeRemove`, which shows the first half of step 12 there alone; and
@@ -2885,7 +2902,7 @@ List them in the handoff, as the last plan did (AL1 there).
 | `tryUpdate( )` of the authorization cache, which says nothing of a failure | CS-54a, step 5 |
 | A chain of causes with a null link, which ends the process that wants to write it out | CS-53, step 1. One with a `std::bad_exception` goes on doing so (D13) |
 | A JSON stream which cannot be read, told as a fault of the text. And with the older backend a malformed stream, whose place is always told as its beginning | CS-53, step 6 |
-| A failure which a program's exit code tells as success | CS-53, step 11 |
+| A failure which a plug-in tells its program as success | CS-53, step 11 |
 | `safeRemove( )` on Windows, which fails for a file that has just gone, and a rename which cannot be undone and says nothing | CS-53, step 12 |
 | An HTTP/2 error code without a name, whose text follows the locale | CS-49, step 4 (P36) |
 | `bl-tool generate base64resource`, which has the defect of `http request` | CS-56 |
@@ -2925,7 +2942,7 @@ it was tried in a copy of the headers. It is a help, and no finished code.
 | `AuthServiceProbe.cpp`, `build-auth.sh` | CS-54a, step 4: the broker's own task with an authorization service which cannot be asked, and with one which refuses |
 | *in `plan-review-astra-2027-01-01/`* | |
 | `BrokerContinuationProbe.cpp`, `build-broker.sh` | CS-54a, step 4: the same task without a dispatcher, with one which throws, with one which returns no task, and with a cancel |
-| `SmallProbes.cpp`, `build-small.sh` | CS-53, steps 1, 6 and 11: a null link, a stream which cannot be read, an exit code of 0 for a failure. CS-54a, step 3: the code for a file which is gone. CS-54b, step 4: a failure which is lost to the one of the continuation |
+| `SmallProbes.cpp`, `build-small.sh` | CS-53, steps 1, 6 and 11: a null link, a stream which cannot be read, a failure which a plug-in tells as success. CS-54a, step 3: the code for a file which is gone. CS-54b, step 4: a failure which is lost to the one of the continuation |
 | `JsonSpiritStreamProbe.cpp`, `build-spirit.sh` | CS-53, step 6: the same stream, a malformed one and a malformed text, with either JSON backend |
 | *in `plan-review-astra2-2027-01-01/`, all built with `build-probe.sh` there* | |
 | `AckProbe.cpp`, `ack-fix.sketch.diff` | CS-58: a real broker and a real block server, whose processing and whose sign-in fail with and without a code. Before the change and with it |

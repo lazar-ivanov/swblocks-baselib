@@ -40,7 +40,23 @@
 #include <algorithm>
 #include <cstring>
 #include <cwchar>
+#include <exception>
 #include <iosfwd>
+#include <string>
+
+namespace bl
+{
+    namespace eh
+    {
+        /*
+         * What BL_NOEXCEPT_END( ) says behind what( ). It is defined in the header at the end of this one
+         */
+
+        inline std::string unrecoverableErrorText( SAA_in const std::exception& exception ) NOEXCEPT;
+
+    } // eh
+
+} // bl
 
 #define BL_STDIO_TEXT( lambdaBody ) \
     bl::stdioText( [ & ]() -> void lambdaBody ) \
@@ -51,13 +67,27 @@
  */
 
 #define BL_RIP_MSG( msg ) \
+    BL_RIP_MSG_IMPL( msg, "" /* rawWords */, "" /* rawDetails */ ) \
+
+/**
+ * @brief The same for an exception which ends the process. The first line has 'words', and is the one which somebody
+ * may look for. Behind it goes all that is known of the failure, since nobody is left to ask: 'details' comes from
+ * eh::unrecoverableErrorText( ), which does not throw. Both are said also where another thread is just writing
+ */
+
+#define BL_RIP_FAILURE( words, details ) \
+    BL_RIP_MSG_IMPL( words << "\n" << details, words, ( details ).c_str() ) \
+
+#define BL_RIP_MSG_IMPL( msg, rawWords, rawDetails ) \
     do \
     { \
         /* \
          * The stdio lock must never be waited on here - this is the abort path and it is \
          * reached from noexcept destructors and from the terminate handler, where another \
          * thread may be holding that lock (e.g. blocked writing to a full pipe, or being \
-         * unwound); when it can't be taken the message is written with a raw write instead \
+         * unwound); when it can't be taken a raw write says the place, and with it what \
+         * BL_RIP_FAILURE( ) was given. The message of a plain BL_RIP_MSG( ) is lost then, \
+         * since to make a text of it can allocate \
          */ \
         \
         if( \
@@ -78,9 +108,8 @@
                 ) \
             ) \
         { \
-            bl::os::writeToStdErrNothrow( \
-                "ERROR: RIP: Unrecoverable error has occurred at " __FILE__ "\n" \
-                ); \
+            bl::os::writeLastWordsNothrow( __FILE__, rawWords ); \
+            bl::os::writeToStdErrNothrow( rawDetails ); \
         } \
         \
         bl::os::fastAbort(); \
@@ -105,7 +134,7 @@
     } \
     catch( std::exception& e ) \
     { \
-        BL_RIP_MSG( e.what() ); \
+        BL_RIP_FAILURE( e.what(), bl::eh::unrecoverableErrorText( e ) ); \
     } \
 
 #define BL_WARN_NOEXCEPT_BEGIN() \
@@ -640,6 +669,10 @@ namespace bl
          * @brief A wrapper to std::rethrow_exception which will try to catch std::bad_exception
          * to account for the case when the exception being rethrown is bad (i.e. when the
          * exception was captured with std::current_exception it failed to copy it)
+         *
+         * The process ends then, also where the failure is only read, for the log or for its code. In practice
+         * it is out of memory, which no code here expects or can handle. Decided by the maintainer on 2027-01-01
+         * (D13 of notes/plans/http2-branch-review-implementation-plan.md)
          */
 
         SAA_noreturn
@@ -1425,5 +1458,12 @@ namespace std
     };
 
 } // std
+
+/*
+ * At the end, since it includes this header. The functions above use BL_NOEXCEPT_END( ), so whoever includes this
+ * header alone needs the definition of unrecoverableErrorText( )
+ */
+
+#include <baselib/core/detail/DiagnosticInformation.h>
 
 #endif /* __BL_CPP_H_ */

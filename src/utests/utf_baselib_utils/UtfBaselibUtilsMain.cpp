@@ -23,3 +23,4 @@
 #include "TestSimpleHttpResponseRules.h"
 #include "TestLoggingOtherThreads.h"
 #include "TestHttpCommandHelpers.h"
+#include "TestLastWords.h"

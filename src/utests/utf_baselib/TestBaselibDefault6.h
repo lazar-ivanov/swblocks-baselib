@@ -120,7 +120,6 @@ UTF_AUTO_TEST_CASE( BaseLib_ThreadPoolExceptionHandlingTests )
         bl::ThreadPoolImpl::createInstance< bl::ThreadPool >(
             bl::os::AbstractPriority::Normal,
             2U                                              /* threadsCount */,
-            false                                           /* abortIfUnhandled */,
             bl::eh::eh_callback_t(
                 [ &handled ]( SAA_in const std::exception_ptr& eptr ) -> bool
                 {
@@ -149,8 +148,8 @@ UTF_AUTO_TEST_CASE( BaseLib_ThreadPoolExceptionHandlingTests )
 
     /*
      * Note that if the exception handling callback wiring ever regresses so that the
-     * callback is not consulted at all then handleException( ... ) takes its BL_RIP_MSG
-     * branch and aborts the whole test binary - i.e. that particular regression shows up
+     * callback is not consulted at all then handleException( ... ) ends the process, as it
+     * does for a pool without a callback - i.e. that particular regression shows up
      * as a crashed module and not as a failed assertion here
      */
 
@@ -384,15 +383,13 @@ UTF_AUTO_TEST_CASE( BaseLib_EcUtilsGetErrorCodeMapping )
         );
 
     /*
-     * The zero boundary - this pins the *current* behavior: an exception which carries a
-     * zero errno and a zero generic code is reported as success across the plug-in ABI,
-     * i.e. a thrown exception is silently flattened into 'no error'
-     *
-     * Changing this must be a deliberate edit and not a silent one
+     * The zero boundary: an exception which carries a zero errno and a zero generic code is
+     * a failure all the same, and zero means success across the plug-in ABI. It was reported
+     * as one until CS-53 of notes/plans/http2-branch-review-implementation-plan.md
      */
 
     UTF_CHECK_EQUAL(
-        0,
+        ( int ) bl::eh::errc::no_message,
         bl::eh::EcUtils::getErrorCode(
             []() -> void
             {

@@ -5993,6 +5993,13 @@ UTF_AUTO_TEST_CASE( FsUtils_TestSafeRemove )
         BL_CHK_EC_NM( bl::fs::trySafeRemoveIfExists( subDir ) );
         BL_CHK_EC_NM( bl::fs::trySafeRemoveIfExists( filePathViaJunction ) );
 
+        /*
+         * What is not there, since somebody else has removed it a moment ago, is no failure on any platform
+         */
+
+        BL_CHK_EC_NM( bl::fs::trySafeRemove( subDir ) );
+        UTF_CHECK_NO_THROW( bl::fs::safeRemove( subDir ) );
+
         bl::fs::safeMkdirs( subDir );
 
         UTF_REQUIRE( ! bl::fs::isDirectoryJunction( subDir ) );
@@ -7515,38 +7522,6 @@ UTF_AUTO_TEST_CASE( BaseLib_RetryOnErrorTests )
      */
 
     UTF_REQUIRE_EQUAL( intCalled, 3U );
-
-    {
-        /*
-         * On failure tryRetryOnAllErrors< R > must report false and a default
-         * constructed R, not an uninitialized one, and must not let the exception escape
-         */
-
-        intCalled = 0U;
-
-        const auto result = bl::utils::tryRetryOnAllErrors< int >( cbIntAlwaysFails, 2U );
-
-        UTF_REQUIRE( ! result.second );
-        UTF_REQUIRE_EQUAL( result.first, 0 );
-        UTF_REQUIRE_EQUAL( intCalled, 3U );
-    }
-
-    {
-        intCalled = 0U;
-
-        const auto result = bl::utils::tryRetryOnAllErrors< int >( cbIntSucceeds, retryCount );
-
-        UTF_REQUIRE( result.second );
-        UTF_REQUIRE_EQUAL( result.first, 42 );
-        UTF_REQUIRE_EQUAL( intCalled, 1U );
-    }
-
-    /*
-     * The void tryRetryOnAllErrors overload in both outcomes
-     */
-
-    UTF_REQUIRE( bl::utils::tryRetryOnAllErrors( cbTestSuccess, retryCount ) );
-    UTF_REQUIRE( ! bl::utils::tryRetryOnAllErrors( cbTestAlwaysFail, 1U ) );
 }
 
 /************************************************************************

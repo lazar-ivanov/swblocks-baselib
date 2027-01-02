@@ -566,7 +566,7 @@ this folder on the branch `lazari2`, where that list is not committed yet.
   task goes. The logs of the gates have none of these either.
   *Done 2027-01-01, CS-51:* the line is at level `error` (D5).
 - **`net::remoteEndpointIdNoWait( )`** (`core/NetUtils.h:167`) answers `<unknown>` to every error code. Only log lines
-  of the HTTP server use it.
+  of the HTTP server use it. *Done 2027-01-02, CS-53.*
 - **Three more deadlines cancel without a reason** (beside Fable's point 4): the one of the TLS handshake and shutdown
   (`tasks/TcpSslBaseTasks.h:159`), and those of the HTTP server's read and write. Only
   `httpclient/ClientConnectionTaskBase.h` has a way to give a reason. *Done 2027-01-01, CS-50.*
@@ -577,7 +577,7 @@ From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
   makes a new exception in place of the parser's, and takes every exception for a bad UUID. A comment there explains
   the second with a defect of GCC 5 and 6. The same goes for the JSON parser's own exception
   (`core/detail/BoostJsonImpl.h:385`, `:457`) and for a command line which cannot be split
-  (`core/detail/OSImplUNIX.h:1518`).
+  (`core/detail/OSImplUNIX.h:1518`). *These two: done 2027-01-02, CS-53.*
 - **Only `e.what( )` is logged** where an observer has gone (`reactive/ObservableBase.h:515`).
 - **`javaCallback( )`** (`jni/JavaBridge.h:292`), which ISSUE-3 has, tells Java nothing at all when the exception has
   an empty text. Java then takes what the callback had written so far for the answer (`:304`). And whatever throws
@@ -586,8 +586,8 @@ From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
   older backend). It may have a credential in it, as its comment says. That was decided so on 2026-09-04. The rules on
   errors, which are newer, allow no credential in a log of any level. *Decided by the maintainer, 2027-01-01, as
   recommended:* it stays, and the rule names it as its one exception (D9 of
-  `../http2-branch-review-implementation-plan.md`). This record had put the same question for a conversation, which
-  writes each message that it sends to the log at trace level
+  `../http2-branch-review-implementation-plan.md`), since CS-53 (2027-01-02). This record had put the same question for
+  a conversation, which writes each message that it sends to the log at trace level
   (`messaging/asyncrpc/ConversationProcessingBaseImpl.h:329`). It does not arise there: what is written leaves out the
   sender's identity, which has the token, and the payload (`messaging/MessagingUtils.h:1287-1345`).
 
@@ -606,11 +606,11 @@ From Astra's review, checked at the source, and not in ISSUE-3's list yet either
   gets there, because none of their flushes throws once the observable has failed.
 - **The thread pool's `abortIfUnhandled`** changes nothing for a thread: the process ends either way
   (`core/ThreadPoolImpl.h:112`). In the destructor it decides whether a failure is dropped without a word (`:291`).
-  Nobody in this repository sets it.
+  Nobody in this repository sets it. *Done 2027-01-02, CS-53:* it is gone.
 - **The pinger** reports only the exit code of a `ping` which has failed, without the command and its output
   (`tasks/utils/Pinger.h:363`).
 - **`validateTime( )`** finds out by a conversion which throws whether a text is a number
-  (`core/DateTimeValidationUtils.h:75`).
+  (`core/DateTimeValidationUtils.h:75`). *Done 2027-01-02, CS-53.*
 - **`bl-tool http request`** does not notice when its response cannot be written to the standard output
   (`src/local/apps/bl-tool/commands/HttpRequest.h:261`), and adds a line break to a last line which had none. For a
   file it does notice (*confirmed*), other than Astra has it.

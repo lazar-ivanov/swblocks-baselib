@@ -126,6 +126,28 @@ namespace bl
 #endif
         }
 
+        /**
+         * @brief The first line of a process's last words where the stdio lock is not free: the file, and 'words' if
+         * there are any
+         */
+
+        inline void writeLastWordsNothrow(
+            SAA_in      const char*                     file,
+            SAA_in      const char*                     words
+            ) NOEXCEPT
+        {
+            writeToStdErrNothrow( "ERROR: RIP: Unrecoverable error has occurred at " );
+            writeToStdErrNothrow( file );
+
+            if( *words )
+            {
+                writeToStdErrNothrow( ": " );
+                writeToStdErrNothrow( words );
+            }
+
+            writeToStdErrNothrow( "\n" );
+        }
+
     } // os
 
 } // bl

@@ -50,20 +50,21 @@ A place which is corrected gets the change-set and the day in its row.
 | `async/AsyncOperation.h:130` | `isCanceled( )` | right: looks into a held one |
 | `cmdline/CmdLineAppBase.h:163` | `tryExecuteCommand( )` | right: the end of the line |
 | `cmdline/CmdLineAppBase.h:255` | `main( )` | right: the end of the line |
-| `cmdline/EhUtils.h:142` | `processException( )` | **defect:** does not say why the file with the details could not be written. CS-53, step 2 |
-| `core/CPP.h:106` | `BL_NOEXCEPT_END` | **defect:** the last words of the process are `what( )` alone. CS-53, step 1 |
+| `cmdline/EhUtils.h:142` | `processException( )` | **defect:** does not say why the file with the details could not be written. CS-53, step 2, done 2027-01-02 |
+| `core/CPP.h:106` | `BL_NOEXCEPT_END` | **defect:** the last words of the process are `what( )` alone. CS-53, step 1, done 2027-01-02 |
 | `core/CPP.h:117` | `BL_WARN_NOEXCEPT_END` | right: the end of the line |
-| `core/EcUtils.h:50` | `getErrorCode( )` | **defect:** the end of the line, recorded whole. But a failure whose error code is a zero of the generic category becomes an exit code of 0, which is success. CS-53, step 11 |
-| `core/ErrorHandling.h:537` | `diagnostic_information( )` | **defect:** looks into a held one, and ends the process where a link of the chain is null. For a chain which comes back to itself it never ends. CS-53, step 1 |
+| `core/EcUtils.h:50` | `getErrorCode( )` | **defect:** the end of the line, recorded whole. But a failure whose error code is a zero of the generic category becomes a 0, which a plug-in's caller takes for success. CS-53, step 11, done 2027-01-02 |
+| `core/ErrorHandling.h:537` | `diagnostic_information( )` | **defect:** looks into a held one, and ends the process where a link of the chain is null. For a chain which comes back to itself it never ends. CS-53, step 1, done 2027-01-02 |
 | `core/ErrorHandling.h:554` | `diagnostic_information( )` | right: looks into a held one |
 | `core/ErrorHandling.h:618` | `errorCodeFromExceptionPtr( )` | right: looks into a held one |
 | `core/ThreadPoolImpl.h:223` | `run( )` | right: keeps it |
 | `core/ThreadPoolImpl.h:268` | `ThreadPoolImplT( )` | right: undoes and rethrows |
-| `core/ThreadPoolImpl.h:289` | `~ThreadPoolImplT( )` | **defect:** drops a failure without a word, if a setting says so. CS-53, step 3 |
+| `core/ThreadPoolImpl.h:289` | `~ThreadPoolImplT( )` | **defect:** drops a failure without a word, if a setting says so. CS-53, step 3, done 2027-01-02 |
 | `core/Transaction.h:77` | `run( )` | right: undoes and rethrows |
-| `core/Utils.h:205` | `tryRetryOnAllErrors( )` | **defect:** every failure is an answer, and the last one is logged only when the caller asks. Nobody calls it, and it goes. CS-53, step 4 |
+| `core/Utils.h:205` | `tryRetryOnAllErrors( )` | **defect:** every failure is an answer, and the last one is logged only when the caller asks. Nobody calls it, and it goes. CS-53, step 4, done 2027-01-02 |
 | `core/Utils.h:258` | `tryRetryOnAllErrors( )` | **defect:** as the one above |
-| `core/detail/OSImplWindows.h:3172` | `setAbstractPriority( )` | **defect:** empty: the old priority could not be restored. CS-53, step 5 |
+| `core/detail/OSImplPlatformCommon.h:661` | `terminateHandler( )` | **defect:** the end of the line for an exception which nobody handles, or which leaves a function that may not throw, and it says nothing of it. CS-53, done 2027-01-02. *Found by its review* |
+| `core/detail/OSImplWindows.h:3172` | `setAbstractPriority( )` | **defect:** empty: the old priority could not be restored. CS-53, step 5, done 2027-01-02 |
 | `data/eh/ServerErrorHelpers.h:169` | `createServerErrorResultObject( )` | right: looks into a held one |
 | `http2/Http2ConnectionTask.h:968` | `applyCommands( )` | right: undoes and rethrows |
 | `httpclient/ClientConnectionTaskBase.h:883` | `chainCancelReason( )`, `chainCancelReasonInternal( )` in `tasks/TcpBaseTasks.h` since CS-50 | right: looks into a held one |
@@ -135,10 +136,10 @@ A place which is corrected gets the change-set and the day in its row.
 
 | Place | Judgement |
 |---|---|
-| `core/DateTimeValidationUtils.h:75` | **defect:** a conversion which throws decides whether a text is a number. CS-53, step 8 |
-| `core/detail/BoostJsonImpl.h:367`, `:449` | **defect:** the new exception has no cause. And the second handler misses what it is there for: the parser of a stream is asked for a code, and a fault of the text passes the handler by. What it gets is a failure of the stream itself, which it tells as a fault of the text (*tried*). CS-53, step 6. That the first one writes the text to the log at trace level stays: decided by the maintainer on 2027-01-01 (D9 of the plan) |
-| `core/detail/JsonSpiritImpl.h:685` | **defect:** for a stream it says the same of every fault: "not a value", at line 1 and column 1 (*tried*). The first pass has read the stream to its end, and the second one, which is there to say what is wrong, finds nothing any more. CS-53, step 6 |
-| `core/detail/OSImplUNIX.h:1518` | **defect:** the cause is cut off, as in the first of the two above. CS-53, step 6 |
+| `core/DateTimeValidationUtils.h:75` | **defect:** a conversion which throws decides whether a text is a number. CS-53, step 8, done 2027-01-02 |
+| `core/detail/BoostJsonImpl.h:367`, `:449` | **defect:** the new exception has no cause. And the second handler misses what it is there for: the parser of a stream is asked for a code, and a fault of the text passes the handler by. What it gets is a failure of the stream itself, which it tells as a fault of the text (*tried*). CS-53, step 6, done 2027-01-02. That the first one writes the text to the log at trace level stays: decided by the maintainer on 2027-01-01 (D9 of the plan) |
+| `core/detail/JsonSpiritImpl.h:685` | **defect:** for a stream it says the same of every fault: "not a value", at line 1 and column 1 (*tried*). The first pass has read the stream to its end, and the second one, which is there to say what is wrong, finds nothing any more. CS-53, step 6, done 2027-01-02 |
+| `core/detail/OSImplUNIX.h:1518` | **defect:** the cause is cut off, as in the first of the two above. CS-53, step 6, done 2027-01-02 |
 | `reactive/ObservableBase.h:515` | **defect:** only the text goes to the log. CS-54b, step 5 |
 
 The others name the condition which they expect and know what to do about it, hand its code on to the caller, or look
@@ -148,7 +149,7 @@ into a failure which somebody still holds.
 JSON backend (`core/detail/JsonSpiritImpl.h:1033`). The text decides the wording of the new message, and also whether
 it is one for users, whose text a server shows to its client (`data/eh/ServerErrorHelpers.h:171`). The cause goes along
 either way, and json-spirit gives nothing but the text. The maintainer has allowed it on 2027-01-01, as the one
-exception from that rule (D12 of the plan). CS-53, step 13, says so at the code.
+exception from that rule (D12 of the plan). The code says so since CS-53 (2027-01-02).
 
 **Broad handling written as a call.** `tryCatchLog( )` catches `std::exception` unless it is given a type, logs the
 failure whole, and then goes on, or answers with what its second callback gives. Its own handler (`core/Utils.h:412`)
@@ -156,7 +157,7 @@ is right, since each call decides what it means. So the calls have to be judged,
 
 | Call | Judgement |
 |---|---|
-| `core/ThreadPoolImpl.h:104` | right: the process ends behind it. CS-53, step 3, puts the whole failure into its last words too |
+| `core/ThreadPoolImpl.h:104` | right: the process ends behind it. Since CS-53 (2027-01-02) the whole failure is in its last words too |
 | `core/Transaction.h:97` | right: one for each step which is rolled back, so that no failure skips the rest. `run( )` rethrows the first failure |
 | `messaging/BrokerBackendProcessing.h:217`, `:273` | **defect:** a new exception without the cause, and the second one takes any exception for a bad UUID. CS-54a, step 1 |
 | `messaging/BrokerDispatchingBackendProcessing.h:281` | right: a teardown on which nothing depends |
@@ -250,7 +251,7 @@ each thread needs one of its own. `OwnFailure` makes such a copy, and three plac
 same one to every observer. **Defect.** CS-54b, step 2.
 
 **`throw;` outside a handler:** the two callbacks above. **`throw e;`:** one place,
-`core/detail/JsonSpiritImpl.h:1083`, which is never reached. CS-53, step 7.
+`core/detail/JsonSpiritImpl.h:1083`, which is never reached. CS-53, step 7, done 2027-01-02: it is gone.
 
 **Error codes which nobody looks at.** The library declares 43 variables for a code, and the rest of their block does
 not read 16 of them. 96 functions are given one, and three do not look at it. The places with a code which is read, but
@@ -261,20 +262,20 @@ which means the same whatever it says, came from reading.
 | The cancel of a socket, in `tasks/TaskBase.h:1050`, `:1097`, `tasks/TcpBaseTasks.h:372`, `httpclient/Http1ConnectionTask.h:2339` and `http2/Http2ConnectionTask.h:3976` | **defect:** a cancel which fails is hardly seen, and the task may wait for good. CS-51, done 2027-01-01 |
 | `onIdleDeadline( )` of `httpclient/Http1ConnectionTask.h:2260`, `onTimer( )` of `http/SimpleHttpTask.h:397` | **defect:** a code which a timer does not have is taken for a cancel, or for an expiry. CS-50, done 2027-01-01 |
 | `messaging/DataChunkStorageFilesystem.h:233` | **defect:** every code means "the chunk does not exist". CS-54a, step 3. Ahead of it the first look at `:198` has no code at all: it throws, and ends the server on Windows over a chunk which is just being deleted. **Defect.** The same step |
-| `core/NetUtils.h:167` | **defect:** every code means "unknown". CS-53, step 9 |
+| `core/NetUtils.h:167` | **defect:** every code means "unknown". CS-53, step 9, done 2027-01-02 |
 | The cancel of a timer, nine times | right: it cannot fail in Boost 1.90, and nothing depends on it |
 | `tasks/TcpBaseTasks.h:1471`, the close ahead of an attempt to connect | right: the handle is gone whatever it says, and the attempt opens a new one |
 | `tasks/TcpSslBaseTasks.h:496`, the receive side on a forced shutdown | right: best effort, and the comment says so |
 | `tasks/utils/Pinger.h:933`, the cancel of the receive | **defect:** the comment called it best effort, but without it the task waits for a packet which has nothing to do with it. CS-51, done 2027-01-01. *Found by its review* |
 | `async/AsyncExecutorImpl.h:298`, and two members (`http2/Http2ConnectionTask.h:530`, `httpclient/HttpClientRequestTask.h:315`) | right: they are read, where the search does not look |
-| A code which is thrown away with `( void )`: one place, `makeHidden( )` (`core/FsUtils.h:653`) | **defect:** a rename which has to be undone and cannot be. The directory has a name which nobody knows, and nothing says so. CS-53, step 12 |
+| A code which is thrown away with `( void )`: one place, `makeHidden( )` (`core/FsUtils.h:653`) | **defect:** a rename which has to be undone and cannot be. The directory has a name which nobody knows, and nothing says so. CS-53, step 12, done 2027-01-02 |
 | The three functions: the constructors at `async/AsyncOperation.h:91` and `core/ErrorHandling.h:825`, and `isFileInUseError( )` for Linux (`core/detail/OSImplUNIX.h:3093`) | right: the two keep the code, and the third throws that it does not exist there |
 
 **Failures which are an answer.** Seven handlers answer with a value and log nothing:
 - `async/AsyncOperation.h:121` and `core/Uri.h:1063` are right. The first asks a held failure whether it is a cancel,
   and the second is `tryParse( )`, which says no to a text which is no URL and lets everything else out;
 - `core/Utils.h:205` and the four of `reactive/InputConnector.h` (`:169`, `:175`, `:180`, `:218`) are in §1 or belong
-  to those: CS-53, step 4, and CS-54b, step 2.
+  to those: CS-53, step 4, done 2027-01-02, and CS-54b, step 2.
 
 Two more have no handler. An answer of the authorization service which cannot be read is a refusal like any other, and
 only the debug log says what it was (`security/AuthorizationServiceRest.h:244`, `:575`). Decided by the maintainer on
@@ -297,7 +298,7 @@ connection ends. **Defect.** Both: CS-54a, step 4. At a third place the broker g
 
 **A failure which comes out as the wrong type:** `trySafeRemove( )` (`core/FsUtils.h:371`) answers with a code. But on
 Windows it throws an `UnexpectedException` for a file which has just gone. The storage of chunks relies on the code.
-**Defect.** CS-53, step 12.
+**Defect.** CS-53, step 12, done 2027-01-02.
 
 ## 3. The programs
 

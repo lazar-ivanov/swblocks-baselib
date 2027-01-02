@@ -158,6 +158,9 @@ namespace bl
                  * Unlike safeRemoteEndpointId( ... ) above this never sleeps and never throws
                  * a system error, so it can be called from a context which must not block
                  * (e.g. a task continuation, which runs while the execution queue lock is held)
+                 *
+                 * It is for a line of the log. Where there is no connection it is "<unknown>", and
+                 * where the system does not say who is there for another reason, the code stands in it
                  */
 
                 template
@@ -170,9 +173,18 @@ namespace bl
 
                     const auto remoteEndpoint = socket.remote_endpoint( ec );
 
-                    if( ec )
+                    if(
+                        asio::error::not_connected == ec ||
+                        asio::error::invalid_argument == ec /* macOS */ ||
+                        asio::error::bad_descriptor == ec
+                        )
                     {
                         return "<unknown>";
+                    }
+
+                    if( ec )
+                    {
+                        return "<unknown: " + eh::errorCodeToString( ec ) + ">";
                     }
 
                     return formatEndpointId( remoteEndpoint );

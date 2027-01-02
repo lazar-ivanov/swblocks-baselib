@@ -3163,20 +3163,11 @@ namespace bl
                      * in case of failure
                      */
 
-                    auto g = BL_SCOPE_GUARD(
+                    auto g = BL_SCOPE_GUARD_WARN_ON_FAILURE(
                         {
-                            try
-                            {
-                                setMemoryPagingPriority( g_currentAbstractPriority );
-                            }
-                            catch( std::exception& )
-                            {
-                                /*
-                                 * This lambda has to be nothrow, but there is not much to do
-                                 * if this fails
-                                 */
-                            }
-                        }
+                            setMemoryPagingPriority( g_currentAbstractPriority );
+                        },
+                        "OSImplWindows::setAbstractPriority()"
                         );
 
                     switch( priority )

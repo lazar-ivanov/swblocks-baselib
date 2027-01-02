@@ -1715,3 +1715,18 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
 - **AS3. The size** of `utf_baselib_http4` on both x86 debug flavors. It has its first whole server now, and is 32.7 MB
   at a64 clang debug, where it was 29.8. That makes 38 to 41 there by the ratio measured so far, so it may be over the
   40 MB target.
+
+### CS-53, 2027-01-02 — error handling in `core/` and `cmdline/`
+
+- **AT1. What compiles there only:** `core/detail/OSImplWindows.h`, and the Windows half of `core/FsUtils.h`. Run
+  `utf_baselib_setprio`.
+- **AT2. What just went away is no failure:** `FsUtils_TestSafeRemove` (`utf_baselib`), whose new row is red there
+  without the change, and `FsUtils_TestSafeRemoveAll`, whose junctions are removed another way now.
+- **AT3. A process which ends on purpose:** `BaseLib_TheLastWordsAreWholeTests` (`utf_baselib_utils`) runs its own
+  module as a child, four times. The first ends by an exception inside a `BL_NOEXCEPT` block, the second by one out of
+  a function which may not throw, and the third by one in a thread of the pool. The fourth is the first once more,
+  beside a thread which holds the lock of the log. Each has to end by itself and to open no dialog. In the second it is
+  the library's terminate handler which speaks. It asks `std::current_exception( )`, and whether the runtime there has
+  the exception for it is not known. If it has none, the case is red on the details.
+- **AT4. Tier 3** reports other counts of checks for the cases of `utf_baselib`, `utf_baselib_cmdline` and
+  `utf_baselib_data` which the work order names, and the cases of `utf_baselib_utils` as added.

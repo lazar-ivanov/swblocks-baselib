@@ -59,20 +59,23 @@ namespace bl
 
                 const static std::size_t upperLimit[ 3 ] = { 23, 59, 59 };
 
+                const auto isDigit = []( SAA_in const char ch ) -> bool
+                {
+                    return ch >= '0' && ch <= '9';
+                };
+
                 for( std::size_t i = 0; i < 3; ++i )
                 {
-                    try
+                    const auto& part = timeValue[ i ];
+
+                    if( part.size() != 2U || ! isDigit( part[ 0 ] ) || ! isDigit( part[ 1 ] ) )
                     {
-                        if(
-                            timeValue[ i ].empty() ||
-                            utils::lexical_cast< std::size_t >( timeValue[ i ] ) > upperLimit[ i ] ||
-                            timeValue[ i ].size() != 2U
-                            )
-                        {
-                            throwInvalidTimeError( timePart );
-                        }
+                        throwInvalidTimeError( timePart );
                     }
-                    catch( utils::bad_lexical_cast& )
+
+                    const auto value = static_cast< std::size_t >( ( part[ 0 ] - '0' ) * 10 + ( part[ 1 ] - '0' ) );
+
+                    if( value > upperLimit[ i ] )
                     {
                         throwInvalidTimeError( timePart );
                     }

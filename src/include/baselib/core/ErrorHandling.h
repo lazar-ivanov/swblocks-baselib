@@ -22,6 +22,7 @@
 #include <baselib/core/BaseDefs.h>
 #include <baselib/core/TimeUtils.h>
 
+#include <baselib/core/detail/DiagnosticInformation.h>
 #include <baselib/core/detail/UuidBoostImports.h>
 #include <baselib/core/detail/TimeBoostImports.h>
 
@@ -288,8 +289,6 @@ namespace bl
     {
         namespace detail
         {
-            using boost::diagnostic_information;
-
             /*******************************************************************
              * Exception hooks
              */
@@ -427,12 +426,10 @@ namespace bl
         namespace errc = boost::system::errc;
 
         /*
-         * Expose error_info plus related APIs and the various std errinfo objects
+         * Expose error_info plus related APIs and the various std errinfo objects. The first of them, with
+         * errinfo_nested_exception_ptr and diagnostic_information( ), are in detail/DiagnosticInformation.h
          */
 
-        using boost::exception;
-        using boost::error_info;
-        using boost::get_error_info;
         using boost::to_string;
 
         using boost::enable_current_exception;
@@ -456,7 +453,6 @@ namespace bl
 
         typedef error_info< struct errinfo_message_, std::string >                              errinfo_message;
         typedef error_info< struct errinfo_full_type_name_, const char* >                       errinfo_full_type_name;
-        typedef error_info< struct errinfo_nested_exception_ptr_, std::exception_ptr >          errinfo_nested_exception_ptr;
         typedef error_info< struct errinfo_time_thrown_, std::string >                          errinfo_time_thrown;
         typedef error_info< struct errinfo_function_name_, std::string >                        errinfo_function_name;
         typedef error_info< struct errinfo_system_code_, int >                                  errinfo_system_code;
@@ -516,48 +512,6 @@ namespace bl
         typedef error_info< struct errinfo_service_status_, int >                               errinfo_service_status;
         typedef error_info< struct errinfo_service_status_category_, int >                      errinfo_service_status_category;
         typedef error_info< struct errinfo_service_status_message_, std::string >               errinfo_service_status_message;
-
-        template
-        <
-            typename T
-        >
-        std::string diagnostic_information( SAA_in const T& exception )
-        {
-            cpp::SafeOutputStringStream os;
-
-            os << detail::diagnostic_information( exception );
-            auto info = get_error_info< errinfo_nested_exception_ptr >( exception );
-
-            while( info )
-            {
-                try
-                {
-                    cpp::safeRethrowException( *info );
-                }
-                catch( std::exception& e )
-                {
-                    os << "Nested exception:\n";
-                    os << detail::diagnostic_information( e );
-                    info = get_error_info< errinfo_nested_exception_ptr >( e );
-                }
-            }
-
-            return os.str();
-        }
-
-        inline std::string diagnostic_information( SAA_in const std::exception_ptr& eptr )
-        {
-            try
-            {
-                cpp::safeRethrowException( eptr );
-            }
-            catch( std::exception& e )
-            {
-                return diagnostic_information( e );
-            }
-
-            return std::string();
-        }
 
         inline bool isUserFriendly( SAA_in const std::exception& exception ) NOEXCEPT
         {

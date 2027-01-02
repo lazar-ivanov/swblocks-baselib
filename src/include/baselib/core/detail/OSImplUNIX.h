@@ -1519,12 +1519,14 @@ namespace bl
                     {
                         /*
                          * Note that the command line itself must not be attached to the
-                         * exception - it may carry credentials
+                         * exception - it may carry credentials. The tokenizer's own exception
+                         * says what is wrong with an escape and quotes nothing
                          */
 
                         BL_THROW(
                             ArgumentException()
-                                << eh::errinfo_string_value( args.empty() ? str::empty() : args.front() ),
+                                << eh::errinfo_string_value( args.empty() ? str::empty() : args.front() )
+                                << eh::errinfo_nested_exception_ptr( std::current_exception() ),
                             BL_MSG()
                                 << "Invalid command line: "
                                 << e.what()
