@@ -23,6 +23,12 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <baselib/core/detail/BoostIncludeGuardPush.h>
+#include <boost/core/demangle.hpp>
+#include <baselib/core/detail/BoostIncludeGuardPop.h>
+
+#include <typeinfo>
+
 namespace bl
 {
     namespace jni
@@ -226,8 +232,42 @@ namespace bl
 
                 const auto& environment = JniEnvironment::instance();
 
-                std::string exceptionText;
+                /*
+                 * Java gets the message of the first failure alone, as an exception which somebody there handles. The
+                 * log has each of them whole (P35 of notes/plans/http2-branch-review-implementation-plan.md)
+                 */
 
+                std::string exceptionText;
+                bool hasFailed = false;
+
+                const auto onFailure = [ & ]( SAA_in const std::exception& e ) -> void
+                {
+                    BL_LOG_MULTILINE(
+                        Logging::debug(),
+                        BL_MSG()
+                            << "Native callback failed with the following exception:\n"
+                            << eh::diagnostic_information( e )
+                        );
+
+                    if( hasFailed )
+                    {
+                        return;
+                    }
+
+                    hasFailed = true;
+                    exceptionText = e.what();
+
+                    if( exceptionText.empty() )
+                    {
+                        const auto* const typeName = eh::get_error_info< eh::errinfo_full_type_name >( e );
+
+                        exceptionText =
+                            "The native callback failed with " +
+                            ( typeName ? std::string( *typeName ) : boost::core::demangle( typeid( e ).name() ) );
+                    }
+                };
+
+                try
                 {
                     ByteArrayPtr inByteArrayPtr = nullptr;
                     ByteArrayPtr outByteArrayPtr = nullptr;
@@ -291,17 +331,18 @@ namespace bl
                     }
                     catch( std::exception& e )
                     {
-                        BL_LOG_MULTILINE(
-                            Logging::debug(),
-                            BL_MSG()
-                                << "Native callback failed with the following exception:\n"
-                                << eh::diagnostic_information( e )
-                            );
-
-                        exceptionText = e.what();
+                        onFailure( e );
                     }
 
                     outBuffer.prepareForJavaRead();
+                }
+                catch( std::exception& e )
+                {
+                    /*
+                     * The buffers could not be made ready, for the callback or for Java behind it
+                     */
+
+                    onFailure( e );
                 }
 
                 /*
@@ -309,7 +350,7 @@ namespace bl
                  * (this includes any JNI calls in any destructor in this function too).
                  */
 
-                if( ! exceptionText.empty() )
+                if( hasFailed )
                 {
                     const auto objectClass = environment.getObjectClass( javaObject );
 

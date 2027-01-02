@@ -313,6 +313,8 @@ connections, which are the session's and pinned in its own tests, and the transp
   task fails with that one itself.
 - **`getRemoteEndpointId( )`** is the request's `host:port`, not the socket's address.
 - **A failure is not logged.** The old task logged an unexpected one at debug level, as `TcpTask_Connector` (R2-5).
+  *Since CS-54b (2027-01-02)* one for which nobody has asked when its queue lets go of the task is, whole and at debug
+  level, as that of every task without a name.
 - **A task cancelled once it is scheduled** fails with the session's `UnexpectedException`, carrying
   `errinfo_error_code( operation_aborted )`, not the aborted operation's own system error (R2-8). One cancelled
   before its scheduling fails as before (§3.7).
@@ -350,10 +352,12 @@ connections, which are the session's and pinned in its own tests, and the transp
     by the facade's own clock, from its scheduling (§3.3.6). Any other, such as the connection's own 60-second
     deadline or the pool's, passes through enriched, since its message names no path, and `isTimedOut( )` stays false
     for it (R2-3, R2-4).
-- **The queue records a throw from `continuationTask( )` as the task's failure:** "We treat this as a regular task
-  failure as creating and scheduling the continuation is considered as part of the task itself" (`onReady( )`). So
-  the facade fails as the old task failed, with no state of its own beyond the getters. It catches `std::exception`
-  only, so the facade throws nothing else.
+- **What the mapping throws is put on the request task as its failure.** *Since CS-54b (2027-01-02).* So the facade
+  fails as the old task failed, with no state of its own beyond the getters. Until then the throw left
+  `continuationTask( )`, and the queue recorded it: "We treat this as a regular task failure as creating and scheduling
+  the continuation is considered as part of the task itself" (`onReady( )`). A queue makes the same of both. But a
+  wrapper asks the task for its failure, and a `RetryableWrapperTask` never repeated a request of the facade, since its
+  failure went past it.
 - **`continuationTask( )` runs under the caller's queue lock,** as the session's own `absorbResponse( )` and its
   decoding do (`onReady( )`). So the mapping never blocks and never calls back into the queue, and the charset decode
   costs time linear in the body there. That reverses if the decode's cost under the lock comes to matter: the facade

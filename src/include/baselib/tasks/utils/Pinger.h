@@ -242,25 +242,33 @@ namespace bl
                 BL_TASKS_HANDLER_BEGIN()
                 BL_TASKS_HANDLER_CHK_CANCEL_IMPL()
 
-                const auto cbStdIo = [ this ](
+                /*
+                 * The two tasks hand over what they found, and the failure is made behind them
+                 */
+
+                bool hasEnded = false;
+                int exitCode = -1 /* stays so where the process did not end by itself */;
+                std::string output;
+
+                const auto cbStdIo = [ & ](
                     SAA_in              const os::process_handle_t  process,
                     SAA_in              std::istream&               out
                     ) -> void
                 {
                     scheduleAndExecuteInParallel(
-                        [ this, &process, &out ]( SAA_in const om::ObjPtr< tasks::ExecutionQueue >& eq ) -> void
+                        [ & ]( SAA_in const om::ObjPtr< tasks::ExecutionQueue >& eq ) -> void
                         {
                             eq -> push_back(
-                                [ this, &process ]() -> void
+                                [ & ]() -> void
                                 {
-                                    timedWait( process );
+                                    hasEnded = timedWait( process, exitCode );
                                 }
                                 );
 
                             eq -> push_back(
-                                [ this, &process, &out ]() -> void
+                                [ & ]() -> void
                                 {
-                                    parseData( process, out );
+                                    parseData( out, output );
                                 }
                                 );
                         }
@@ -320,23 +328,52 @@ namespace bl
 
                 const auto processRef = os::createRedirectedProcessMergeOutputAndWait( cmdLine, cbStdIo );
 
+                BL_CHK_T(
+                    false,
+                    hasEnded && 0 == exitCode,
+                    ExternalCommandException()
+                        << eh::errinfo_external_command_exit_code( exitCode )
+                        << eh::errinfo_external_command_output( output ),
+                    BL_MSG()
+                        << "The command "
+                        << str::joinQuoteFormatted( cmdLine, " ", " " )
+                        << ( hasEnded ? " has failed" : " did not end in time, and was terminated" )
+                    );
+
                 BL_TASKS_HANDLER_END()
             }
 
+            /**
+             * @brief Reads all that the process says, also behind the line which it looks for, so that the process is
+             * never held up by a full pipe. A read which fails throws by itself, since the stream is made so
+             */
+
             void parseData(
-                SAA_in              const os::process_handle_t  process,
-                SAA_in              std::istream&               out
+                SAA_in              std::istream&               out,
+                SAA_inout           std::string&                output
                 )
             {
+                enum : std::size_t
+                {
+                    /*
+                     * So much of it is kept for the failure
+                     */
+
+                    MAX_OUTPUT_SIZE = 4U * 1024U,
+                };
+
                 cpp::ScalarTypeIniter< bool >                   allPacketsArrived;
                 cpp::ScalarTypeIniter< double >                 roundTripTimeMs;
 
-                BL_UNUSED( process );
+                std::string line;
 
-                while( ! out.eof() )
+                while( std::getline( out, line ) )
                 {
-                    std::string line;
-                    std::getline( out, line );
+                    if( output.size() < MAX_OUTPUT_SIZE )
+                    {
+                        output.append( line, 0U, MAX_OUTPUT_SIZE - output.size() );
+                        output.append( "\n" );
+                    }
 
                     BL_LOG(
                         Logging::trace(),
@@ -352,43 +389,43 @@ namespace bl
                         continue;
                     }
 
-                    if( matchAverageRoundTripTime( line, &roundTripTimeMs.lvalue() ) )
+                    if( ! m_isReachable && matchAverageRoundTripTime( line, &roundTripTimeMs.lvalue() ) )
                     {
                         m_isReachable = true;
                         m_roundTripTimeMs = roundTripTimeMs;
-                        return;
                     }
                 }
             }
 
-            void timedWait( SAA_in const os::process_handle_t process )
+            /**
+             * @brief Gives the ping process limited time, so that one which hangs is noticed. Returns whether it has
+             * ended by itself
+             *
+             * Otherwise it is terminated, and with it whatever it has started: a child of it which has the pipe would
+             * keep the reading open. That ends the reading, so a failure of it may not be a warning
+             */
+
+            bool timedWait(
+                SAA_in              const os::process_handle_t  process,
+                SAA_inout           int&                        exitCode
+                )
             {
-                /*
-                 * Just give the ping process limited time to respond, so
-                 * we can detect all the cases where it hangs or some other
-                 * such issue
-                 */
-
-                try
-                {
-                    const auto exitCode =
-                        os::tryAwaitTermination( process, m_timeoutMs );
-
-                    if( exitCode )
+                auto guard = BL_SCOPE_GUARD(
                     {
-                        BL_THROW(
-                            ExternalCommandException(),
-                            BL_MSG()
-                                << "Ping failed with non-zero exit code: "
-                                << exitCode
-                            );
+                        os::terminateProcess( process, true /* force */, true /* includeSubprocesses */ );
                     }
-                }
-                catch( std::exception& )
+                    );
+
+                if( ! os::tryTimedAwaitTermination( process, &exitCode, m_timeoutMs ) )
                 {
-                    os::terminateProcess( process );
-                    throw;
+                    exitCode = -1;
+
+                    return false;
                 }
+
+                guard.dismiss();
+
+                return true;
             }
 
         public:

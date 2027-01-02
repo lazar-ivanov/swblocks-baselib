@@ -22,6 +22,7 @@
 
 #include <baselib/core/BaseIncludes.h>
 
+#include <utests/baselib/LogCollector.h>
 #include <utests/baselib/Utf.h>
 
 /*
@@ -185,6 +186,26 @@ namespace utest
                 base_type::m_lastVerifyErrorMessage = "SSL verify error: 19";
                 base_type::m_lastVerifySubjectName = "/CN=test-host";
             }
+
+            /**
+             * @brief Runs the verify callback over a store context without a certificate, so that it throws inside
+             */
+
+            bool verifyWithoutACertificate()
+            {
+                ::X509_STORE_CTX* const storeContext = ::X509_STORE_CTX_new();
+                BL_CHK_CRYPTO_API_NM( storeContext );
+
+                BL_SCOPE_EXIT( { ::X509_STORE_CTX_free( storeContext ); } );
+
+                bl::asio::ssl::verify_context verifyContext( storeContext );
+
+                return base_type::verifyCertificate(
+                    bl::asio::ssl::rfc2818_verification( "test-host" ),
+                    true /* preVerified */,
+                    verifyContext
+                    );
+            }
         };
 
     } // sslstreamwrapper
@@ -347,6 +368,56 @@ UTF_AUTO_TEST_CASE( AsioSslStreamWrapper_EnhanceExceptionNoVerifyFailureTests )
 
         UTF_REQUIRE( nullptr != subject );
         UTF_REQUIRE_EQUAL( *subject, wrapper.lastVerifySubjectName() );
+    }
+
+    {
+        /*
+         * What the callback has thrown is the cause of the handshake which fails then, and each failure has a copy of
+         * its own. One which has a cause keeps that
+         */
+
+        const utest::LogCollector log;
+
+        utest::sslstreamwrapper::StreamWrapperProbe wrapper( ioService, "test-host", "12345" );
+
+        UTF_REQUIRE( ! wrapper.verifyWithoutACertificate() );
+        UTF_REQUIRE( wrapper.verifyFailed() );
+
+        const auto causeOf = [ &wrapper ]( SAA_in_opt const std::exception_ptr& cause ) -> std::exception_ptr
+        {
+            auto exception = BL_EXCEPTION( UnexpectedException(), "The handshake has failed" );
+
+            if( cause )
+            {
+                exception << eh::errinfo_nested_exception_ptr( cause );
+            }
+
+            wrapper.enhanceException( exception );
+
+            const auto* const nested = eh::get_error_info< eh::errinfo_nested_exception_ptr >( exception );
+
+            return nested ? *nested : std::exception_ptr();
+        };
+
+        const auto first = causeOf( nullptr );
+        const auto second = causeOf( nullptr );
+
+        UTF_REQUIRE( first && second );
+        UTF_CHECK( first != second );
+        UTF_CHECK( cpp::contains( eh::diagnostic_information( first ), "AsioSslStreamWrapper.h" ) );
+
+        const auto another = std::make_exception_ptr( BL_EXCEPTION( UnexpectedException(), "Another cause" ) );
+
+        UTF_CHECK( another == causeOf( another ) );
+
+        /*
+         * Where untrusted certificates are allowed the handshake can go well behind it, and what fails later has a
+         * cause of its own
+         */
+
+        wrapper.markHandshakeCompleted();
+
+        UTF_CHECK( ! causeOf( nullptr ) );
     }
 }
 

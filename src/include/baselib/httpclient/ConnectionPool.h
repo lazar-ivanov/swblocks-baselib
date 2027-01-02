@@ -19,7 +19,6 @@
 
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
-#include <baselib/httpclient/OwnFailure.h>
 
 #include <baselib/tasks/ExecutionQueueImpl.h>
 #include <baselib/tasks/ExecutionQueue.h>
@@ -32,6 +31,7 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/ObjModelDefs.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/OwnFailure.h>
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/Logging.h>
 #include <baselib/core/BaseIncludes.h>

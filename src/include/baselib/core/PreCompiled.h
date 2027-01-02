@@ -45,6 +45,7 @@
 #include <baselib/core/ObjModelDefs.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/OwnFailure.h>
 #include <baselib/core/PathUtils.h>
 #include <baselib/core/PluginDefs.h>
 #include <baselib/core/PoolAllocatorDefault.h>

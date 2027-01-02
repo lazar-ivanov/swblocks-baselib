@@ -205,13 +205,14 @@ a64, so about 33 MB here correspond to it. Measured at `7443a33`, in MB at clang
 |---|---|---|
 | `utf_baselib_utils` | 22.3 | CS-53 |
 | `utf_baselib_jni` | 23.6 | CS-54b |
-| `utf_baselib_tasks5`, **new** | 26.8, tried out | CS-50, CS-51, CS-54a, CS-54b |
+| `utf_baselib_tasks5`, **new** | 26.8, tried out | CS-50, CS-51, CS-54a |
 | `utf_baselib_httpclient2` | 26.9 | CS-48 |
 | `utf_baselib2` | 27.3 | CS-49, CS-53, CS-54a |
 | `utf_baselib_rest3`, **new** | 27.3, tried out | CS-47 |
 | `utf_baselib_h2profiles` | 28.6 | CS-52 |
 | `utf_baselib_http4` | 29.3 | CS-47, CS-50, CS-51, CS-54b |
 | `utf_baselib_httpclient15` | 29.7 | CS-46 |
+| `utf_baselib_tasks6`, **new**, added by CS-54b | 30.0 | CS-54b |
 | `utf_baselib_rest2`, without what goes to `rest3` | 30.1, tried out | CS-47 |
 | `utf_baselib_tasks4` | 30.7 | CS-51 |
 | `utf_baselib_http2` | 31.0 | CS-50 |
@@ -227,7 +228,7 @@ CS-58. `src/utests/AGENTS.md` says not to add to such a module. But a sibling wo
 cases of CS-58 by themselves are 39.0. So the maintainer was asked, and said yes on 2027-01-01 (§5, question 1). The
 question spoke of ten: one which CS-46 had as a part of another case became a case of its own. `utf_baselib_h2client4`
 was 29.8 when it was measured last. Rows in a case which a module has already are fine everywhere. No other module
-takes a new case. If one grows by more than 5 MB, start a sibling: the next free numbers are `tasks6`, `messaging5`,
+takes a new case. If one grows by more than 5 MB, start a sibling: the next free numbers are `tasks7`, `messaging5`,
 `httpclient17`, `h2client20`, `h2profiles7`, `http6` and `rest4`.
 
 A module which includes the new client needs the empty file `devenv7_only` in its directory. All of the above which
@@ -285,7 +286,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | done 2027-01-02 |
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | done 2027-01-02 |
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | done 2027-01-02 |
-| CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | |
+| CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | done 2027-01-02 |
 | CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | |
 | CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | |
 | CS-57 | The closing sweep | the statuses of everything above | S | – | all | |
@@ -2535,7 +2536,7 @@ process; and CS-54a, which makes `net::isBareCancel( )`.
 | `Jni_JavaBridgeCallback` (jni), a part more | a callback which throws `std::runtime_error( "" )` for one word, through `JavaBridgeCallbackException` of the test's Java classes, which takes that for a failure of the test. So `dispatch( )` throws either way, and the case looks at the text | Java hears of no failure, and complains of what it found in the buffer |
 | `Jni_ABufferWhichCannotBeReadIsToldTests` (jni) | in C++ alone: `JavaBridge::javaCallback( )` with a read-only buffer, as `TestJni.h:1005` makes one, and with an object of `JavaBridgeCallbackException` (`getInstance( )`), whose `JniException` is what the function looks for. Behind the call a Java exception is pending, and its message says that such a buffer is not supported | the process ends. Show that red once by hand |
 
-Steps 8 and 10 have no case: the one needs a broken OpenSSL context, and the other changes nothing. Of step 4 these
+Step 10 has no case, since it changes nothing. Step 8 was to have none either, and got a part (below). Of step 4 these
 places have none, and their change is read: an observer which fails when the observable has a failure already; the
 timer and the two tasks which wait for the signals, since nothing in a test makes one fail; and the facade. What the
 facade hands over is a row of `Tasks_NoFailureIsLostTests`, the request whose cause has a server's text. Nor has a
@@ -2550,6 +2551,21 @@ the message alone; the design, at the two places which step 1 names; the release
 every failure, a Java callback which fails with an empty text or in its set-up throws, `waitOnForwardingBackend( )`
 throws where its wait for the signals fails, and the debug log has each of several failures, and that of a task which
 its queue throws away.
+
+**What the implementation adds** (2027-01-02):
+- *A module of its own,* `utf_baselib_tasks6` (30 MB), for every case which the table has in `tasks5`, and for
+  `TestOwnFailure.h`. Together they would have put `utf_baselib_tasks5` at the target, and §1 has this number for that.
+- `Reactive_EveryFailedObserverIsLoggedTests` has a part for an observable which ignores such failures, and
+  `HttpServer_TheSecondFailureOfARequestIsLoggedTests` one for a client which has gone: no line.
+- *The server asks `net::isPeerClosedOnWriteErrorCode( )`,* and not the predicate which the table in step 4 names. The
+  write to a client which has gone ends by a broken pipe as well: where the client had ended its own side before, and
+  over TLS (*tried*, `logs/reviewer/cs54b/out/tls.txt`).
+- *Step 8 has a part* in `AsioSslStreamWrapper_EnhanceExceptionNoVerifyFailureTests` (`utf_baselib_http2`): a store
+  context which OpenSSL has just made has no certificate, and the callback throws over it.
+- *The case on `ping` has no skip.* `ping` is among the prerequisites
+  (`scripts/devenv7/linux/check-prerequisites.sh`).
+- *A process which has ended is no failure of `os::terminateProcess( )` on Windows,* as on POSIX. The guard of step 6
+  would end the program where a `ping` ends just as its time is over (`core/detail/OSImplWindows.h:1261`, AV6).
 
 **Windows:** step 6, and `utf_baselib_jni`. As far as we know the runtime of msvc copies an exception where it is
 caught into a pointer and once more where it is rethrown, so it is there that D13 can be met, when the memory runs out.
@@ -2830,9 +2846,9 @@ be run together.
 | CS-51 | the one thing which Linux cannot show: a cancel which fails. Look for its line, at level `error`, in the logs of every module which has sockets. Where it is a server's acceptor, the server has to end all the same. Such a line in the log of a driver whose connection hangs reverses P27, and such lines at all decide whether D5 stays |
 | CS-53 | `OSImplWindows.h` compiles; `utf_baselib_setprio`; the case of `utf_baselib_utils` which runs itself as a child, where the child ends by itself and opens no dialog; and `FsUtils_TestSafeRemove` (`utf_baselib`), whose new row is red there without step 12, and `FsUtils_TestSafeRemoveAll` beside it, whose junctions are removed another way now |
 | CS-54a | a chunk file which is just being deleted while another client loads or removes it: the server goes on (`utf_baselib_io` and the blob transfer modules). And `utf_baselib_tasks5`, for the cancel of a TLS handshake. And the copies which the messages get of the failure of a connection, each of which rethrows the original there |
-| CS-54b | the pinger (`utf_baselib_tasks5`), and `utf_baselib_jni` |
+| CS-54b | the pinger (`utf_baselib_tasks6`), and `utf_baselib_jni` |
 | CS-55 | the thirteen cancels of its step 8 (`utf_baselib_h2core`, `utf_baselib_http`, `utf_baselib_http2`, `utf_baselib_h2client`, `utf_baselib_h2client13`, `utf_baselib_tasks2`). And the peer's `shutdownSend( )`, which is there for Windows: `utf_baselib_h2client6`, `utf_baselib_h2client16`, `utf_baselib_h2client17`, `utf_baselib_h2client19` |
-| CS-47, CS-50 | the object sizes of the new modules `utf_baselib_rest3` and `utf_baselib_tasks5` (`make utests-sizes`), where the ceiling is enforced |
+| CS-47, CS-50, CS-54b | the object sizes of the new modules `utf_baselib_rest3`, `utf_baselib_tasks5` and `utf_baselib_tasks6` (`make utests-sizes`), where the ceiling is enforced |
 
 Tier 3 reports the new cases of the modules which the committed passes cover as added, until those are captured again.
 List them in the handoff, as the last plan did (AL1 there).

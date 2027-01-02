@@ -767,6 +767,14 @@ namespace bl
                     }
 
                     eptr = std::current_exception();
+
+                    if( exception() != eptr )
+                    {
+                        tasks::logLostFailure(
+                            exception(),
+                            "The processing of a request has failed, and then its continuation"
+                            );
+                    }
                 }
 
                 if( task )
@@ -785,6 +793,20 @@ namespace bl
                 {
                     if( RESPOND == m_state )
                     {
+                        /*
+                         * The task which sends has no name, and the server looks at no connection which has ended. That
+                         * the client has gone is no failure, and a write can tell it by a broken pipe as well. What has
+                         * failed need not be the write: behind it stands the shutdown of TLS
+                         */
+
+                        if( ! net::isPeerClosedOnWriteErrorCode( eh::errorCodeFromExceptionPtr( eptr ) ) )
+                        {
+                            tasks::logLostFailure(
+                                eptr,
+                                "The task which sends the response to an HTTP request has failed"
+                                );
+                        }
+
                         return nullptr;
                     }
 

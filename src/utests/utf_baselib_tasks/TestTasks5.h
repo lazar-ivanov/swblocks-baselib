@@ -1307,7 +1307,8 @@ UTF_AUTO_TEST_CASE( Tasks_ReactiveInputConnectorTests )
 
     {
         /*
-         * (3) A throwing input callback - dispatched into the target and then rethrown
+         * (3) A throwing input callback - dispatched into the target and then rethrown. The target has an exception
+         * of its own, since it completes on another thread than the observable, and each adds to the one it fails with
          */
 
         const auto recorder = RecordingErrorDispatcherImpl::createInstance();
@@ -1322,14 +1323,24 @@ UTF_AUTO_TEST_CASE( Tasks_ReactiveInputConnectorTests )
             om::qi< ErrorDispatcher >( recorder )
             );
 
-        UTF_REQUIRE_THROW_MESSAGE(
-            connector -> onNext( cpp::any( 1 ) ),
-            bl::UnexpectedException,
-            "probe input failure"
-            );
+        std::exception_ptr thrown;
+
+        try
+        {
+            connector -> onNext( cpp::any( 1 ) );
+        }
+        catch( UnexpectedException& e )
+        {
+            UTF_REQUIRE_EQUAL( std::string( e.what() ), "probe input failure" );
+
+            thrown = std::current_exception();
+        }
+
+        UTF_REQUIRE( thrown );
 
         UTF_REQUIRE_EQUAL( recorder -> dispatchCount(), 1U );
         UTF_REQUIRE( nullptr != recorder -> lastError() );
+        UTF_REQUIRE( recorder -> lastError() != thrown );
 
         UTF_REQUIRE_THROW_MESSAGE(
             cpp::safeRethrowException( recorder -> lastError() ),
@@ -1410,13 +1421,29 @@ UTF_AUTO_TEST_CASE( Tasks_ReactiveInputConnectorTests )
             }
             );
 
+        std::exception_ptr thrown;
+
+        try
+        {
+            connector -> onCompleted();
+        }
+        catch( UnexpectedException& e )
+        {
+            UTF_REQUIRE_EQUAL( std::string( e.what() ), "probe completed failure" );
+
+            thrown = std::current_exception();
+        }
+
+        UTF_REQUIRE( thrown );
+
+        UTF_REQUIRE_EQUAL( recorder -> dispatchCount(), 1U );
+        UTF_REQUIRE( recorder -> lastError() && recorder -> lastError() != thrown );
+
         UTF_REQUIRE_THROW_MESSAGE(
-            connector -> onCompleted(),
+            cpp::safeRethrowException( recorder -> lastError() ),
             bl::UnexpectedException,
             "probe completed failure"
             );
-
-        UTF_REQUIRE_EQUAL( recorder -> dispatchCount(), 1U );
     }
 
     {
@@ -1562,7 +1589,8 @@ UTF_AUTO_TEST_CASE( Tasks_ReactiveInputConnectorTests )
     {
         /*
          * (11) A boost exception which cannot be cloned can be neither copied nor shared
-         * safely, so it is only logged, as by a connector without an error dispatcher
+         * safely, so the target gets what it says, as the text of another one. Were it only logged, the target would
+         * take the onCompleted() which follows for the ordinary end of its input
          */
 
         class NonClonableBoostException :
@@ -1584,7 +1612,13 @@ UTF_AUTO_TEST_CASE( Tasks_ReactiveInputConnectorTests )
             );
 
         UTF_REQUIRE_NO_THROW( connector -> onError( eptr ) );
-        UTF_REQUIRE_EQUAL( recorder -> dispatchCount(), 0U );
+        UTF_REQUIRE_EQUAL( recorder -> dispatchCount(), 1U );
+
+        UTF_REQUIRE_THROW( cpp::safeRethrowException( recorder -> lastError() ), UnexpectedException );
+
+        UTF_REQUIRE(
+            cpp::contains( eh::diagnostic_information( recorder -> lastError() ), "NonClonableBoostException" )
+            );
     }
 
     {
@@ -1782,9 +1816,8 @@ UTF_AUTO_TEST_CASE( Tasks_ReactiveInputConnectorTests )
 
     {
         /*
-         * (15) A chain whose inner link is a boost exception which cannot be cloned can be
-         * neither copied nor shared, so the whole chain is not dispatched - the rule of (11)
-         * applied to a link
+         * (15) A chain whose inner link is a boost exception which cannot be cloned - the rule of (11) applied to a
+         * link. Only that link becomes a text, and the exception above it stays what it is
          */
 
         class NonClonableBoostException :
@@ -1824,7 +1857,24 @@ UTF_AUTO_TEST_CASE( Tasks_ReactiveInputConnectorTests )
             );
 
         UTF_REQUIRE_NO_THROW( connector -> onError( outer ) );
-        UTF_REQUIRE_EQUAL( recorder -> dispatchCount(), 0U );
+        UTF_REQUIRE_EQUAL( recorder -> dispatchCount(), 1U );
+
+        try
+        {
+            cpp::safeRethrowException( recorder -> lastError() );
+        }
+        catch( UnexpectedException& e )
+        {
+            UTF_REQUIRE_EQUAL( std::string( e.what() ), "probe outer error" );
+
+            const auto* nested = eh::get_error_info< eh::errinfo_nested_exception_ptr >( e );
+
+            UTF_REQUIRE( nullptr != nested && *nested && *nested != inner );
+
+            UTF_REQUIRE_THROW( cpp::safeRethrowException( *nested ), UnexpectedException );
+
+            UTF_REQUIRE( cpp::contains( eh::diagnostic_information( *nested ), "NonClonableBoostException" ) );
+        }
     }
 
     {

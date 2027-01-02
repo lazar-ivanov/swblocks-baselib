@@ -541,7 +541,7 @@ in the pool, shared one exception. The facade writes into it, and printing it wr
 another one's URL, and two of them on two threads corrupted the heap. *Confirmed*
 (`http2-l0-state/logs/cs33/review1/stress-own-runs.txt`): at `c87189a` nine of nine runs with up to 200 rounds against
 a port on which nobody listens crashed or hung. Each request gets an exception of its own now
-(`httpclient/OwnFailure.h`).
+(`core/OwnFailure.h` by now).
 
 *Found by the gate of CS-36, and fixed with it, 2026-12-30:* the connection's own task lost the error when the server
 closed before our GOAWAY was out, and ended as one which was done. It lost it as well when the GOAWAY could not go out

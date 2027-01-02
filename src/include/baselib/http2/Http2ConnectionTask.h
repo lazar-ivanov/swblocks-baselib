@@ -25,7 +25,6 @@
 #include <baselib/httpclient/ClientConnectionTaskBase.h>
 #include <baselib/httpclient/ClientConnection.h>
 #include <baselib/httpclient/ClientTypes.h>
-#include <baselib/httpclient/OwnFailure.h>
 
 #include <baselib/http/RequestFields.h>
 #include <baselib/http/HeaderList.h>
@@ -40,6 +39,7 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/ObjModelDefs.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/OwnFailure.h>
 #include <baselib/core/PeerText.h>
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/Uri.h>
@@ -1615,7 +1615,7 @@ namespace bl
                 if( exceptionOfTheEngine )
                 {
                     exception << eh::errinfo_nested_exception_ptr(
-                        httpclient::OwnFailure::copyOf( exceptionOfTheEngine )
+                        OwnFailure::copyOf( exceptionOfTheEngine )
                         );
                 }
 
@@ -1676,7 +1676,7 @@ namespace bl
                 if( m_connectionErrorException )
                 {
                     exception << eh::errinfo_nested_exception_ptr(
-                        httpclient::OwnFailure::copyOf( m_connectionErrorException )
+                        OwnFailure::copyOf( m_connectionErrorException )
                         );
                 }
 
@@ -1779,7 +1779,7 @@ namespace bl
                             command,
                             eh::errc::make_error_code( eh::errc::connection_aborted ),
                             true /* isRetryable */,
-                            httpclient::OwnFailure::copyOf( cause )
+                            OwnFailure::copyOf( cause )
                             );
                     }
 

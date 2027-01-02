@@ -321,8 +321,7 @@ namespace utest
         }
 
         /**
-         * @brief Such a task runs well, and its continuation throws, as that of each request of
-         * httpclient/SimpleHttp2Task.h which has failed
+         * @brief Such a task runs well, and its continuation throws, as that of a request of a program's own client may
          */
 
         inline auto taskWithAFailingContinuation( SAA_in const std::exception_ptr& failure ) -> task_t
@@ -626,6 +625,51 @@ UTF_AUTO_TEST_CASE( Tasks_TheBrokerTellsItsFailureFromARefusalTests )
         {
             UTF_CHECK_EQUAL( levelOfOwnFailure, Logging::Level( Logging::LL_ERROR ) );
             UTF_CHECK_EQUAL( levelOfItsDetails, Logging::Level( Logging::LL_ERROR ) );
+        }
+    }
+
+    /*
+     * An authorization task which fails, and whose continuation throws another failure. That one counts, and the first
+     * one is in the log. Where the continuation throws the same again there is one failure. On Windows each rethrow
+     * makes an exception of its own, so there the log has it as a lost one ahead of the error
+     */
+
+    for( const bool isSame : { false, true } )
+    {
+        Broker broker( true /* hasDispatcher */ );
+
+        broker.cache -> onCreateTask = [ isSame ]() -> task_t
+        {
+            const auto task = tasks::SimpleTaskImpl::createInstance(
+                []() -> void
+                {
+                    BL_THROW( UnexpectedException(), "the first failure of the check" );
+                }
+                );
+
+            task -> setContinuationCallback(
+                [ isSame ]( SAA_inout tasks::Task* finished ) -> task_t
+                {
+                    std::rethrow_exception( isSame ? finished -> exception() : refusal() );
+                }
+                );
+
+            return om::qi< tasks::Task >( task );
+        };
+
+        const utest::LogCollector log;
+
+        UTF_CHECK( broker.process() );
+        UTF_CHECK_EQUAL( countOfErrors( log ), isSame ? 1U : 0U );
+
+        if( ! isSame || ! os::onWindows() )
+        {
+            UTF_CHECK_EQUAL(
+                log.levelOf( "the first failure of the check" ),
+                Logging::Level( isSame ? Logging::LL_ERROR : Logging::LL_DEBUG )
+                );
+
+            UTF_CHECK_EQUAL( log.has( "has failed, and then its continuation" ), ! isSame );
         }
     }
 }

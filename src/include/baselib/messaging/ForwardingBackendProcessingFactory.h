@@ -191,6 +191,22 @@ namespace bl
 
                 if( ! isOneConnected )
                 {
+                    /*
+                     * The exception has one failure. The others go to the log
+                     */
+
+                    for( const auto& connectionsPair : connections )
+                    {
+                        for( const auto& failure :
+                            { connectionsPair.first -> exception(), connectionsPair.second -> exception() } )
+                        {
+                            if( failure != eptr )
+                            {
+                                tasks::logLostFailure( failure, "An endpoint of the backend cannot be reached" );
+                            }
+                        }
+                    }
+
                     ServerNoConnectionException exception;
 
                     if( eptr )

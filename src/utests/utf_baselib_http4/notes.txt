@@ -33,3 +33,6 @@
 
 # CS-51 of the same plan - a server whose token was cancelled before it started
 --log_level=test_suite --run_test=HttpServer_ACancelledTokenStopsTheServerTests
+
+# CS-54b of the same plan - a request which fails twice, and a response which cannot be sent
+--log_level=test_suite --run_test=HttpServer_TheSecondFailureOfARequestIsLoggedTests

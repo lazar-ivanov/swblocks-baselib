@@ -48,6 +48,7 @@
 #include <utests/baselib/Utf.h>
 
 #include "TestHttpServerReceiveTimer.h"
+#include "TestHttpServerSendTimer.h"
 
 /************************************************************************
  * WHAT THE SERVER ANSWERS - findings 7, 23, 35 and 36 of
@@ -100,6 +101,7 @@ namespace utest
                 bool                                                            isWithoutStdErrorResponse;
 
                 Parameters::HttpStatusCode                                      status;
+                std::string                                                     content;
 
                 /**
                  * @brief The status of the answer to a failure, or zero for the one which the server has worked out
@@ -113,6 +115,7 @@ namespace utest
                     isWithoutResponse( false ),
                     isWithoutStdErrorResponse( false ),
                     status( Parameters::HTTP_SUCCESS_OK ),
+                    content( "the content" ),
                     stdErrorStatus( 0 )
                 {
                 }
@@ -203,7 +206,7 @@ namespace utest
 
                 return Response::createInstance(
                     m_script.status,
-                    std::string( "the content" ),
+                    bl::cpp::copy( m_script.content ),
                     bl::cpp::copy( HttpHeader::g_contentTypePlainText )
                     );
             }
@@ -793,6 +796,138 @@ UTF_AUTO_TEST_CASE( HttpServer_TheLevelSaysWhoseFailureItIsTests )
         UTF_CHECK_EQUAL( log.levelOf( "An HTTP request failed from the following endpoint" ), row.level );
         UTF_CHECK_EQUAL( log.count( "An HTTP request failed from the following endpoint" ), 1U );
         UTF_CHECK_EQUAL( log.levelOf( reason ), row.level );
+    }
+}
+
+/**
+ * @brief Where a request fails twice, or cannot be answered, the log says so at debug level
+ */
+
+UTF_AUTO_TEST_CASE( HttpServer_TheSecondFailureOfARequestIsLoggedTests )
+{
+    using namespace bl;
+    using namespace bl::tasks;
+    using namespace utest::httpserveranswers;
+
+    const std::string request( "GET /page HTTP/1.0\r\n\r\n" );
+
+    const auto debug = Logging::Level( Logging::LL_DEBUG );
+
+    {
+        /*
+         * The client is told of what came last, and so is the log, as an error
+         */
+
+        ScriptedBackend::Script script;
+
+        script.inTheTask = throwing(
+            BL_MAKE_EXCEPTION_PTR( UnexpectedException(), BL_MSG() << "the processing has failed" )
+            );
+
+        script.behindTheTask = throwing(
+            BL_MAKE_EXCEPTION_PTR( UnexpectedException(), BL_MSG() << "the continuation has failed" )
+            );
+
+        const utest::LogCollector log;
+
+        UTF_CHECK( has( answerTo( request, script ), "HTTP/1.0 500 " ) );
+
+        UTF_CHECK_EQUAL( log.levelOf( "the continuation has failed" ), Logging::Level( Logging::LL_ERROR ) );
+        UTF_CHECK_EQUAL( log.levelOf( "the processing has failed" ), debug );
+    }
+
+    if( ! os::onWindows() )
+    {
+        /*
+         * A continuation which throws the same again is no second failure. On Windows each rethrow makes an exception
+         * of its own
+         */
+
+        const auto failure = BL_MAKE_EXCEPTION_PTR( UnexpectedException(), BL_MSG() << "the only failure" );
+
+        ScriptedBackend::Script script;
+
+        script.inTheTask = throwing( failure );
+        script.behindTheTask = throwing( failure );
+
+        const utest::LogCollector log;
+
+        UTF_CHECK( has( answerTo( request, script ), "HTTP/1.0 500 " ) );
+
+        UTF_CHECK_EQUAL( log.levelOf( "the only failure" ), Logging::Level( Logging::LL_ERROR ) );
+        UTF_CHECK( ! log.has( "and then its continuation" ) );
+    }
+
+    /*
+     * A response which is more than the two ends of a connection keep for a client which does not read. One such client
+     * stays. The others go, which is no failure: the server's write ends by a reset, or by a broken pipe where the
+     * client has ended its own side before
+     */
+
+    for( const std::string what : { "stays", "goes", "ends its own side and goes" } )
+    {
+        UTF_MESSAGE( "the client " + what );
+
+        const bool isGone = "stays" != what;
+
+        ScriptedBackend::Script script;
+
+        script.content =
+            std::string( static_cast< std::size_t >( utest::httpsendtimer::MORE_THAN_A_SOCKET_TAKES ), 'x' );
+
+        const utest::LogCollector log;
+
+        scheduleAndExecuteInParallel(
+            [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
+            {
+                auto client = cpp::SafeUniquePtr< utest::httpreceivetimer::LoopbackClient >::attach(
+                    new utest::httpreceivetimer::LoopbackClient
+                    );
+
+                eq -> setOptions( ExecutionQueue::OptionKeepNone );
+
+                typedef httpserver::HttpServerConnectionImpl< utest::httpreceivetimer::plain_policy_t > connection_t;
+
+                eq -> push_back(
+                    connection_t::createInstance< Task >(
+                        ScriptedBackend::createInstance< httpserver::ServerBackendProcessing >( script ),
+                        client -> takeServerStream(),
+                        time::seconds( isGone ? 60 : 1 )
+                        )
+                    );
+
+                client -> send( request );
+
+                if( isGone )
+                {
+                    client -> receiveSome();
+
+                    if( "goes" != what )
+                    {
+                        client -> endSending();
+                    }
+
+                    client.reset();
+                }
+
+                eq -> flush();
+            }
+            );
+
+        const std::string line( "The task which sends the response to an HTTP request has failed" );
+
+        UTF_CHECK_EQUAL( log.count( line ), isGone ? 0U : 1U );
+
+        if( ! isGone )
+        {
+            UTF_CHECK_EQUAL( log.levelOf( line ), debug );
+
+            /*
+             * The deadline has a line of its own, and is the reason in this one too
+             */
+
+            UTF_CHECK( 1U < log.count( "An HTTP connection did not accept the response within 00:00:01" ) );
+        }
     }
 }
 

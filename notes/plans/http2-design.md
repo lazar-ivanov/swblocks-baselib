@@ -1626,14 +1626,15 @@ with the code of that failure, over both protocols. A deadline ends a connection
 which ran out of its own time has this code as well. A request which waited for it in the pool gets a `TimeoutException`
 then, with that failure behind it.
 
-**No two requests share an exception,** nor a link of its chain (`httpclient/OwnFailure.h`). A connection fails once,
+**No two requests share an exception,** nor a link of its chain (`core/OwnFailure.h`). A connection fails once,
 and everybody who was on it, or waited for it in the pool, fails with that. But a task adds to the exception it fails
 with, printing one writes into each link, and each request does both on a thread of its own.
 
 **The text of a `GOAWAY` can be sensitive** (RFC 9113 section 6.8). It is in `errinfo_http2_debug_data` and nowhere
-else, cut at 256 octets and with a `?` for each which is not printable. The client never logs it. A program which prints
-the whole chain prints it as well, so the facade leaves it out in secure mode. `bl-tool` shows the message alone, and
-the whole chain only in the log which it writes with `--debug`, as each program does with what its command threw
+else, cut at 256 octets and with a `?` for each which is not printable. The client never logs it: where the library
+writes a failure to the log which would be lost otherwise, `OwnFailure::copyForLog( )` leaves it out. A program which
+prints the whole chain prints it as well, so the facade leaves it out in secure mode. `bl-tool` shows the message alone,
+and the whole chain only in the log which it writes with `--debug`, as each program does with what its command threw
 (`cmdline/CmdLineAppBase.h`).
 
 **A request which is cancelled before it was written is never sent.** `Http2ConnectionTaskT` keeps an

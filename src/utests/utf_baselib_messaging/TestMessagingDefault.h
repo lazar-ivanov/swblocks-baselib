@@ -16,6 +16,7 @@
 
 #include <baselib/core/BuildInfo.h>
 
+#include <utests/baselib/LogCollector.h>
 #include <utests/baselib/TestMessagingUtils.h>
 #include <utests/baselib/UtfCrypto.h>
 
@@ -3664,6 +3665,39 @@ UTF_AUTO_TEST_CASE( ForwardingBackendConnectFailureTests )
      */
 
     testAllEndpointsDead( false /* waitAllToConnect */ );
+
+    /*
+     * Two endpoints with a connection in and one out each. The exception has one of the four failures, and the log the
+     * others
+     */
+
+    {
+        const utest::LogCollector log;
+
+        UTF_REQUIRE_THROW(
+            ForwardingBackendProcessingFactoryDefaultSsl::create(
+                deadPort                            /* defaultInboundPort */,
+                om::copy( controlToken ),
+                uuids::create()                     /* peerId */,
+                2U                                  /* noOfConnections */,
+                utest::TestMessagingUtils::getTestEndpointsList(
+                    test::UtfArgsParser::host(),
+                    deadPort,
+                    2U                              /* noOfEndpoints */
+                    ),
+                dataBlocksPool,
+                0U                                  /* threadsCount */,
+                0U                                  /* maxConcurrentTasks */,
+                true                                /* waitAllToConnect */
+                ),
+            ServerNoConnectionException
+            );
+
+        const std::string line( "An endpoint of the backend cannot be reached" );
+
+        UTF_REQUIRE_EQUAL( log.count( line ), 3U );
+        UTF_REQUIRE_EQUAL( log.levelOf( line ), Logging::Level( Logging::LL_DEBUG ) );
+    }
 }
 
 UTF_AUTO_TEST_CASE( IO_MessagingClientDisposedContractTests )

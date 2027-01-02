@@ -21,6 +21,8 @@
 #include <baselib/tasks/ExecutionQueue.h>
 #include <baselib/tasks/TasksIncludes.h>
 
+#include <baselib/core/NetUtils.h>
+#include <baselib/core/OwnFailure.h>
 #include <baselib/core/BaseIncludes.h>
 
 /*****************************************************************************
@@ -1317,6 +1319,57 @@ namespace bl
         };
 
         typedef TaskBaseT<> TaskBase;
+
+        /**
+         * @brief A failure of which nobody would hear otherwise goes to the log, whole and at debug level (P37 of
+         * notes/plans/http2-branch-review-implementation-plan.md). A cancel says nothing, unless something other than a
+         * cancel stands behind it, as the reason of a deadline does (net::isBareCancel( ))
+         *
+         * It writes out a copy, so it writes into nobody else's exception, and a text which a server has sent with its
+         * GOAWAY stays out of the log
+         */
+
+        inline void logLostFailure(
+            SAA_in_opt              const std::exception_ptr&                   eptr,
+            SAA_in                  const char*                                 message
+            )
+        {
+            if( ! eptr || ! Logging::debug().isEnabled() )
+            {
+                return;
+            }
+
+            const auto copy = OwnFailure::copyForLog( eptr );
+
+            if( net::isBareCancel( copy ) )
+            {
+                return;
+            }
+
+            BL_LOG_MULTILINE(
+                Logging::debug(),
+                BL_MSG()
+                    << message
+                    << ":\n"
+                    << eh::diagnostic_information( copy )
+                );
+        }
+
+        /**
+         * @brief The same for the failure of a task which goes away. One with a name has written it itself, see
+         * notifyReadyImpl( )
+         */
+
+        inline void logFailureOfDroppedTask( SAA_in_opt const om::ObjPtr< Task >& task )
+        {
+            if( task && task -> isFailed() && task -> name().empty() )
+            {
+                logLostFailure(
+                    task -> exception(),
+                    "A task has failed, and goes away before anybody has asked for its failure"
+                    );
+            }
+        }
 
         /******************************************************************************************
          * ================================== SimpleCompletedTask =================================

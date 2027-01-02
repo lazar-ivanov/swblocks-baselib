@@ -399,6 +399,58 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_EquivalenceTests )
             }
         }
         );
+
+    /*
+     * A RetryableWrapperTask repeats a request which has failed, of both alike. The port is bound and nobody listens:
+     * each connection is refused, and nobody else can get the port meanwhile
+     */
+
+    asio::io_service ioService;
+    asio::ip::tcp::socket bound( ioService );
+
+    bound.open( asio::ip::tcp::v4() );
+    bound.bind( asio::ip::tcp::endpoint( asio::ip::address_v4::loopback(), 0U ) );
+
+    const auto port = bound.local_endpoint().port();
+
+    const auto requestsOf = []( SAA_in const cpp::function< om::ObjPtr< Task > () >& makeTask ) -> std::size_t
+    {
+        std::size_t made = 0U;
+
+        const auto task = RetryableWrapperTask::createInstance< Task >(
+            [ &made, &makeTask ]() -> om::ObjPtr< Task >
+            {
+                ++made;
+
+                return makeTask();
+            },
+            3U                                                              /* maxRetryCount */,
+            time::milliseconds( 1 )                                         /* retryTimeout */
+            );
+
+        runTask( task );
+
+        UTF_CHECK( asio::error::connection_refused == eh::errorCodeFromExceptionPtr( task -> exception() ) );
+
+        return made;
+    };
+
+    const auto oldRequests = requestsOf(
+        [ port ]() -> om::ObjPtr< Task >
+        {
+            return om::qi< Task >( SimpleHttpGetTaskImpl::createInstance( std::string( "127.0.0.1" ), port, "/" ) );
+        }
+        );
+
+    const auto newRequests = requestsOf(
+        [ port ]() -> om::ObjPtr< Task >
+        {
+            return om::qi< Task >( SimpleHttp2GetTaskImpl::createInstance( std::string( "127.0.0.1" ), port, "/" ) );
+        }
+        );
+
+    UTF_CHECK_EQUAL( oldRequests, 3U );
+    UTF_CHECK_EQUAL( newRequests, 3U );
 }
 
 /**

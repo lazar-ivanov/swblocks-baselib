@@ -534,6 +534,27 @@ namespace bl
                          * the continuation is considered as part of the task itself
                          */
 
+                        if( task -> exception() != continuationException )
+                        {
+                            /*
+                             * Two failures, and the task keeps one. A task with a name has written its own to the log
+                             * by now, and cannot write this one. And where the queue does not keep the task, nobody
+                             * finds it there
+                             */
+
+                            const bool isNamed = ! task -> name().empty();
+
+                            if( ! isNamed )
+                            {
+                                logLostFailure( task -> exception(), "A task has failed, and then its continuation" );
+                            }
+
+                            if( isNamed || 0U == ( m_options & OptionKeepFailed ) )
+                            {
+                                logLostFailure( continuationException, "The continuation of a task has failed" );
+                            }
+                        }
+
                         task -> exception( continuationException );
                     }
 
@@ -825,12 +846,24 @@ namespace bl
              * @brief Clears the queue safely by maintaining the state of m_allTasks
              *
              * Note: This is expected to be a nothrow operation
+             *
+             * The failure of a ready task for which nobody has asked goes to the log, but for the one which is thrown.
+             * Not that of a pending task: one which runs again keeps the failure of its last run until it starts
              */
 
-            void clearQueue( SAA_inout tasks_queue_t& queue, SAA_inout_opt std::size_t* counter = nullptr ) NOEXCEPT
+            void clearQueue(
+                SAA_inout               tasks_queue_t&                              queue,
+                SAA_inout_opt           std::size_t*                                counter = nullptr,
+                SAA_in_opt              const TaskInfo*                             thrown = nullptr
+                ) NOEXCEPT
             {
                 while( ! queue.empty() )
                 {
+                    if( &queue == &m_ready && thrown != &queue.front() )
+                    {
+                        logFailureOfDroppedTask( queue.front().getTask() );
+                    }
+
                     unlinkAndDestroy( &queue.front() );
 
                     if( counter )
@@ -936,12 +969,14 @@ namespace bl
                      */
 
                     std::exception_ptr exception = nullptr;
+                    const TaskInfo* thrown = nullptr;
 
                     for( const auto& taskInfo : m_ready )
                     {
                         if( taskInfo.getTask() -> isFailed() )
                         {
                             exception = taskInfo.getTask() -> exception();
+                            thrown = &taskInfo;
                             BL_ASSERT( nullptr != exception );
                             break;
                         }
@@ -954,7 +989,7 @@ namespace bl
                          * then we must first clear the ready list
                          */
 
-                        clearQueue( m_ready, &m_readyCount );
+                        clearQueue( m_ready, &m_readyCount, thrown );
                         cpp::safeRethrowException( exception );
                     }
                 }

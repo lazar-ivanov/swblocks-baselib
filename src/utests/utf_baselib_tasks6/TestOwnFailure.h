@@ -17,7 +17,7 @@
 #ifndef __UTEST_TESTOWNFAILURE_H_
 #define __UTEST_TESTOWNFAILURE_H_
 
-#include <baselib/httpclient/OwnFailure.h>
+#include <baselib/core/OwnFailure.h>
 
 #include <baselib/core/ErrorHandling.h>
 #include <baselib/core/BaseIncludes.h>
@@ -32,23 +32,6 @@ namespace utest
 {
     namespace ownfailure
     {
-        inline auto nestedOf( SAA_in const std::exception_ptr& failure ) -> std::exception_ptr
-        {
-            try
-            {
-                bl::cpp::safeRethrowException( failure );
-            }
-            catch( bl::eh::exception& e )
-            {
-                if( const auto* const nested = bl::eh::get_error_info< bl::eh::errinfo_nested_exception_ptr >( e ) )
-                {
-                    return *nested;
-                }
-            }
-
-            return nullptr;
-        }
-
         /**
          * @brief All that a failure says, but for the address of each nested one
          */
@@ -84,8 +67,6 @@ UTF_AUTO_TEST_CASE( OwnFailure_ACopyIsWholeAndApartTests )
     using namespace bl;
     using namespace utest::ownfailure;
 
-    using httpclient::OwnFailure;
-
     UTF_CHECK( ! OwnFailure::copyOf( nullptr ) );
 
     const auto innermost = std::make_exception_ptr( std::runtime_error( "Not one of boost's" ) );
@@ -109,8 +90,8 @@ UTF_AUTO_TEST_CASE( OwnFailure_ACopyIsWholeAndApartTests )
     UTF_CHECK_EQUAL( textOf( copy ), text );
 
     UTF_CHECK( copy != failure );
-    UTF_CHECK( nestedOf( copy ) != cause );
-    UTF_CHECK( nestedOf( nestedOf( copy ) ) == innermost );
+    UTF_CHECK( eh::nestedExceptionFromExceptionPtr( copy ) != cause );
+    UTF_CHECK( eh::nestedExceptionFromExceptionPtr( eh::nestedExceptionFromExceptionPtr( copy ) ) == innermost );
 
     try
     {
@@ -138,7 +119,9 @@ UTF_AUTO_TEST_CASE( OwnFailure_ACopyIsWholeAndApartTests )
     const auto copyOfIt = OwnFailure::copyOf( original );
 
     UTF_CHECK( copyOfIt != original );
-    UTF_CHECK( nestedOf( copyOfIt ) && nestedOf( copyOfIt ) != cause );
+    const auto causeOfIt = eh::nestedExceptionFromExceptionPtr( copyOfIt );
+
+    UTF_CHECK( causeOfIt && causeOfIt != cause );
 
     try
     {
@@ -166,6 +149,85 @@ UTF_AUTO_TEST_CASE( OwnFailure_ACopyIsWholeAndApartTests )
 
     UTF_CHECK( another != uncopyable );
     UTF_CHECK( std::string::npos != textOf( another ).find( "It cannot be copied" ) );
+
+    /*
+     * Such a one between two others: only that link becomes a text, and it says nothing of what stands behind it
+     */
+
+    const auto behind = std::make_exception_ptr( BL_EXCEPTION( TimeoutException(), "It took too long" ) );
+
+    UnexpectedException between;
+
+    between << eh::errinfo_message( "It cannot be copied" ) << eh::errinfo_nested_exception_ptr( behind );
+
+    const auto chain = std::make_exception_ptr(
+        BL_EXCEPTION(
+            HttpException() << eh::errinfo_nested_exception_ptr( std::make_exception_ptr( between ) ),
+            "The request failed"
+            )
+        );
+
+    const auto copyOfChain = OwnFailure::copyOf( chain );
+    const auto link = eh::nestedExceptionFromExceptionPtr( copyOfChain );
+
+    UTF_REQUIRE( link && eh::nestedExceptionFromExceptionPtr( link ) );
+
+    UTF_CHECK_THROW( cpp::safeRethrowException( copyOfChain ), HttpException );
+    UTF_CHECK_THROW( cpp::safeRethrowException( link ), UnexpectedException );
+    UTF_CHECK_THROW( cpp::safeRethrowException( eh::nestedExceptionFromExceptionPtr( link ) ), TimeoutException );
+
+    UTF_CHECK( eh::nestedExceptionFromExceptionPtr( link ) != behind );
+
+    try
+    {
+        cpp::safeRethrowException( link );
+    }
+    catch( UnexpectedException& e )
+    {
+        UTF_CHECK( cpp::contains( std::string( e.what() ), "It cannot be copied" ) );
+        UTF_CHECK( ! cpp::contains( std::string( e.what() ), "It took too long" ) );
+    }
+
+    /*
+     * For the log, what a server has sent with its GOAWAY is left out, and nothing else. Also where a link which cannot
+     * be cloned stands in front of it
+     */
+
+    const auto goAway = std::make_exception_ptr(
+        BL_EXCEPTION(
+            Http2ProtocolException()
+                << eh::errinfo_http2_error_code( 11U )
+                << eh::errinfo_http2_debug_data( "the text of the server" )
+                << eh::errinfo_nested_exception_ptr( behind ),
+            "The server has sent a GOAWAY"
+            )
+        );
+
+    UnexpectedException inFront;
+
+    inFront << eh::errinfo_message( "It cannot be copied" ) << eh::errinfo_nested_exception_ptr( goAway );
+
+    for( const auto& cause : { goAway, std::make_exception_ptr( inFront ) } )
+    {
+        const auto request = std::make_exception_ptr(
+            BL_EXCEPTION( HttpException() << eh::errinfo_nested_exception_ptr( cause ), "The request failed" )
+            );
+
+        const auto logged = textOf( OwnFailure::copyForLog( request ) );
+
+        UTF_CHECK( ! cpp::contains( logged, "the text of the server" ) );
+
+        for( const auto& part :
+            { "The request failed", "The server has sent a GOAWAY", "[REDACTED]", "It took too long" } )
+        {
+            UTF_CHECK( cpp::contains( logged, part ) );
+        }
+
+        UTF_CHECK_EQUAL( cause != goAway, cpp::contains( logged, "It cannot be copied" ) );
+
+        UTF_CHECK( cpp::contains( textOf( request ), "the text of the server" ) );
+        UTF_CHECK( cpp::contains( textOf( OwnFailure::copyOf( request ) ), "the text of the server" ) );
+    }
 }
 
 #endif /* __UTEST_TESTOWNFAILURE_H_ */

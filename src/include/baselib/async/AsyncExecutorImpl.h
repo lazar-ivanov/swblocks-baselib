@@ -468,6 +468,11 @@ namespace bl
                          * the continuation is considered as part of the task itself
                          */
 
+                        if( m_operationStateTaskInProgress -> exception() != continuationException )
+                        {
+                            tasks::logFailureOfDroppedTask( m_operationStateTaskInProgress );
+                        }
+
                         m_operationStateTaskInProgress -> exception( continuationException );
                     }
 

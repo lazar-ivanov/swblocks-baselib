@@ -21,6 +21,7 @@
 #include <baselib/crypto/TlsPeerVerification.h>
 
 #include <baselib/core/AsioSSL.h>
+#include <baselib/core/OwnFailure.h>
 #include <baselib/core/BaseIncludes.h>
 
 namespace bl
@@ -106,6 +107,12 @@ namespace bl
             std::string                                                             m_lastVerifyErrorString;
             std::string                                                             m_lastVerifyErrorMessage;
             std::string                                                             m_lastVerifySubjectName;
+
+            /*
+             * What the verify callback has thrown, if it has
+             */
+
+            std::exception_ptr                                                      m_lastVerifyException;
 
             /*
              * The ClientHello this stream sent, captured only if enableClientHelloCapture() armed
@@ -289,6 +296,7 @@ namespace bl
 
                     ok = false;
                     m_verifyFailed = true;
+                    m_lastVerifyException = std::current_exception();
                     m_lastVerifyError = X509_V_ERR_APPLICATION_VERIFICATION;
                     m_lastVerifyErrorString = ::X509_verify_cert_error_string( m_lastVerifyError );
                     m_lastVerifyErrorMessage =
@@ -737,6 +745,23 @@ namespace bl
                         << eh::errinfo_ssl_is_verify_error_message( m_lastVerifyErrorMessage )
                         << eh::errinfo_ssl_is_verify_subject_name( m_lastVerifySubjectName )
                         ;
+
+                    /*
+                     * It is the cause of a handshake which has failed. Where untrusted certificates are allowed the
+                     * connection goes on, and what fails later has a cause of its own
+                     *
+                     * A copy, since several failures of one connection can be enhanced, and each may be written out by
+                     * another thread
+                     */
+
+                    if(
+                        m_lastVerifyException &&
+                        ! m_hasHandshakeCompletedSuccessfully &&
+                        ! eh::get_error_info< eh::errinfo_nested_exception_ptr >( exception )
+                        )
+                    {
+                        exception << eh::errinfo_nested_exception_ptr( OwnFailure::copyOf( m_lastVerifyException ) );
+                    }
                 }
             }
 
@@ -780,6 +805,7 @@ namespace bl
                 m_lastVerifyErrorString.clear();
                 m_lastVerifyErrorMessage.clear();
                 m_lastVerifySubjectName.clear();
+                m_lastVerifyException = nullptr;
 
                 /*
                  * If global verify callback is not provided then we use the std

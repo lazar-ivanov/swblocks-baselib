@@ -44,7 +44,7 @@ A place which is corrected gets the change-set and the day in its row.
 | Place | Function | Judgement |
 |---|---|---|
 | `async/AsyncExecutorImpl.h:337` | `onExecute( )` | right: keeps it |
-| `async/AsyncExecutorImpl.h:456` | `onOperationTaskReady( )` | **defect:** keeps it, and puts it in the place of the task's own failure, which is lost. CS-54b, step 4 |
+| `async/AsyncExecutorImpl.h:456` | `onOperationTaskReady( )` | **defect:** keeps it, and puts it in the place of the task's own failure, which is lost. CS-54b, step 4, done 2027-01-02 |
 | `async/AsyncExecutorImpl.h:518` | `scheduleCall( )` | right: keeps it |
 | `async/AsyncExecutorImpl.h:1089` | `asyncBeginImpl( )` | right: undoes and rethrows |
 | `async/AsyncOperation.h:130` | `isCanceled( )` | right: looks into a held one |
@@ -85,13 +85,13 @@ A place which is corrected gets the change-set and the day in its row.
 | `httpclient/SimpleHttp2Task.h:822` | `mapResponse( )` | right: looks into a held one |
 | `httpclient/SimpleHttp2Task.h:931` | `createWrappedTask( )` | right: keeps it |
 | `httpclient/SimpleHttp2Task.h:941` | `createWrappedTask( )` | right: keeps it |
-| `httpclient/SimpleHttp2Task.h:1066` | `continuationTask( )` | **defect:** keeps it, and puts it in the place of the failure of the last try, which is lost. CS-54b, step 4 |
+| `httpclient/SimpleHttp2Task.h:1066` | `continuationTask( )` | **defect:** keeps it, and puts it in the place of the failure of the last try, which is lost. CS-54b, step 4, done 2027-01-02 |
 | `httpclient/impersonation/FidelityReport.h:1821` | `logOnce( )` | right: the end of the line |
 | `httpserver/HttpServer.h:627` | `getProcessingErrorStatusCode( )` | right: looks into a held one |
-| `httpserver/HttpServer.h:737` | `continuationTask( )` | **defect:** keeps it, and the processing's own failure is lost. CS-54b, step 4 |
+| `httpserver/HttpServer.h:737` | `continuationTask( )` | **defect:** keeps it, and the processing's own failure is lost. CS-54b, step 4, done 2027-01-02 |
 | `httpserver/HttpServer.h:827` | `continuationTask( )` | right: keeps it |
 | `httpserver/HttpServer.h:856` | `continuationTask( )` | right: keeps it |
-| `jni/JavaBridge.h:292` | `javaCallback( )` | **defect:** an empty text means no failure, and the set-up is outside the `try`. CS-54b, step 7 |
+| `jni/JavaBridge.h:292` | `javaCallback( )` | **defect:** an empty text means no failure, and the set-up is outside the `try`. CS-54b, step 7, done 2027-01-02 |
 | `messaging/BackendProcessingBase.h:244` | `chkToWrapInServerErrorAndThrowT( )` | right: translates it, with the cause |
 | `messaging/BackendProcessingBase.h:276` | `chkToRemapToServerError( )` | right: looks into a held one |
 | `messaging/BrokerErrorCodes.h:124` | `isExpectedException( )` | right: looks into a held one |
@@ -101,22 +101,22 @@ A place which is corrected gets the change-set and the day in its row.
 | `messaging/MessagingUtils.h:118` | `isRetryableMessagingBrokerError( )` | right: looks into a held one |
 | `messaging/TcpBlockTransferServer.h:331` | `chk4ServerErrors( )` | right: undoes and rethrows |
 | `reactive/FanoutTasksObservable.h:116` | `chk2InitAndBeginProcessing( )` | right: undoes and rethrows |
-| `reactive/FanoutTasksObservable.h:243` | `chk2LoopUntilDoneInternal( )` | **defect:** drops the failure of the last flush, and asks again and again. CS-54b, step 3 |
-| `reactive/InputConnector.h:175` | `copyForTarget( )` | **defect:** the failure of a copy becomes "the input is complete". CS-54b, step 2 |
-| `reactive/InputConnector.h:180` | `copyForTarget( )` | **defect:** a failure which cannot be copied becomes the same. CS-54b, step 2 |
+| `reactive/FanoutTasksObservable.h:243` | `chk2LoopUntilDoneInternal( )` | **defect:** drops the failure of the last flush, and asks again and again. CS-54b, step 3, done 2027-01-02 |
+| `reactive/InputConnector.h:175` | `copyForTarget( )` | **defect:** the failure of a copy becomes "the input is complete". CS-54b, step 2, done 2027-01-02 |
+| `reactive/InputConnector.h:180` | `copyForTarget( )` | **defect:** a failure which cannot be copied becomes the same. CS-54b, step 2, done 2027-01-02 |
 | `reactive/InputConnector.h:184` | `copyForTarget( )` | right: looks into a held one |
 | `reactive/InputConnector.h:218` | `copyForTarget( )` | **defect:** as the first of these three |
 | `reactive/InputConnector.h:229` | `copyForTarget( )` | right: keeps it |
-| `reactive/InputConnector.h:299` | `onCompleted( )` | **defect:** keeps it, and gives the same exception to the target and to its own caller, which end on different threads. Each writes into it. CS-54b, step 2 |
+| `reactive/InputConnector.h:299` | `onCompleted( )` | **defect:** keeps it, and gives the same exception to the target and to its own caller, which end on different threads. Each writes into it. CS-54b, step 2, done 2027-01-02 |
 | `reactive/InputConnector.h:338` | `onNext( )` | **defect:** as the one above |
-| `reactive/ObservableBase.h:528` | `checkSubscribersQueues( )` | **defect:** keeps the first of several observers which have failed. The others go away with their tasks, and leave no trace. CS-54b, step 5 |
-| `reactive/ObservableBase.h:1035` | `chk2WaitAllEvents2Flush( )` | **defect:** keeps it, and drops it where the observable has a failure already. CS-54b, step 4 |
+| `reactive/ObservableBase.h:528` | `checkSubscribersQueues( )` | **defect:** keeps the first of several observers which have failed. The others go away with their tasks, and leave no trace. CS-54b, step 5, done 2027-01-02 |
+| `reactive/ObservableBase.h:1035` | `chk2WaitAllEvents2Flush( )` | **defect:** keeps it, and drops it where the observable has a failure already. CS-54b, step 4, done 2027-01-02 |
 | `reactive/ObservableBase.h:1141` | `run( )` | right: keeps it |
 | `rest/BaseRestServerProcessingContext.h:458` | `processingImpl( )` | right: the end of the line |
 | `security/AuthorizationCacheImpl.h:265` | `tryGetRefreshedPrincipal( )` | right: translates it, with the cause |
 | `tasks/Algorithms.h:78` | `scheduleAndExecuteInParallelInternal( )` | right: undoes and rethrows |
-| `tasks/AsioSslStreamWrapper.h:279` | `verifyCertificate( )` | **defect:** recorded whole in the log, but only its text goes on. CS-54b, step 8 |
-| `tasks/ExecutionQueueImpl.h:522` | `onReady( )` | **defect:** keeps it, and puts it in the place of the task's own failure, which is lost (*tried*). CS-54b, step 4 |
+| `tasks/AsioSslStreamWrapper.h:279` | `verifyCertificate( )` | **defect:** recorded whole in the log, but only its text goes on. CS-54b, step 8, done 2027-01-02 |
+| `tasks/ExecutionQueueImpl.h:522` | `onReady( )` | **defect:** keeps it, and puts it in the place of the task's own failure, which is lost (*tried*). CS-54b, step 4, done 2027-01-02 |
 | `tasks/TaskBase.h:237` | `BL_TASKS_HANDLER_END_IMPL_EX` | right: keeps it |
 | `tasks/TaskBase.h:247` | `BL_TASKS_HANDLER_END_IMPL_EX` | right: keeps it |
 | `tasks/TaskBase.h:575` | `notifyReadyImpl( )` | right: keeps it |
@@ -127,7 +127,7 @@ A place which is corrected gets the change-set and the day in its row.
 | `tasks/TcpBaseTasks.h:2671` | `processIncomingConnection( )` | right: undoes and rethrows |
 | `tasks/TcpBaseTasks.h:2745` | `processConfiguredConnection( )` | right: undoes and rethrows |
 | `tasks/TcpSslBaseTasks.h:392` | `isProtocolHandshakeRetryableError( )` | right: looks into a held one |
-| `tasks/utils/Pinger.h:386` | `timedWait( )` | **defect:** a failure to terminate the process takes the place of the first one. CS-54b, step 6 |
+| `tasks/utils/Pinger.h:386` | `timedWait( )` | **defect:** a failure to terminate the process takes the place of the first one. CS-54b, step 6, done 2027-01-02 |
 | `tasks/utils/ScanDirectoryTask.h:164` | `onExecute( )` | right: undoes and rethrows |
 
 ## 2. The other searches in the library
@@ -140,7 +140,7 @@ A place which is corrected gets the change-set and the day in its row.
 | `core/detail/BoostJsonImpl.h:367`, `:449` | **defect:** the new exception has no cause. And the second handler misses what it is there for: the parser of a stream is asked for a code, and a fault of the text passes the handler by. What it gets is a failure of the stream itself, which it tells as a fault of the text (*tried*). CS-53, step 6, done 2027-01-02. That the first one writes the text to the log at trace level stays: decided by the maintainer on 2027-01-01 (D9 of the plan) |
 | `core/detail/JsonSpiritImpl.h:685` | **defect:** for a stream it says the same of every fault: "not a value", at line 1 and column 1 (*tried*). The first pass has read the stream to its end, and the second one, which is there to say what is wrong, finds nothing any more. CS-53, step 6, done 2027-01-02 |
 | `core/detail/OSImplUNIX.h:1518` | **defect:** the cause is cut off, as in the first of the two above. CS-53, step 6, done 2027-01-02 |
-| `reactive/ObservableBase.h:515` | **defect:** only the text goes to the log. CS-54b, step 5 |
+| `reactive/ObservableBase.h:515` | **defect:** only the text goes to the log. CS-54b, step 5, done 2027-01-02 |
 
 The others name the condition which they expect and know what to do about it, hand its code on to the caller, or look
 into a failure which somebody still holds.
@@ -230,7 +230,7 @@ are those of the functions:
 | `startAcceptor( )` (`tasks/TasksUtils.h:336`), `waitOnForwardingBackend( )` (`rest/BaseRestServerProcessingContext.h:613`) | **defect:** that of the task which waits for the signals. In the second one the server goes down with it, and does not say why |
 | `scheduleIncomingRequest( )` of the REST server (`rest/BaseRestServerProcessingContext.h:547`) | **defect:** that of a request whose message cannot be read, and that of a reply which cannot be sent (*tried*). *Done 2027-01-01, CS-47:* the log has both, and the failure of a processing for which not even an answer can be made |
 
-All but the last one: CS-54b, step 4. These are right:
+All but the last one: CS-54b, step 4, done 2027-01-02. These are right:
 - *the tasks which have a name write their own failure to the log,* whole (`tasks/TaskBase.h:617-692`), unless they
   call it expected, as that of a cancel or of a peer which has gone. So nothing is lost where the connector of a
   transfer, of a proxy or of a server fails (`transfer/ChunksSendRecvBase.h:472`,
@@ -248,9 +248,9 @@ All but the last one: CS-54b, step 4. These are right:
 **One exception which two threads hold.** Whoever writes a failure out, or adds to it, writes into the exception. So
 each thread needs one of its own. `OwnFailure` makes such a copy, and three places go without: the two of
 `reactive/InputConnector.h` in §1, and `notifyOnErrorNothrow( )` (`reactive/ObservableBase.h:882`), which hands the
-same one to every observer. **Defect.** CS-54b, step 2. *Found by the review of CS-54a,* which made it matter: a
-fourth place, the messages which wait for a connection when it ends (`messaging/TcpBlockTransferClient.h:1877`,
-`:1884`). Done 2027-01-02, by the same change-set.
+same one to every observer. **Defect.** CS-54b, step 2, done 2027-01-02. *Found by the review of CS-54a,* which made it
+matter: a fourth place, the messages which wait for a connection when it ends
+(`messaging/TcpBlockTransferClient.h:1877`, `:1884`). Done 2027-01-02, by the same change-set.
 
 **`throw;` outside a handler:** the two callbacks above. **`throw e;`:** one place,
 `core/detail/JsonSpiritImpl.h:1083`, which is never reached. CS-53, step 7, done 2027-01-02: it is gone.
@@ -277,7 +277,7 @@ which means the same whatever it says, came from reading.
 - `async/AsyncOperation.h:121` and `core/Uri.h:1063` are right. The first asks a held failure whether it is a cancel,
   and the second is `tryParse( )`, which says no to a text which is no URL and lets everything else out;
 - `core/Utils.h:205` and the four of `reactive/InputConnector.h` (`:169`, `:175`, `:180`, `:218`) are in §1 or belong
-  to those: CS-53, step 4, done 2027-01-02, and CS-54b, step 2.
+  to those: CS-53, step 4, done 2027-01-02, and CS-54b, step 2, done 2027-01-02.
 
 Two more have no handler. An answer of the authorization service which cannot be read is a refusal like any other, and
 only the debug log says what it was (`security/AuthorizationServiceRest.h:244`, `:575`). Decided by the maintainer on

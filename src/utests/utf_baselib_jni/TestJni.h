@@ -912,6 +912,133 @@ UTF_AUTO_TEST_CASE( Jni_JavaBridgeCallback )
         outBuffer -> read( &doneString );
         UTF_REQUIRE_EQUAL( doneString, "Done" );
     }
+
+    {
+        /*
+         * A failure without a text is one too. Java is told its type. That class takes it for a failure of the test, so
+         * the call ends with an exception either way, and what counts is its text
+         */
+
+        const auto callbackWithoutText = [](
+            SAA_in const bl::jni::DirectByteBuffer& /* cbInDirectByteBuffer */,
+            SAA_in const bl::jni::DirectByteBuffer& /* cbOutDirectByteBuffer */
+            ) -> void
+        {
+            throw std::runtime_error( "" );
+        };
+
+        const std::string javaClassName = "org/swblocks/baselib/test/JavaBridgeCallbackException";
+        const JavaBridge javaBridge( javaClassName, javaClassNativeCallbackName );
+
+        inDirectByteBuffer.prepareForWrite();
+        inDirectByteBuffer.getBuffer() -> write( std::string( "word" ) );
+
+        std::string text;
+
+        try
+        {
+            javaBridge.dispatch( inDirectByteBuffer, outDirectByteBuffer, callbackWithoutText );
+        }
+        catch( bl::JavaException& e )
+        {
+            text = e.what();
+        }
+
+        UTF_MESSAGE( text );
+
+        UTF_REQUIRE(
+            bl::cpp::contains(
+                text,
+                "Unexpected exception from native callback: The native callback failed with "
+                )
+            );
+        UTF_REQUIRE( bl::cpp::contains( text, "runtime_error" ) );
+    }
+}
+
+UTF_AUTO_TEST_CASE( Jni_ABufferWhichCannotBeReadIsToldTests )
+{
+    using namespace bl;
+    using namespace bl::jni;
+
+    const auto& environment = JniEnvironment::instance();
+
+    JNIEnv* const jniEnv = environment.getRawPtr();
+
+    const auto byteBufferClass = environment.findJavaClass( "java/nio/ByteBuffer" );
+
+    const auto wrapMethod = environment.getStaticMethodID(
+        byteBufferClass.get(),
+        "wrap",
+        "([B)Ljava/nio/ByteBuffer;"
+        );
+
+    const auto asReadOnlyMethod = environment.getMethodID(
+        byteBufferClass.get(),
+        "asReadOnlyBuffer",
+        "()Ljava/nio/ByteBuffer;"
+        );
+
+    const auto array = LocalReference< jbyteArray >::attach( jniEnv -> NewByteArray( 64 ) );
+
+    UTF_REQUIRE( array.get() != nullptr );
+
+    const auto buffer = environment.callStaticObjectMethod< jobject >( byteBufferClass.get(), wrapMethod, array.get() );
+    const auto readOnly = environment.callObjectMethod< jobject >( buffer.get(), asReadOnlyMethod );
+
+    /*
+     * An object of this class, since the exception which Java gets is a JniException inside of it
+     */
+
+    const auto javaClass = environment.findJavaClass( "org/swblocks/baselib/test/JavaBridgeCallbackException" );
+
+    const auto javaObject = environment.callStaticObjectMethod< jobject >(
+        javaClass.get(),
+        environment.getStaticMethodID(
+            javaClass.get(),
+            "getInstance",
+            "()Lorg/swblocks/baselib/test/JavaBridgeCallbackException;"
+            )
+        );
+
+    const auto throwableClass = environment.findJavaClass( "java/lang/Throwable" );
+
+    const auto getMessageMethod = environment.getMethodID( throwableClass.get(), "getMessage", "()Ljava/lang/String;" );
+
+    bool isCalled = false;
+
+    JavaBridge::callback_t callback = [ &isCalled ](
+        SAA_in      const DirectByteBuffer&                 /* in */,
+        SAA_out     DirectByteBuffer&                       /* out */
+        ) -> void
+    {
+        isCalled = true;
+    };
+
+    JavaBridge::javaCallback(
+        jniEnv,
+        javaObject.get()                                    /* javaObject */,
+        readOnly.get()                                      /* inJavaBuffer */,
+        buffer.get()                                        /* outJavaBuffer */,
+        reinterpret_cast< jlong >( &callback )
+        );
+
+    /*
+     * With an exception pending these two are all which may be called
+     */
+
+    const auto exception = LocalReference< jthrowable >::attach( jniEnv -> ExceptionOccurred() );
+
+    jniEnv -> ExceptionClear();
+
+    UTF_REQUIRE( exception.get() != nullptr );
+    UTF_REQUIRE( ! isCalled );
+
+    const auto message = environment.javaStringToCString(
+        environment.callObjectMethod< jstring >( exception.get(), getMessageMethod )
+        );
+
+    UTF_REQUIRE( cpp::contains( message, "A read only java.nio.ByteBuffer is not supported" ) );
 }
 
 UTF_AUTO_TEST_CASE( Jni_JavaBridgeIndirectByteBufferArrayOffset )

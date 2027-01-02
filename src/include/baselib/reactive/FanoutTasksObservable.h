@@ -229,8 +229,6 @@ namespace bl
                     ( isShuttingDown() || false == isWaitingExternalInput() )
                     )
                 {
-                    std::exception_ptr eptr = nullptr;
-
                     try
                     {
                         if( ! flushAllPendingTasks() )
@@ -240,12 +238,28 @@ namespace bl
 
                         ready2Disconnect = true;
                     }
-                    catch( std::exception& )
+                    catch( std::exception& e )
                     {
                         if( ! nothrow )
                         {
                             throw;
                         }
+
+                        /*
+                         * The observable has failed already, or is being stopped, and nothing depends on this last
+                         * flush. To ask once more would not end: it would go on failing. So it is logged as a cleanup
+                         * which has failed, and the observable disconnects (P33 of
+                         * notes/plans/http2-branch-review-implementation-plan.md)
+                         */
+
+                        BL_LOG_MULTILINE(
+                            Logging::warning(),
+                            BL_MSG()
+                                << "The last flush of an observable which shuts down has failed:\n"
+                                << eh::diagnostic_information( e )
+                            );
+
+                        ready2Disconnect = true;
                     }
                 }
 

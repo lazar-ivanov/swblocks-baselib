@@ -114,6 +114,26 @@ namespace utest
             }
 
             /**
+             * @brief Ends the client's own side of the connection. The server can go on sending
+             */
+
+            void endSending()
+            {
+                m_socket.shutdown( bl::asio::socket_base::shutdown_send );
+            }
+
+            /**
+             * @brief Waits until something of the answer is there
+             */
+
+            void receiveSome()
+            {
+                char buffer[ 1 ];
+
+                bl::asio::read( m_socket, bl::asio::buffer( buffer ) );
+            }
+
+            /**
              * @brief What the server sends until it ends the connection
              */
 

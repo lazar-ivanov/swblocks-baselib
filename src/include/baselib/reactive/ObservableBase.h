@@ -25,6 +25,7 @@
 #include <baselib/tasks/ExecutionQueueImpl.h>
 
 #include <baselib/core/ErrorDispatcher.h>
+#include <baselib/core/OwnFailure.h>
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
@@ -485,11 +486,13 @@ namespace bl
                  *     task / observable
                  */
 
-                om::ObjPtr< tasks::Task > failedTaskSave;
+                std::vector< std::exception_ptr > failures;
                 std::vector< uuid_t > unregisterIds;
 
                 const auto eptr = tryForEachSubscriptionNothrow(
-                    [ &unregisterIds, &failedTaskSave ]( SAA_in const cpp::SafeUniquePtr< detail::SubscriptionInfo >& subscription ) -> void
+                    [ &unregisterIds, &failures ](
+                        SAA_in const cpp::SafeUniquePtr< detail::SubscriptionInfo >& subscription
+                        ) -> void
                     {
                         if( subscription -> eventsQueue && subscription -> eventsQueue -> hasReady() )
                         {
@@ -519,18 +522,16 @@ namespace bl
                                  * but no need to fail the observable
                                  */
 
-                                BL_LOG(
+                                BL_LOG_MULTILINE(
                                     Logging::debug(),
                                     BL_MSG()
-                                        << e.what()
+                                        << "An observer has disconnected, and is unsubscribed:\n"
+                                        << eh::diagnostic_information( e )
                                     );
                             }
                             catch( std::exception& )
                             {
-                                if( ! failedTaskSave )
-                                {
-                                    failedTaskSave = om::copy( failedTask );
-                                }
+                                failures.push_back( failedTask -> exception() );
                             }
                         }
                     }
@@ -551,14 +552,22 @@ namespace bl
                  * taking precedence over eptrSubscription
                  */
 
-                if( eptr )
+                const auto thrown =
+                    eptr ?
+                        eptr :
+                        ( failures.empty() || m_ignoreSubscribersFailures ? std::exception_ptr() : failures.front() );
+
+                for( const auto& failure : failures )
                 {
-                    cpp::safeRethrowException( eptr );
+                    if( failure != thrown )
+                    {
+                        tasks::logLostFailure( failure, "An observer has failed, and its failure does not go on" );
+                    }
                 }
 
-                if( failedTaskSave && ! m_ignoreSubscribersFailures )
+                if( thrown )
                 {
-                    cpp::safeRethrowException( failedTaskSave -> exception() );
+                    cpp::safeRethrowException( thrown );
                 }
             }
 
@@ -913,7 +922,7 @@ namespace bl
                                 &this_type::notifyObserverError,
                                 copyable_this_type_t::acquireRef( this ),
                                 om::ObjPtrCopyable< Observer >( subscription -> observer ),
-                                eptr,
+                                OwnFailure::copyOf( eptr ) /* each observer has a queue, and a thread, of its own */,
                                 subscription -> invokingThread
                                 )
                             );
@@ -1042,6 +1051,10 @@ namespace bl
                     if( nullptr == m_exception )
                     {
                         setExceptionInternal( eptr );
+                    }
+                    else
+                    {
+                        tasks::logLostFailure( eptr, "An observer has failed behind its observable" );
                     }
                 }
 
@@ -1259,9 +1272,17 @@ namespace bl
             {
                 BL_MUTEX_GUARD( m_lock );
 
-                if( ! m_dispatchedException )
+                if( ! m_dispatchedException && ! m_completed && ! m_notifyCompleteOnError )
                 {
                     m_dispatchedException = eptr;
+                }
+                else
+                {
+                    /*
+                     * There is one already, or the observable has ended and looks at none any more
+                     */
+
+                    tasks::logLostFailure( eptr, "An observable was given a failure which it does not take any more" );
                 }
             }
 

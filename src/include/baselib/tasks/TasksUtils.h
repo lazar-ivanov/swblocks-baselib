@@ -162,17 +162,38 @@ namespace bl
                 m_timerQueue -> push_back( om::qi< Task >( m_timerTask ) );
             }
 
+            /**
+             * @brief Stops the timer for good. One which was never started can still be started behind this
+             *
+             * The task has no name, and its queue keeps nothing. So where it has failed, and the timer has stood still
+             * since, this is the last one who can say so
+             */
+
             void stop() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
 
+                if( ! m_timerTask )
+                {
+                    return;
+                }
+
+                const auto task = om::qi< Task >( m_timerTask );
+
                 if( isStarted() )
                 {
                     m_timerTask -> requestCancel();
-                    m_timerQueue -> wait( om::qi< Task >( m_timerTask ) );
+                    m_timerQueue -> wait( task );
                     m_timerQueue -> forceFlushNoThrow();
-                    m_timerTask.reset();
                 }
+                else if( ! task -> isFailed() )
+                {
+                    return;
+                }
+
+                logFailureOfDroppedTask( task );
+
+                m_timerTask.reset();
 
                 BL_NOEXCEPT_END()
             }
@@ -223,6 +244,8 @@ namespace bl
 
                             if( cancelled )
                             {
+                                logFailureOfDroppedTask( task );
+
                                 eq -> cancelAll( false /* wait */ );
                                 continue;
                             }
@@ -329,11 +352,13 @@ namespace bl
                      * when shutdown was requested externally by some command)
                      *
                      * We also don't care if the shutdown watcher task succeeds or not,
-                     * so we just use wait(), but not waitForSuccess()
+                     * so we just use wait(), but not waitForSuccess(). But where it has
+                     * failed no signal could have stopped the server, and the log says so
                      */
 
                     taskShutdownWatcher -> requestCancel();
                     eq -> wait( taskShutdownWatcher );
+                    logFailureOfDroppedTask( taskShutdownWatcher );
                 }
             };
 

@@ -795,10 +795,18 @@ namespace bl
                 {
                     /*
                      * What the continuation of a task throws is the failure of that task, as a queue has it. Each
-                     * request of httpclient/SimpleHttp2Task.h says in this way how it has failed, a 401 as well
+                     * request of a program's own client may say in this way how it has failed, a 401 as well
                      */
 
                     eptr = std::current_exception();
+
+                    if( exception() != eptr )
+                    {
+                        tasks::logLostFailure(
+                            exception(),
+                            "A task of the broker has failed, and then its continuation"
+                            );
+                    }
                 }
 
                 if( eptr )

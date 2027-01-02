@@ -1,0 +1,16 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-33 of notes/plans/http2-full-review-implementation-plan.md - a failed request says why. Moved here with the class
+# by CS-54b
+--log_level=test_suite --run_test=OwnFailure_ACopyIsWholeAndApartTests
+
+# CS-54b of notes/plans/http2-branch-review-implementation-plan.md - what becomes of a failure. The two ChildTests are
+# run by the case which has their name, as a process of its own
+--log_level=test_suite --run_test=Reactive_EachObserverIsToldByItsOwnExceptionTests
+--log_level=test_suite --run_test=Reactive_AFailureOfTheLastFlushEndsTheObservableTests
+--log_level=test_suite --run_test=Reactive_EveryFailedObserverIsLoggedTests
+--log_level=test_suite --run_test=Tasks_NoFailureIsLostTests
+--log_level=test_suite --run_test=TaskBase_AnotherFailureOfACancelEndsTheProcessTests
+--log_level=test_suite --run_test=TaskBase_AnotherFailureOfACancelChildTests -- --is-client
+--log_level=test_suite --run_test=Tasks_ProcessPingerTellsWhyItFailedTests
+--log_level=test_suite --run_test=Tasks_ProcessPingerChildTests -- --is-client

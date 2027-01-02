@@ -384,11 +384,14 @@ namespace bl
 
                 bool close = false;
                 bool terminal = false;
+                bool isLost = false;
                 std::exception_ptr firstError;
                 bool firstErrorIsExpected = false;
 
                 {
                     BL_MUTEX_GUARD( m_operationsLock );
+
+                    isLost = eptr && m_firstError && ! isExpectedException;
 
                     BL_ASSERT( 0U != m_pendingOperations );
 
@@ -435,6 +438,11 @@ namespace bl
 
                     firstError = m_firstError;
                     firstErrorIsExpected = m_firstErrorIsExpected;
+                }
+
+                if( isLost )
+                {
+                    logLostFailure( eptr, "An operation has failed behind another one of the same task" );
                 }
 
                 applyDecision( close, terminal, firstError, firstErrorIsExpected );

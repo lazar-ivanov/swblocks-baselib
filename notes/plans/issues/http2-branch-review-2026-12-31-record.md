@@ -580,10 +580,12 @@ From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
   the second with a defect of GCC 5 and 6. *Done 2027-01-02, CS-54a.* The same goes for the JSON parser's own exception
   (`core/detail/BoostJsonImpl.h:385`, `:457`) and for a command line which cannot be split
   (`core/detail/OSImplUNIX.h:1518`). *These two: done 2027-01-02, CS-53.*
-- **Only `e.what( )` is logged** where an observer has gone (`reactive/ObservableBase.h:515`).
+- **Only `e.what( )` is logged** where an observer has gone (`reactive/ObservableBase.h:515`). *Done 2027-01-02,
+  CS-54b.*
 - **`javaCallback( )`** (`jni/JavaBridge.h:292`), which ISSUE-3 has, tells Java nothing at all when the exception has
   an empty text. Java then takes what the callback had written so far for the answer (`:304`). And whatever throws
-  outside the `try` there, such as the set-up of the buffers, ends the Java process.
+  outside the `try` there, such as the set-up of the buffers, ends the Java process. *Done 2027-01-02, CS-54b:* Java
+  hears of both.
 - **A JSON text which cannot be parsed goes to the log at trace level** (`core/detail/BoostJsonImpl.h:367`, and the
   older backend). It may have a credential in it, as its comment says. That was decided so on 2026-09-04. The rules on
   errors, which are newer, allow no credential in a log of any level. *Decided by the maintainer, 2027-01-01, as
@@ -606,12 +608,13 @@ From Astra's review, checked at the source, and not in ISSUE-3's list yet either
   code.
 - **`FanoutTasksObservable`** drops what `flushAllPendingTasks( )` throws while it shuts down, and then asks again and
   again (`reactive/FanoutTasksObservable.h:245`). The comment below says that it disconnects. No class of the library
-  gets there, because none of their flushes throws once the observable has failed.
+  gets there, because none of their flushes throws once the observable has failed. *Done 2027-01-02, CS-54b:* it is
+  logged as a warning, and the observable disconnects.
 - **The thread pool's `abortIfUnhandled`** changes nothing for a thread: the process ends either way
   (`core/ThreadPoolImpl.h:112`). In the destructor it decides whether a failure is dropped without a word (`:291`).
   Nobody in this repository sets it. *Done 2027-01-02, CS-53:* it is gone.
 - **The pinger** reports only the exit code of a `ping` which has failed, without the command and its output
-  (`tasks/utils/Pinger.h:363`).
+  (`tasks/utils/Pinger.h:363`). *Done 2027-01-02, CS-54b.*
 - **`validateTime( )`** finds out by a conversion which throws whether a text is a number
   (`core/DateTimeValidationUtils.h:75`). *Done 2027-01-02, CS-53.*
 - **`bl-tool http request`** does not notice when its response cannot be written to the standard output

@@ -719,7 +719,13 @@ namespace bl
                             );
 
                         eq -> push_back( shutdownWatcher );
-                        eq -> wait( shutdownWatcher );
+
+                        /*
+                         * Where the wait for the signals has failed, nobody has asked the server to stop, and the
+                         * caller hears why it does
+                         */
+
+                        tasks::waitForSuccessOrCancel( eq, shutdownWatcher );
                     });
             }
 

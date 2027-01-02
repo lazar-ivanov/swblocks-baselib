@@ -33,7 +33,6 @@
 #include <utests/baselib/Utf.h>
 
 #include "TestHttpClientRequestTaskCause.h"
-#include "TestOwnFailure.h"
 
 /**
  * @brief A server which ends the stream in good order, but without a response, has failed the request: it is an
@@ -169,7 +168,7 @@ UTF_AUTO_TEST_CASE( HttpClientRequestTask_ARefusedRequestSaysWhyTests )
 
         UTF_REQUIRE( task -> isFailed() );
 
-        const auto cause = utest::ownfailure::nestedOf( task -> exception() );
+        const auto cause = eh::nestedExceptionFromExceptionPtr( task -> exception() );
 
         if( ! connectionFailure )
         {

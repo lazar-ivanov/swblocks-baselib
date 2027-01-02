@@ -7,7 +7,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 397,
+   "line": 468,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_AlpnProtocolOfferTests",
    "namespaces": []
@@ -19,7 +19,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 233,
+   "line": 254,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_BeginProtocolShutdownPreconditionTests",
    "namespaces": []
@@ -31,7 +31,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 555,
+   "line": 626,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_ClientContextConstructorTests",
    "namespaces": []
@@ -43,19 +43,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 471,
+   "line": 542,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_ClientHelloCaptureTests",
    "namespaces": []
   },
   {
-   "body_sha": "5e5fbd105b68574696f9d31106310b3a",
+   "body_sha": "07ea973c1140f92d1fe004e7da1ccd18",
    "doc_sha": null,
    "file": "utf_baselib_http2/TestAsioSslStreamWrapper.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 280,
+   "line": 301,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_EnhanceExceptionNoVerifyFailureTests",
    "namespaces": []
@@ -67,7 +67,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 194,
+   "line": 215,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_FreshStateTests",
    "namespaces": []
@@ -79,7 +79,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 353,
+   "line": 424,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_NegotiatedParametersAreEmptyBeforeHandshakeTests",
    "namespaces": []
@@ -93,7 +93,7 @@
     "if ( ( BOOST_VERSION / 100 ) >= 1072 )"
    ],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 612,
+   "line": 683,
    "module": "utf_baselib_http2",
    "name": "AsioSslStreamWrapper_StrandConstructorTests",
    "namespaces": []
@@ -513,7 +513,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3502,
+   "line": 3503,
    "module": "utf_baselib_messaging",
    "name": "BackendProcessingDefaultsTests",
    "namespaces": []
@@ -525,7 +525,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 519,
+   "line": 520,
    "module": "utf_baselib_messaging",
    "name": "BackendTests",
    "namespaces": []
@@ -3669,7 +3669,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2504,
+   "line": 2505,
    "module": "utf_baselib_messaging",
    "name": "BrokerClientTests",
    "namespaces": []
@@ -3681,7 +3681,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1527,
+   "line": 1528,
    "module": "utf_baselib_messaging",
    "name": "BrokerErrorCodesTests",
    "namespaces": []
@@ -3693,7 +3693,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2245,
+   "line": 2246,
    "module": "utf_baselib_messaging",
    "name": "BrokerFacadeTests",
    "namespaces": []
@@ -6669,19 +6669,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6872,
+   "line": 6906,
    "module": "utf_baselib_messaging",
    "name": "ForwardingBackendBasicTests",
    "namespaces": []
   },
   {
-   "body_sha": "45eac0c948142226e45633ea644b4ad0",
+   "body_sha": "8d872d6b6f4a5480ec3f2ca7ef71bff2",
    "doc_sha": null,
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3537,
+   "line": 3538,
    "module": "utf_baselib_messaging",
    "name": "ForwardingBackendConnectFailureTests",
    "namespaces": []
@@ -10131,19 +10131,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 102,
+   "line": 101,
    "module": "utf_baselib_httpclient15",
    "name": "HttpClientRequestTask_ARefusedRequestIsAnHttpFailureTests",
    "namespaces": []
   },
   {
-   "body_sha": "6675d80f19bc1fc2582e30c380d198d8",
+   "body_sha": "48ed627d3da6b64bca035665f339d960",
    "doc_sha": "71b74953040f9763618383e515edd9e7",
    "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskNoResponse.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 139,
+   "line": 138,
    "module": "utf_baselib_httpclient15",
    "name": "HttpClientRequestTask_ARefusedRequestSaysWhyTests",
    "namespaces": []
@@ -10179,7 +10179,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 44,
+   "line": 43,
    "module": "utf_baselib_httpclient15",
    "name": "HttpClientRequestTask_AStreamWithoutAResponseIsAnHttpFailureTests",
    "namespaces": []
@@ -10899,7 +10899,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 338,
+   "line": 341,
    "module": "utf_baselib_http4",
    "name": "HttpServerResponse_ContentTypeIsCheckedTests",
    "namespaces": []
@@ -10911,7 +10911,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 442,
+   "line": 445,
    "module": "utf_baselib_http4",
    "name": "HttpServerResponse_NoBodyWhereNoneMayBeTests",
    "namespaces": []
@@ -10923,7 +10923,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 413,
+   "line": 416,
    "module": "utf_baselib_http4",
    "name": "HttpServerResponse_TheStatusIsPlainDigitsTests",
    "namespaces": []
@@ -10971,7 +10971,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 661,
+   "line": 664,
    "module": "utf_baselib_http4",
    "name": "HttpServer_AFailureIsLoggedWholeTests",
    "namespaces": []
@@ -10983,7 +10983,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 244,
+   "line": 264,
    "module": "utf_baselib_http4",
    "name": "HttpServer_ALateReceiveExpiryIsIgnoredTests",
    "namespaces": []
@@ -10995,7 +10995,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 561,
+   "line": 564,
    "module": "utf_baselib_http4",
    "name": "HttpServer_AThrowingBackendIsAnsweredTests",
    "namespaces": []
@@ -11007,7 +11007,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 517,
+   "line": 520,
    "module": "utf_baselib_http4",
    "name": "HttpServer_HeadIsAnsweredWithoutABodyTests",
    "namespaces": []
@@ -11019,7 +11019,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 731,
+   "line": 734,
    "module": "utf_baselib_http4",
    "name": "HttpServer_TheLevelSaysWhoseFailureItIsTests",
    "namespaces": []
@@ -11031,7 +11031,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 287,
+   "line": 307,
    "module": "utf_baselib_http4",
    "name": "HttpServer_TheReadsDeadlineSaysSoTests",
    "namespaces": []
@@ -11046,6 +11046,18 @@
    "line": 248,
    "module": "utf_baselib_http4",
    "name": "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "37901ba709959c6f830d93e43da2cb98",
+   "doc_sha": "b2c2e3caf2821593df5a99af32b5d243",
+   "file": "utf_baselib_http4/TestHttpServerAnswers.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 806,
+   "module": "utf_baselib_http4",
+   "name": "HttpServer_TheSecondFailureOfARequestIsLoggedTests",
    "namespaces": []
   },
   {
@@ -11163,7 +11175,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1767,
+   "line": 1768,
    "module": "utf_baselib_messaging",
    "name": "IO_BrokerAuthorizationCacheMissTests",
    "namespaces": []
@@ -11187,7 +11199,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6525,
+   "line": 6559,
    "module": "utf_baselib_messaging",
    "name": "IO_ConnectionEstablisherBasicTests",
    "namespaces": []
@@ -11199,7 +11211,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6233,
+   "line": 6267,
    "module": "utf_baselib_messaging",
    "name": "IO_ConnectionEstablisherHangTests",
    "namespaces": []
@@ -11235,7 +11247,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6429,
+   "line": 6463,
    "module": "utf_baselib_messaging",
    "name": "IO_EarlyCancelIssueTests",
    "namespaces": []
@@ -11247,7 +11259,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6582,
+   "line": 6616,
    "module": "utf_baselib_messaging",
    "name": "IO_FlushQueueWithRetriesOnTargetPeerNotFoundTests",
    "namespaces": []
@@ -11283,7 +11295,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5403,
+   "line": 5437,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingClientBackendProcessingTests",
    "namespaces": []
@@ -11307,7 +11319,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3669,
+   "line": 3703,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingClientDisposedContractTests",
    "namespaces": []
@@ -11319,7 +11331,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3846,
+   "line": 3880,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingClientObjectDispatchLocalTests",
    "namespaces": []
@@ -11331,7 +11343,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3911,
+   "line": 3945,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingClientObjectDispatchTcpDispatcherTests",
    "namespaces": []
@@ -11343,7 +11355,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2066,
+   "line": 2067,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingClientReconnectAndChannelIdTests",
    "namespaces": []
@@ -11379,7 +11391,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5547,
+   "line": 5581,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingDemultiplexingTests",
    "namespaces": []
@@ -11451,7 +11463,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5782,
+   "line": 5816,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingMultiplexingTests",
    "namespaces": []
@@ -11463,7 +11475,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 4593,
+   "line": 4627,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingPerfTests",
    "namespaces": []
@@ -11499,7 +11511,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2587,
+   "line": 2588,
    "module": "utf_baselib_messaging",
    "name": "IO_MessagingUtilsTests",
    "namespaces": []
@@ -11709,6 +11721,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "d5e50761e83c43747b24e63c778681e5",
+   "doc_sha": null,
+   "file": "utf_baselib_jni/TestJni.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 959,
+   "module": "utf_baselib_jni",
+   "name": "Jni_ABufferWhichCannotBeReadIsToldTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "22c75ea9c9812b5a75cb270552739437",
    "doc_sha": null,
    "file": "utf_baselib_jni/TestJni.h",
@@ -11727,7 +11751,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1457,
+   "line": 1584,
    "module": "utf_baselib_jni",
    "name": "Jni_DirectByteBufferStateTransitions",
    "namespaces": []
@@ -11745,7 +11769,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "e66c4227245d75ef2b83e2c5f0bfc46b",
+   "body_sha": "3eede0860645fa75f59177da43da7921",
    "doc_sha": null,
    "file": "utf_baselib_jni/TestJni.h",
    "fixture": null,
@@ -11763,7 +11787,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 917,
+   "line": 1044,
    "module": "utf_baselib_jni",
    "name": "Jni_JavaBridgeIndirectByteBufferArrayOffset",
    "namespaces": []
@@ -11775,7 +11799,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1573,
+   "line": 1700,
    "module": "utf_baselib_jni",
    "name": "Jni_JavaBridgeRegisterNativesFailure",
    "namespaces": []
@@ -11787,7 +11811,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1144,
+   "line": 1271,
    "module": "utf_baselib_jni",
    "name": "Jni_JavaBridgeRestHelper",
    "namespaces": []
@@ -11823,7 +11847,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1325,
+   "line": 1452,
    "module": "utf_baselib_jni",
    "name": "Jni_JvmHelpers",
    "namespaces": []
@@ -12747,7 +12771,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7207,
+   "line": 7241,
    "module": "utf_baselib_messaging",
    "name": "MessagingAsyncDispatcherWrapperContractTests",
    "namespaces": []
@@ -12771,7 +12795,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 7073,
+   "line": 7107,
    "module": "utf_baselib_messaging",
    "name": "MessagingUtils_BrokerProtocolStreamRedactionTests",
    "namespaces": []
@@ -12783,7 +12807,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3331,
+   "line": 3332,
    "module": "utf_baselib_messaging",
    "name": "MessagingUtils_RetryableBrokerErrorTests",
    "namespaces": []
@@ -12795,7 +12819,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3258,
+   "line": 3259,
    "module": "utf_baselib_messaging",
    "name": "MessagingUtils_TokenTypeConcurrencyTests",
    "namespaces": []
@@ -13137,14 +13161,14 @@
    "namespaces": []
   },
   {
-   "body_sha": "f90395cc60e03ddea15b306aa728a490",
+   "body_sha": "5aad3c9bae1580c3369160d7c682e9e7",
    "doc_sha": "da5ad58648d74abe770f066023a5f3f3",
-   "file": "utf_baselib_httpclient15/TestOwnFailure.h",
+   "file": "utf_baselib_tasks6/TestOwnFailure.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 82,
-   "module": "utf_baselib_httpclient15",
+   "line": 65,
+   "module": "utf_baselib_tasks6",
    "name": "OwnFailure_ACopyIsWholeAndApartTests",
    "namespaces": []
   },
@@ -13529,7 +13553,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2279,
+   "line": 2280,
    "module": "utf_baselib_messaging",
    "name": "ProxyBrokerClientBasicTests",
    "namespaces": []
@@ -13541,7 +13565,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2270,
+   "line": 2271,
    "module": "utf_baselib_messaging",
    "name": "ProxyBrokerFacadeTests",
    "namespaces": []
@@ -13553,9 +13577,45 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6905,
+   "line": 6939,
    "module": "utf_baselib_messaging",
    "name": "ProxyReceiverBackendMalformedTargetPeerIdTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "7a5b5c00ea618618427073b89edd9d8e",
+   "doc_sha": null,
+   "file": "utf_baselib_tasks6/TestObservableFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 358,
+   "module": "utf_baselib_tasks6",
+   "name": "Reactive_AFailureOfTheLastFlushEndsTheObservableTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5c55a98340d0e970e7276745f7e8c1a5",
+   "doc_sha": "1129801df310e0a28636e3c91c5e945a",
+   "file": "utf_baselib_tasks6/TestObservableFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 312,
+   "module": "utf_baselib_tasks6",
+   "name": "Reactive_EachObserverIsToldByItsOwnExceptionTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "5525eef534739f679fcbdf41f691cb86",
+   "doc_sha": null,
+   "file": "utf_baselib_tasks6/TestObservableFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 398,
+   "module": "utf_baselib_tasks6",
+   "name": "Reactive_EveryFailedObserverIsLoggedTests",
    "namespaces": []
   },
   {
@@ -14201,7 +14261,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5154,
+   "line": 5188,
    "module": "utf_baselib_messaging",
    "name": "RotatingMessagingClientBlockDispatchTests",
    "namespaces": []
@@ -14213,7 +14273,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 4897,
+   "line": 4931,
    "module": "utf_baselib_messaging",
    "name": "RotatingMessagingClientObjectDispatchTests",
    "namespaces": []
@@ -14921,13 +14981,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 449,
+   "line": 501,
    "module": "utf_baselib_h2client15",
    "name": "SimpleHttp2_CharsetOverHttp1Tests",
    "namespaces": []
   },
   {
-   "body_sha": "5be1402737041b4ba57c82240cb45ebc",
+   "body_sha": "2ecddbddc1055cb634ba48de00c5898a",
    "doc_sha": "5d225b29d483874c1d77c3ac270f9f07",
    "file": "utf_baselib_h2client15/TestSimpleHttp2Task.h",
    "fixture": null,
@@ -15137,7 +15197,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 533,
+   "line": 585,
    "module": "utf_baselib_h2client15",
    "name": "SimpleHttp2_TeardownTests",
    "namespaces": []
@@ -15149,7 +15209,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 409,
+   "line": 461,
    "module": "utf_baselib_h2client15",
    "name": "SimpleHttp2_TruncatedBodyTests",
    "namespaces": []
@@ -15173,7 +15233,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 509,
+   "line": 561,
    "module": "utf_baselib_h2client15",
    "name": "SimpleHttp2_UrlOverHttp1Tests",
    "namespaces": []
@@ -15575,6 +15635,30 @@
    "namespaces": []
   },
   {
+   "body_sha": "769b599fc2082cd594a6773418932ed8",
+   "doc_sha": "b30fb73496206864578cb69298a858f4",
+   "file": "utf_baselib_tasks6/TestCancelEndsTheProcess.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 74,
+   "module": "utf_baselib_tasks6",
+   "name": "TaskBase_AnotherFailureOfACancelChildTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "daa3977a32fe0a96fb235819194a814c",
+   "doc_sha": null,
+   "file": "utf_baselib_tasks6/TestCancelEndsTheProcess.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 96,
+   "module": "utf_baselib_tasks6",
+   "name": "TaskBase_AnotherFailureOfACancelEndsTheProcessTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "9785b235faf12395e0b02108c66e9b00",
    "doc_sha": "31693ee8768793cd9eb60bb5d49fc40a",
    "file": "utf_baselib_tasks5/TestPingerCancel.h",
@@ -15593,7 +15677,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 765,
+   "line": 809,
    "module": "utf_baselib_tasks5",
    "name": "Tasks_ACancelledMessageWaitsForNoCheckTests",
    "namespaces": []
@@ -15641,7 +15725,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 638,
+   "line": 682,
    "module": "utf_baselib_tasks5",
    "name": "Tasks_AnOutageOfTheAuthorizationIsLoggedOnceTests",
    "namespaces": []
@@ -15857,7 +15941,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2050,
+   "line": 2100,
    "module": "utf_baselib_tasks",
    "name": "Tasks_ExecutionQueueDisposeIdempotenceTests",
    "namespaces": []
@@ -15953,7 +16037,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2114,
+   "line": 2164,
    "module": "utf_baselib_tasks",
    "name": "Tasks_ExecutionQueueNotifyDisconnectIsNotABarrierTests",
    "namespaces": []
@@ -16247,6 +16331,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "dc49e6f452d7273a021eb0be794b4477",
+   "doc_sha": null,
+   "file": "utf_baselib_tasks6/TestLostFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 334,
+   "module": "utf_baselib_tasks6",
+   "name": "Tasks_NoFailureIsLostTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "11c5513827336ac4f5d23426ad79e800",
    "doc_sha": "c3192cd52de2452d2155a5829b4789d4",
    "file": "utf_baselib_tasks2/TestConversationTask.h",
@@ -16391,6 +16487,20 @@
    "namespaces": []
   },
   {
+   "body_sha": "0d267dcd8c117d6101ca1c0667b5767c",
+   "doc_sha": "82c5d3d1364e32ae33998069bc850310",
+   "file": "utf_baselib_tasks6/TestProcessPingerFailures.h",
+   "fixture": null,
+   "guards": [
+    "if ! defined( _WIN32 )"
+   ],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 100,
+   "module": "utf_baselib_tasks6",
+   "name": "Tasks_ProcessPingerChildTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "0637fed2b8252ecda88fd37a9feb6231",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks4.h",
@@ -16403,13 +16513,25 @@
    "namespaces": []
   },
   {
+   "body_sha": "124159d9685ee22067099557a8c1550f",
+   "doc_sha": null,
+   "file": "utf_baselib_tasks6/TestProcessPingerFailures.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 142,
+   "module": "utf_baselib_tasks6",
+   "name": "Tasks_ProcessPingerTellsWhyItFailedTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "d494c385af3da6f6a18f64ec9a89b57a",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks5.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 2277,
+   "line": 2327,
    "module": "utf_baselib_tasks",
    "name": "Tasks_ProcessingUnitBindInputConnectorOverloadsTests",
    "namespaces": []
@@ -16493,13 +16615,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1995,
+   "line": 2045,
    "module": "utf_baselib_tasks",
    "name": "Tasks_ReactiveInputConnectorPropagatesUpstreamErrorTests",
    "namespaces": []
   },
   {
-   "body_sha": "2110ec542377476d9b37648c01f42dd7",
+   "body_sha": "3b22146bff509685c9e0919dcd6b41c3",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks5.h",
    "fixture": null,
@@ -16955,13 +17077,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "52b3187693a2904bac1a767bd8563961",
+   "body_sha": "07c8584e3fb99cc46cc0318acba52886",
    "doc_sha": "650d27aae97b574d1bde4c26ab2b1258",
    "file": "utf_baselib_tasks5/TestBrokerOwnFailures.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 396,
+   "line": 395,
    "module": "utf_baselib_tasks5",
    "name": "Tasks_TheBrokerTellsItsFailureFromARefusalTests",
    "namespaces": []
@@ -25539,10 +25661,10 @@
    "file": "utf_baselib_http2/TestAsioSslStreamWrapper.h",
    "guards": [],
    "label": "namespace sslstreamwrapper",
-   "line": 49,
+   "line": 50,
    "module": "utf_baselib_http2",
    "ns": "utest",
-   "sha": "3ef7c9554f2571c73104b7d236b2c4cd"
+   "sha": "4647727b517aa2e31caa9a9530aeb55e"
   },
   {
    "conditional_only": false,
@@ -25663,10 +25785,10 @@
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
    "guards": [],
    "label": "namespace httpserveranswers",
-   "line": 60,
+   "line": 61,
    "module": "utf_baselib_http4",
    "ns": "utest",
-   "sha": "312ba21be4fa9c50917aacbd984ac05d"
+   "sha": "f7baaf078952935f879b17ea748c18f2"
   },
   {
    "conditional_only": false,
@@ -25686,7 +25808,7 @@
    "line": 54,
    "module": "utf_baselib_http4",
    "ns": "utest",
-   "sha": "d96391c458e2031cbb689c4994883c77"
+   "sha": "460b96e1281b6ec5d2189190f2b2cb61"
   },
   {
    "conditional_only": false,
@@ -25987,16 +26109,6 @@
    "module": "utf_baselib_httpclient15",
    "ns": "utest",
    "sha": "cb88729a778c09c18fcf3f8f28a964fd"
-  },
-  {
-   "conditional_only": false,
-   "file": "utf_baselib_httpclient15/TestOwnFailure.h",
-   "guards": [],
-   "label": "namespace ownfailure",
-   "line": 33,
-   "module": "utf_baselib_httpclient15",
-   "ns": "utest",
-   "sha": "09b27ac7bb24120f9b8c97ebb07373db"
   },
   {
    "conditional_only": false,
@@ -26753,7 +26865,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "/**",
-   "line": 24,
+   "line": 25,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "de7290bfdc4ac312dc622ff9eec9e76b"
@@ -26763,7 +26875,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "template",
-   "line": 29,
+   "line": 30,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "47b240869eae3ff4b0528938494a7f18"
@@ -26773,7 +26885,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< TestBlockCompletionQueueT<> > Te",
-   "line": 59,
+   "line": 60,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "6764ffb5525d489d48a53f601240fd05"
@@ -26783,7 +26895,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "template",
-   "line": 61,
+   "line": 62,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "c38321c9ad6ca05015c6df925e756c0e"
@@ -26793,7 +26905,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< TestHostServicesContextT<> > Tes",
-   "line": 172,
+   "line": 173,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "5caa8ab1b889e7de50e062bb2e19afbb"
@@ -26803,7 +26915,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "auto createTestSecurityPrincipal() -> bl::om::ObjPtr< bl::me",
-   "line": 175,
+   "line": 176,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "c284cb019a4ece40c36efb987dd92443"
@@ -26813,7 +26925,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "auto createProtocolMessage( SAA_in_opt const std::string& co",
-   "line": 187,
+   "line": 188,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "7423ca2902b3dbfa2b539cd6394607e6"
@@ -26823,7 +26935,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "void testBackendProcessingTaskJson(",
-   "line": 199,
+   "line": 200,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "ae09c8348a371c0728a443647bfbbeb6"
@@ -26833,7 +26945,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "void testBackendProcessingTask(",
-   "line": 345,
+   "line": 346,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "34810b957555f341048b9450fbc5eeaa"
@@ -26843,7 +26955,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "void testBackendProcessingTask(",
-   "line": 381,
+   "line": 382,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "2d253f3af34cc880ca85c420003cbbba"
@@ -26853,7 +26965,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "/**",
-   "line": 400,
+   "line": 401,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "f2af3c8108ad12ec862cc4d381adb43c"
@@ -26863,7 +26975,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "template",
-   "line": 409,
+   "line": 410,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "86b9e99f3e39434ad2b18d23728427c2"
@@ -26873,7 +26985,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< FailingUpdateAuthorizationCacheT",
-   "line": 482,
+   "line": 483,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "f7c22572a9d76da502965225dc460c50"
@@ -26883,7 +26995,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "/*",
-   "line": 484,
+   "line": 485,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "dd7bb02087d43a22a8e73c61ff38da3a"
@@ -26893,7 +27005,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "#if 0",
-   "line": 491,
+   "line": 492,
    "module": "utf_baselib_messaging",
    "ns": "<anonymous>",
    "sha": "8ba97d677b18575bd34325e905eeab62"
@@ -26903,7 +27015,7 @@
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
    "guards": [],
    "label": "template",
-   "line": 6357,
+   "line": 6391,
    "module": "utf_baselib_messaging",
    "ns": "utest",
    "sha": "77d1baa7899ab8252567da3df50ea44f"
@@ -28453,7 +28565,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "/**",
-   "line": 1889,
+   "line": 1939,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "bdd68cd53d359560008b121b60a58118"
@@ -28463,7 +28575,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "template",
-   "line": 1893,
+   "line": 1943,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "70d23622a8846a4ecd47dcd046e46b2c"
@@ -28473,7 +28585,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< FailingObservableT<>, true /* en",
-   "line": 1930,
+   "line": 1980,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "3defdfa6bab489bc4cb3edb189c6ef69"
@@ -28483,7 +28595,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "/**",
-   "line": 1933,
+   "line": 1983,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "4167b22a532533c33444855b6a369dda"
@@ -28493,7 +28605,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "template",
-   "line": 1937,
+   "line": 1987,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "4d94f2fce3e264a3eebf332d3d4c795c"
@@ -28503,7 +28615,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl",
-   "line": 1986,
+   "line": 2036,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "53717ed84d127627dab3f4f20e64bfba"
@@ -28513,7 +28625,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "/**",
-   "line": 2243,
+   "line": 2293,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "9dabb9b808a3b468d4f60d0578777864"
@@ -28523,7 +28635,7 @@
    "file": "utf_baselib_tasks/TestTasks5.h",
    "guards": [],
    "label": "class BindInputConnectorProbe :",
-   "line": 2248,
+   "line": 2298,
    "module": "utf_baselib_tasks",
    "ns": "<anonymous>",
    "sha": "e8aafae1fc29d452b1655152fc9eabec"
@@ -29048,7 +29160,7 @@
    "line": 46,
    "module": "utf_baselib_tasks5",
    "ns": "utest",
-   "sha": "7f310bf21b81e84c7185264bd777cbec"
+   "sha": "8b62e42d44f8a0b507b2ffa229daff38"
   },
   {
    "conditional_only": false,
@@ -29079,6 +29191,56 @@
    "module": "utf_baselib_tasks5",
    "ns": "utest",
    "sha": "dc004ca12e7725bbfab2489e03c7a823"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks6/TestCancelEndsTheProcess.h",
+   "guards": [],
+   "label": "namespace cancelendstheprocess",
+   "line": 37,
+   "module": "utf_baselib_tasks6",
+   "ns": "utest",
+   "sha": "6ea051b1d557c0e2eda81069130f6f19"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks6/TestLostFailures.h",
+   "guards": [],
+   "label": "namespace lostfailures",
+   "line": 46,
+   "module": "utf_baselib_tasks6",
+   "ns": "utest",
+   "sha": "97597f404766255f2bae7a78f7f2dc3c"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks6/TestObservableFailures.h",
+   "guards": [],
+   "label": "namespace observablefailures",
+   "line": 42,
+   "module": "utf_baselib_tasks6",
+   "ns": "utest",
+   "sha": "3ccf24a8b25c24346a089cb5a232103b"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks6/TestOwnFailure.h",
+   "guards": [],
+   "label": "namespace ownfailure",
+   "line": 33,
+   "module": "utf_baselib_tasks6",
+   "ns": "utest",
+   "sha": "f920c7a3f0a2d1a458c186acd44e23c0"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks6/TestProcessPingerFailures.h",
+   "guards": [],
+   "label": "namespace pingerfailures",
+   "line": 39,
+   "module": "utf_baselib_tasks6",
+   "ns": "utest",
+   "sha": "fe630396a8b040f1978007f5f0be5e9f"
   },
   {
    "conditional_only": false,
@@ -32853,6 +33015,7 @@
     "255.255.255.255",
     "256.1.1.1",
     "99999999999999999999.1.1.1",
+    "AsioSslStreamWrapper.h",
     "TLSv1.3",
     "a.b.example.test",
     "a.b.mycompany.com",
@@ -32876,6 +33039,7 @@
       "<baselib/tasks/AsioSslStreamWrapper.h>",
       "<baselib/crypto/CryptoBase.h>",
       "<baselib/core/BaseIncludes.h>",
+      "<utests/baselib/LogCollector.h>",
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_http2/TestAsioSslStreamWrapper.h"
@@ -33191,7 +33355,8 @@
       "<utests/baselib/LogCollector.h>",
       "<utests/baselib/LoggerUtils.h>",
       "<utests/baselib/Utf.h>",
-      "\"TestHttpServerReceiveTimer.h\""
+      "\"TestHttpServerReceiveTimer.h\"",
+      "\"TestHttpServerSendTimer.h\""
      ],
      "path": "utf_baselib_http4/TestHttpServerAnswers.h"
     },
@@ -33309,6 +33474,7 @@
     "HttpServer_TheLevelSaysWhoseFailureItIsTests",
     "HttpServer_TheReadsDeadlineSaysSoTests",
     "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests",
+    "HttpServer_TheSecondFailureOfARequestIsLoggedTests",
     "HttpServer_TheWritesDeadlineSaysSoTests"
    ],
    "notes_index": true
@@ -34192,8 +34358,7 @@
       "<string>",
       "<utests/baselib/HttpClientRequestTaskTestUtils.h>",
       "<utests/baselib/Utf.h>",
-      "\"TestHttpClientRequestTaskCause.h\"",
-      "\"TestOwnFailure.h\""
+      "\"TestHttpClientRequestTaskCause.h\""
      ],
      "path": "utf_baselib_httpclient15/TestHttpClientRequestTaskNoResponse.h"
     },
@@ -34245,18 +34410,6 @@
     },
     {
      "includes": [
-      "<baselib/httpclient/OwnFailure.h>",
-      "<baselib/core/ErrorHandling.h>",
-      "<baselib/core/BaseIncludes.h>",
-      "<exception>",
-      "<stdexcept>",
-      "<string>",
-      "<utests/baselib/Utf.h>"
-     ],
-     "path": "utf_baselib_httpclient15/TestOwnFailure.h"
-    },
-    {
-     "includes": [
       "<utests/baselib/UtfMain.h>",
       "<baselib/httpclient/PreCompiled.h>",
       "\"TestHttpClientRequestTaskWaiting.h\"",
@@ -34264,7 +34417,6 @@
       "\"TestHttpClientRequestTaskTimeout.h\"",
       "\"TestHttpClientRequestTaskLife.h\"",
       "\"TestHttpClientRequestTaskCause.h\"",
-      "\"TestOwnFailure.h\"",
       "\"TestHttpClientRequestTaskLimits.h\"",
       "\"TestHttpClientRequestTaskNoResponse.h\""
      ],
@@ -34287,8 +34439,7 @@
     "HttpClientRequestTask_OnlyARequestAtFaultSparesTheConnectionTests",
     "HttpClientRequestTask_TheStreamsReasonIsChainedTests",
     "HttpClientRequestTask_TheTotalTimeoutCountsFromTheStartTests",
-    "HttpClientRequestTask_WhatIsLeftTests",
-    "OwnFailure_ACopyIsWholeAndApartTests"
+    "HttpClientRequestTask_WhatIsLeftTests"
    ],
    "notes_index": true
   },
@@ -35316,6 +35467,7 @@
     {
      "includes": [
       "<baselib/core/BuildInfo.h>",
+      "<utests/baselib/LogCollector.h>",
       "<utests/baselib/TestMessagingUtils.h>",
       "<utests/baselib/UtfCrypto.h>"
      ],
@@ -36856,6 +37008,105 @@
    ],
    "notes_index": true
   },
+  "utf_baselib_tasks6": {
+   "data_files": {},
+   "data_literals": [],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/tasks/ExecutionQueueImpl.h>",
+      "<baselib/tasks/TaskBase.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<memory>",
+      "<utests/baselib/ChildProcessTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks6/TestCancelEndsTheProcess.h"
+    },
+    {
+     "includes": [
+      "<baselib/async/AsyncExecutorImpl.h>",
+      "<baselib/async/AsyncExecutorWrapperBase.h>",
+      "<baselib/reactive/ObservableBase.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/MultiOperationTask.h>",
+      "<baselib/tasks/TasksUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<atomic>",
+      "<functional>",
+      "<string>",
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/Utf.h>",
+      "<utests/baselib/UtfConcurrent.h>"
+     ],
+     "path": "utf_baselib_tasks6/TestLostFailures.h"
+    },
+    {
+     "includes": [
+      "<baselib/reactive/FanoutTasksObservable.h>",
+      "<baselib/reactive/ObservableBase.h>",
+      "<baselib/reactive/ObserverBase.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<functional>",
+      "<string>",
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks6/TestObservableFailures.h"
+    },
+    {
+     "includes": [
+      "<baselib/core/OwnFailure.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<exception>",
+      "<stdexcept>",
+      "<string>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks6/TestOwnFailure.h"
+    },
+    {
+     "includes": [
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/utils/Pinger.h>",
+      "<baselib/core/FsUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstdlib>",
+      "<string>",
+      "<utests/baselib/ChildProcessTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks6/TestProcessPingerFailures.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestOwnFailure.h\"",
+      "\"TestObservableFailures.h\"",
+      "\"TestLostFailures.h\"",
+      "\"TestCancelEndsTheProcess.h\"",
+      "\"TestProcessPingerFailures.h\""
+     ],
+     "path": "utf_baselib_tasks6/UtfBaselibTasks6Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "OwnFailure_ACopyIsWholeAndApartTests",
+    "Reactive_AFailureOfTheLastFlushEndsTheObservableTests",
+    "Reactive_EachObserverIsToldByItsOwnExceptionTests",
+    "Reactive_EveryFailedObserverIsLoggedTests",
+    "TaskBase_AnotherFailureOfACancelChildTests",
+    "TaskBase_AnotherFailureOfACancelEndsTheProcessTests",
+    "Tasks_NoFailureIsLostTests",
+    "Tasks_ProcessPingerChildTests",
+    "Tasks_ProcessPingerTellsWhyItFailedTests"
+   ],
+   "notes_index": true
+  },
   "utf_baselib_utils": {
    "data_files": {},
    "data_literals": [
@@ -38288,10 +38539,10 @@
   },
   {
    "file": "utf_baselib_http2/TestAsioSslStreamWrapper.h",
-   "line": 47,
+   "line": 48,
    "module": "utf_baselib_http2",
    "name": "utest",
-   "sha": "7bd356f6dc963ed5a9e6fbc060cda279"
+   "sha": "b23637b05507f9761d82205381a72060"
   },
   {
    "file": "utf_baselib_http2/TestPeerCloseErrorCodes.h",
@@ -38372,10 +38623,10 @@
   },
   {
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
-   "line": 58,
+   "line": 59,
    "module": "utf_baselib_http4",
    "name": "utest",
-   "sha": "8a7c1b4f96ac63874629856f8e3770d5"
+   "sha": "30ee4d689f75967537a30db6a82552ab"
   },
   {
    "file": "utf_baselib_http4/TestHttpServerParserRules.h",
@@ -38389,7 +38640,7 @@
    "line": 52,
    "module": "utf_baselib_http4",
    "name": "utest",
-   "sha": "44db064737058e6b82e7b84680f6399b"
+   "sha": "a8771c8525c601b89af5240ed85b35e1"
   },
   {
    "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
@@ -38600,13 +38851,6 @@
    "module": "utf_baselib_httpclient15",
    "name": "utest",
    "sha": "858271659993ca4f8d27c6a167fc1d6f"
-  },
-  {
-   "file": "utf_baselib_httpclient15/TestOwnFailure.h",
-   "line": 31,
-   "module": "utf_baselib_httpclient15",
-   "name": "utest",
-   "sha": "9f99f77414e7560e84ed25720f2fc561"
   },
   {
    "file": "utf_baselib_httpclient16/TestHttp1CodecStatusLine.h",
@@ -38827,14 +39071,14 @@
   },
   {
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
-   "line": 22,
+   "line": 23,
    "module": "utf_baselib_messaging",
    "name": "<anonymous>",
    "sha": "9b4ab5c5028355d4f8f8b1afc8fdb824"
   },
   {
    "file": "utf_baselib_messaging/TestMessagingDefault.h",
-   "line": 6355,
+   "line": 6389,
    "module": "utf_baselib_messaging",
    "name": "utest",
    "sha": "c47dded0f0d3da3d030b70f66d936d83"
@@ -39170,14 +39414,14 @@
   },
   {
    "file": "utf_baselib_tasks/TestTasks5.h",
-   "line": 1887,
+   "line": 1937,
    "module": "utf_baselib_tasks",
    "name": "<anonymous>",
    "sha": "8046c694862ff478691b2ef84a772631"
   },
   {
    "file": "utf_baselib_tasks/TestTasks5.h",
-   "line": 2241,
+   "line": 2291,
    "module": "utf_baselib_tasks",
    "name": "<anonymous>",
    "sha": "4c084afac51c2c162054ca4243336b70"
@@ -39313,7 +39557,7 @@
    "line": 44,
    "module": "utf_baselib_tasks5",
    "name": "utest",
-   "sha": "2b6283b837de3ff953153fd028c8a183"
+   "sha": "13eede8327572d9326bc92520a353cda"
   },
   {
    "file": "utf_baselib_tasks5/TestPingerCancel.h",
@@ -39335,6 +39579,41 @@
    "module": "utf_baselib_tasks5",
    "name": "utest",
    "sha": "1a005fa376ca33550f3ec1b425606ba8"
+  },
+  {
+   "file": "utf_baselib_tasks6/TestCancelEndsTheProcess.h",
+   "line": 35,
+   "module": "utf_baselib_tasks6",
+   "name": "utest",
+   "sha": "96d38b11e24f1642075f8876aa8354e4"
+  },
+  {
+   "file": "utf_baselib_tasks6/TestLostFailures.h",
+   "line": 44,
+   "module": "utf_baselib_tasks6",
+   "name": "utest",
+   "sha": "8a882138022aa466ba602b5e9d1b4721"
+  },
+  {
+   "file": "utf_baselib_tasks6/TestObservableFailures.h",
+   "line": 40,
+   "module": "utf_baselib_tasks6",
+   "name": "utest",
+   "sha": "1b7f0532f6a52c6a7d24f1de94a9c1fc"
+  },
+  {
+   "file": "utf_baselib_tasks6/TestOwnFailure.h",
+   "line": 31,
+   "module": "utf_baselib_tasks6",
+   "name": "utest",
+   "sha": "2b456d207cb7aa1139457f97e414a6c2"
+  },
+  {
+   "file": "utf_baselib_tasks6/TestProcessPingerFailures.h",
+   "line": 37,
+   "module": "utf_baselib_tasks6",
+   "name": "utest",
+   "sha": "5c76e572cceda68f4c363fd501334d7a"
   },
   {
    "file": "utf_baselib_utils/TestLastWords.h",

@@ -1262,10 +1262,25 @@ namespace bl
                     {
                         terminateProcessTree( handle );
                     }
-                    else
+                    else if( ! ::TerminateProcess( getHandle( handle ) -> getProcessHandle(), 1 /* exitCode */ ) )
                     {
-                         BL_CHK_BOOL_WINAPI(
-                            ::TerminateProcess( getHandle( handle ) -> getProcessHandle(), 1 /* exitCode */ )
+                        /*
+                         * It fails for a process which has ended by itself as well. That is the state which is wanted,
+                         * and no failure, as on POSIX. One which is just ending gets a moment for the rest of it
+                         */
+
+                        const auto exception = createException( "TerminateProcess" /* locationOrAPI */ );
+
+                        const bool hasEnded = getHandle( handle ) -> tryTimedAwaitTermination(
+                            nullptr                                         /* exitCode */,
+                            10 * 1000                                       /* timeoutMs */
+                            );
+
+                        BL_CHK_T(
+                            false,
+                            hasEnded,
+                            exception,
+                            BL_SYSTEM_ERROR_DEFAULT_MSG
                             );
                     }
                 }

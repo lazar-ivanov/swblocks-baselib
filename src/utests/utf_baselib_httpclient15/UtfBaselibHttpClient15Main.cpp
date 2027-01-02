@@ -48,6 +48,5 @@
 #include "TestHttpClientRequestTaskTimeout.h"
 #include "TestHttpClientRequestTaskLife.h"
 #include "TestHttpClientRequestTaskCause.h"
-#include "TestOwnFailure.h"
 #include "TestHttpClientRequestTaskLimits.h"
 #include "TestHttpClientRequestTaskNoResponse.h"

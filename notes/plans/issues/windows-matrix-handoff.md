@@ -1535,11 +1535,11 @@ force (`httpclient/Http1ConnectionTask.h`), so that the read which waits for the
 It does not change how a transport ends, so nothing is owed beyond the matrix, but for:
 - **AF1. The size** of `utf_baselib_h2client18` on both x86 debug flavors. It has a whole client over TLS.
 - **AF2. A copy of an exception.** Requests which fail with the same connection get copies of its failure
-  (`httpclient/OwnFailure.h`). To make one, the original is rethrown, and there that copies the object and counts a
+  (`core/OwnFailure.h` by now). To make one, the original is rethrown, and there that copies the object and counts a
   reference on its error infos with a plain int. The helper makes one copy at a time for that reason, which no run on
   Linux can show to be enough. `H2Pool_FailedEstablishmentRetriesQueuedRequestsTests` (`utf_baselib_h2client4`),
   `H2Driver_ACommandWhichThrowsLosesNoRequestTests` (`utf_baselib_h2client16`) and
-  `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_httpclient15`), 50 times each; and
+  `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_tasks6` by now), 50 times each; and
   `http2-l0-state/logs/cs33/review1/probe/StressMain.cpp`, with `MODE=facade`, `REQUESTS=8` and `ROUNDS=20`, since a
   refused connect can take seconds there. It has to end, and to count no request which names another one's URL.
 
@@ -1746,3 +1746,23 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   `net::isBareCancel( )` rethrows each link of the chain. `Tasks_NothingWaitsForTheHeartbeatTests`
   (`utf_baselib_tasks2`), and `http2-l0-state/logs/reviewer/cs54a/probes/SharedFailureCrash.cpp` for 20 seconds, ten
   times with the log at debug level, and ten times with `--is-server`, which sets it to error. It has to end by itself.
+
+### CS-54b, 2027-01-02 — error handling in `reactive/`, `tasks/`, `jni/` and the rest
+
+- **AV1. A `ping` which fails.** `Tasks_ProcessPingerTellsWhyItFailedTests` (`utf_baselib_tasks6`): the failure has the
+  command, the exit code and what `ping` has said. Its part with a `ping` of the case's own, which does not end in time,
+  runs on POSIX only. So nothing there shows that such a one is terminated with its children and ends the reading.
+- **AV2. A cancel which is a defect ends the process.** `TaskBase_AnotherFailureOfACancelEndsTheProcessTests` in the
+  same module runs itself as a child. The child has to end by itself, without a dialog.
+- **AV3. The callback from Java.** `utf_baselib_jni`, with `Jni_JavaBridgeCallback` and
+  `Jni_ABufferWhichCannotBeReadIsToldTests`. The name of a type has `class` in front of it there.
+- **AV4. The size** of `utf_baselib_tasks6`, which is new, on both x86 debug flavors. It is 30 MB at a64 clang debug.
+- **AV5. Tier 3** reports `Jni_ABufferWhichCannotBeReadIsToldTests` as added where it covers that module, and other
+  counts of checks for `Tasks_ReactiveInputConnectorTests` (`utf_baselib_tasks`), `Jni_JavaBridgeCallback`,
+  `ForwardingBackendConnectFailureTests` (`utf_baselib_messaging`) and
+  `AsioSslStreamWrapper_EnhanceExceptionNoVerifyFailureTests` (`utf_baselib_http2`).
+- **AV6. A process which has ended by itself** is no failure of `os::terminateProcess( )` any more
+  (`core/detail/OSImplWindows.h`). `TerminateProcess` answers `ERROR_ACCESS_DENIED` for one, and a program which runs in
+  a job of somebody else's calls it, since its children have no job of their own. `ping` gets the same limit as the
+  pinger's wait for it, so it can end just then, and the pinger's guard would end the program. It has to compile, and
+  a child which has ended has to be terminated without a failure, also from inside a job.

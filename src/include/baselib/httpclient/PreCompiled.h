@@ -23,7 +23,6 @@
 #include <baselib/httpclient/CookieJar.h>
 #include <baselib/httpclient/RedirectPolicy.h>
 #include <baselib/httpclient/ContentDecoder.h>
-#include <baselib/httpclient/OwnFailure.h>
 #include <baselib/httpclient/HeaderProfileRules.h>
 
 /*

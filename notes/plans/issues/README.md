@@ -172,7 +172,7 @@ the full HTTP/2 review](../http2-full-review-implementation-plan.md) which chang
 | [`applyAcquired( )`](../../../src/include/baselib/httpclient/HttpClientRequestTask.h#L952) in `HttpClientRequestTask.h` | Keeps the exception, but takes every one for the request's fault, so the connection goes back to the pool also after a failure inside the driver | Done on the branch `http2`, in `1d58de4`: only `ArgumentException` and `NotSupportedException` from `submit( )` leave the connection in the pool | CS-25 |
 | [`runDeferred( )`](../../../src/include/baselib/httpclient/HttpClientRequestTask.h#L760) in `HttpClientRequestTask.h` | Keeps the first failure. Later ones leave no trace | Done on the branch `http2`, in `1d58de4`: each later one goes to the log in full | CS-25 |
 | [`logOnce( )`](../../../src/include/baselib/httpclient/impersonation/FidelityReport.h#L1749) in `FidelityReport.h` | Any failure to write the report is logged with `e.what( )` only, and the response goes on | Done on the branch `http2`, in `aaef4ac`: the failure is logged in full. That the response goes on is the report's design. [ISSUE-2](#issue-2) changes the same function | CS-26 |
-| [`verifyCertificate( )`](../../../src/include/baselib/tasks/AsioSslStreamWrapper.h#L279) in `AsioSslStreamWrapper.h` | An OpenSSL callback, which no exception may leave. The handshake fails, as it should, but only `e.what( )` is kept | Keep the full details | None |
+| [`verifyCertificate( )`](../../../src/include/baselib/tasks/AsioSslStreamWrapper.h#L279) in `AsioSslStreamWrapper.h` | An OpenSSL callback, which no exception may leave. The handshake fails, as it should, but only `e.what( )` is kept | Keep the full details. Done on the branch `http2`, 2027-01-02: the whole exception stands behind the failure of the handshake | CS-54b of the plan for the branch review |
 | [`mapResponse( )`](../../../src/include/baselib/httpclient/SimpleHttp2Task.h#L805) in `SimpleHttp2Task.h` and [`chainCancelReason( )`](../../../src/include/baselib/httpclient/ClientConnectionTaskBase.h#L864) in `ClientConnectionTaskBase.h` | Empty handlers. Both look into an exception which is still held, so nothing is lost, but nothing says so | Say it in a comment. Done on the branch `http2`: `mapResponse( )` in `ffd0569`, `chainCancelReason( )` in `e963af2`. Since 2027-01-01, CS-50 of the plan for the branch review, the second one is `chainCancelReasonInternal( )` in `tasks/TcpBaseTasks.h` | CS-31 for `mapResponse( )`, CS-27 for the other |
 
 `Http2ConnectionTask.h` also has nine broad handlers which undo something and rethrow. They hide nothing, and a scope
@@ -195,9 +195,12 @@ guard would say the same with less code.
 - `setAbstractPriority( )` in [OSImplWindows.h](../../../src/include/baselib/core/detail/OSImplWindows.h#L3172) says
   nothing when the old priority cannot be restored. *Done on the branch `http2`, 2027-01-02, by CS-53:* it is a warning.
 - `copyForTarget( )` in [InputConnector.h](../../../src/include/baselib/reactive/InputConnector.h#L175) returns a null
-  pointer when an exception cannot be copied.
+  pointer when an exception cannot be copied. *Done on the branch `http2`, 2027-01-02, by CS-54b:* the target gets what
+  such a one says, as the text of another exception.
 - `javaCallback( )` in [JavaBridge.h](../../../src/include/baselib/jni/JavaBridge.h#L292) gives Java only `e.what( )`, and
-  logs the rest at debug level.
+  logs the rest at debug level. *Done on the branch `http2`, 2027-01-02, by CS-54b:* that stays, since the failure does
+  not end there. Java gets it as an exception, and whoever handles that decides (P35 of the plan). But Java hears of one
+  without a text now, and of one in the set-up of the buffers, which ended the process.
 - `processingImpl( )` in [BaseRestServerProcessingContext.h](../../../src/include/baselib/rest/BaseRestServerProcessingContext.h#L355)
   logs a failure in full, but answers each one that it does not know with a 400, also running out of memory. So the REST
   client is told that its request is at fault.

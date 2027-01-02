@@ -1967,7 +1967,7 @@ debug data, whose text must not be in the line.
   the error, the driver closed the mailbox before it knew the reason, and a request which was in there would not have
   been told. `H2Driver_ARefusedResponseIsExplainedTests` has that row.
 - Step 4: `chkFinishClose( )` throws what the requests are told, made by the same function.
-- Step 4: each request gets an exception of its own, all links of its chain included (`httpclient/OwnFailure.h`). The
+- Step 4: each request gets an exception of its own, all links of its chain included (`core/OwnFailure.h` by now). The
   engine's exception, and the one which a command threw, were one object for several of them. Each request prints its
   chain on a thread of its own, which writes into every link; and the connection adds to what the command threw, while
   the requests behind it read that already. ThreadSanitizer shows both. `reactive/InputConnector.h` has the same rule.
@@ -1987,7 +1987,7 @@ debug data, whose text must not be in the line.
   `ConflictingFraming` and `InvalidFieldSyntax`. The case checks that they have a sentence.
 - `H2Driver_AnEndWithoutAWordIsExplainedTests` is a case more: the server's close and the unanswered `PING`. The case
   on a command which throws (`utf_baselib_h2client16`) holds that the requests behind it get copies of that exception.
-  `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_httpclient15`) is another.
+  `OwnFailure_ACopyIsWholeAndApartTests` (`utf_baselib_tasks6` by now) is another.
 - `HttpClientRequestTask_TheStreamsReasonIsChainedTests` has a connection which is a task as well, so it holds which of
   the two causes goes first.
 - At clang debug (a64) `utf_baselib_h2client18` is 51.2 MB with its one case, `utf_baselib_h2client19` 38.7 MB,

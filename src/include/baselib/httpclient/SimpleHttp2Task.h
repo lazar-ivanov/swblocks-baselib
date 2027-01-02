@@ -1105,7 +1105,14 @@ namespace bl
                         throw;
                     }
 
-                    om::qi< Task >( m_requestTask ) -> exception( std::current_exception() );
+                    const auto requestTask = om::qi< Task >( m_requestTask );
+
+                    logLostFailure(
+                        requestTask -> exception(),
+                        "A request has failed, and its next try could not start"
+                        );
+
+                    requestTask -> exception( std::current_exception() );
                 }
 
                 if( continuation )
@@ -1115,7 +1122,20 @@ namespace bl
 
                 if( m_requestTask )
                 {
-                    mapResponse();
+                    try
+                    {
+                        mapResponse();
+                    }
+                    catch( std::exception& )
+                    {
+                        /*
+                         * The failure is put where the request's failures are, and is not thrown. A queue makes the
+                         * same of both. But a wrapper asks the task for its failure, such as a RetryableWrapperTask,
+                         * which would not repeat a request whose failure went past it
+                         */
+
+                        om::qi< Task >( m_requestTask ) -> exception( std::current_exception() );
+                    }
                 }
 
                 return nullptr;

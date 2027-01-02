@@ -129,6 +129,9 @@ namespace bl
                         /*
                          * The name is an address literal, so the address comparison is the answer -
                          * see the note on RFC 6125 above for why this does not fall through
+                         *
+                         * 1 is a match and 0 is none. -2 says that the name is no address, and no certificate can have
+                         * that, so all but 1 is "does not match"
                          */
 
                         return 1 == ::X509_check_ip_asc( certificate, peerName.c_str(), 0U );
@@ -157,6 +160,10 @@ namespace bl
                      * fallback on this library would accept a certificate shape every browser
                      * refuses. The certificate must carry the name it is used for as a SAN; a
                      * privately issued certificate with a common name only needs to be reissued
+                     *
+                     * 1 is a match and 0 is none. -2 says that the name is no host name, which no certificate can have.
+                     * -1 comes only where the name in the certificate is asked for, which is not done here. So all but
+                     * 1 is "does not match"
                      */
 
                     return 1 == ::X509_check_host(

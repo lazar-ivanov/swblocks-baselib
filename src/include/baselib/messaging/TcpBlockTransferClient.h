@@ -21,7 +21,7 @@
 #include <baselib/messaging/BrokerErrorCodes.h>
 #include <baselib/messaging/AcceptorNotify.h>
 
-#include <baselib/httpclient/OwnFailure.h>
+#include <baselib/core/OwnFailure.h>
 
 namespace bl
 {
@@ -1879,14 +1879,14 @@ namespace bl
                     {
                         if( blockInfo.callback )
                         {
-                            blockInfo.callback( httpclient::OwnFailure::copyOf( exception ) );
+                            blockInfo.callback( OwnFailure::copyOf( exception ) );
                         }
                     }
                 }
 
                 if( blockInfoNotify.callback )
                 {
-                    blockInfoNotify.callback( httpclient::OwnFailure::copyOf( exception ) );
+                    blockInfoNotify.callback( OwnFailure::copyOf( exception ) );
                 }
 
                 return safeToContinue ? om::copyAs< Task >( this ) : nullptr;

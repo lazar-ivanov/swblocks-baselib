@@ -1184,3 +1184,39 @@ check of the sender, as long as the authorization service took.
   the token in it. And the broker goes by it: a `SecurityException`, or an `HttpException` with a status from 400 to
   499, refuses the sender. Any other one but a cancel says that the service cannot be asked, and so do the statuses 407,
   408 and 429, which say nothing about the sender.
+
+---
+
+## 30. No failure is lost behind another one (2027-01-02)
+
+**Presents as:** failures where a program saw none, and more lines in the log at debug level.
+
+`reactive/InputConnector.h`, `reactive/ObservableBase.h`, `reactive/FanoutTasksObservable.h`,
+`tasks/ExecutionQueueImpl.h`, `tasks/TasksUtils.h`, `tasks/MultiOperationTask.h`, `tasks/utils/Pinger.h`,
+`tasks/AsioSslStreamWrapper.h`, `async/AsyncExecutorImpl.h`, `httpserver/HttpServer.h`, `httpclient/SimpleHttp2Task.h`,
+`jni/JavaBridge.h`, `rest/BaseRestServerProcessingContext.h`, `messaging/ForwardingBackendProcessingFactory.h`,
+`messaging/BrokerBackendProcessing.h`, `core/detail/OSImplWindows.h`
+
+| What happens | Before | Now |
+|---|---|---|
+| The input of an `InputConnector` fails with an exception which cannot be copied | its target takes it for the end of the input, and succeeds | the target fails with the text of it, as an `UnexpectedException` |
+| An observable fails | its observers get one exception between them | each gets a copy of its own |
+| The last flush of a fan-out throws while it shuts down | it asks again and again, and never ends | a line at level `warning`, and it ends |
+| A native callback for Java fails with an empty text, or its buffers cannot be used | Java hears of no failure, or the process ends | Java gets a `JniException` |
+| The task which waits for the signals fails in a REST server behind a broker | the server goes down as if it had been asked to | `waitOnForwardingBackend( )` throws that failure |
+| A `ping` fails, or does not end in time | the exit code alone, or nothing. One which does not end in time is a `SystemException` | an `ExternalCommandException` either way, with the command, the exit code and what it has said, up to 4 KB. One which does not end in time is terminated with its children |
+| A request of the facade (`httpclient/SimpleHttp2Task.h`) fails inside a `RetryableWrapperTask` | it is not repeated | it is repeated, as one of `SimpleHttpTask` is |
+| On Windows, `os::terminateProcess( )` for a process which has ended by itself | a `SystemException`, "access denied", unless it was to take the children along and had a job for that | no failure, as on Linux. `os::sendProcessStopEvent( )` is the same call there |
+| The certificate of a server cannot be looked at | the text of the reason | the whole reason, behind the failure of the handshake |
+
+**What the debug log has now,** whole: each of several failures where only one goes on, and the failure of a task which
+its queue throws away before anybody has asked for it. An ordinary cancel has no line. The text which a server sends
+with its `GOAWAY` is left out. What else an exception holds is there. For a request of the facade that is its path, and
+the first 2 KB of its content and of the response, but for one in secure mode.
+
+**Who is affected:**
+- a program with an `InputConnector` or a native callback which relied on not being told;
+- a program which repeats requests of the facade by a `RetryableWrapperTask`. One which fails takes as many tries as
+  were asked for now;
+- a program which compares the exception of an observer with that of its observable. They say the same, and are two;
+- whoever includes `httpclient/OwnFailure.h`. The class is `bl::OwnFailure` in `core/OwnFailure.h` now.
