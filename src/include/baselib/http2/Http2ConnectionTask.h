@@ -889,9 +889,10 @@ namespace bl
                              * comment lists. The task lock still excludes cancelTask( ), but not the
                              * cancelTimers( ) it POSTS, and not initiateClose( ), whose flag is set
                              * under the accounting lock and whose body runs after it. The shared
-                             * objects are the five TIMERS and the SOCKET. With the count at zero every
+                             * objects are the five TIMERS with the two numbers of TimerArming which
+                             * cancelTimers( ) changes, and the SOCKET. With the count at zero every
                              * one of those cancels is a no-op, so what is at stake is asio's rule and
-                             * not the task
+                             * not the task. And it takes a post which throws, so a lack of memory
                              */
 
                             {
@@ -3924,8 +3925,10 @@ namespace bl
              * failure
              */
 
-            virtual void initiateClose() OVERRIDE
+            virtual void initiateClose() NOEXCEPT OVERRIDE
             {
+                BL_NOEXCEPT_BEGIN()
+
                 cancelTimers();
 
                 /*
@@ -3960,12 +3963,16 @@ namespace bl
                     }
 
                     /*
-                     * The overload which throws, since the task ends only when this has woken the read: a
-                     * failure here would leave it waiting for good, without a word
+                     * The task ends only when this has woken the read. Where it is refused, the line in the
+                     * log is all. The socket is not closed: here on the strand that would write its handle
+                     * while the thread which cancels reads it (P27 of
+                     * notes/plans/http2-branch-review-implementation-plan.md)
                      */
 
-                    base_type::getSocket().cancel();
+                    ( void ) TcpSocketCommonBase::tryCancel( base_type::getSocket() );
                 }
+
+                BL_NOEXCEPT_END()
             }
 
             /**

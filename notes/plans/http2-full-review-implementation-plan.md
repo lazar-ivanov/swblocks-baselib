@@ -695,8 +695,9 @@ prove.
   `invalid_argument`, as this work order had it. The maintainer refused that: the check is a predicate now. The rules
   for it are in `AGENTS.md` since (§1), and they changed the rest of the unit's files too. What undoes something when an
   exception passes is a scope guard. A timer of the driver's or the pool's takes only its cancel for one. The cancel
-  which has to wake the last read no longer ignores its error code. A stream error which names no stream, which only a
-  mistake of our own can cause, is no longer dropped.
+  which has to wake the last read no longer ignores its error code. *(But the failure which it threw was only logged at
+  debug level. Since CS-51 of the plan for the branch review, 2027-01-01, the line is at level `error`, and nothing is
+  thrown.)* A stream error which names no stream, which only a mistake of our own can cause, is no longer dropped.
 - Two older defects of the same file, which the review found, are fixed with it: a cancel of the connection's task could
   get lost behind a completed read, and on a connection error the requests were answered before the state was published.
   The record says more, under finding 4.

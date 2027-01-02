@@ -38,3 +38,4 @@
 #include "TestHttpServerSendTimer.h"
 #include "TestHttpServerParserRules.h"
 #include "TestHttpServerAnswers.h"
+#include "TestHttpServerToken.h"

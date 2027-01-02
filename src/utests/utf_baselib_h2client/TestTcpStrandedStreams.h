@@ -832,14 +832,18 @@ namespace utest
              * other thread would be the very race D13 exists to remove
              */
 
-            virtual void initiateClose() OVERRIDE
+            virtual void initiateClose() NOEXCEPT OVERRIDE
             {
+                BL_NOEXCEPT_BEGIN()
+
                 base_type::postToStrand(
                     bl::cpp::bind(
                         &this_type::cancelOperationsOnStrand,
                         bl::om::ObjPtrCopyable< this_type >::acquireRef( this )
                         )
                     );
+
+                BL_NOEXCEPT_END()
             }
 
         public:

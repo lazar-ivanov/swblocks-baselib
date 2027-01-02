@@ -168,6 +168,10 @@ is a way to reach the goal all the same.
 `Tasks_MultiOperationTaskSingleThreadedTests` and its twin with more threads lose the part which throws out of
 `initiateClose( )`. No case can provoke a failed cancel on Linux.
 
+*Done 2027-01-01, CS-51,* in another way than proposed. The drivers write the refusal to the log and do not close the
+socket, since a close on the strand would write its handle while the thread which cancels reads it (P27 of the plan).
+The acceptor of a server is closed.
+
 ### 4. Two deadlines end a connection without saying why
 
 *Confirmed* for both: the connection's task ends with "Operation canceled" and nothing behind it. A request which is on
@@ -262,6 +266,8 @@ the same for a cancelled stream, and left this one.
 
 **The fix.** The flag becomes atomic (`tasks/TcpBaseTasks.h:69`). Tried: no report in three runs.
 
+*Done 2027-01-01, CS-51.*
+
 ### 10. A server which starts on a cancelled control token goes on accepting
 
 *Confirmed.* The token was cancelled first and the server started then. After 1.5 seconds it still accepted, and a
@@ -273,6 +279,8 @@ moment before the server starts, as when a gateway loses its broker just then.
 
 **The fix.** Once it is on the list, the server asks the token, and cancels itself. Tried: it ends at once. The token
 and its case stay as they are.
+
+*Done 2027-01-01, CS-51.*
 
 ### 11. With a header profile made in code, `accept-encoding` can go out past the session
 
@@ -549,6 +557,7 @@ this folder on the branch `lazari2`, where that list is not committed yet.
   `requestCancelOrReissueInternal( )` (`tasks/TaskBase.h:1050`, `:1097`). Beside Fable's point: also in
   `TcpSocketCommonBase::shutdownSocket( )` (`tasks/TcpBaseTasks.h:373`), through which every forced cancel of a TCP
   task goes. The logs of the gates have none of these either.
+  *Done 2027-01-01, CS-51:* the line is at level `error` (D5).
 - **`net::remoteEndpointIdNoWait( )`** (`core/NetUtils.h:167`) answers `<unknown>` to every error code. Only log lines
   of the HTTP server use it.
 - **Three more deadlines cancel without a reason** (beside Fable's point 4): the one of the TLS handshake and shutdown
@@ -718,7 +727,7 @@ The numbers are Carbon's. *No effect* means that the code is as described, and n
 | Carbon | Its rating | What became of it |
 |---|---|---|
 | 2.1 The flag of a forced shutdown | High | Point 9. Low: both threads write the same value |
-| 2.2 A cancel is lost between the stages of a task | Medium | No effect. The gateway's task is the one which can wait for long, and only a server which stops cancels it, which does so again every 50 ms. The broker's two go on to send one block, and end. `m_state` of the server's connection is used by one thread at a time. The 504 after a cancel is meant so, since a backend's time limit is a cancel. A cancelled conversation runs one turn more, and ends. Carbon suggests in its answer to hand the cancel to that turn as well (`messaging/asyncrpc/ConversationProcessingTask.h:136`), as the block transfer client does since the same change-set (`messaging/TcpBlockTransferClient.h:1556`). That moves three lines. Nothing goes wrong without it, so it is optional, and can go with point 13. *Corrected 2027-01-01:* for one of the broker's two it does have an effect. A cancel which comes while the message is read does not reach the check of its sender, and a broker which stops waits for that, as long as the request may take. It is rare, and CS-54a of the plan mends it |
+| 2.2 A cancel is lost between the stages of a task | Medium | No effect. The gateway's task is the one which can wait for long, and only a server which stops cancels it, which does so again every 50 ms. The broker's two go on to send one block, and end. `m_state` of the server's connection is used by one thread at a time. The 504 after a cancel is meant so, since a backend's time limit is a cancel. A cancelled conversation runs one turn more, and ends. Carbon suggests in its answer to hand the cancel to that turn as well (`messaging/asyncrpc/ConversationProcessingTask.h:136`), as the block transfer client does since the same change-set (`messaging/TcpBlockTransferClient.h:1556`). That moves three lines. Nothing goes wrong without it, so it is optional, and can go with point 13. *Corrected 2027-01-01:* for one of the broker's two it does have an effect. A cancel which comes while the message is read does not reach the check of its sender, and a broker which stops waits for that, as long as the request may take. It is rare, and CS-54a of the plan mends it. *Done 2027-01-01, CS-51,* for the conversation |
 | 2.3 `accept-encoding` in a `headerMap` | Medium | Point 11. Low: only a profile made in code can do it |
 | 2.4 The fidelity report on `content-length` | Low | Point 14, in part |
 | 2.5 An overflow in `fitsBlock( )` | Low | Cannot happen: the sizes are those of a block and a string in memory, and together they would have to pass 4 GB in a 32-bit process |
@@ -760,7 +769,7 @@ nothing else can bring it about. Such cases were left out by M10 of the record o
 | 16 The REST server's answer to a failure fails too | High | Point 16. Nit: it takes a block of less than about 1 KB |
 | 17 The echo example's token | High | Point 17. Medium: it is an example, but in the ordinary set-up it has a token |
 | 18 The HTTP/2 task ends while operations are open | High, exceptional | No memory: nothing else throws once the first operation has begun. The comment which it names describes this route |
-| 19 Two threads change the numbers of the timers | High, exceptional | No memory: it takes a post to the strand which throws. Nothing waits for a timer then, so the numbers decide nothing. Astra still counts it as Low, since a race is undefined behaviour whatever comes of it. That is so, and M10 left such cases out all the same: they are real, and not planned. The comment at that place (`http2/Http2ConnectionTask.h:874`) names what the two threads share, and can name these two numbers too |
+| 19 Two threads change the numbers of the timers | High, exceptional | No memory: it takes a post to the strand which throws. Nothing waits for a timer then, so the numbers decide nothing. Astra still counts it as Low, since a race is undefined behaviour whatever comes of it. That is so, and M10 left such cases out all the same: they are real, and not planned. The comment at that place (`http2/Http2ConnectionTask.h:874`) names what the two threads share, and can name these two numbers too. *It does since 2027-01-01, CS-51* |
 | 20 The gateway's sweep loses the callbacks | Medium-High | No memory |
 | 21 A timeout of less than a millisecond | Medium | Point 21. Low: it takes a rest which happens to be that short, and a server which does not answer |
 | 22 The pool calls the factory's accessor under its lock | Medium | No effect. The session's accessor only returns a member of the connection's task, and outside the tests there is no other factory. A sentence at `ConnectionAttempt::driver` (`httpclient/ConnectionPool.h:417`) can say that it must neither throw nor call the pool. *It does since 2027-01-01, CS-46* |

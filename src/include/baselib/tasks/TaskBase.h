@@ -544,6 +544,38 @@ namespace bl
             std::atomic_bool                                                        m_cancelRequested;
 
             /**
+             * @brief Calls cancelTask( ). A cancel which the system refuses is logged, and the task goes on: it may
+             * still end by itself. Only Windows can refuse one. Decided by the maintainer on 2027-01-01 (D5 of
+             * notes/plans/http2-branch-review-implementation-plan.md)
+             *
+             * Anything else which cancelTask( ) throws is a defect of the task, and ends the process. One with several
+             * steps has to try each of them
+             */
+
+            void cancelTaskAndLogRefusal() NOEXCEPT
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                try
+                {
+                    cancelTask();
+                }
+                catch( eh::system_error& e )
+                {
+                    BL_LOG_MULTILINE(
+                        Logging::error(),
+                        BL_MSG()
+                            << "The cancel of a task was refused, so it may go on waiting. The name of the task is '"
+                            << m_name
+                            << "'; the failure is:\n"
+                            << eh::diagnostic_information( e )
+                        );
+                }
+
+                BL_NOEXCEPT_END()
+            }
+
+            /**
              * @brief Notifies the execution queue that the task is ready. It should
              * not be called while holding the lock
              */
@@ -1041,21 +1073,7 @@ namespace bl
                     return;
                 }
 
-                /*
-                 * See the doc for TaskBase::cancelTask() below
-                 *
-                 * Errors are ignored as they could happen for some tasks (i.e. IO tasks)
-                 */
-
-                utils::tryCatchLog(
-                    "TaskBase::requestCancelInternal threw an exception",
-                    [ & ]() -> void
-                    {
-                        cancelTask();
-                    },
-                    cpp::void_callback_t(),
-                    utils::LogFlags::DEBUG_ONLY
-                    );
+                cancelTaskAndLogRefusal();
             }
 
             /**
@@ -1093,15 +1111,7 @@ namespace bl
                     return;
                 }
 
-                utils::tryCatchLog(
-                    "TaskBase::requestCancelOrReissueInternal threw an exception",
-                    [ & ]() -> void
-                    {
-                        cancelTask();
-                    },
-                    cpp::void_callback_t(),
-                    utils::LogFlags::DEBUG_ONLY
-                    );
+                cancelTaskAndLogRefusal();
             }
 
             /**
@@ -1110,6 +1120,10 @@ namespace bl
              * asio objects which are used to implement the task or
              * do whatever else is necessary to force the
              * cancellation as soon as possible
+             *
+             * A system error which it throws is taken for a cancel
+             * which the system refuses. Anything else ends the
+             * process ( cancelTaskAndLogRefusal( ) )
              */
 
             virtual void cancelTask()

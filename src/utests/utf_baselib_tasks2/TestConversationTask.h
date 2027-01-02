@@ -42,6 +42,7 @@
 #include <memory>
 #include <string>
 
+#include <utests/baselib/HeldIoThreads.h>
 #include <utests/baselib/Utf.h>
 
 /************************************************************************
@@ -374,6 +375,19 @@ namespace utest
             }
 
             /**
+             * @brief What the task ends with, where its last turn has failed and nothing follows
+             */
+
+            auto failureOfTheLastTurn() const -> bl::eh::error_code
+            {
+                m_task -> setCompletedState();
+
+                UTF_CHECK( nullptr == m_task -> continuationTask() );
+
+                return bl::eh::errorCodeFromExceptionPtr( m_task -> exception() );
+            }
+
+            /**
              * @brief One turn, which has to end by itself. A timer which does not is ended, so that the case can go on
              */
 
@@ -702,6 +716,46 @@ UTF_AUTO_TEST_CASE( Tasks_NothingWaitsForTheConversationsTimerTests )
         turns.run();
 
         UTF_CHECK_THROW( turns.choose(), SystemException );
+    }
+
+    /*
+     * One which comes between the choice of the processing and its start. The processing has run before, since a task
+     * which has never run keeps an early cancel. Its turn is posted to the pool ahead of the cancel, so no thread of
+     * the pool may take it until the cancel is there
+     */
+
+    {
+        Turns turns( "A cancel before the processing starts" );
+
+        begin( turns );
+
+        turns.rest();
+        turns.endTheTimer();
+        turns.finish();
+
+        std::atomic< bool > hasLooked( false );
+
+        turns.conversation().aheadOfTheLook = [ &hasLooked ]() -> void { hasLooked = true; };
+
+        turns.requestCancel();
+
+        {
+            utest::heldiothreads::HeldThreads held( ThreadPoolId::GeneralPurpose, 0U /* toLeave */ );
+
+            UTF_REQUIRE( held.isHeld() );
+
+            turns.start();
+        }
+
+        UTF_REQUIRE( turns.endsWithin( time::seconds( 10 ) ) );
+
+        UTF_CHECK( ! hasLooked );
+
+        /*
+         * The turn itself has failed, so there is no next one to choose
+         */
+
+        UTF_CHECK_EQUAL( turns.failureOfTheLastTurn(), eh::error_code( asio::error::operation_aborted ) );
     }
 }
 

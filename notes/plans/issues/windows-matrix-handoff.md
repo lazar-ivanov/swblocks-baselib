@@ -1700,3 +1700,18 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
 - **AR3. Tier 3** has only `utf_baselib_http2` of these modules. It reports `TimerArming_AnotherCodeIsThrownTests` as
   added. `TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests` goes through its steps twice now, but the
   committed passes do not have it either, so it stays one of the added ones (AL1).
+
+### CS-51, 2027-01-01 — a cancel which fails, or which comes at the wrong moment
+
+- **AS1. Is a cancel ever refused?** Only Windows can do that, and nobody has seen it. Run the modules of both drivers
+  and those with a server, and look in every log for "The cancel of a socket was refused" and "The cancel of a task was
+  refused". Each fails its case, since it is at level `error`. With a server's acceptor the server has to end all the
+  same. Such a line beside a driver which hangs reverses P27 of `http2-branch-review-implementation-plan.md`, and such
+  lines at all decide whether D5 stays.
+- **AS2. Tier 3** reports another count for the two cases `Tasks_MultiOperationTaskSingleThreadedTests` and
+  `Tasks_MultiOperationTaskMultiThreadedTests` (`utf_baselib_tasks2`), which lost the part on a throwing
+  `initiateClose( )`: 68 checks each, where the committed passes hold 74.
+  `Tasks_NothingWaitsForTheConversationsTimerTests` has a part more, and stays one of the added ones (AL1).
+- **AS3. The size** of `utf_baselib_http4` on both x86 debug flavors. It has its first whole server now, and is 32.7 MB
+  at a64 clang debug, where it was 29.8. That makes 38 to 41 there by the ratio measured so far, so it may be over the
+  40 MB target.

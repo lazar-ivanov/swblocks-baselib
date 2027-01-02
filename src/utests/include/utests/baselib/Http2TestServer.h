@@ -1882,16 +1882,18 @@ namespace utest
              * would otherwise complete isFailed( )
              */
 
-            virtual void initiateClose() OVERRIDE
+            virtual void initiateClose() NOEXCEPT OVERRIDE
             {
+                BL_NOEXCEPT_BEGIN()
+
                 cancelTimers();
 
                 if( base_type::isSocketCreated() )
                 {
-                    bl::eh::error_code ec;
-
-                    base_type::getSocket().cancel( ec );
+                    ( void ) bl::tasks::TcpSocketCommonBase::tryCancel( base_type::getSocket() );
                 }
+
+                BL_NOEXCEPT_END()
             }
 
             virtual void cancelTask() OVERRIDE

@@ -28,7 +28,7 @@
  * Holding the threads of a thread pool. With all but one of them held, the handlers of a case run in the
  * order they were queued - how the CS-6 cases make the order of a cancel certain without a delay. With all
  * of them held, nothing runs until the case lets it. Shared by utf_baselib_tasks3, where it was written,
- * utf_baselib_tasks4 and utf_baselib_httpclient15
+ * utf_baselib_tasks2, utf_baselib_tasks4 and utf_baselib_httpclient15
  */
 
 namespace utest

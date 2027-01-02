@@ -473,7 +473,6 @@ namespace
         std::size_t                                                         closeAfterSuccesses;
         bool                                                                closeWhenAllSucceed;
         bool                                                                initiateCloseCancels;
-        bool                                                                initiateCloseThrows;
 
         MultiOperationProbeOptions(
             SAA_in                  const std::size_t                           operationsIn,
@@ -487,8 +486,7 @@ namespace
             restDelayMs( 50U ),
             closeAfterSuccesses( 0U ),
             closeWhenAllSucceed( false ),
-            initiateCloseCancels( true ),
-            initiateCloseThrows( false )
+            initiateCloseCancels( true )
         {
         }
     };
@@ -678,18 +676,15 @@ namespace
             BL_TASKS_HANDLER_END_MULTIOP()
         }
 
-        virtual void initiateClose() OVERRIDE
+        virtual void initiateClose() NOEXCEPT OVERRIDE
         {
+            BL_NOEXCEPT_BEGIN()
+
             using namespace bl;
 
             ++m_initiateCloseCalls;
 
             m_closingAtInitiateClose = base_type::isClosing();
-
-            if( m_options.initiateCloseThrows )
-            {
-                BL_THROW( bl::UnexpectedException(), BL_MSG() << "multiop-initiate-close" );
-            }
 
             if( ! m_options.initiateCloseCancels )
             {
@@ -711,6 +706,8 @@ namespace
                     timer -> cancel( ec );
                 }
             }
+
+            BL_NOEXCEPT_END()
         }
 
         virtual void cancelTask() OVERRIDE
@@ -1173,36 +1170,6 @@ namespace
 
         {
             /*
-             * initiateClose() itself throws. Nothing is cancelled, so the other two operations
-             * run to completion on their own, and the task still completes exactly once - with
-             * the original error rather than the one the close attempt raised
-             */
-
-            MultiOperationProbeOptions options( 3U, 1U /* failures */ );
-
-            options.firstDelayMs = 50U;
-            options.restDelayMs = 400U;
-            options.initiateCloseThrows = true;
-
-            const auto probeRun = runMultiOperationProbe( options, threadsCount );
-            const auto& taskImpl = probeRun.taskImpl;
-            const auto outcome = taskImpl -> outcome();
-
-            UTF_REQUIRE( taskImpl -> isFailed() );
-            UTF_REQUIRE_EQUAL( outcome.stopCalls, 1U );
-            UTF_REQUIRE_EQUAL( outcome.initiateCloseCalls, 1U );
-            UTF_REQUIRE_EQUAL( outcome.bodiesEntered, 3U );
-            UTF_REQUIRE_EQUAL( outcome.pendingAtStop, 0U );
-
-            UTF_REQUIRE_THROW_MESSAGE(
-                cpp::safeRethrowException( taskImpl -> exception() ),
-                bl::UnexpectedException,
-                "multiop-failure-0"
-                );
-        }
-
-        {
-            /*
              * Stress: many operations, half of them failing at the same instant, so several
              * threads run onOperationCompleted() concurrently and race for the first error and
              * for the single terminal path
@@ -1510,8 +1477,10 @@ namespace
             BL_TASKS_HANDLER_END_MULTIOP()
         }
 
-        virtual void initiateClose() OVERRIDE
+        virtual void initiateClose() NOEXCEPT OVERRIDE
         {
+            BL_NOEXCEPT_BEGIN()
+
             /*
              * Reached from onOperationCompleted() with the failing operation already accounted
              * for, so this is exactly the moment the count is one and that one is the operation
@@ -1525,6 +1494,8 @@ namespace
             }
 
             m_cvClosing.notify_all();
+
+            BL_NOEXCEPT_END()
         }
 
         virtual void scheduleTask( SAA_in const std::shared_ptr< bl::tasks::ExecutionQueue >& eq ) OVERRIDE

@@ -19,6 +19,7 @@
 
 #include <baselib/tasks/Algorithms.h>
 #include <baselib/tasks/TaskBase.h>
+#include <baselib/tasks/TcpBaseTasks.h>
 
 #include <baselib/core/NetUtils.h>
 #include <baselib/core/StringUtils.h>
@@ -590,6 +591,18 @@ namespace bl
                     ).text();
             }
 
+        public:
+
+            /**
+             * @brief Ends the wait for the packet. The base class only marks the task, since a callback which
+             * runs cannot be ended, and then a cancel would take effect only when the time of the ping is over
+             */
+
+            virtual void requestCancel() NOEXCEPT OVERRIDE
+            {
+                TaskBase::requestCancel();
+            }
+
         private:
 
             static std::uint16_t createPingerId()
@@ -926,13 +939,11 @@ namespace bl
                 if( m_socket )
                 {
                     /*
-                     * The non-throwing overload is used here as the socket may not be
-                     * open yet and cancelling it is a best effort operation
+                     * Where the system refuses it, the task may wait for an unrelated ICMP
+                     * packet, and the log says so
                      */
 
-                    eh::error_code ec;
-
-                    m_socket -> cancel( ec );
+                    ( void ) TcpSocketCommonBase::tryCancel( *m_socket );
                 }
             }
 

@@ -169,24 +169,7 @@ namespace bl
             {
                 if( close )
                 {
-                    /*
-                     * A failure to cancel must not cost the task its terminal path. When the task
-                     * is closing because it failed, the original error is the interesting one;
-                     * when it is closing deliberately, it has already decided it is done and a
-                     * cancel which did not take is not a reason to fail it. Errors are logged and
-                     * discarded either way, exactly as TaskBase does for the cancelTask() call of
-                     * requestCancelInternal()
-                     */
-
-                    utils::tryCatchLog(
-                        "MultiOperationTaskT::initiateClose threw an exception",
-                        [ & ]() -> void
-                        {
-                            initiateClose();
-                        },
-                        cpp::void_callback_t(),
-                        utils::LogFlags::DEBUG_ONLY
-                        );
+                    initiateClose();
                 }
 
                 if( terminal )
@@ -352,12 +335,14 @@ namespace bl
              * It is called exactly once per run, on the first error or on the first completed
              * operation after beginClose(), and never while the task lock is held, except from an
              * initiator's catch inside a handler body, where the terminal cannot be due. It must
-             * not acquire the task lock, and it must not begin new operations. An exception thrown
-             * out of it is logged and discarded, because the task is already on its way to
-             * completing with an error which matters more
+             * not acquire the task lock, and it must not begin new operations
+             *
+             * It throws nothing, since a failure here must not cost the task its terminal path. A
+             * cancel which the system refuses is logged, and the task goes on (see
+             * TcpSocketCommonBase::tryCancel( ))
              */
 
-            virtual void initiateClose()
+            virtual void initiateClose() NOEXCEPT
             {
                 /*
                  * NOP by default

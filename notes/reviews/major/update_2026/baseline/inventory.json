@@ -10823,6 +10823,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "5ef5e06763f48821a3f6c3cf3ab3be9c",
+   "doc_sha": "76d8c0051718a7d3fa833593c6e5a52e",
+   "file": "utf_baselib_http4/TestHttpServerToken.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 77,
+   "module": "utf_baselib_http4",
+   "name": "HttpServer_ACancelledTokenStopsTheServerTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "2c5edaf8d527a3b0f2ad52919c116315",
    "doc_sha": "42e5fbbafc8417ff6dee9608025d1e38",
    "file": "utf_baselib_http4/TestHttpServerAnswers.h",
@@ -15397,6 +15409,30 @@
    "namespaces": []
   },
   {
+   "body_sha": "c7065ccb5a246ff389e1f927df7136ef",
+   "doc_sha": "04bebe5eadca4ca939cb2b01dc6c8c55",
+   "file": "utf_baselib_tasks5/TestTaskFailedCancel.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 107,
+   "module": "utf_baselib_tasks5",
+   "name": "TaskBase_AFailedCancelIsSeenTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "9785b235faf12395e0b02108c66e9b00",
+   "doc_sha": "31693ee8768793cd9eb60bb5d49fc40a",
+   "file": "utf_baselib_tasks5/TestPingerCancel.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 104,
+   "module": "utf_baselib_tasks5",
+   "name": "Tasks_ACancelReachesTheIcmpPingerTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "56c70498c3a1b2f0b04e3b951b397d14",
    "doc_sha": null,
    "file": "utf_baselib_tasks/TestTasks.h",
@@ -15979,7 +16015,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1723,
+   "line": 1694,
    "module": "utf_baselib_tasks2",
    "name": "Tasks_MultiOperationTaskAbandonedLastOperationTests",
    "namespaces": []
@@ -15991,7 +16027,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1717,
+   "line": 1688,
    "module": "utf_baselib_tasks2",
    "name": "Tasks_MultiOperationTaskIsClosingTests",
    "namespaces": []
@@ -16003,7 +16039,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1712,
+   "line": 1683,
    "module": "utf_baselib_tasks2",
    "name": "Tasks_MultiOperationTaskMultiThreadedTests",
    "namespaces": []
@@ -16015,7 +16051,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 304,
+   "line": 308,
    "module": "utf_baselib_tasks2",
    "name": "Tasks_MultiOperationTaskOverConnectionEstablisherTests",
    "namespaces": []
@@ -16027,19 +16063,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1707,
+   "line": 1678,
    "module": "utf_baselib_tasks2",
    "name": "Tasks_MultiOperationTaskSingleThreadedTests",
    "namespaces": []
   },
   {
-   "body_sha": "d82461d4172d09296e2f8f6c403605b1",
+   "body_sha": "11c5513827336ac4f5d23426ad79e800",
    "doc_sha": "c3192cd52de2452d2155a5829b4789d4",
    "file": "utf_baselib_tasks2/TestConversationTask.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 479,
+   "line": 493,
    "module": "utf_baselib_tasks2",
    "name": "Tasks_NothingWaitsForTheConversationsTimerTests",
    "namespaces": []
@@ -17089,6 +17125,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "5d34f5ae9314cbf0dc9b11992997d1d3",
+   "doc_sha": "659a10d4a6b616bd1b78680b5aced137",
+   "file": "utf_baselib_tasks4/TestTcpRefusedCancel.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 100,
+   "module": "utf_baselib_tasks4",
+   "name": "TcpSocketCommonBase_ARefusedCancelIsSeenTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "68a756b425b7ab7c8ca066f8053056f9",
    "doc_sha": null,
    "file": "utf_baselib_h2client/TestTcpSslStrandedStreams.h",
@@ -17143,7 +17191,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1190,
+   "line": 1194,
    "module": "utf_baselib_h2client",
    "name": "TcpStrandedStreams_PlainCancelPostsShutdownToStrandTests",
    "namespaces": []
@@ -17155,7 +17203,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1172,
+   "line": 1176,
    "module": "utf_baselib_h2client",
    "name": "TcpStrandedStreams_PlainFullDuplexTests",
    "namespaces": []
@@ -20000,7 +20048,7 @@
    "line": 111,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "45e5847ebd4e401482baea4d143fa1e5"
+   "sha": "4e138f0a06fa8cbcab7174cd73a6be16"
   },
   {
    "conditional_only": false,
@@ -24212,7 +24260,7 @@
    "line": 73,
    "module": "utf_baselib_h2client",
    "ns": "utest",
-   "sha": "128b3fe2e8a00af81e0b4289397ebff1"
+   "sha": "817cb6882f417baa6e4716f2c10315ee"
   },
   {
    "conditional_only": false,
@@ -25429,6 +25477,16 @@
    "module": "utf_baselib_http4",
    "ns": "utest",
    "sha": "4cbab12f05e58e84191242f4cbe54b72"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_http4/TestHttpServerToken.h",
+   "guards": [],
+   "label": "namespace httpservertoken",
+   "line": 45,
+   "module": "utf_baselib_http4",
+   "ns": "utest",
+   "sha": "baba1bf9f85a0e923e2b873815af0072"
   },
   {
    "conditional_only": false,
@@ -28395,10 +28453,10 @@
    "file": "utf_baselib_tasks2/TestConversationTask.h",
    "guards": [],
    "label": "namespace conversation",
-   "line": 56,
+   "line": 57,
    "module": "utf_baselib_tasks2",
    "ns": "utest",
-   "sha": "e9cc6589d754110e70572d31d960d8cb"
+   "sha": "aa4abb4d86e3a295de2054e6b87b37f5"
   },
   {
    "conditional_only": false,
@@ -28488,14 +28546,14 @@
    "line": 458,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
-   "sha": "edf95ae824e3c02fe8c6ec7c6d2356a4"
+   "sha": "db11cd55ad36a9718d30189ace1c1cd4"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
-   "line": 496,
+   "line": 494,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "fe13c6681110fdc9ef7e9a24082bc155"
@@ -28505,7 +28563,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "struct MultiOperationOutcome",
-   "line": 500,
+   "line": 498,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "d31f0cf3bda0ec29df33ef48e55d12fb"
@@ -28515,7 +28573,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
-   "line": 535,
+   "line": 533,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "725a4dd0146517f93b3834026927d7d9"
@@ -28525,17 +28583,17 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "template",
-   "line": 544,
+   "line": 542,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
-   "sha": "bde5711caaa8167284d231ef1b11d857"
+   "sha": "ec8ae02def071c034476baea3ae6fda4"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< MultiOperationProbeT<> > MultiOp",
-   "line": 833,
+   "line": 830,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "b54b8f1809a6481079beb93583b7c95e"
@@ -28545,7 +28603,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
-   "line": 835,
+   "line": 832,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "70f0a421777b5cc78511ba132935f1e8"
@@ -28555,7 +28613,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "struct MultiOperationProbeRun",
-   "line": 847,
+   "line": 844,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "22489f66d0e0fe7f8a81be59d895d4d8"
@@ -28565,7 +28623,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
-   "line": 853,
+   "line": 850,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "28a30d8dd5b53799e3c81cf7bc87a03f"
@@ -28575,7 +28633,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "auto runMultiOperationProbe(",
-   "line": 861,
+   "line": 858,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "03dc9e4ddb789f966afb3ce4758f0e54"
@@ -28585,7 +28643,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
-   "line": 903,
+   "line": 900,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "6ff7f7085888ca7d1d96ab5d76376efb"
@@ -28595,17 +28653,17 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "void runMultiOperationSuite( SAA_in const std::size_t thread",
-   "line": 911,
+   "line": 908,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
-   "sha": "3300c06328cdcf43ec03fdc98118e77a"
+   "sha": "4f9e9de008328597a22336efd4091abd"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
-   "line": 1295,
+   "line": 1262,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "205c72b1c4de8802afd006f30c1fa4e8"
@@ -28615,7 +28673,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "void runIsClosingSuite( SAA_in const std::size_t threadsCoun",
-   "line": 1304,
+   "line": 1271,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "5eb2e0e692c0a5a932e3c633bf12f0e8"
@@ -28625,7 +28683,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "/**",
-   "line": 1452,
+   "line": 1419,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "2836333bd898623b6ecd5d07e8d06352"
@@ -28635,17 +28693,17 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "template",
-   "line": 1467,
+   "line": 1434,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
-   "sha": "ae24cb8fb9e03c419326f3680f7a98fa"
+   "sha": "08ef6271a424890c6016265a4071b78a"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< AbandonedOperationProbeT<> > Aba",
-   "line": 1635,
+   "line": 1606,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "e92a0fe4536aaaee0255dcd7de7f2712"
@@ -28655,7 +28713,7 @@
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
    "guards": [],
    "label": "void runAbandonedOperationSuite( SAA_in const std::size_t th",
-   "line": 1637,
+   "line": 1608,
    "module": "utf_baselib_tasks2",
    "ns": "<anonymous>",
    "sha": "7d043d1ea852d0fc2339987aeb4860fb"
@@ -28668,7 +28726,7 @@
    "line": 63,
    "module": "utf_baselib_tasks2",
    "ns": "utest",
-   "sha": "133348b8f0b685126da594d8a6078baa"
+   "sha": "b09728d4bff035706fbf81c14cbb64fe"
   },
   {
    "conditional_only": false,
@@ -28751,6 +28809,36 @@
    "module": "utf_baselib_tasks4",
    "ns": "utest",
    "sha": "60fc87c0da4523bc771f8d04e2f790b6"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks4/TestTcpRefusedCancel.h",
+   "guards": [],
+   "label": "namespace refusedcancel",
+   "line": 42,
+   "module": "utf_baselib_tasks4",
+   "ns": "utest",
+   "sha": "b70774ceeab3f8020b3d2a0c138ebd28"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks5/TestPingerCancel.h",
+   "guards": [],
+   "label": "namespace pingercancel",
+   "line": 42,
+   "module": "utf_baselib_tasks5",
+   "ns": "utest",
+   "sha": "410cbf6d6e7e5bc2cd33b5692ed1cedc"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_tasks5/TestTaskFailedCancel.h",
+   "guards": [],
+   "label": "namespace failedcancel",
+   "line": 44,
+   "module": "utf_baselib_tasks5",
+   "ns": "utest",
+   "sha": "b6b907e11f85d8c46f73ebc36a1218de"
   },
   {
    "conditional_only": false,
@@ -32813,6 +32901,7 @@
   "utf_baselib_http4": {
    "data_files": {},
    "data_literals": [
+    "127.0.0.1",
     "example.com"
    ],
    "data_refs": [],
@@ -32914,11 +33003,29 @@
     },
     {
      "includes": [
+      "<baselib/httpserver/HttpServer.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/SimpleTaskControlToken.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_http4/TestHttpServerToken.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "\"TestHttpServerReceiveTimer.h\"",
       "\"TestHttpServerSendTimer.h\"",
       "\"TestHttpServerParserRules.h\"",
-      "\"TestHttpServerAnswers.h\""
+      "\"TestHttpServerAnswers.h\"",
+      "\"TestHttpServerToken.h\""
      ],
      "path": "utf_baselib_http4/UtfBaselibHttp4Main.cpp"
     }
@@ -32935,6 +33042,7 @@
     "HttpServerResponse_ContentTypeIsCheckedTests",
     "HttpServerResponse_NoBodyWhereNoneMayBeTests",
     "HttpServerResponse_TheStatusIsPlainDigitsTests",
+    "HttpServer_ACancelledTokenStopsTheServerTests",
     "HttpServer_AFailureIsLoggedWholeTests",
     "HttpServer_ALateReceiveExpiryIsIgnoredTests",
     "HttpServer_AThrowingBackendIsAnsweredTests",
@@ -36054,6 +36162,7 @@
       "<cstddef>",
       "<memory>",
       "<string>",
+      "<utests/baselib/HeldIoThreads.h>",
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_tasks2/TestConversationTask.h"
@@ -36323,8 +36432,23 @@
     },
     {
      "includes": [
+      "<baselib/tasks/TcpBaseTasks.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/NetUtils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<string>",
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks4/TestTcpRefusedCancel.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
       "\"TestTcpConnectLoop.h\"",
+      "\"TestTcpRefusedCancel.h\"",
       "\"TestTcpConnectOpenFailure.h\""
      ],
      "path": "utf_baselib_tasks4/UtfBaselibTasks4Main.cpp"
@@ -36336,15 +36460,53 @@
     "TcpConnectLoop_NoEndpointAcceptingFailsTheTaskTests",
     "TcpConnectLoop_TheFirstEndpointWhichAcceptsIsTheOneConnectedTests",
     "TcpConnectOpenFailure_TheNextEndpointIsTriedTests",
-    "TcpConnectOpenFailure_TheOpensOwnErrorIsReportedTests"
+    "TcpConnectOpenFailure_TheOpensOwnErrorIsReportedTests",
+    "TcpSocketCommonBase_ARefusedCancelIsSeenTests"
    ],
    "notes_index": true
   },
   "utf_baselib_tasks5": {
    "data_files": {},
-   "data_literals": [],
+   "data_literals": [
+    "127.0.0.1"
+   ],
    "data_refs": [],
    "files": [
+    {
+     "includes": [
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/utils/Pinger.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<memory>",
+      "<string>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks5/TestPingerCancel.h"
+    },
+    {
+     "includes": [
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TaskBase.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<memory>",
+      "<string>",
+      "<utests/baselib/LogCollector.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks5/TestTaskFailedCancel.h"
+    },
     {
      "includes": [
       "<baselib/tasks/Algorithms.h>",
@@ -36368,12 +36530,16 @@
     {
      "includes": [
       "<utests/baselib/UtfMain.h>",
-      "\"TestTcpCancelReason.h\""
+      "\"TestTcpCancelReason.h\"",
+      "\"TestTaskFailedCancel.h\"",
+      "\"TestPingerCancel.h\""
      ],
      "path": "utf_baselib_tasks5/UtfBaselibTasks5Main.cpp"
     }
    ],
    "notes_cases": [
+    "TaskBase_AFailedCancelIsSeenTests",
+    "Tasks_ACancelReachesTheIcmpPingerTests",
     "TcpSocketCommonBase_ADeadlineGivesItsReasonTests"
    ],
    "notes_index": true
@@ -36583,7 +36749,7 @@
    "line": 109,
    "module": "<shared>",
    "name": "utest",
-   "sha": "447515e0500fd45d447612081cc2be28"
+   "sha": "301f295966f98177fe09b47342f0180b"
   },
   {
    "file": "include/utests/baselib/Http2TlsTestServer.h",
@@ -37276,7 +37442,7 @@
    "line": 71,
    "module": "utf_baselib_h2client",
    "name": "utest",
-   "sha": "567600a6c6ae4d86eb8b4ec4f686fd31"
+   "sha": "57c05e14cc005a9f92423cf8d50a5bd1"
   },
   {
    "file": "utf_baselib_h2client10/TestHttpClientLostCancel.h",
@@ -37879,6 +38045,13 @@
    "module": "utf_baselib_http4",
    "name": "utest",
    "sha": "e599f16cf4e45049b8b3cafd015b29fe"
+  },
+  {
+   "file": "utf_baselib_http4/TestHttpServerToken.h",
+   "line": 43,
+   "module": "utf_baselib_http4",
+   "name": "utest",
+   "sha": "b7242da2927615be118ca2d7827b4b35"
   },
   {
    "file": "utf_baselib_http5/SimpleHttpTestUtils.h",
@@ -38694,10 +38867,10 @@
   },
   {
    "file": "utf_baselib_tasks2/TestConversationTask.h",
-   "line": 54,
+   "line": 55,
    "module": "utf_baselib_tasks2",
    "name": "utest",
-   "sha": "52ab5ca5464492e6586c169cca036b89"
+   "sha": "e0450538855f792e03d96e96730f45c4"
   },
   {
    "file": "utf_baselib_tasks2/TestMultiOperationTask.h",
@@ -38711,14 +38884,14 @@
    "line": 448,
    "module": "utf_baselib_tasks2",
    "name": "<anonymous>",
-   "sha": "14ea81609eb70496a74e958c74dd76c0"
+   "sha": "e27be75ba955d36489ae402676a142b1"
   },
   {
    "file": "utf_baselib_tasks2/TestMultiOperationTaskComposition.h",
    "line": 61,
    "module": "utf_baselib_tasks2",
    "name": "utest",
-   "sha": "0660cd8aa84861a1aa6d519e870b9293"
+   "sha": "a9bde67dedf2a155c714ca72591bd479"
   },
   {
    "file": "utf_baselib_tasks2/TestTcpPreHandshakeStage.h",
@@ -38775,6 +38948,27 @@
    "module": "utf_baselib_tasks4",
    "name": "utest",
    "sha": "342ae93f6be0be45e932f0cdc44c1ca6"
+  },
+  {
+   "file": "utf_baselib_tasks4/TestTcpRefusedCancel.h",
+   "line": 40,
+   "module": "utf_baselib_tasks4",
+   "name": "utest",
+   "sha": "b412de3308b6e345f76bd2d16abdfad7"
+  },
+  {
+   "file": "utf_baselib_tasks5/TestPingerCancel.h",
+   "line": 40,
+   "module": "utf_baselib_tasks5",
+   "name": "utest",
+   "sha": "419664c25358ded4991eb1358be1e22a"
+  },
+  {
+   "file": "utf_baselib_tasks5/TestTaskFailedCancel.h",
+   "line": 42,
+   "module": "utf_baselib_tasks5",
+   "name": "utest",
+   "sha": "d43e3bdb85157dea32701a5bd0c60252"
   },
   {
    "file": "utf_baselib_tasks5/TestTcpCancelReason.h",

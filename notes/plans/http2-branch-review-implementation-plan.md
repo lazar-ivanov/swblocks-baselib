@@ -274,7 +274,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-48 | What a request may say | 2, 27, 31 | M | library | – | done 2027-01-01 |
 | CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | done 2027-01-01 |
 | CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | done 2027-01-01 |
-| CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | |
+| CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | done 2027-01-01 |
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | |
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | |
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | |
@@ -1496,6 +1496,13 @@ the option `initiateCloseThrows`.
 entry on failed cancels; the release notes, three lines: a server stops also when its token was cancelled before it
 started (section 19); a task whose `cancelTask( )` throws anything but a system error ends the process; and an override
 of `initiateClose( )` in a program's own task has to become `NOEXCEPT`, or it does not compile.
+
+**What the implementation adds** (2027-01-01): `cancelReceive( )` of the pinger (`tasks/utils/Pinger.h:933`) calls
+`tryCancel( )` as well. It was the last cancel of a socket in the library whose code nobody looked at, and the audit had
+taken it for a best effort. It has no case, since no real socket refuses a cancel on Linux. And a cancel of this pinger
+reaches its `cancelTask( )` now, which nobody had called: its base class only marks the task, so it ended only when the
+time of the ping was over. `Tasks_ACancelReachesTheIcmpPingerTests` (tasks5) shows it without a socket, since that takes
+the rights of an administrator.
 
 **Windows:** owed. The only platform on which a cancel can fail. Run the modules of both drivers and those with a
 server, and look for the new lines in the logs. What they show decides whether D5 and P27 stay.

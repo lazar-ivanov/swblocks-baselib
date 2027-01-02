@@ -204,7 +204,7 @@ guard would say the same with less code.
   `requestCancelInternal( )` and `requestCancelOrReissueInternal( )` in
   [TaskBase.h](../../../src/include/baselib/tasks/TaskBase.h#L1050), and `shutdownSocket( )` in
   [TcpBaseTasks.h](../../../src/include/baselib/tasks/TcpBaseTasks.h#L373). None failed in the test runs of the branch
-  `http2` on Linux.
+  `http2` on Linux. *Done on the branch `http2`, 2027-01-01, by CS-51:* the line is at level `error`.
 - `remoteEndpointIdNoWait( )` in [NetUtils.h](../../../src/include/baselib/core/NetUtils.h#L167) answers `<unknown>` to every
   error code. Only log lines of the HTTP server use it.
 - Three deadlines cancel their task and do not say so. It fails with "Operation canceled" and nothing more:

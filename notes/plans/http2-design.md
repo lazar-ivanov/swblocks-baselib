@@ -618,7 +618,7 @@ operations in flight:
 | one fails while others are pending | `initiateClose()` runs once; the task completes only **after** the others have completed; the error reported is the first |
 | several fail | the first error wins; exactly one completion |
 | cancel with N operations pending | `operation_aborted`, classified as expected; exactly one completion |
-| `initiateClose()` itself throws | the task still completes exactly once, with the original error |
+| ~~`initiateClose()` itself throws~~ | *Since CS-51 (2027-01-01)* it is `NOEXCEPT`. A cancel which the system refuses is logged at level `error`, and the task goes on |
 | the finish continuation | `scheduleTaskFinishContinuation` is entered **once**, and only after the pending count is zero - the direct regression test for the defect of 1.3 |
 | restart of a completed task | the accounting is reset by `scheduleNothrow` |
 | stress, multi-threaded pool | many operations completing concurrently; run under ThreadSanitizer |

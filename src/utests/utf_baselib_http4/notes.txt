@@ -30,3 +30,6 @@
 # CS-50 of the same plan - what a deadline leaves behind
 --log_level=message --run_test=HttpServer_TheReadsDeadlineSaysSoTests
 --log_level=message --run_test=HttpServer_TheWritesDeadlineSaysSoTests
+
+# CS-51 of the same plan - a server whose token was cancelled before it started
+--log_level=test_suite --run_test=HttpServer_ACancelledTokenStopsTheServerTests

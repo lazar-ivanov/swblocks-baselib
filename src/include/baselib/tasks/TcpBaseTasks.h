@@ -24,6 +24,7 @@
 #include <baselib/tasks/TaskBase.h>
 #include <baselib/tasks/TasksIncludes.h>
 
+#include <atomic>
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
@@ -50,7 +51,6 @@ namespace bl
             public cpp::noncopyable,
             public TaskBase
         {
-            BL_CTR_DEFAULT( TcpSocketCommonBaseT, protected )
             BL_DECLARE_OBJECT_IMPL( TcpSocketCommonBaseT )
 
         protected:
@@ -66,7 +66,13 @@ namespace bl
             };
 
             cpp::ScalarTypeIniter< bool >                                               m_isCloseStreamOnTaskFinish;
-            cpp::ScalarTypeIniter< bool >                                               m_wasSocketShutdownForcefully;
+
+            /*
+             * Written by two threads without a common lock: by whoever cancels the task, under the task lock, and by
+             * the strand of a connection which closes itself ( initiateClose( ) ). Both write true
+             */
+
+            std::atomic< bool >                                                         m_wasSocketShutdownForcefully;
 
             /*
              * Why the task was cancelled, where whoever cancelled it has said so, for the failure of the task to
@@ -74,6 +80,12 @@ namespace bl
              */
 
             std::exception_ptr                                                          m_cancelReason;
+
+            TcpSocketCommonBaseT()
+                :
+                m_wasSocketShutdownForcefully( false )
+            {
+            }
 
             /**
              * @brief What a deadline does with its task: it cancels it, as requestCancelOrReissueInternal( ) does, and
@@ -351,6 +363,53 @@ namespace bl
                 return false;
             }
 
+            /**
+             * @brief Cancels what runs on the socket. Where the system refuses that, the log has a line at level error,
+             * and the answer is false. The task goes on then, since it may still end by itself. Only Windows can refuse
+             * a cancel. Decided by the maintainer on 2027-01-01 (D5 of
+             * notes/plans/http2-branch-review-implementation-plan.md)
+             */
+
+            template
+            <
+                typename T
+            >
+            static bool tryCancel( SAA_inout T& socket ) NOEXCEPT
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                if( ! socket.is_open() )
+                {
+                    /*
+                     * Nothing runs on it, and asio would answer bad_descriptor
+                     */
+
+                    return true;
+                }
+
+                eh::error_code ec;
+
+                socket.cancel( ec );
+
+                if( ! ec )
+                {
+                    return true;
+                }
+
+                BL_LOG(
+                    Logging::error(),
+                    BL_MSG()
+                        << "The cancel of a socket was refused, so what runs on it may go on waiting: "
+                        << eh::errorCodeToString( ec )
+                        << " "
+                        << str::quoteString( ec.message() )
+                    );
+
+                BL_NOEXCEPT_END()
+
+                return false;
+            }
+
             template
             <
                 typename T
@@ -485,11 +544,7 @@ namespace bl
                     checkSocketError( ec );
                 }
 
-                {
-                    eh::error_code ec;
-                    socket.cancel( ec );
-                    checkSocketError( ec );
-                }
+                ( void ) tryCancel( socket );
 
                 BL_NOEXCEPT_END()
             }
@@ -1304,9 +1359,18 @@ namespace bl
 
             virtual void cancelTask() OVERRIDE
             {
-                if( m_acceptor && m_acceptor -> is_open() )
+                if( m_acceptor && ! TcpSocketCommonBase::tryCancel( *m_acceptor ) )
                 {
-                    m_acceptor -> cancel();
+                    /*
+                     * A close ends what runs on it on every platform, and the handle is gone whatever the code says.
+                     * It is safe here, since each use of the acceptor is under the lock of the task, and the server
+                     * closes it a moment later in any case. That is not so for the socket of a connection, which is
+                     * why nobody else does this (P27 of notes/plans/http2-branch-review-implementation-plan.md)
+                     */
+
+                    eh::error_code ec;
+
+                    m_acceptor -> close( ec );
                 }
 
                 if( m_acceptBackOffTimer )
@@ -2499,6 +2563,16 @@ namespace bl
                 if( m_controlToken )
                 {
                     m_controlToken -> registerCancelableTask( om::ObjPtrCopyable< Task >::acquireRef( this ) );
+
+                    if( m_controlToken -> isCanceled() )
+                    {
+                        /*
+                         * It was cancelled before the server was on its list, and a token does not cancel what comes
+                         * later
+                         */
+
+                        TaskBase::requestCancelInternal();
+                    }
                 }
             }
 

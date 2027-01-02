@@ -1024,3 +1024,29 @@ a locale nothing changes.
 - A task of a program's own which derives from `TcpSocketCommonBase` can do the same by `cancelOnDeadlineInternal( )`.
 
 **Who is affected:** whoever looks for the old lines in a log.
+
+---
+
+## 25. A cancel which fails is an error in the log, and a server stops on a cancelled token (2027-01-01)
+
+**Presents as:** a compile error for a task of a program's own which overrides `initiateClose( )`. And lines at level
+`error`: from the library's own tasks only on Windows, and from a task of a program's own wherever its `cancelTask( )`
+throws a system error.
+
+`tasks/TaskBase.h`, `tasks/TcpBaseTasks.h`, `tasks/MultiOperationTask.h`, `tasks/utils/Pinger.h`,
+`messaging/asyncrpc/ConversationProcessingTask.h`
+
+- **A server which starts on a control token that was cancelled before** stops by itself. It went on accepting until the
+  token was cancelled once more. This completes section 19.
+- **`initiateClose( )` of `MultiOperationTaskT` is `NOEXCEPT`.** An override without it does not compile: add it, and
+  let nothing out of the function. What came out of it before was logged at debug level and dropped.
+- **A cancel which the operating system refuses** is logged at level `error`, whole, where it was at debug level. The
+  task goes on, since it may still end by itself. The acceptor of a server is closed then, so the server stops in any
+  case. On Linux and macOS a cancel cannot be refused.
+- **A task of a program's own whose `cancelTask( )` throws** anything but a system error ends the process. It was logged
+  at debug level and dropped before. Such an exception is a defect of the task.
+- **A cancelled conversation** does not run its processing once more when the cancel comes between two turns.
+- **A cancel of a pinger which runs as root,** on Linux or macOS, ends it at once. It waited until the time of the ping
+  was over, 3 seconds by default.
+
+**Who is affected:** a program with tasks of its own of these two kinds.

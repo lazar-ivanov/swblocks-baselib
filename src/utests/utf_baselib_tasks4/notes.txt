@@ -11,6 +11,10 @@
 --log_level=message --run_test=TcpConnectLoop_ACancelDuringTheConnectEndsItPromptlyTests
 --log_level=message --run_test=TcpConnectLoop_ACancelAfterTheSwitchIsOrderedWithItTests
 
+# CS-51 of notes/plans/http2-branch-review-implementation-plan.md - a cancel which the system refuses
+
+--log_level=test_suite --run_test=TcpSocketCommonBase_ARefusedCancelIsSeenTests
+
 # D-A: an endpoint whose socket cannot be opened fails like any attempt - the next endpoint is tried, and
 # after the last the open's own error is reported, where asio's loop ended with operation_aborted. The
 # process's descriptors are exhausted for the first attempt only; POSIX only, and last in the module.

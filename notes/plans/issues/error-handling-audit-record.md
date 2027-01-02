@@ -164,9 +164,9 @@ is right, since each call decides what it means. So the calls have to be judged,
 | `messaging/asyncrpc/ConversationProcessingBaseImpl.h:246` | right: the end of the line. The answer to the client is made of it |
 | `reactive/ObservableBase.h:578` | right: the first failure is kept for the caller, and each is logged |
 | `reactive/ObserverBase.h:54` | right: what an observer does with a failure unless it is told otherwise. The observable still holds it |
-| `tasks/MultiOperationTask.h:181` | **defect:** a cancel which fails is dropped at debug level. CS-51, step 3 |
+| `tasks/MultiOperationTask.h:181` | **defect:** a cancel which fails is dropped at debug level. CS-51, step 3, done 2027-01-01: the handler is gone |
 | `tasks/TaskBase.h:590` | right: of two failures one has to give way, and that one is logged: a warning, and the whole at debug level. For a TLS task it is the failure of the shutdown, since the first one is rethrown. For the connector it is the failure of the handshake, when the next try cannot be started (`tasks/TcpBaseTasks.h:1615-1621`). The comment says why it is not chained |
-| `tasks/TaskBase.h:1050`, `:1097` | **defect:** as the one of `MultiOperationTask.h`. CS-51, step 4 |
+| `tasks/TaskBase.h:1050`, `:1097` | **defect:** as the one of `MultiOperationTask.h`. CS-51, step 4, done 2027-01-01: only a system error is caught, and logged at `error` |
 | `tasks/TcpBaseTasks.h:386` | right: `eh::system_error` only, for an option of the socket without which the connection works too |
 | `tasks/TcpBaseTasks.h:1168` | right: the failure of one connection must not end the server, and the comment says so |
 
@@ -258,13 +258,14 @@ which means the same whatever it says, came from reading.
 
 | Place | Judgement |
 |---|---|
-| The cancel of a socket, in `tasks/TaskBase.h:1050`, `:1097`, `tasks/TcpBaseTasks.h:372`, `httpclient/Http1ConnectionTask.h:2339` and `http2/Http2ConnectionTask.h:3976` | **defect:** a cancel which fails is hardly seen, and the task may wait for good. CS-51 |
+| The cancel of a socket, in `tasks/TaskBase.h:1050`, `:1097`, `tasks/TcpBaseTasks.h:372`, `httpclient/Http1ConnectionTask.h:2339` and `http2/Http2ConnectionTask.h:3976` | **defect:** a cancel which fails is hardly seen, and the task may wait for good. CS-51, done 2027-01-01 |
 | `onIdleDeadline( )` of `httpclient/Http1ConnectionTask.h:2260`, `onTimer( )` of `http/SimpleHttpTask.h:397` | **defect:** a code which a timer does not have is taken for a cancel, or for an expiry. CS-50, done 2027-01-01 |
 | `messaging/DataChunkStorageFilesystem.h:233` | **defect:** every code means "the chunk does not exist". CS-54a, step 3. Ahead of it the first look at `:198` has no code at all: it throws, and ends the server on Windows over a chunk which is just being deleted. **Defect.** The same step |
 | `core/NetUtils.h:167` | **defect:** every code means "unknown". CS-53, step 9 |
 | The cancel of a timer, nine times | right: it cannot fail in Boost 1.90, and nothing depends on it |
 | `tasks/TcpBaseTasks.h:1471`, the close ahead of an attempt to connect | right: the handle is gone whatever it says, and the attempt opens a new one |
-| `tasks/TcpSslBaseTasks.h:496`, the receive side on a forced shutdown; `tasks/utils/Pinger.h:933` | right: best effort, and the comment says so |
+| `tasks/TcpSslBaseTasks.h:496`, the receive side on a forced shutdown | right: best effort, and the comment says so |
+| `tasks/utils/Pinger.h:933`, the cancel of the receive | **defect:** the comment called it best effort, but without it the task waits for a packet which has nothing to do with it. CS-51, done 2027-01-01. *Found by its review* |
 | `async/AsyncExecutorImpl.h:298`, and two members (`http2/Http2ConnectionTask.h:530`, `httpclient/HttpClientRequestTask.h:315`) | right: they are read, where the search does not look |
 | A code which is thrown away with `( void )`: one place, `makeHidden( )` (`core/FsUtils.h:653`) | **defect:** a rename which has to be undone and cannot be. The directory has a name which nobody knows, and nothing says so. CS-53, step 12 |
 | The three functions: the constructors at `async/AsyncOperation.h:91` and `core/ErrorHandling.h:825`, and `isFileInUseError( )` for Linux (`core/detail/OSImplUNIX.h:3093`) | right: the two keep the code, and the third throws that it does not exist there |

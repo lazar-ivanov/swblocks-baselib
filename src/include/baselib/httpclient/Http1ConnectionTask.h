@@ -2234,8 +2234,10 @@ namespace bl
                 BL_TASKS_HANDLER_END_MULTIOP()
             }
 
-            virtual void initiateClose() OVERRIDE
+            virtual void initiateClose() NOEXCEPT OVERRIDE
             {
+                BL_NOEXCEPT_BEGIN()
+
                 /*
                  * The read and the write are both on the socket, so cancelling it is what wakes
                  * them. It must not take the task lock and must not begin a new operation
@@ -2287,9 +2289,13 @@ namespace bl
                         TcpSocketCommonBase::shutdownSocket( base_type::getSocket() );
                     }
 
-                    eh::error_code ec;
+                    /*
+                     * Where it is refused, the line in the log is all. The socket is not closed: here on
+                     * the strand that would write its handle while the thread which cancels reads it (P27
+                     * of notes/plans/http2-branch-review-implementation-plan.md)
+                     */
 
-                    base_type::getSocket().cancel( ec );
+                    ( void ) TcpSocketCommonBase::tryCancel( base_type::getSocket() );
                 }
 
                 /*
@@ -2300,6 +2306,8 @@ namespace bl
                  */
 
                 cancelIdleTimer();
+
+                BL_NOEXCEPT_END()
             }
 
             /*************************************************************************

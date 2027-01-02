@@ -116,7 +116,8 @@ namespace bl
              * A message or a cancel can come while the processing task runs, and in the moment between its end and the
              * start of the timer. It cannot end a timer which does not run yet, and a task which starts again forgets
              * an earlier cancel (see TaskBase::scheduleNothrow( )). And the processing takes one message at a time, so
-             * others can be there. So the timer does not wait where there is something to do
+             * others can be there. So the timer does not wait where there is something to do. And a cancel is handed
+             * to whichever of the two starts, as the client of a block server does (TcpBlockTransferClient.h)
              *
              * It does wait where none has come and none was taken since it was started last. A conversation can have an
              * onProcessing( ) of its own which leaves them lying, and otherwise its task would never rest
@@ -133,14 +134,16 @@ namespace bl
 
                 BL_MUTEX_GUARD( m_lock );
 
+                if( m_stopWasRequested )
+                {
+                    m_wrappedTask -> requestCancel();
+                }
+
                 if( m_wrappedTask == m_timerTask )
                 {
                     const std::size_t messagesToTake = m_impl -> messagesToTake();
 
-                    if(
-                        m_stopWasRequested ||
-                        ( messagesToTake && ( m_hasMessageCome || messagesToTake != m_messagesToTake ) )
-                        )
+                    if( messagesToTake && ( m_hasMessageCome || messagesToTake != m_messagesToTake ) )
                     {
                         m_timerTask -> requestCancel();
                     }

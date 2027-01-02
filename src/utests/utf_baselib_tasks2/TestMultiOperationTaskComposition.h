@@ -207,8 +207,10 @@ namespace utest
                 return true;
             }
 
-            virtual void initiateClose() OVERRIDE
+            virtual void initiateClose() NOEXCEPT OVERRIDE
             {
+                BL_NOEXCEPT_BEGIN()
+
                 using namespace bl;
 
                 record( "initiateClose" );
@@ -219,6 +221,8 @@ namespace utest
 
                     m_operationTimer -> cancel( ec );
                 }
+
+                BL_NOEXCEPT_END()
             }
 
             virtual void cancelTask() OVERRIDE

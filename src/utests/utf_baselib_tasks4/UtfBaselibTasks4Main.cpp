@@ -58,6 +58,7 @@
  */
 
 #include "TestTcpConnectLoop.h"
+#include "TestTcpRefusedCancel.h"
 
 /*
  * KEPT LAST - a change-set appending here puts its header above this one: its cases exhaust the
