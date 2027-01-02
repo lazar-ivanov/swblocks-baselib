@@ -516,9 +516,10 @@ namespace bl
 
             void setUpdateThreshold( SAA_in const std::int32_t threshold )
             {
-                BL_CHK(
+                BL_CHK_T(
                     false,
                     threshold >= 0,
+                    ArgumentException(),
                     BL_MSG()
                         << "A WINDOW_UPDATE threshold cannot be negative"
                     );

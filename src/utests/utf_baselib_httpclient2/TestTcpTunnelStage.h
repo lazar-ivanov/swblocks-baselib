@@ -1130,7 +1130,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
 
         UTF_REQUIRE_THROW(
             ( void ) negotiation.onDataRead( response.c_str(), response.size() ),
-            InvalidDataFormatException
+            UnexpectedException
             );
     }
 
@@ -1181,7 +1181,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
                     )
                 );
         }
-        catch( InvalidDataFormatException& )
+        catch( UnexpectedException& )
         {
             UTF_FAIL(
                 "A refused CONNECT which carries a body must fail with its status, not as a "
@@ -1208,9 +1208,18 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
 
         const std::string response( "HTTP/1.1 2OO OK\r\n\r\n" );
 
+        /*
+         * A read which brings nothing is a fault of ours and not of the proxy
+         */
+
+        UTF_REQUIRE_THROW(
+            ( void ) negotiation.onDataRead( response.c_str(), 0U ),
+            UnexpectedException
+            );
+
         UTF_REQUIRE_THROW(
             ( void ) negotiation.onDataRead( response.c_str(), response.size() ),
-            InvalidDataFormatException
+            HttpException
             );
     }
 
@@ -1251,7 +1260,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectNegotiationTests )
 
         UTF_REQUIRE_THROW(
             ( void ) negotiation.onDataRead( filler.c_str(), maxResponseSize - sent ),
-            InvalidDataFormatException
+            HttpException
             );
     }
 }
@@ -1451,6 +1460,15 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_Socks5NegotiationTests )
 
         const auto methodReply = bytes( { 0x05, 0x02 } );
 
+        /*
+         * A read which brings less than it was asked for is a fault of ours and not of the proxy
+         */
+
+        UTF_REQUIRE_THROW(
+            ( void ) negotiation.onDataRead( methodReply.c_str(), methodReply.size() - 1U ),
+            UnexpectedException
+            );
+
         UTF_REQUIRE_THROW(
             ( void ) negotiation.onDataRead( methodReply.c_str(), methodReply.size() ),
             SecurityException
@@ -1500,7 +1518,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_Socks5NegotiationTests )
 
         UTF_REQUIRE_THROW(
             ( void ) negotiation.onDataRead( authReply.c_str(), authReply.size() ),
-            InvalidDataFormatException
+            ServerErrorException
             );
     }
 
@@ -1571,7 +1589,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_Socks5NegotiationTests )
 
         UTF_REQUIRE_THROW(
             ( void ) negotiation.onDataRead( replyHeader.c_str(), replyHeader.size() ),
-            InvalidDataFormatException
+            ServerErrorException
             );
     }
 

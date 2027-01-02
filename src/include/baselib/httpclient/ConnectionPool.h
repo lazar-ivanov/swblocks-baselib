@@ -1400,6 +1400,45 @@ namespace bl
             }
 
             /**
+             * @brief The failure of the connection's task for those who wait for the connection, or null
+             *
+             * A deadline of the connection's own ends the task by a cancel, so its failure has the code of a cancel,
+             * with the reason behind it. Those who wait have cancelled nothing, and a caller knows its own cancel by
+             * that code. So they are told of a timeout, as where the bound of the pool expires, and of that failure
+             */
+
+            static auto taskFailure( SAA_in const entry_ptr_t& entry ) -> std::exception_ptr
+            {
+                /*
+                 * A copy of its own, as each request on the connection takes one: to ask it for its code is to rethrow
+                 * it, which on Windows writes into what those requests may be copying ( OwnFailure )
+                 */
+
+                const auto eptr = entry -> attempt.task ?
+                    OwnFailure::copyOf( entry -> attempt.task -> exception() ) :
+                    std::exception_ptr();
+
+                if( ! eptr || asio::error::operation_aborted != eh::errorCodeFromExceptionPtr( eptr ) )
+                {
+                    return eptr;
+                }
+
+                return std::make_exception_ptr(
+                    BL_EXCEPTION(
+                        TimeoutException() << eh::errinfo_nested_exception_ptr( eptr ),
+                        resolveMessage(
+                            BL_MSG()
+                                << "A connection to '"
+                                << entry -> key.host
+                                << ":"
+                                << entry -> key.port.value()
+                                << "' ran out of time before it could carry a request"
+                            )
+                        )
+                    );
+            }
+
+            /**
              * @brief Looks at one connection and answers whether its attempt has just failed
              *
              * Everything which can be learned by LOOKING at a connection is learned here, because
@@ -1430,12 +1469,7 @@ namespace bl
 
                     hasFailed = true;
 
-                    auto eptr = entry -> startFailure;
-
-                    if( ! eptr && entry -> attempt.task )
-                    {
-                        eptr = entry -> attempt.task -> exception();
-                    }
+                    const auto eptr = entry -> startFailure ? entry -> startFailure : taskFailure( entry );
 
                     /*
                      * AN HttpException AND NOT AN UnexpectedException, here and in the other places below
@@ -1607,8 +1641,7 @@ namespace bl
                             {
                                 hasFailed = true;
 
-                                const auto eptr = entry -> attempt.task ?
-                                    entry -> attempt.task -> exception() : std::exception_ptr();
+                                const auto eptr = taskFailure( entry );
 
                                 failure = eptr ? eptr : makeException< HttpException >(
                                     resolveMessage(
@@ -1708,7 +1741,7 @@ namespace bl
 
                         hasFailed = true;
 
-                        auto eptr = entry -> attempt.task -> exception();
+                        const auto eptr = taskFailure( entry );
 
                         failure = eptr ? eptr : makeException< HttpException >(
                             resolveMessage(

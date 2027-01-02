@@ -1054,9 +1054,10 @@ namespace bl
                     SAA_in              const std::vector< std::string >&   preference
                     )
                 {
-                    BL_CHK(
+                    BL_CHK_T(
                         true,
                         preference.empty(),
+                        ArgumentException(),
                         BL_MSG()
                             << "An ALPN server preference must name at least one protocol"
                         );
@@ -1069,9 +1070,10 @@ namespace bl
                          * the RFC 7301 wire format, so it could never be matched against one
                          */
 
-                        BL_CHK(
+                        BL_CHK_T(
                             false,
                             ( ! preference[ i ].empty() ) && preference[ i ].size() <= 255U,
+                            ArgumentException(),
                             BL_MSG()
                                 << "An ALPN protocol name must be between 1 and 255 bytes long: '"
                                 << preference[ i ]
@@ -1363,9 +1365,9 @@ namespace bl
              * The preference list is copied and its lifetime becomes the context's, and it may be
              * set only ONCE on a given context
              *
-             * @throw UnexpectedException for an empty list, a name outside 1 .. 255 bytes - the
-             * same refusal, from the same BL_CHK, as the client offer's - or a context which
-             * already carries a preference
+             * @throw ArgumentException for an empty list or a name outside 1 .. 255 bytes - the
+             * same refusal as the client offer's
+             * @throw UnexpectedException for a context which already carries a preference
              */
 
             static void setAlpnServerPreference(

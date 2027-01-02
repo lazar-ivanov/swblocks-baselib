@@ -556,8 +556,10 @@ namespace bl
             /**
              * @brief 'size' bytes arrived from the proxy
              *
-             * @throw HttpException, SecurityException, ServerErrorException when the proxy refuses
-             * the tunnel; InvalidDataFormatException when what it sent is not the protocol
+             * @throw HttpException for a proxy which speaks HTTP, and ServerErrorException or
+             * SecurityException for a SOCKS5 proxy, when it refuses the tunnel and when what it sent is
+             * not the protocol. Not an InvalidDataFormatException, which stands for a bad request of the
+             * caller's
              */
 
             virtual auto onDataRead(
@@ -739,12 +741,16 @@ namespace bl
                 )
                 -> TunnelStep OVERRIDE
             {
+                /*
+                 * A check on whoever feeds this class: a read which brings nothing ends with an error
+                 */
+
                 BL_CHK_T(
                     true,
                     0U == size,
-                    InvalidDataFormatException(),
+                    UnexpectedException(),
                     BL_MSG()
-                        << "The proxy sent nothing in response to a CONNECT request"
+                        << "There is nothing in a read of the CONNECT response"
                     );
 
                 m_response.append( data, size );
@@ -789,7 +795,7 @@ namespace bl
                 BL_CHK_T(
                     false,
                     endOfHeaders == m_response.size(),
-                    InvalidDataFormatException(),
+                    UnexpectedException(),
                     BL_MSG()
                         << "There is data past the end of the CONNECT response headers"
                     );
@@ -804,7 +810,7 @@ namespace bl
                 BL_CHK_T(
                     true,
                     m_interimResponses > static_cast< std::size_t >( MAX_INTERIM_RESPONSES ),
-                    InvalidDataFormatException(),
+                    HttpException(),
                     BL_MSG()
                         << "The proxy sent more than "
                         << static_cast< std::size_t >( MAX_INTERIM_RESPONSES )
@@ -831,7 +837,7 @@ namespace bl
                 BL_CHK_T(
                     true,
                     size >= MAX_RESPONSE_SIZE,
-                    InvalidDataFormatException(),
+                    HttpException(),
                     BL_MSG()
                         << "The CONNECT response headers exceed the "
                         << static_cast< std::size_t >( MAX_RESPONSE_SIZE )
@@ -863,7 +869,7 @@ namespace bl
              * classification functions are locale sensitive and this has to answer the same thing
              * in every locale the library is embedded in
              *
-             * @throw InvalidDataFormatException when the status line is not one
+             * @throw HttpException when the status line is not one
              */
 
             int parseStatusCode() const
@@ -893,7 +899,7 @@ namespace bl
                 BL_CHK_T(
                     false,
                     isWellFormed,
-                    InvalidDataFormatException(),
+                    HttpException(),
                     BL_MSG()
                         << "The proxy did not answer a CONNECT request with an HTTP status line"
                     );
@@ -1155,12 +1161,17 @@ namespace bl
                 SAA_in                  const std::size_t                       expected
                 )
             {
+                /*
+                 * The same check as for a CONNECT response: a read of this many octets which brings
+                 * fewer ends with an error
+                 */
+
                 BL_CHK_T(
                     false,
                     size == expected,
-                    InvalidDataFormatException(),
+                    UnexpectedException(),
                     BL_MSG()
-                        << "A SOCKS5 proxy sent "
+                        << "A read of a SOCKS5 reply brought "
                         << size
                         << " bytes where "
                         << expected
@@ -1299,7 +1310,7 @@ namespace bl
                 else
                 {
                     BL_THROW(
-                        InvalidDataFormatException(),
+                        ServerErrorException(),
                         BL_MSG()
                             << "The SOCKS5 proxy replied with unknown address type "
                             << static_cast< unsigned >( addressType )
@@ -1355,7 +1366,7 @@ namespace bl
                 BL_CHK_T(
                     false,
                     actual == expected,
-                    InvalidDataFormatException(),
+                    ServerErrorException(),
                     BL_MSG()
                         << "A SOCKS5 proxy replied with version "
                         << static_cast< unsigned >( actual )
@@ -1946,7 +1957,7 @@ namespace bl
                 BL_CHK_T(
                     false,
                     bytesExpected == bytesTransferred,
-                    InvalidDataFormatException(),
+                    UnexpectedException(),
                     BL_MSG()
                         << "A tunnel transferred "
                         << bytesTransferred

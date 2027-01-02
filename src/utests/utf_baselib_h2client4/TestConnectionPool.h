@@ -280,6 +280,23 @@ namespace utest
             }
 
             /**
+             * @brief Ends the attempt with this failure. To be called once the task is scheduled
+             */
+
+            void fail( SAA_in const std::exception_ptr& eptr )
+            {
+                bl::tasks::CompletionCallback callback;
+
+                {
+                    BL_MUTEX_GUARD( lock );
+
+                    callback = onReady;
+                }
+
+                completeLater( callback, eptr );
+            }
+
+            /**
              * @brief Drops the completion callback, which is what breaks the stub's reference cycle
              *
              * The callback holds a reference to the TASK - it is the task's own markCompleted( ) -

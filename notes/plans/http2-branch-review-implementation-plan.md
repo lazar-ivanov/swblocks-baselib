@@ -40,9 +40,10 @@ which stops would have been taken for one whose service cannot be asked. And it 
 harmless: such a broker can lose a cancel, and then waits for a check (CS-54a, step 4). What was not taken, and why, is
 in `~/dev/github/http2-l0-state/logs/plan-review-carbon-2027-01-01/verdicts.md`.
 
-**The sixth revision,** on 2027-01-02, by the maintainer's word. The branch `hotfixes` is to be merged right behind
-CS-51. It corrects five failures of the network that looked like defects. The maintainer has added ISSUE-4, which asks
-for the others of this kind in the whole code base. They have a change-set of their own, CS-59, right behind that merge.
+**The sixth revision,** on 2027-01-02, by the maintainer's word. The branch `hotfixes` was merged right behind
+CS-51. It has corrected five failures of the network that looked like defects. The maintainer has added ISSUE-4, which
+asks for the others of this kind in the whole code base. They have a change-set of their own, CS-59, right behind that
+merge.
 
 **Input:**
 - `issues/http2-branch-review-2026-12-31-record.md`, "the record" below: 28 points, the decisions D1 to D3, and the
@@ -280,7 +281,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | done 2027-01-01 |
 | CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | done 2027-01-01 |
 | CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | done 2027-01-01 |
-| CS-59 | The type says whose failure it is | **ISSUE-4** | M | library | CS-51 and the merge of `hotfixes` | |
+| CS-59 | The type says whose failure it is | **ISSUE-4** | M | library | CS-51 and the merge of `hotfixes` | done 2027-01-02 |
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | |
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | |
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | |
@@ -1522,9 +1523,11 @@ server, and look for the new lines in the logs. What they show decides whether D
 in the design this makes true ("a caller can tell every failure of the network from an `UnexpectedException`"), and
 CS-51.
 
-**Owns:** the files named in the steps. Tests: `utf_baselib_http`, `utf_baselib_http5`, `utf_baselib_httpclient16`,
-`utf_baselib_httpclient14`, `utf_baselib_httpclient2`, `utf_baselib_h2client4`, `utf_baselib_h2client14`,
-`utf_baselib_h2core2`, `utf_baselib_h2profiles2`, `utf_baselib_http2`, `utf_baselib_messaging`.
+**Owns:** the files named in the steps. Tests: `utf_baselib_http`, `utf_baselib_http2`, `utf_baselib_http5`,
+`utf_baselib_httpclient2`, `utf_baselib_httpclient9`, `utf_baselib_httpclient14` to `utf_baselib_httpclient16`,
+`utf_baselib_h2client2`, `utf_baselib_h2client4`, `utf_baselib_h2client12`, `utf_baselib_h2client14`,
+`utf_baselib_h2client17`, `utf_baselib_h2core`, `utf_baselib_h2core2`, `utf_baselib_h2profiles`,
+`utf_baselib_h2profiles2`, `utf_baselib_h2profiles6`, `utf_baselib_messaging`, `utf_baselib_apps4`.
 
 **Read first:** ISSUE-4; "Error Handling" in the root `AGENTS.md`; P41 and P42; `data/eh/ServerErrorHelpers.h:360-460`;
 `rest/RestUtils.h:60-210`, which chooses a status by the type; `httpserver/HttpServer.h:593`.
@@ -1547,10 +1550,10 @@ order, and the code around those in the table of ISSUE-4.
    `:1072`), **and two contexts for one stream** (`tasks/TcpSslStrandedStreams.h:168`): an `ArgumentException`. All of
    it is newer than the devenv7 work.
 5. **The answers of a proxy** (`tasks/TcpTunnelStage.h`): what cannot be read has the type which the same proxy's
-   refusal has. That is an `HttpException` for `CONNECT` (`:742`, `:804`, `:831`, `:893`), and a `ServerErrorException`
-   for SOCKS5 (`:1158`, `:1301`, `:1355`). Two are no failure of the proxy, and become an `UnexpectedException`: data
-   past the end of the response (`:789`), which is a check on whoever feeds that class, and `chkFullTransfer( )`
-   (`:1946`), which is never reached.
+   refusal has. That is an `HttpException` for `CONNECT` (`:804`, `:831`, `:893`), and a `ServerErrorException` for
+   SOCKS5 (`:1301`, `:1355`). Four are no failure of the proxy, and become an `UnexpectedException`. Three are checks on
+   whoever feeds these classes: a read which brought nothing (`:742`) or too little (`:1158`), and data past the end of
+   the response (`:789`). `chkFullTransfer( )` (`:1946`) is never reached.
 6. **The rest of the library.** `messaging/ForwardingBackendProcessingFactory.h` (`:203`, `:313`) throws a
    `ServerNoConnectionException` where no broker can be reached, and the pinger (`tasks/utils/Pinger.h:379`) an
    `ExternalCommandException`. Both stay as a user may see them, or may not.
@@ -1582,6 +1585,35 @@ order, and the code around those in the table of ISSUE-4.
 - *The change-sets behind this one* name the old types in two places: the row on two endpoints in CS-54b, and its
   pinger (step 6). They follow.
 
+**What the implementation adds** (2027-01-02):
+- From the review of the merge:
+  - a request which its connection refuses, since that has failed, says why: the failure of the connection's task is
+    chained (`httpclient/HttpClientRequestTask.h:1178`). The design had it so, and under load a refused connect
+    came out without a reason in up to 79 of 200 requests. `HttpClientRequestTask_ARefusedRequestSaysWhyTests`
+    (httpclient15) holds it;
+  - *a cancel nobody asked for.* When the connection went away between `submit( )` and the start of a request, the
+    HTTP/1.1 driver ended that with `operation_aborted` (`Http1ConnectionTask.h:714`), by which a caller knows its own
+    cancel. It is `connection_aborted` now, and `Http1Driver_ABadResponseIsExplainedTests`
+    (httpclient16) has a part for it. That case also holds that nothing in the chain of such a failure is an
+    `UnexpectedException`.
+- The HTTP/2 driver did the same in two places: for each request on a connection whose task had failed, and for a stream
+  which the server gives up with `CANCEL`. Both are corrected, and `H2Driver_ACutResponseStaysAFailureTests` has a row
+  for each.
+- `setUpdateThreshold( )` (`http2/FlowControlWindow.h:519`) throws an `ArgumentException` as well. It sees a profile's
+  threshold before `chkClientProfile( )` does.
+- "The HTTP stream ended before any response header block" stays an `HttpException`, as the hotfix has it. No driver of
+  the library gets there.
+- From the first review of this change-set:
+  - *a waiter is not told of a cancel either.* A deadline ends a connection by a cancel, so the failure of that
+    connection has the code `operation_aborted`, and a request which waited for it in the pool got it as it was. It
+    gets a `TimeoutException` now, with that failure behind it (`taskFailure( )` in `httpclient/ConnectionPool.h`), as
+    where the bound of the pool expires. So an HTTP server whose backend uses this client answers a 500 to it and no
+    504, as for the other timeouts of this client;
+  - the contract of `ContentDecoder::finish( )` asks for an `HttpException` where a body was cut short, and the
+    contract of a stream's sink says what `operation_aborted` stands for;
+  - `bl-tool` reports a request which failed as an `HttpException`. The line which the user sees is the same;
+  - the audit covers the programs too, and names five more kinds which stay as they are.
+
 **Browser profiles:** nothing is sent differently.
 
 **Tests**
@@ -1591,7 +1623,8 @@ order, and the code around those in the table of ISSUE-4.
 | `Http1Driver_ALineWithoutAnEndIsRefusedTests` (httpclient16), a row more, and the case on octets behind a complete response | the connection's task fails with an `HttpException` and the text of today. Rows only, since that module is over the target | both are an `UnexpectedException` |
 | `H2Pool_…` (h2client4), a part more in the case of the hotfix | a connection which ends with such a failure while a request waits for it: the request gets that type | a control |
 | the cases on a truncated, an unreadable and a too large response (http, http5, h2client14) | as they are, with the new type | they pin the old one |
-| the cases on a client's profile (h2core2, h2profiles2, httpclient14) | the same | the same |
+| the cases on a client's profile and settings (h2core, h2core2, h2profiles2, h2profiles6, httpclient14) | the same | the same |
+| the cases on an ALPN offer (http2), and on a request of `bl-tool` which fails (apps4) | the same | the same |
 | the cases on the tunnel (httpclient2) | the same | the same |
 | `ForwardingBackendConnectFailureTests` (messaging) | the same | the same |
 | `Tasks_ProcessPingerTellsWhyItFailedTests` comes with CS-54b, and wants this type then | – | – |
@@ -2318,7 +2351,7 @@ process; and CS-54a, which makes `net::isBareCancel( )`.
    BL_CHK_T(
        false,
        hasEnded && 0 == exitCode,
-       UnexpectedException()
+       ExternalCommandException()
            << eh::errinfo_external_command_exit_code( exitCode )
            << eh::errinfo_external_command_output( output ),
        BL_MSG()

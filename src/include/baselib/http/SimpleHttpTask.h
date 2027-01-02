@@ -176,9 +176,10 @@ namespace bl
 
             void chkResponseSize() const
             {
-                BL_CHK_USER_FRIENDLY(
+                BL_CHK_T_USER_FRIENDLY(
                     false,
                     m_contentReceived <= m_maxResponseSize,
+                    BufferTooSmallException(),
                     BL_MSG()
                         << "The HTTP response body is larger than the maximum of "
                         << m_maxResponseSize
@@ -229,7 +230,7 @@ namespace bl
                 if( ! cond )
                 {
                     BL_THROW(
-                        createException< UnexpectedException >( false /* isExpected */ ),
+                        createException< HttpException >( false /* isExpected */ ),
                         BL_MSG()
                             << "HTTP "
                             << m_action
@@ -1139,7 +1140,7 @@ namespace bl
                         )
                     {
                         BL_THROW(
-                            UnexpectedException(),
+                            HttpException(),
                             BL_MSG()
                                 << "The HTTP response was truncated - "
                                 << m_contentReceived

@@ -673,9 +673,10 @@ namespace bl
 
                 for( const auto& setting : profile.settings )
                 {
-                    BL_CHK(
+                    BL_CHK_T(
                         false,
                         setting.id != Globals::SETTINGS_ENABLE_PUSH || setting.value == 0U,
+                        ArgumentException(),
                         BL_MSG()
                             << "An HTTP/2 client profile cannot advertise SETTINGS_ENABLE_PUSH "
                             << "with a value other than zero"
@@ -684,19 +685,21 @@ namespace bl
 
                 checkLocalSettingsAreInRange( profile.settings );
 
-                BL_CHK(
+                BL_CHK_T(
                     false,
                     profile.windowUpdateThreshold <=
                         static_cast< std::uint32_t >( Globals::MAX_FLOW_CONTROL_WINDOW_SIZE ),
+                    ArgumentException(),
                     BL_MSG()
                         << "An HTTP/2 client profile has a WINDOW_UPDATE threshold above 2^31-1"
                     );
 
                 for( const auto& frame : profile.idleStreamPriorities )
                 {
-                    BL_CHK(
+                    BL_CHK_T(
                         false,
                         frame.streamId != Globals::STREAM_ID_CONNECTION && frame.streamId != frame.streamDependency,
+                        ArgumentException(),
                         BL_MSG()
                             << "An HTTP/2 client profile has a PRIORITY frame for stream 0, or for a stream "
                             << "which depends on itself"
@@ -708,10 +711,11 @@ namespace bl
                     profile.pseudoHeaderOrder.end()
                     );
 
-                BL_CHK(
+                BL_CHK_T(
                     false,
                     profile.pseudoHeaderOrder.empty() ||
                         ( 4U == pseudoHeaders.size() && 4U == profile.pseudoHeaderOrder.size() ),
+                    ArgumentException(),
                     BL_MSG()
                         << "An HTTP/2 client profile has a pseudo-header order which is neither empty nor "
                         << "all four of them, once each"
@@ -1461,9 +1465,10 @@ namespace bl
 
                 const auto note = [ & ]( SAA_in const std::uint32_t streamId ) -> void
                 {
-                    BL_CHK(
+                    BL_CHK_T(
                         false,
                         streamId <= Globals::MAX_PROFILE_STREAM_ID,
+                        ArgumentException(),
                         BL_MSG()
                             << "An HTTP/2 client profile names stream "
                             << streamId
@@ -1561,9 +1566,10 @@ namespace bl
                     static_cast< std::int64_t >( Globals::INITIAL_WINDOW_SIZE_DEFAULT ) +
                     static_cast< std::int64_t >( profile.connectionWindowUpdateIncrement.value() );
 
-                BL_CHK(
+                BL_CHK_T(
                     false,
                     total <= static_cast< std::int64_t >( Globals::MAX_FLOW_CONTROL_WINDOW_SIZE ),
+                    ArgumentException(),
                     BL_MSG()
                         << "An HTTP/2 profile's connection WINDOW_UPDATE increment would drive the "
                         << "connection window past 2^31-1"
@@ -3068,10 +3074,11 @@ namespace bl
 
                     if( id == Globals::SETTINGS_MAX_FRAME_SIZE )
                     {
-                        BL_CHK(
+                        BL_CHK_T(
                             false,
                             value >= Globals::MAX_FRAME_SIZE_DEFAULT &&
                                 value <= Globals::MAX_FRAME_SIZE_UPPER_BOUND,
+                            ArgumentException(),
                             BL_MSG()
                                 << "An HTTP/2 SETTINGS_MAX_FRAME_SIZE of ours is outside the "
                                 << "range RFC 9113 4.2 allows"
@@ -3080,11 +3087,12 @@ namespace bl
 
                     if( id == Globals::SETTINGS_INITIAL_WINDOW_SIZE )
                     {
-                        BL_CHK(
+                        BL_CHK_T(
                             false,
                             value <= static_cast< std::uint32_t >(
                                 Globals::MAX_FLOW_CONTROL_WINDOW_SIZE
                                 ),
+                            ArgumentException(),
                             BL_MSG()
                                 << "An HTTP/2 SETTINGS_INITIAL_WINDOW_SIZE of ours is above 2^31-1"
                             );
@@ -3092,9 +3100,10 @@ namespace bl
 
                     if( id == Globals::SETTINGS_ENABLE_PUSH )
                     {
-                        BL_CHK(
+                        BL_CHK_T(
                             false,
                             value <= 1U,
+                            ArgumentException(),
                             BL_MSG()
                                 << "An HTTP/2 SETTINGS_ENABLE_PUSH of ours carries a value other "
                                 << "than zero or one"

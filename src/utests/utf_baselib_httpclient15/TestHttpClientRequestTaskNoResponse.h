@@ -22,13 +22,18 @@
 
 #include <baselib/tasks/Task.h>
 
+#include <baselib/core/ErrorHandling.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <exception>
 #include <string>
 
 #include <utests/baselib/HttpClientRequestTaskTestUtils.h>
 #include <utests/baselib/Utf.h>
+
+#include "TestHttpClientRequestTaskCause.h"
+#include "TestOwnFailure.h"
 
 /**
  * @brief A server which ends the stream in good order, but without a response, has failed the request: it is an
@@ -124,6 +129,63 @@ UTF_AUTO_TEST_CASE( HttpClientRequestTask_ARefusedRequestIsAnHttpFailureTests )
 
     UTF_CHECK_EQUAL( messageOf( task ), std::string( "The connection refused the request it was acquired for" ) );
     UTF_CHECK_THROW( cpp::safeRethrowException( task -> exception() ), HttpException );
+}
+
+/**
+ * @brief Where the connection refuses the request because it has failed, such as with a refused connect, its failure is
+ * chained to the one of the request. Where it has only closed there is nothing to chain
+ */
+
+UTF_AUTO_TEST_CASE( HttpClientRequestTask_ARefusedRequestSaysWhyTests )
+{
+    using namespace bl;
+    using namespace bl::httpclient;
+    using namespace utest::requesttaskcause;
+
+    const auto refusedConnect = std::make_exception_ptr(
+        SystemException::create( asio::error::connection_refused, BL_SYSTEM_ERROR_DEFAULT_MSG )
+        );
+
+    for( const auto& connectionFailure : { std::exception_ptr(), refusedConnect } )
+    {
+        const auto connection = TaskConnection::createInstance( true /* isSubmitRefused */ );
+
+        om::qi< tasks::Task >( connection ) -> exception( connectionFailure );
+
+        const auto pool = ProbePool::createInstance(
+            om::qi< ClientConnection >( connection ),
+            true /* isAnswered */
+            );
+
+        const auto taskImpl = HttpClientRequestTaskImpl::createInstance(
+            makeRequest(),
+            makeKey(),
+            om::qi< ConnectionPool >( pool )
+            );
+
+        const auto task = om::qi< tasks::Task >( taskImpl );
+
+        runTask( task, []() -> void {} );
+
+        UTF_REQUIRE( task -> isFailed() );
+
+        const auto cause = utest::ownfailure::nestedOf( task -> exception() );
+
+        if( ! connectionFailure )
+        {
+            UTF_CHECK( ! cause );
+
+            continue;
+        }
+
+        /*
+         * Every request which the connection refuses gets its failure, so each has a copy
+         */
+
+        UTF_REQUIRE( cause );
+        UTF_CHECK( connectionFailure != cause );
+        UTF_CHECK( asio::error::connection_refused == eh::errorCodeFromExceptionPtr( cause ) );
+    }
 }
 
 #endif /* __UTEST_TESTHTTPCLIENTREQUESTTASKNORESPONSE_H_ */

@@ -377,7 +377,7 @@ namespace bl
                     if( exitCode )
                     {
                         BL_THROW(
-                            UnexpectedException(),
+                            ExternalCommandException(),
                             BL_MSG()
                                 << "Ping failed with non-zero exit code: "
                                 << exitCode

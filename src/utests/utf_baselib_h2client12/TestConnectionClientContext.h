@@ -114,6 +114,41 @@ namespace utest
             return std::shared_ptr< bl::asio::ssl::context >( context.release() );
         }
 
+        /**
+         * @brief A stream policy which is given a server's context and a client's
+         */
+
+        template
+        <
+            typename E = void
+        >
+        class TwoContextsProbeT : public bl::tasks::TcpSslSocketAsyncStrandedBase
+        {
+            BL_CTR_DEFAULT( TwoContextsProbeT, protected )
+            BL_DECLARE_OBJECT_IMPL( TwoContextsProbeT )
+
+        public:
+
+            typedef bl::tasks::TcpSslSocketAsyncStrandedBase                    base_type;
+
+            void buildStream(
+                SAA_inout       bl::asio::io_service&                           aioService,
+                SAA_in          const std::shared_ptr< bl::asio::ssl::context >& clientContext
+                )
+            {
+                base_type::initServerContext(
+                    test::UtfCrypto::getDefaultServerKey(),
+                    test::UtfCrypto::getDefaultServerCertificate()
+                    );
+
+                base_type::setClientContext( bl::cpp::copy( clientContext ) );
+
+                base_type::createSocket( aioService, "localhost", "443" );
+            }
+        };
+
+        typedef bl::om::ObjectImpl< TwoContextsProbeT<> >                       TwoContextsProbe;
+
         inline auto preferenceOf( SAA_in const std::string& identifier ) -> std::vector< std::string >
         {
             std::vector< std::string > preference;
@@ -181,7 +216,7 @@ namespace utest
 
 /**
  * @brief A stream built on a client context of its own keeps that context alive for as long as it
- * exists, and no longer; one built without it is refused
+ * exists, and no longer; one built without it is refused, and so is one with a server's context beside it
  */
 
 UTF_AUTO_TEST_CASE( H2Connect_StreamKeepsItsOwnClientContextTests )
@@ -216,6 +251,12 @@ UTF_AUTO_TEST_CASE( H2Connect_StreamKeepsItsOwnClientContextTests )
         tasks::AsioSslStreamWrapper( strand, "localhost", "443", std::shared_ptr< asio::ssl::context >() ),
         ArgumentException,
         "A stream built on a client context of its own requires that context"
+        );
+
+    UTF_REQUIRE_THROW_MESSAGE(
+        TwoContextsProbe::createInstance() -> buildStream( aioService, makeCountingContext() ),
+        ArgumentException,
+        "A TLS stream cannot be built on a server context and a client context of its own at once"
         );
 }
 

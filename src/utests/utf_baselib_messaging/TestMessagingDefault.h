@@ -3487,7 +3487,7 @@ UTF_AUTO_TEST_CASE( ForwardingBackendConnectFailureTests )
     /*
      * ForwardingBackendProcessingFactory::create() races an inbound and an outbound connection
      * establisher per expanded endpoint and, when no pair has both halves connected, throws a
-     * user friendly UnexpectedException carrying the first captured socket failure as a nested
+     * user friendly ServerNoConnectionException carrying the first captured socket failure as a nested
      * exception
      *
      * This is the error a mis-configured deployment hits first and the exception an operator
@@ -3537,7 +3537,7 @@ UTF_AUTO_TEST_CASE( ForwardingBackendConnectFailureTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             createBackend(),
-            UnexpectedException,
+            ServerNoConnectionException,
             "The backend can't connect to any of the endpoints provided"
             );
 
@@ -3561,7 +3561,7 @@ UTF_AUTO_TEST_CASE( ForwardingBackendConnectFailureTests )
         {
             createBackend();
         }
-        catch( UnexpectedException& e )
+        catch( ServerNoConnectionException& e )
         {
             createDidThrow = true;
 

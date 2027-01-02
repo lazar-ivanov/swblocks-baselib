@@ -541,7 +541,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpTruncatedResponseTests )
 
                 UTF_REQUIRE_THROW_MESSAGE(
                     eq -> waitForSuccess( task ),
-                    bl::UnexpectedException,
+                    bl::HttpException,
                     "The HTTP response was truncated"
                     );
 
@@ -680,7 +680,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpTruncatedResponseTests )
 
                 UTF_REQUIRE_THROW_MESSAGE(
                     eq -> waitForSuccess( task ),
-                    bl::UnexpectedException,
+                    bl::HttpException,
                     "The HTTP response was truncated"
                     );
 
@@ -698,7 +698,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpTruncatedResponseTests )
 
                     UTF_FAIL( "An over-long HTTP response must be rejected" );
                 }
-                catch( bl::UnexpectedException& e )
+                catch( bl::HttpException& e )
                 {
                     const std::string message( e.what() );
 
@@ -781,7 +781,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpResponseSizeLimitTests )
 
                 UTF_REQUIRE_THROW_MESSAGE(
                     eq -> waitForSuccess( task ),
-                    bl::UnexpectedException,
+                    bl::BufferTooSmallException,
                     "The HTTP response body is larger than the maximum of 1024 bytes"
                     );
 
@@ -800,7 +800,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpResponseSizeLimitTests )
 
                     UTF_FAIL( "An oversized HTTP response body must be rejected" );
                 }
-                catch( bl::UnexpectedException& e )
+                catch( bl::BufferTooSmallException& e )
                 {
                     UTF_REQUIRE( nullptr != eh::get_error_info< eh::errinfo_is_user_friendly >( e ) );
                 }
@@ -922,7 +922,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpContentLengthValidationTests )
 
                 UTF_REQUIRE_THROW_MESSAGE(
                     eq -> waitForSuccess( task ),
-                    bl::UnexpectedException,
+                    bl::HttpException,
                     "returned invalid response"
                     );
 
@@ -1030,7 +1030,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpStatusLineParsingTests )
 
                 UTF_REQUIRE_THROW_MESSAGE(
                     eq -> waitForSuccess( task ),
-                    bl::UnexpectedException,
+                    bl::HttpException,
                     "returned invalid response"
                     );
 
@@ -1051,7 +1051,7 @@ UTF_AUTO_TEST_CASE( Client_SimpleHttpStatusLineParsingTests )
 
                         UTF_FAIL( "An invalid HTTP status line must be rejected" );
                     }
-                    catch( bl::UnexpectedException& e )
+                    catch( bl::HttpException& e )
                     {
                         UTF_REQUIRE( cpp::contains( std::string( e.what() ), expectedInMessage ) );
                     }

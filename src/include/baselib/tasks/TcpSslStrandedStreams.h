@@ -168,7 +168,7 @@ namespace bl
                     BL_CHK_T(
                         false,
                         ! base_type::m_serverContext,
-                        UnexpectedException(),
+                        ArgumentException(),
                         BL_MSG()
                             << "A TLS stream cannot be built on a server context and a client "
                             << "context of its own at once"

@@ -301,9 +301,10 @@ namespace bl
                 {
                     const auto size = data -> size() - data -> offset1();
 
-                    BL_CHK_USER_FRIENDLY(
+                    BL_CHK_T_USER_FRIENDLY(
                         false,
                         m_body.size() + size <= m_maxSize,
+                        BufferTooSmallException(),
                         BL_MSG()
                             << "The HTTP response body is larger than the maximum of "
                             << m_maxSize

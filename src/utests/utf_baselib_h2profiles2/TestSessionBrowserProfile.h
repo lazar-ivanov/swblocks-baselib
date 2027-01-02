@@ -304,20 +304,20 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileRefusalsChangeNothingTests )
 
         profile.http2.idleStreamPriorities.push_back( frame );
 
-        UTF_REQUIRE_THROW_MESSAGE( session -> profile( profile ), UnexpectedException, "names stream 257" );
+        UTF_REQUIRE_THROW_MESSAGE( session -> profile( profile ), ArgumentException, "names stream 257" );
         UTF_REQUIRE_EQUAL( describe( stateOf( session ) ), held );
 
         profile.http2.idleStreamPriorities[ 0 ].streamId = 3U;
         profile.http2.idleStreamPriorities[ 0 ].streamDependency = 256U;
 
-        UTF_REQUIRE_THROW_MESSAGE( session -> profile( profile ), UnexpectedException, "names stream 256" );
+        UTF_REQUIRE_THROW_MESSAGE( session -> profile( profile ), ArgumentException, "names stream 256" );
         UTF_REQUIRE_EQUAL( describe( stateOf( session ) ), held );
 
         profile.http2.idleStreamPriorities.clear();
         profile.http2.headersPriority.isSet = true;
         profile.http2.headersPriority.streamDependency = 300U;
 
-        UTF_REQUIRE_THROW_MESSAGE( session -> profile( profile ), UnexpectedException, "names stream 300" );
+        UTF_REQUIRE_THROW_MESSAGE( session -> profile( profile ), ArgumentException, "names stream 300" );
         UTF_REQUIRE_EQUAL( describe( stateOf( session ) ), held );
 
         /*
@@ -332,14 +332,18 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_BrowserProfileRefusalsChangeNothingTests )
 
             pushing.http2.settings[ 1 ] = sessionprofile::makeSetting( http2::Globals::SETTINGS_ENABLE_PUSH, 1U );
 
-            UTF_REQUIRE_THROW_MESSAGE( session -> profile( pushing ), UnexpectedException, "cannot advertise SETTINGS_ENABLE_PUSH" );
+            UTF_REQUIRE_THROW_MESSAGE(
+                session -> profile( pushing ),
+                ArgumentException,
+                "cannot advertise SETTINGS_ENABLE_PUSH"
+                );
             UTF_REQUIRE_EQUAL( describe( stateOf( session ) ), held );
 
             auto overflowing = namedProfile( "b" );
 
             overflowing.http2.connectionWindowUpdateIncrement = 0x7FFFFFFFU;
 
-            UTF_REQUIRE_THROW_MESSAGE( session -> profile( overflowing ), UnexpectedException, "past 2^31-1" );
+            UTF_REQUIRE_THROW_MESSAGE( session -> profile( overflowing ), ArgumentException, "past 2^31-1" );
             UTF_REQUIRE_EQUAL( describe( stateOf( session ) ), held );
         }
 

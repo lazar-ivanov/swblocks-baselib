@@ -808,7 +808,7 @@ namespace bltool
              * its cause - CS-21
              *
              * A UserMessageException is the user's already and passes as it is. Anything else is the request's
-             * failure, and is thrown again as a user friendly UnexpectedException whose message is the line: where
+             * failure, and is thrown again as a user friendly HttpException whose message is the line: where
              * the request went and why it failed. CmdLineAppBase prints that message alone, and logs the whole chain
              * under --debug, since the failure is chained to it
              *
@@ -836,7 +836,7 @@ namespace bltool
                 }
                 catch( std::exception& e )
                 {
-                    UnexpectedException failure;
+                    HttpException failure;
 
                     if( const auto* const systemCode = eh::get_error_info< eh::errinfo_system_code >( e ) )
                     {

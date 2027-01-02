@@ -189,11 +189,9 @@ namespace bl
                     }
                 }
 
-                UnexpectedException exception;
-
                 if( ! isOneConnected )
                 {
-                    UnexpectedException exception;
+                    ServerNoConnectionException exception;
 
                     if( eptr )
                     {
@@ -311,7 +309,7 @@ namespace bl
                 if( ! atLeastOneIsConnected )
                 {
                     BL_THROW_USER_FRIENDLY(
-                        UnexpectedException(),
+                        ServerNoConnectionException(),
                         BL_MSG()
                             << "Cannot establish connectivity with the messaging broker"
                         );

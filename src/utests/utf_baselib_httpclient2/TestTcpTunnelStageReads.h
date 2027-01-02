@@ -106,13 +106,7 @@ namespace utest
                 {
                     const auto* const statusCode = bl::eh::get_error_info< bl::eh::errinfo_http_status_code >( e );
 
-                    UTF_REQUIRE( statusCode );
-
-                    return *statusCode;
-                }
-                catch( bl::InvalidDataFormatException& )
-                {
-                    return 0;
+                    return statusCode ? *statusCode : 0;
                 }
 
                 UTF_ERROR_MESSAGE( "The answer was not refused: " + answer.substr( 0U, 60U ) );
@@ -298,7 +292,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_InterimAnswersTests )
 
         const auto both = interim + established;
 
-        UTF_CHECK_THROW( ( void ) negotiation.onDataRead( both.data(), both.size() ), InvalidDataFormatException );
+        UTF_CHECK_THROW( ( void ) negotiation.onDataRead( both.data(), both.size() ), UnexpectedException );
     }
 }
 

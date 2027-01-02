@@ -357,7 +357,7 @@ UTF_AUTO_TEST_CASE( Http2ProfileStreamIds_TheBoundIsEnforcedTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             Session( StreamRole::Client, now, profile ),
-            UnexpectedException,
+            ArgumentException,
             "An HTTP/2 client profile names stream 256, above the highest a profile may name, 255"
             );
     }
@@ -369,7 +369,7 @@ UTF_AUTO_TEST_CASE( Http2ProfileStreamIds_TheBoundIsEnforcedTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             Session( StreamRole::Client, now, profile ),
-            UnexpectedException,
+            ArgumentException,
             "An HTTP/2 client profile names stream 256, above the highest a profile may name, 255"
             );
     }
@@ -382,7 +382,7 @@ UTF_AUTO_TEST_CASE( Http2ProfileStreamIds_TheBoundIsEnforcedTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             Session( StreamRole::Client, now, profile ),
-            UnexpectedException,
+            ArgumentException,
             "An HTTP/2 client profile names stream 2147483647, above the highest a profile may name, 255"
             );
     }

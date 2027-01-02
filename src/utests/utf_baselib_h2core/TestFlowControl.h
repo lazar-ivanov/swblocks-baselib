@@ -632,7 +632,7 @@ UTF_AUTO_TEST_CASE( FlowControl_ReceiveThresholdTests )
 
         UTF_REQUIRE( ! window.shouldSendWindowUpdate() );
 
-        UTF_REQUIRE_THROW( window.setUpdateThreshold( -1 ), UnexpectedException );
+        UTF_REQUIRE_THROW( window.setUpdateThreshold( -1 ), ArgumentException );
     }
 }
 

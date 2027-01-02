@@ -716,7 +716,7 @@ UTF_AUTO_TEST_CASE( HttpClient_RootCaFileRefusalsTests )
 
 /**
  * @brief CS-21: a request which fails says where it went and why, in one line - on a port nothing is connected to,
- * the connection's refusal - and exits as before: the line is a user friendly UnexpectedException's message, which
+ * the connection's refusal - and exits as before: the line is a user friendly HttpException's message, which
  * carries the failure's system error code for CmdLineAppBase to exit with, and chains the failure
  */
 
@@ -735,7 +735,7 @@ UTF_AUTO_TEST_CASE( HttpClient_FailureCauseTests )
     {
         run( args( { "httpclient", "request", "--host", "127.0.0.1", "--port", "1", "--path", "/" } ) );
     }
-    catch( UnexpectedException& e )
+    catch( HttpException& e )
     {
         isThrown = true;
 

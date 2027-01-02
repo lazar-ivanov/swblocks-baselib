@@ -1168,13 +1168,21 @@ namespace bl
                          * The connection has closed, or is about to, since the pool handed it out. That is a
                          * failure of the network, as it is for a request which the connection took just
                          * before, and a caller has to be able to tell it from a failure which nobody
-                         * expects
+                         * expects. Where the connection has failed, as with a refused connect, its failure
+                         * is chained, as for that other request ( answerOnClosed( ) )
                          */
+
+                        HttpException refusal;
+
+                        if( const auto cause = connectionFailureCause() )
+                        {
+                            refusal << eh::errinfo_nested_exception_ptr( cause );
+                        }
 
                         failWith(
                             std::make_exception_ptr(
                                 BL_EXCEPTION(
-                                    HttpException(),
+                                    refusal,
                                     "The connection refused the request it was acquired for"
                                     )
                                 ),
@@ -1903,8 +1911,10 @@ namespace bl
                 if( ! m_isFinalHeadersSeen )
                 {
                     /*
-                     * The server has failed the request, as with an error code above, and a caller has to
-                     * be able to tell that from a failure which nobody expects
+                     * Neither of the library's drivers ends a stream so: each has a code for a response which
+                     * did not come. Where another connection does, the server has failed the request, as with
+                     * an error code above, and a caller has to be able to tell that from a failure which
+                     * nobody expects
                      */
 
                     failWith(

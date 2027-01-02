@@ -917,9 +917,10 @@ namespace bl
 
             void setAlpnProtocolOffer( SAA_in const std::vector< std::string >& protocolNames )
             {
-                BL_CHK(
+                BL_CHK_T(
                     true,
                     protocolNames.empty(),
+                    ArgumentException(),
                     BL_MSG()
                         << "An ALPN protocol offer must name at least one protocol"
                     );
@@ -935,9 +936,10 @@ namespace bl
 
                 for( const auto& protocolName : protocolNames )
                 {
-                    BL_CHK(
+                    BL_CHK_T(
                         false,
                         ( ! protocolName.empty() ) && protocolName.size() <= 255U,
+                        ArgumentException(),
                         BL_MSG()
                             << "An ALPN protocol name must be between 1 and 255 bytes long: '"
                             << protocolName

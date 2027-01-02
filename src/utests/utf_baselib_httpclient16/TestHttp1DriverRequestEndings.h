@@ -72,17 +72,21 @@ namespace utest
          * @brief Establishes a cleartext connection with these limits on a response
          */
 
+        template
+        <
+            typename DRIVER = PlainDriverImpl
+        >
         inline auto establishWithLimits(
             SAA_in          const queue_ptr_t&                                  eq,
             SAA_in          const bl::os::port_t                                port,
             SAA_in          const bl::httpclient::Http1ResponseLimits&          limits
             )
-            -> bl::om::ObjPtr< PlainDriverImpl >
+            -> bl::om::ObjPtr< DRIVER >
         {
             using namespace bl;
             using namespace bl::tasks;
 
-            const auto slot = std::make_shared< om::ObjPtr< PlainDriverImpl > >();
+            const auto slot = std::make_shared< om::ObjPtr< DRIVER > >();
 
             auto factory = std::make_shared< httpclient::ClientDriverFactoryT< plain_stream_t > >();
 
@@ -95,7 +99,7 @@ namespace utest
                     )
                     -> om::ObjPtr< httpclient::ClientConnection >
                 {
-                    *slot = PlainDriverImpl::createInstance(
+                    *slot = DRIVER::createInstance(
                         cpp::copy( negotiated ),
                         BL_PARAM_FWD( connectedStream ),
                         cpp::copy( key ),
@@ -385,7 +389,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_ALongFieldLineFitsARaisedLimitTests )
 
 /**
  * @brief The codec has no limit of its own on the line of a chunk, so the one on a head holds there too: a line without
- * an end is not read for good
+ * an end is not read for good. That is a failure of the server, and so are octets which come when nothing was asked for
  */
 
 UTF_AUTO_TEST_CASE( Http1Driver_ALineWithoutAnEndIsRefusedTests )
@@ -441,11 +445,65 @@ UTF_AUTO_TEST_CASE( Http1Driver_ALineWithoutAnEndIsRefusedTests )
             UTF_CHECK(
                 std::string::npos != taskFailureText( driverTask ).find( "exceeds the read buffer of 102400 bytes" )
                 );
+
+            UTF_CHECK_THROW( cpp::safeRethrowException( driverTask -> exception() ), HttpException );
         }
         );
 
     UTF_CHECK( sink -> errorCode() );
     UTF_CHECK_EQUAL( sink -> finalStatus(), 200U );
+
+    /*
+     * A second response behind the one which was asked for. It comes when the client has the first one whole
+     */
+
+    const std::string response( "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n" );
+
+    ScriptedPeer twice(
+        [ &response ]( SAA_inout ScriptedPeer& self, SAA_inout asio::ip::tcp::socket& socket ) -> void
+        {
+            self.record( ScriptedPeer::readRequest( socket ) );
+
+            ScriptedPeer::send( socket, response );
+
+            self.waitForRelease();
+
+            ScriptedPeer::send( socket, response );
+        }
+        );
+
+    const auto first = RecordingSinkImpl::createInstance();
+
+    scheduleAndExecuteInParallel(
+        [ & ]( SAA_in const queue_ptr_t& eq ) -> void
+        {
+            eq -> setOptions( ExecutionQueue::OptionKeepAll );
+
+            const auto driver = establishDriver( eq, twice.port() );
+            const auto driverTask = om::qi< Task >( driver );
+
+            eq -> push_back( driverTask );
+
+            ( void ) driver -> submit(
+                makeRequest( twice.port() ),
+                om::qi< httpclient::ClientStreamEventSink >( first )
+                );
+
+            UTF_REQUIRE( first -> waitForClosed() );
+
+            twice.release();
+
+            eq -> wait( driverTask );
+
+            UTF_CHECK(
+                std::string::npos != taskFailureText( driverTask ).find( "sent data on an idle HTTP/1.1 connection" )
+                );
+
+            UTF_CHECK_THROW( cpp::safeRethrowException( driverTask -> exception() ), HttpException );
+        }
+        );
+
+    UTF_CHECK( ! first -> errorCode() );
 }
 
 #endif /* __UTEST_TESTHTTP1DRIVERREQUESTENDINGS_H_ */

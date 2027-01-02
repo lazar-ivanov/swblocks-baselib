@@ -28,3 +28,4 @@
 # which refuses it
 --log_level=test_suite --run_test=HttpClientRequestTask_AStreamWithoutAResponseIsAnHttpFailureTests
 --log_level=test_suite --run_test=HttpClientRequestTask_ARefusedRequestIsAnHttpFailureTests
+--log_level=test_suite --run_test=HttpClientRequestTask_ARefusedRequestSaysWhyTests

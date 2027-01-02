@@ -68,7 +68,7 @@ UTF_AUTO_TEST_CASE( ClientSession_ACodeBuiltHeaderProfileIsCheckedTests )
 
         config.http2Config.profile.pseudoHeaderOrder.push_back( http2::Http2PseudoHeader::Method );
 
-        UTF_CHECK_THROW( PlainSessionImpl::createInstance( std::move( config ) ), UnexpectedException );
+        UTF_CHECK_THROW( PlainSessionImpl::createInstance( std::move( config ) ), ArgumentException );
     }
 
     httpclient::ClientSessionConfig config;

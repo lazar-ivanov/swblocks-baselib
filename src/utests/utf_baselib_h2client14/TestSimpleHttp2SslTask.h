@@ -600,6 +600,8 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslMaxResponseSizeTests )
                 messageOf( task ).find( "The HTTP response body is larger than the maximum of 8 bytes" ) !=
                     std::string::npos
                 );
+
+            UTF_REQUIRE_THROW( cpp::safeRethrowException( task -> exception() ), BufferTooSmallException );
         }
         );
 }

@@ -1555,9 +1555,16 @@ namespace bl
              * A default constructed code means it ended normally, which is what the sink's
              * contract says. Everything else is a diagnosis and not a decision - the decision the
              * pool makes is carried by the retryable flag beside it
+             *
+             * CANCEL can be ours, or the server's. Only the first one is told with the code of a
+             * cancel, by which a caller knows its own
              */
 
-            static auto errorCodeOf( SAA_in const http2::SessionEvent& event ) -> eh::error_code
+            static auto errorCodeOf(
+                SAA_in          const http2::SessionEvent&                      event,
+                SAA_in          const bool                                      isCancelled
+                )
+                -> eh::error_code
             {
                 if( http2::Globals::ERROR_CODE_NO_ERROR == event.errorCode )
                 {
@@ -1568,7 +1575,9 @@ namespace bl
 
                 if( http2::Globals::ERROR_CODE_CANCEL == event.errorCode )
                 {
-                    return asio::error::operation_aborted;
+                    return isCancelled ?
+                        eh::error_code( asio::error::operation_aborted ) :
+                        eh::errc::make_error_code( eh::errc::connection_aborted );
                 }
 
                 if( http2::Globals::ERROR_CODE_REFUSED_STREAM == event.errorCode )
@@ -2152,13 +2161,15 @@ namespace bl
                     publishState( ConnectionState::Draining );
                 }
 
-                const auto errorCode = errorCodeOf( event );
+                const bool isCancelled = m_streams.find( handle ) -> second.isCancelled;
+
+                const auto errorCode = errorCodeOf( event, isCancelled );
 
                 closeStream(
                     handle,
                     errorCode,
                     event.isRetryable,
-                    errorCode && ! m_streams.find( handle ) -> second.isCancelled ?
+                    errorCode && ! isCancelled ?
                         (
                             m_goAway.isReceived && event.streamId > m_goAway.lastStreamId ?
                                 makeGoAwayCause() :
@@ -4066,9 +4077,19 @@ namespace bl
 
                 closeSubmissions();
 
-                const eh::error_code errorCode = ( eptrIn || TaskBase::isCanceled() ) ?
+                /*
+                 * The code of a cancel only where there was one, since a caller knows its own cancel by it.
+                 * Otherwise that of the failure, as over HTTP/1.1
+                 */
+
+                auto errorCode = TaskBase::isCanceled() ?
                     eh::error_code( asio::error::operation_aborted ) :
-                    eh::errc::make_error_code( eh::errc::connection_aborted );
+                    eptrIn ? eh::errorCodeFromExceptionPtr( eptrIn ) : eh::error_code();
+
+                if( ! errorCode )
+                {
+                    errorCode = eh::errc::make_error_code( eh::errc::connection_aborted );
+                }
 
                 closeAllStreamsUnwrittenRetryable( errorCode );
 

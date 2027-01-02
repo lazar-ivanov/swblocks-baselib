@@ -758,7 +758,7 @@ UTF_AUTO_TEST_CASE( Session_OpeningWriteTests )
 
     /*
      * A client profile cannot advertise push - D11 is not negotiable, and getting it wrong is ours
-     * rather than the peer's, so it is a programming error
+     * rather than the peer's, so the argument is refused
      */
 
     {
@@ -768,7 +768,7 @@ UTF_AUTO_TEST_CASE( Session_OpeningWriteTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             Session( StreamRole::Client, now, profile ),
-            UnexpectedException,
+            ArgumentException,
             "An HTTP/2 client profile cannot advertise SETTINGS_ENABLE_PUSH with a value other "
                 "than zero"
             );
@@ -1431,8 +1431,24 @@ UTF_AUTO_TEST_CASE( Session_LocalSettingsTakeEffectOnAckTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             session.applyLocalSettings( bad ),
-            UnexpectedException,
+            ArgumentException,
             "An HTTP/2 SETTINGS_MAX_FRAME_SIZE of ours is outside the range RFC 9113 4.2 allows"
+            );
+
+        bad[ 0U ] = setting( Globals::SETTINGS_INITIAL_WINDOW_SIZE, 0x80000000U );
+
+        UTF_REQUIRE_THROW_MESSAGE(
+            session.applyLocalSettings( bad ),
+            ArgumentException,
+            "An HTTP/2 SETTINGS_INITIAL_WINDOW_SIZE of ours is above 2^31-1"
+            );
+
+        bad[ 0U ] = setting( Globals::SETTINGS_ENABLE_PUSH, 2U );
+
+        UTF_REQUIRE_THROW_MESSAGE(
+            session.applyLocalSettings( bad ),
+            ArgumentException,
+            "An HTTP/2 SETTINGS_ENABLE_PUSH of ours carries a value other than zero or one"
             );
     }
 }

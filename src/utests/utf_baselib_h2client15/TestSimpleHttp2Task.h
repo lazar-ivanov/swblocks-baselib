@@ -403,7 +403,7 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_EquivalenceTests )
 
 /**
  * @brief A response short of its Content-Length fails the task with the session's exception and message, not the
- * old task's UnexpectedException, and the body stays empty (the note's 3.6)
+ * old task's, and the body stays empty (the note's 3.6)
  */
 
 UTF_AUTO_TEST_CASE( SimpleHttp2_TruncatedBodyTests )

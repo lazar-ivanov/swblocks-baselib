@@ -708,13 +708,13 @@ namespace bl
                 {
                     /*
                      * The connection went away between the submit and this handler. Nothing was
-                     * written, so the request is provably unprocessed and may be replayed
+                     * written, so the request is provably unprocessed and may be replayed. Nobody has
+                     * cancelled it, so its code is the one of a request which is still pending when the
+                     * task ends ( onTaskStoppedNothrow( ) )
                      */
 
-                    eh::error_code aborted = asio::error::operation_aborted;
-
                     finishStream(
-                        aborted,
+                        eh::errc::make_error_code( eh::errc::connection_aborted ),
                         true /* isRetryable */,
                         false /* isConnectionUsable */
                         );
@@ -1225,11 +1225,13 @@ namespace bl
                     /*
                      * Bytes with no request in flight. HTTP/1.1 has no server-initiated message, so
                      * this is either an unsolicited response or a second one smuggled behind the
-                     * first, and in both cases nothing on this connection can be trusted again
+                     * first, and in both cases nothing on this connection can be trusted again. It is the
+                     * server's fault, as any other bad response is, and who waits for this connection is
+                     * told so
                      */
 
                     BL_THROW(
-                        UnexpectedException(),
+                        HttpException(),
                         BL_MSG()
                             << "The peer sent data on an idle HTTP/1.1 connection"
                         );
@@ -1303,7 +1305,7 @@ namespace bl
                      */
 
                     BL_THROW(
-                        UnexpectedException(),
+                        HttpException(),
                         BL_MSG()
                             << "An HTTP/1.1 response field line exceeds the read buffer of "
                             << m_readBuffer.size()

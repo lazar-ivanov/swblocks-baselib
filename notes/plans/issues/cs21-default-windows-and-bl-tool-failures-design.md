@@ -119,7 +119,8 @@ The evidence is under `http2-l0-state/logs/l8/cs21/` and `http2-l0-state/logs/bl
 
 - **`runRequest( )`** (`:845-907`) runs the request through the TRANSPORTS policy.
   - A `UserMessageException` passes as it is.
-  - Anything else is thrown again as a user friendly `UnexpectedException` whose message is the line:
+  - Anything else is thrown again as a user friendly `UnexpectedException`, since CS-59 (2027-01-02) as an
+    `HttpException`, whose message is the line:
     `The HTTP request to <host>:<port> failed: <cause>`. `endpointText( )` (`:473-504`) writes the host as the user
     gave it, an IPv6 literal in brackets.
   - The failure is chained to it, so `CmdLineAppBase`, which prints a user friendly exception's message alone

@@ -240,7 +240,7 @@ namespace utest
          * it to end in '$'
          *
          * IT IS THE CONTRACT'S TRUNCATION CHECK AND NOTHING MORE. ContentDecoder::finish( ) must
-         * throw InvalidDataFormatException when the coded stream is truncated, because a decoder
+         * throw HttpException when the coded stream is truncated, because a decoder
          * which accepts one hands its caller a truncated body - so this one does exactly that, and
          * a response cut short on the wire is what makes it throw. Its error is then a decoder's
          * own, which the caller must not see in place of the network failure which truncated it
@@ -305,7 +305,7 @@ namespace utest
                 BL_CHK_T(
                     false,
                     '$' == m_last,
-                    bl::InvalidDataFormatException(),
+                    bl::HttpException(),
                     BL_MSG()
                         << "The test decoder found the coded body truncated"
                     );

@@ -240,6 +240,9 @@ cause.** Never weaken a runtime contract or an exception hierarchy without the m
   or an error code that means something else: out of memory reported as `invalid_argument` blames the
   caller. Check every `eh::error_code`, or name the values the code expects and throw on the others. Only
   teardown on which nothing depends may ignore one, such as a timer's cancel.
+- **The type says whose failure it is.** A failure of the network, or of a server or program which is not ours, is
+  never an `UnexpectedException`, and never a type which stands for bad input of the caller's. An
+  `UnexpectedException` is for misuse, a broken invariant and what nobody expects.
 - **Chain, never sever.** Translate with `<< eh::errinfo_nested_exception_ptr( std::current_exception() )`,
   and add what is known as `eh::errinfo_*`. Rethrow with `throw;`, written in the handler itself and never
   in a function it calls. Never use `throw e;`, which slices.
@@ -497,10 +500,12 @@ For detailed build system documentation, see `scripts/devenv7/AGENTS.md`:
 
 ---
 
-**Document Version:** 2.23
-**Last Updated:** 2027-01-01
+**Document Version:** 2.24
+**Last Updated:** 2027-01-02
 
 **Changelog:**
+- v2.24 (2027-01-02): The type of an exception says whose failure it is; one of the network, or of a server which is not
+  ours, is never an `UnexpectedException`
 - v2.23 (2027-01-01): Ending the process is the right outcome in a state which the code does not expect and cannot handle; a finding that wants to survive it is declined
 - v2.22 (2026-12-29): This file may have up to 1000 lines, not 500
 - v2.21 (2026-12-29): `throw;` is written in the handler itself, never in a function it calls

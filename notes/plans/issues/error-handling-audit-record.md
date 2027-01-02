@@ -474,3 +474,74 @@ handler names the type which its case expects, and any other failure fails the c
   case does not ask for it (`utf_baselib_tasks3/TestTlsShutdownEndings.h:912`).
 - `pump( )` of the small HTTP/2 peer (`utf_baselib_h2core/TestHttp2TestPeer.h:214`) reads the code, and answers the
   same "no" to every one. **Defect.** CS-55, step 3.
+
+## 5. Which type a failure has
+
+*Added 2027-01-02 with CS-59, for ISSUE-4.* The question is whether the type says whose failure it is (P41 of the plan).
+A script listed the places in the library which throw an exception or make one: 1230, of which 290 are in the HTTP code.
+It knows the macros, the factories such as `createException( )`, and `std::make_exception_ptr( )`. Those which only
+check a code of the operating system or of OpenSSL have their type from the macro, and that is right. Of the others each
+was looked at with its text, and with its code where the text left a doubt. The programs (`src/local` and `src/apps`)
+have 28 such places. All but a few tell the user that his own input is wrong, as a `UserMessageException`.
+
+**What had the wrong type,** all of it corrected by CS-59:
+
+| Place | It was | It is | Why |
+|---|---|---|---|
+| `httpclient/Http1ConnectionTask.h:1231`, `:1305` | `UnexpectedException` | `HttpException` | the server sends what it may not |
+| `http/SimpleHttpTask.h:231`, `:1141` | `UnexpectedException` | `HttpException` | the same: a response which cannot be read, or ends too early |
+| `http/SimpleHttpTask.h:179`, `httpclient/SimpleHttp2Task.h:304` | `UnexpectedException` | `BufferTooSmallException` | the response is larger than the caller allows, for which the session has this type |
+| `tasks/TcpTunnelStage.h:804`, `:831`, `:893` | `InvalidDataFormatException` | `HttpException` | a proxy's answer to `CONNECT`. The old type stands for bad input, and the REST server answers a 400 to it |
+| `tasks/TcpTunnelStage.h:1301`, `:1355` | `InvalidDataFormatException` | `ServerErrorException` | the same for SOCKS5, whose refusal has that type |
+| `tasks/TcpTunnelStage.h:742`, `:789`, `:1158`, `:1946` | `InvalidDataFormatException` | `UnexpectedException` | checks on our own code |
+| `messaging/ForwardingBackendProcessingFactory.h:203`, `:313` | `UnexpectedException` | `ServerNoConnectionException` | no broker can be reached |
+| `tasks/utils/Pinger.h:379` | `UnexpectedException` | `ExternalCommandException` | the host does not answer, or `ping` has failed |
+| `runRequest( )` of `bl-tool` (`src/local/apps/bl-tool/commands/HttpClient.h:839`) | `UnexpectedException` | `HttpException` | the request which the user has asked for has failed |
+| `http2/Session.h:676-711`, `:1464`, `:1564`, `:3071-3095`, `http2/FlowControlWindow.h:519` | `UnexpectedException` | `ArgumentException` | the caller's HTTP/2 profile, as with a header profile |
+| `tasks/AsioSslStreamWrapper.h:920`, `:938`, `crypto/CryptoBase.h:1057`, `:1072`, `tasks/TcpSslStrandedStreams.h:168` | `UnexpectedException` | `ArgumentException` | the caller's ALPN list, and its two contexts |
+
+Three places gave a request the code of a cancel, `operation_aborted`, where nobody had cancelled it: one in the
+HTTP/1.1 driver and two in the HTTP/2 driver (`Http1ConnectionTask.h:714`, `Http2ConnectionTask.h:1571`, `:4070`).
+Callers know their own cancel by that code. They give `connection_aborted` now, or the code of the connection's own
+failure. A fourth place passed such a code on: a request which waits in the pool got the failure of its connection as it
+was, also where a deadline had cancelled that one. It gets a `TimeoutException` now, with that failure behind it
+(`httpclient/ConnectionPool.h`, `taskFailure( )`).
+
+The lines are those of `dac9983`. The branch `hotfixes` had corrected five places of the first kind before: three in
+`httpclient/ConnectionPool.h` and two in `httpclient/HttpClientRequestTask.h`.
+
+**What stays, although another type would fit:**
+
+- *A cancel in the new HTTP client* is an `UnexpectedException` with the code `operation_aborted`. The code says what it
+  is, and the design has it so.
+- *Misuse:* a task which is run twice, a pool, a queue or a backend which was disposed, a sink which does not take what
+  it has asked for, an engine which is fed in the wrong order.
+- *What a backend hands to a response* (`httpserver/Response.h:105`, `:200-218`, `:282`). An `ArgumentException` would
+  make a 400 of it in the REST server, and the client is not at fault.
+- *A broken message* in the block transfer (`messaging/TcpBlockTransferClient.h`, `TcpBlockTransferServer.h`,
+  `TcpBlockTransferCommon.h`) and in a conversation (`messaging/asyncrpc/ConversationProcessingBaseImpl.h`), and a chunk
+  which is damaged or missing (`transfer/FilesUnpackagerUnit.h`). Both ends are this library. So it is a defect of one
+  of them, or a damaged store, and it does not help to try again.
+- *A wrong argument* which `BL_CHK( )` refuses, and a file, a directory, a registry value, a time zone or a manifest
+  which is missing or cannot be read, in the code which is older than the devenv7 work (P42). A user may see most of
+  these texts as they are.
+- *Headers which cannot be sent* (`http/HeaderList.h`, `httpclient/Http1Codec.h`) are an `InvalidDataFormatException`,
+  as ever. That is the caller's input, and nothing of a server's has this type in the HTTP clients any more. A decoder
+  for coded content, which a program brings along, throws an `HttpException` for a body which was cut short: so says
+  the contract since CS-59 (`httpclient/ContentDecoder.h:138`).
+- *An answer of the authorization service which cannot be read* is a `SecurityException`. CS-54a deals with it (D11).
+- *A broker which is not connected* (`messaging/MessagingUtils.h:716`, `MessagingClientImpl.h:571`,
+  `TcpBlockTransferClient.h:1922`) is a `NotSupportedException`. Callers know it by the error uuid which goes with it,
+  `ErrorUuidNotConnectedToBroker( )`, and the code is older (P42).
+- *A server which chooses no ALPN protocol, or one which this build does not speak*
+  (`httpclient/ClientConnectionTaskBase.h:300`, `ClientTypes.h:168`) is a `NotSupportedException`: what the connection
+  was opened for cannot be had there, and another try does not change that.
+- *A body which decodes to more than the limits allow* (`httpclient/ContentDecoder.h:373`, `:397`) is a
+  `SecurityException`, since these limits stand against a compression bomb.
+- *A client of the block server whose connection breaks in the middle of a command*
+  (`messaging/TcpBlockTransferServer.h:564`) is an `UnexpectedException`, although the network has failed. Only the task
+  of that connection has it, and with it the log. With the code of the close it would count as expected, and the log
+  would not have it any more.
+- *Checks whose text speaks of the network, and which it never reaches:* the other calls of `chkPartialDataTransfer( )`
+  (`messaging/TcpBlockTransferCommon.h:340`), and `ensureChannelIsOpen( )` (`tasks/TcpBaseTasks.h:696`,
+  `TcpSslBaseTasks.h:235`), which is about a socket that this side has closed.

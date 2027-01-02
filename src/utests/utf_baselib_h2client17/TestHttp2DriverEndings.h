@@ -49,16 +49,75 @@ namespace utest
         using namespace utest::h2driver;
 
         /**
+         * @brief A driver to which a case can hand a read which has failed
+         */
+
+        template
+        <
+            typename E = void
+        >
+        class FailingReadProbeT : public DriverProbeT< plain_policy_t >
+        {
+            BL_DECLARE_OBJECT_IMPL( FailingReadProbeT )
+
+        public:
+
+            typedef FailingReadProbeT< E >                                      this_type;
+            typedef DriverProbeT< plain_policy_t >                              base_type;
+
+            typedef bl::om::ObjPtrCopyable< this_type, bl::tasks::Task >        self_ref_t;
+
+        protected:
+
+            FailingReadProbeT(
+                SAA_in          ConnectionKey                                   key,
+                SAA_in          typename base_type::factory_ptr_t               driverFactory,
+                SAA_in          Http2ConnectionConfig                           h2config,
+                SAA_in          ClientConnectionConfig                          config
+                )
+                :
+                base_type(
+                    BL_PARAM_FWD( key ),
+                    BL_PARAM_FWD( driverFactory ),
+                    BL_PARAM_FWD( h2config ),
+                    BL_PARAM_FWD( config )
+                    )
+            {
+            }
+
+            void onFailedRead( SAA_in const bl::eh::error_code& ec ) NOEXCEPT
+            {
+                base_type::onRead( ec, 0U );
+            }
+
+        public:
+
+            /**
+             * @brief onRead( ) completes the operation begun here, as it does for a read of the driver's
+             */
+
+            void failARead( SAA_in const bl::eh::error_code& ec )
+            {
+                base_type::beginOperation();
+
+                base_type::postToStrand(
+                    bl::cpp::bind( &this_type::onFailedRead, self_ref_t::acquireRef( this ), ec )
+                    );
+            }
+        };
+
+        typedef bl::om::ObjectImpl< FailingReadProbeT<> >                       FailingReadProbe;
+        typedef bl::om::ObjPtr< FailingReadProbe >                              driver_t;
+
+        /**
          * @brief One way for a connection to end, and the code with which it answers a request which it
          * cuts off
          */
 
-        typedef bl::om::ObjPtr< bl::tasks::Task >                               task_t;
-
         struct Ending
         {
             const char*                                                         name;
-            std::function< void ( DirectedPeer& peer, const task_t& task ) >    end;
+            std::function< void ( DirectedPeer& peer, const driver_t& driver ) > end;
             bl::eh::error_code                                                  errorCode;
         };
 
@@ -72,7 +131,7 @@ namespace utest
             result.push_back(
                 Ending{
                     "the peer closes in order",
-                    []( SAA_inout DirectedPeer& peer, SAA_in const task_t& /* task */ ) -> void
+                    []( SAA_inout DirectedPeer& peer, SAA_in const driver_t& /* driver */ ) -> void
                     {
                         peer.endInOrder();
                     },
@@ -83,7 +142,7 @@ namespace utest
             result.push_back(
                 Ending{
                     "the peer resets",
-                    []( SAA_inout DirectedPeer& peer, SAA_in const task_t& /* task */ ) -> void
+                    []( SAA_inout DirectedPeer& peer, SAA_in const driver_t& /* driver */ ) -> void
                     {
                         peer.reset();
                     },
@@ -94,7 +153,7 @@ namespace utest
             result.push_back(
                 Ending{
                     "the peer stops answering PINGs",
-                    []( SAA_inout DirectedPeer& peer, SAA_in const task_t& /* task */ ) -> void
+                    []( SAA_inout DirectedPeer& peer, SAA_in const driver_t& /* driver */ ) -> void
                     {
                         peer.answerPings( false );
                     },
@@ -105,11 +164,22 @@ namespace utest
             result.push_back(
                 Ending{
                     "the connection's own task is cancelled",
-                    []( SAA_inout DirectedPeer& /* peer */, SAA_in const task_t& task ) -> void
+                    []( SAA_inout DirectedPeer& /* peer */, SAA_in const driver_t& driver ) -> void
                     {
-                        task -> requestCancel();
+                        driver -> requestCancel();
                     },
                     bl::asio::error::operation_aborted
+                    }
+                );
+
+            result.push_back(
+                Ending{
+                    "a read fails in another way",
+                    [ timedOut ]( SAA_inout DirectedPeer& /* peer */, SAA_in const driver_t& driver ) -> void
+                    {
+                        driver -> failARead( timedOut );
+                    },
+                    timedOut
                     }
                 );
 
@@ -139,7 +209,7 @@ namespace utest
             h2config.keepAliveInterval = time::milliseconds( 50 );
             h2config.keepAlivePingReplyTimeout = time::milliseconds( 500 );
 
-            const auto driver = makeDriver< PlainDriver >( peer.port(), h2config );
+            const auto driver = makeDriver< FailingReadProbe >( peer.port(), h2config );
             const auto connection = om::qi< ClientConnection >( driver );
 
             auto sink = RecordingSink::createInstance();
@@ -172,7 +242,7 @@ namespace utest
 
                     UTF_REQUIRE( peer.roundTrip() );
 
-                    ending.end( peer, om::qi< tasks::Task >( driver ) );
+                    ending.end( peer, driver );
 
                     sink -> waitForClosed();
                 }
@@ -429,7 +499,31 @@ UTF_AUTO_TEST_CASE( H2Driver_ACutResponseStaysAFailureTests )
         headersFrame( utest::h2peer::rawOctets( { 0x88 } ) + literalField( "content-length", "10" ), false ) +
         DirectedPeer::dataFrame( 1U, "hello", false );
 
-    for( const auto& ending : endings() )
+    /*
+     * And where the server gives up this response alone. That is no cancel of ours
+     */
+
+    auto all = endings();
+
+    all.push_back(
+        Ending{
+            "the peer gives the stream up",
+            []( SAA_inout DirectedPeer& peer, SAA_in const driver_t& /* driver */ ) -> void
+            {
+                peer.send(
+                    utest::h2peer::frameOctets(
+                        http2::Globals::FRAME_TYPE_RST_STREAM,
+                        0U,
+                        1U /* streamId */,
+                        utest::h2peer::uint32Octets( http2::Globals::ERROR_CODE_CANCEL )
+                        )
+                    );
+            },
+            eh::errc::make_error_code( eh::errc::connection_aborted )
+            }
+        );
+
+    for( const auto& ending : all )
     {
         UTF_MESSAGE( std::string( "Half of the declared body has come, and then " ) + ending.name );
 

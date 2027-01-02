@@ -441,19 +441,19 @@ UTF_AUTO_TEST_CASE( AsioSslStreamWrapper_AlpnProtocolOfferTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             wrapper.setAlpnProtocolOffer( std::vector< std::string >() ),
-            bl::UnexpectedException,
+            bl::ArgumentException,
             "An ALPN protocol offer must name at least one protocol"
             );
 
         UTF_REQUIRE_THROW_MESSAGE(
             wrapper.setAlpnProtocolOffer( std::vector< std::string >{ "h2", "" } ),
-            bl::UnexpectedException,
+            bl::ArgumentException,
             "An ALPN protocol name must be between 1 and 255 bytes long: ''"
             );
 
         UTF_REQUIRE_THROW_MESSAGE(
             wrapper.setAlpnProtocolOffer( std::vector< std::string >{ std::string( 256U, 'x' ) } ),
-            bl::UnexpectedException,
+            bl::ArgumentException,
             "An ALPN protocol name must be between 1 and 255 bytes long:"
             );
 

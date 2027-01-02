@@ -135,8 +135,9 @@ namespace bl
             /**
              * @brief The input is complete; emit whatever remains
              *
-             * @throw InvalidDataFormatException when the coded stream is truncated - a decoder
-             * which silently accepts a truncated body hands its caller a truncated one
+             * @throw HttpException when the coded stream is truncated - a decoder which silently
+             * accepts a truncated body hands its caller a truncated one. It is the server's failure, so
+             * not an InvalidDataFormatException, which stands for bad input of the caller's
              */
 
             virtual void finish( SAA_in const decoder_output_callback_t& output ) = 0;

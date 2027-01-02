@@ -1064,6 +1064,25 @@ UTF_AUTO_TEST_CASE( TlsClientContext_AlpnServerPreferenceIsSetOnceTests )
     {
         asio::ssl::context fresh( asio::ssl::context::sslv23 );
 
+        /*
+         * A list which cannot be used is the caller's fault, and leaves the context free
+         */
+
+        UTF_REQUIRE_THROW_MESSAGE(
+            crypto::CryptoBase::setAlpnServerPreference( fresh, std::vector< std::string >() ),
+            ArgumentException,
+            "An ALPN server preference must name at least one protocol"
+            );
+
+        UTF_REQUIRE_THROW_MESSAGE(
+            crypto::CryptoBase::setAlpnServerPreference(
+                fresh,
+                std::vector< std::string >( 1U, std::string( 256U, 'x' ) )
+                ),
+            ArgumentException,
+            "An ALPN protocol name must be between 1 and 255 bytes long:"
+            );
+
         UTF_REQUIRE_NO_THROW(
             crypto::CryptoBase::setAlpnServerPreference( fresh, other )
             );

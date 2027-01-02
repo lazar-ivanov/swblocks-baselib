@@ -36,10 +36,10 @@
  * The peer of design 8.2 over TLS, choosing from an ALPN preference the case gives it - the one such
  * peer in the tree
  *
- * It lives here and not in a module directory because three modules run it and a test header may never
- * be included across module directories (src/utests/AGENTS.md): utf_baselib_h2client3, whose HTTP/2
- * driver cases it was written for by S4.2, and utf_baselib_httpclient5 and utf_baselib_httpclient10,
- * whose session cases over TLS each carried a copy of it until CS-5 of astra's second review (owed-list
+ * It lives here and not in a module directory because several modules run it and a test header may never
+ * be included across module directories (src/utests/AGENTS.md). S4.2 wrote it for the HTTP/2 driver
+ * cases of utf_baselib_h2client3, and the session cases of utf_baselib_httpclient5 and
+ * utf_baselib_httpclient10 each carried a copy of it until CS-5 of astra's second review (owed-list
  * row I3) moved the one class here.
  *
  * THE STEERING IS THE PREFERENCE AND NOTHING ELSE. A peer may select only from what it was offered

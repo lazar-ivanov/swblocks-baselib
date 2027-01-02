@@ -1267,7 +1267,7 @@ UTF_AUTO_TEST_CASE( H2Driver_CancelResetsOneStreamOnlyTests )
 
             chkTaskSucceeded( om::qi< Task >( driver ) );
 
-            UTF_REQUIRE( slow -> errorCode() );
+            UTF_REQUIRE_EQUAL( slow -> errorCode(), eh::error_code( asio::error::operation_aborted ) );
             UTF_REQUIRE_EQUAL( slow -> status(), 0U );
 
             /*

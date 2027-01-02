@@ -106,7 +106,7 @@ UTF_AUTO_TEST_CASE( ClientSession_ACodeBuiltBrowserProfileIsCheckedTests )
 
     UTF_REQUIRE_EQUAL( withoutPath.http2.pseudoHeaderOrder.size(), 3U );
 
-    UTF_CHECK_THROW( session -> profile( withoutPath ), UnexpectedException );
+    UTF_CHECK_THROW( session -> profile( withoutPath ), ArgumentException );
 
     auto withCookie = BrowserProfiles::get( "chrome" );
 

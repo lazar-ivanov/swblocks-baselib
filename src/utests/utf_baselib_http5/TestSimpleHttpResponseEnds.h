@@ -297,7 +297,7 @@ UTF_AUTO_TEST_CASE( SimpleHttp_NoBodyCanFollowTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             cpp::safeRethrowException( tooLarge.exception ),
-            UnexpectedException,
+            BufferTooSmallException,
             "The HTTP response body is larger than the maximum of 4 bytes"
             );
 
@@ -353,7 +353,7 @@ UTF_AUTO_TEST_CASE( SimpleHttp_LengthsWhichDisagreeTests )
 
         UTF_REQUIRE_THROW_MESSAGE(
             cpp::safeRethrowException( answer.exception ),
-            UnexpectedException,
+            HttpException,
             "returned invalid response: " + echoed
             );
 

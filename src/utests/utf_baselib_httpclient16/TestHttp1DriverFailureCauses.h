@@ -27,7 +27,9 @@
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <atomic>
 #include <cstddef>
+#include <exception>
 #include <set>
 #include <string>
 
@@ -74,6 +76,114 @@ namespace utest
         }
 
         /**
+         * @brief Nothing which a server does is an UnexpectedException, all along the chain. That type stands for a
+         * defect and for misuse
+         */
+
+        inline void chkIsNoDefect( SAA_in const std::exception_ptr& failure )
+        {
+            using namespace bl;
+
+            auto link = failure;
+
+            for( std::size_t depth = 0U; link && depth < 16U; ++depth )
+            {
+                std::exception_ptr next;
+
+                try
+                {
+                    cpp::safeRethrowException( link );
+                }
+                catch( UnexpectedException& e )
+                {
+                    UTF_ERROR_MESSAGE( BL_MSG() << eh::diagnostic_information( e ) );
+                }
+                catch( eh::exception& e )
+                {
+                    const auto* const nested = eh::get_error_info< eh::errinfo_nested_exception_ptr >( e );
+
+                    next = nested ? *nested : std::exception_ptr();
+                }
+
+                link = next;
+            }
+        }
+
+        /**
+         * @brief A driver whose connection goes away between the moment when it takes a request and the one when it
+         * would start it. Both happen in one handler on the strand, and the start comes behind that
+         */
+
+        template
+        <
+            typename E = void
+        >
+        class ClosingDriverT : public bl::tasks::Http1ConnectionTaskT< plain_stream_t >
+        {
+            BL_DECLARE_OBJECT_IMPL( ClosingDriverT )
+
+        protected:
+
+            typedef ClosingDriverT< E >                                         this_type;
+            typedef bl::tasks::Http1ConnectionTaskT< plain_stream_t >           base_type;
+
+            std::atomic< bool >                                                 m_isTaken;
+
+            ClosingDriverT(
+                SAA_in          bl::httpclient::NegotiatedProtocol              negotiated,
+                SAA_inout       plain_stream_t::stream_ref&&                    connectedStream,
+                SAA_in          bl::httpclient::ConnectionKey                   key,
+                SAA_in          bl::httpclient::Http1ResponseLimits             limits
+                )
+                :
+                base_type(
+                    BL_PARAM_FWD( negotiated ),
+                    BL_PARAM_FWD( connectedStream ),
+                    BL_PARAM_FWD( key ),
+                    BL_PARAM_FWD( limits )
+                    ),
+                m_isTaken( false )
+            {
+            }
+
+            void onSubmitAndClose(
+                SAA_in          const bl::httpclient::ClientRequest&            request,
+                SAA_in          const bl::om::ObjPtrCopyable< RecordingSinkImpl >& sink
+                )
+            {
+                m_isTaken =
+                    INVALID_STREAM_HANDLE !=
+                        base_type::submit( request, bl::om::qi< bl::httpclient::ClientStreamEventSink >( sink ) );
+
+                base_type::closeConnection();
+            }
+
+        public:
+
+            bool isTaken() const NOEXCEPT
+            {
+                return m_isTaken;
+            }
+
+            void submitAndClose(
+                SAA_in          const bl::httpclient::ClientRequest&            request,
+                SAA_in          const sink_ptr_t&                               sink
+                )
+            {
+                base_type::postToStreamExecutor(
+                    bl::cpp::bind(
+                        &this_type::onSubmitAndClose,
+                        bl::om::ObjPtrCopyable< this_type, bl::tasks::Task >::acquireRef( this ),
+                        request,
+                        bl::om::ObjPtrCopyable< RecordingSinkImpl >( sink )
+                        )
+                    );
+            }
+        };
+
+        typedef bl::om::ObjectImpl< ClosingDriverT<> >                          ClosingDriver;
+
+        /**
          * @brief The cause of a request to a server which answers it with these octets, and then closes
          */
 
@@ -117,10 +227,14 @@ namespace utest
                     UTF_REQUIRE( sink -> waitForClosed() );
 
                     eq -> wait( driverTask );
+
+                    chkIsNoDefect( driverTask -> exception() );
                 }
                 );
 
             UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
+
+            chkIsNoDefect( sink -> cause() );
 
             const auto cause = causeOf( sink );
 
@@ -196,7 +310,8 @@ namespace utest
 
 /**
  * @brief Each way in which a response can be refused has a sentence of its own, and so has the server's close. A
- * complete response has none, and a request which its caller gives up has none either
+ * complete response has none, and a request which its caller gives up has none either. One which its connection leaves
+ * behind was given up by nobody, and may go elsewhere
  */
 
 UTF_AUTO_TEST_CASE( Http1Driver_ABadResponseIsExplainedTests )
@@ -320,6 +435,51 @@ UTF_AUTO_TEST_CASE( Http1Driver_ABadResponseIsExplainedTests )
 
     UTF_CHECK( asio::error::operation_aborted == cancelled -> errorCode() );
     UTF_CHECK_EQUAL( causeOf( cancelled ), std::string() );
+
+    /*
+     * The connection goes away before it starts a request which it has taken
+     */
+
+    ScriptedPeer another(
+        []( SAA_inout ScriptedPeer& self, SAA_inout asio::ip::tcp::socket& socket ) -> void
+        {
+            self.waitForRelease();
+
+            ScriptedPeer::closeSocket( socket );
+        }
+        );
+
+    const auto left = RecordingSinkImpl::createInstance();
+
+    tasks::scheduleAndExecuteInParallel(
+        [ & ]( SAA_in const queue_ptr_t& eq ) -> void
+        {
+            eq -> setOptions( tasks::ExecutionQueue::OptionKeepAll );
+
+            const auto driver =
+                establishWithLimits< ClosingDriver >( eq, another.port(), httpclient::Http1ResponseLimits() );
+
+            const auto driverTask = om::qi< tasks::Task >( driver );
+
+            eq -> push_back( driverTask );
+
+            driver -> submitAndClose( makeRequest( another.port() ), left );
+
+            UTF_REQUIRE( left -> waitForClosed() );
+
+            another.release();
+
+            eq -> wait( driverTask );
+
+            UTF_CHECK( driver -> isTaken() );
+
+            chkTaskSucceeded( driverTask );
+        }
+        );
+
+    UTF_CHECK_EQUAL( another.failure(), std::string() );
+    UTF_CHECK( left -> isRetryable() );
+    UTF_CHECK_EQUAL( left -> errorCode(), eh::errc::make_error_code( eh::errc::connection_aborted ) );
 }
 
 #endif /* __UTEST_TESTHTTP1DRIVERFAILURECAUSES_H_ */

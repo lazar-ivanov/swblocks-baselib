@@ -114,11 +114,11 @@ namespace utest
 
         inline void chkRefused( SAA_in const Http2Profile& profile )
         {
-            UTF_CHECK_THROW( Session::chkClientProfile( profile ), bl::UnexpectedException );
+            UTF_CHECK_THROW( Session::chkClientProfile( profile ), bl::ArgumentException );
 
             UTF_CHECK_THROW(
                 Session( StreamRole::Client, bl::time::microsec_clock::universal_time(), profile ),
-                bl::UnexpectedException
+                bl::ArgumentException
                 );
         }
 

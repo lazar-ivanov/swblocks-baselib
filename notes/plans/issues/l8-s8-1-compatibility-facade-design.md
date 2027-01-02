@@ -306,8 +306,11 @@ connections, which are the session's and pinned in its own tests, and the transp
   `transfer-encoding` over HTTP/1.1, and never `connection` over HTTP/2.
 - **A 3xx's redirect URL** is `location`, and the body's `href` only where there is none. The old task read the
   body's `href` alone.
-- **A truncated or malformed response** fails with the session's exception and message, not the old
-  `UnexpectedException`.
+- **A truncated or malformed response** fails with the session's exception and message, not the old task's. *Since CS-59
+  (2027-01-02)* both are an `HttpException`; the old task's was an `UnexpectedException`.
+- **A connection which cannot be made, or is dropped,** fails the task with an `HttpException` without a status. The
+  failure behind it is the nested cause: a `SystemException` with the code, such as that of a refused connect. The old
+  task fails with that one itself.
 - **`getRemoteEndpointId( )`** is the request's `host:port`, not the socket's address.
 - **A failure is not logged.** The old task logged an unexpected one at debug level, as `TcpTask_Connector` (R2-5).
 - **A task cancelled once it is scheduled** fails with the session's `UnexpectedException`, carrying
@@ -422,7 +425,8 @@ facade:
      go, which would be a caller-visible change of its own.
    - **One change a caller sees under the classic locale.** A `Content-Length` which is not ASCII digits, or is
      past `std::size_t`, is now refused as a signed or an empty one already was: by the task's own
-     `UnexpectedException`, enhanced, naming the value (`[REDACTED]` in secure mode). It used to escape as
+     `UnexpectedException` (an `HttpException` since CS-59), enhanced, naming the value (`[REDACTED]` in secure mode).
+     It used to escape as
      `boost::bad_lexical_cast`, which `Client_SimpleHttpContentLengthValidationTests` pinned as a second failure mode;
      that case now pins the one refusal for every such value, a digit separator added. The values accepted, and the
      length read from each, are unchanged, but for `std::size_t`'s largest: it is the old task's own mark for no

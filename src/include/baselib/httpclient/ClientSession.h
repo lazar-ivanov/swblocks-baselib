@@ -282,11 +282,10 @@ namespace bl
              * which the session already holds SessionProfileRegistry::MAX_ENTRIES_PER_LAYER
              * @throw SecurityException from TlsProfileContext::create( ), naming a TLS name the
              * linked OpenSSL refuses
-             * @throw UnexpectedException, the HTTP/2 engine's own, when the profile's HTTP/2 layer
-             * breaks a rule of http2::Session::chkClientProfile( ): a stream which no profile may name, a
-             * setting, a window or a threshold out of its range, or an order of the pseudo-headers which
-             * does not have each of them once
-             * @throw ArgumentException when its header layer breaks one of HeaderProfileRules
+             * @throw ArgumentException when the profile's HTTP/2 layer breaks a rule of
+             * http2::Session::chkClientProfile( ): a stream which no profile may name, a setting, a window
+             * or a threshold out of its range, or an order of the pseudo-headers which does not have each of
+             * them once; and when its header layer breaks one of HeaderProfileRules
              */
 
             virtual void profile( SAA_in impersonation::BrowserProfile profile ) = 0;

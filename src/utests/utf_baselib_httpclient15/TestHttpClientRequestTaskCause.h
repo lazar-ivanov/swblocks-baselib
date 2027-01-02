@@ -62,9 +62,9 @@ namespace utest
 
         protected:
 
-            TaskConnectionT()
+            TaskConnectionT( SAA_in_opt const bool isSubmitRefused = false )
                 :
-                ProbeConnectionT< E >( NegotiatedProtocol::fromAlpn( "h2" ), false /* isSubmitRefused */ )
+                ProbeConnectionT< E >( NegotiatedProtocol::fromAlpn( "h2" ), isSubmitRefused )
             {
             }
 

@@ -69,7 +69,9 @@ namespace utest
  * which the connection had already taken, and not with the UnexpectedException of a failure which nobody expects.
  * A caller can then make such a request again without repeating every failure
  *
- * The connection has no failure of its own in any of these, which the request would be told instead
+ * The connection has no failure of its own in any of these but the last two, where the request is told of it. One
+ * which its own deadline has ended has the code of a cancel. Who waits for it has cancelled nothing, and is told of a
+ * timeout
  */
 
 UTF_AUTO_TEST_CASE( H2Pool_ADroppedConnectionIsAnHttpFailureTests )
@@ -159,6 +161,66 @@ UTF_AUTO_TEST_CASE( H2Pool_ADroppedConnectionIsAnHttpFailureTests )
         UTF_REQUIRE( answers -> waitFor( 2U ) );
 
         chkHttpFailure( *answers, 1U, "became unusable before a request completed on it" );
+
+        pool -> dispose();
+    }
+
+    /*
+     * The task of the connection fails: since the server sends what it may not, and since a deadline has cancelled it
+     */
+
+    const auto timeout = std::make_exception_ptr( BL_EXCEPTION( TimeoutException(), "It took too long" ) );
+
+    for( const bool isOutOfTime : { false, true } )
+    {
+        const auto factory = std::make_shared< StubFactory >();
+        const auto answers = std::make_shared< Answers >();
+
+        const auto pool = pool_impl_t::createInstance( factoryOf( factory ), policy );
+
+        const PoolGuard guard( pool );
+
+        acquireInto( pool, makeKey(), makeRequest( false /* isReplayable */ ), answers, 0U );
+
+        const auto control = factory -> controlAt( 0U );
+
+        UTF_REQUIRE( control -> waitForScheduled() );
+
+        /*
+         * Built ahead of the call, as every exception which goes to another thread ( onScheduled( ) )
+         */
+
+        const auto cause = isOutOfTime ?
+            std::make_exception_ptr(
+                SystemException::create( asio::error::operation_aborted, BL_SYSTEM_ERROR_DEFAULT_MSG )
+                    << eh::errinfo_nested_exception_ptr( timeout )
+                ) :
+            std::make_exception_ptr( BL_EXCEPTION( HttpException(), "The server sends what it may not" ) );
+
+        control -> fail( cause );
+
+        UTF_REQUIRE( answers -> waitFor( 1U ) );
+
+        if( isOutOfTime )
+        {
+            const auto failure = answers -> records()[ 0U ].exception;
+
+            UTF_REQUIRE( failure );
+
+            UTF_CHECK_THROW_MESSAGE(
+                cpp::safeRethrowException( failure ),
+                TimeoutException,
+                "ran out of time before it could carry a request"
+                );
+
+            UTF_CHECK_EQUAL( eh::errorCodeFromExceptionPtr( failure ), eh::error_code() );
+
+            UTF_CHECK( std::string::npos != eh::diagnostic_information( failure ).find( "It took too long" ) );
+        }
+        else
+        {
+            chkHttpFailure( *answers, 0U, "The server sends what it may not" );
+        }
 
         pool -> dispose();
     }

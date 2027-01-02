@@ -278,6 +278,10 @@ namespace bl
             /**
              * @brief The stream ended; a default constructed error code means it ended normally
              *
+             * asio::error::operation_aborted is the code of a cancel, of this stream or of the whole
+             * connection, and of nothing else: a caller knows its own cancel by it. What the server or the
+             * network does has another one
+             *
              * 'isRetryable' is the connection's answer to the "provably unprocessed" half of the
              * retry rule of design 5.4 - the stream id was above a GOAWAY's last-stream-id, or the
              * reset was REFUSED_STREAM, or nothing was written. It is NOT a judgement about the

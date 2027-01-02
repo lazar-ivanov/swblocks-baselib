@@ -1050,3 +1050,28 @@ throws a system error.
   was over, 3 seconds by default.
 
 **Who is affected:** a program with tasks of its own of these two kinds.
+
+---
+
+## 26. Some failures have another type (2027-01-02)
+
+**Presents as:** a handler which does not catch any more what it has caught.
+
+An `UnexpectedException` stands for misuse, and for what nobody expects. Some failures of a server or of the network had
+that type as well, so a program could not tell whether it helps to try again. The texts are the same as before, but for
+the type in front of them in the log.
+
+| Failure | Before | Now |
+|---|---|---|
+| `SimpleHttpTask`, its TLS twin and the tasks which derive from them: the response cannot be read, or ends too early | `UnexpectedException` | `HttpException`, without a status |
+| The same tasks: the response is larger than `setMaxResponseSize( )` allows | `UnexpectedException` | `BufferTooSmallException` |
+| `ForwardingBackendProcessingFactory::create( )` reaches no broker | `UnexpectedException` | `ServerNoConnectionException` |
+| A `ping` which fails (`ProcessPingerTask`) | `UnexpectedException` | `ExternalCommandException` |
+
+The new HTTP client has changed as well: an `HttpException` for a server which sends what it may not, and for a proxy's
+answer to `CONNECT` which cannot be read, a `ServerErrorException` for that of a SOCKS5 proxy, and an
+`ArgumentException` for an HTTP/2 profile or an ALPN list which cannot be used. And a request ends with the code
+`operation_aborted` only where somebody has cancelled it, or has disposed of the session.
+
+**Who is affected:** a program which catches `UnexpectedException` for one of these. And one which takes each
+`HttpException` of `SimpleHttpTask` for one with a status: `httpStatusCode( )` can return null.
