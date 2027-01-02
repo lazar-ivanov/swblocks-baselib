@@ -1100,30 +1100,73 @@ UTF_AUTO_TEST_CASE( BackendTests )
         );
 
     /*
-     * Invalid parameter tests
+     * Invalid parameter tests. The failure has what the parser has said behind it
      */
 
-    try
+    const auto causeOfRefusedText = [ & ]( SAA_in const std::string& text ) -> std::exception_ptr
     {
-        const auto brokerProtocol = createProtocolMessage( freshCookiesText );
+        try
+        {
+            const auto brokerProtocol = createProtocolMessage( freshCookiesText );
 
-        const auto context = context_t::createInstance();
+            const auto context = context_t::createInstance();
 
-        testBackendProcessingTaskJson(
-            "invalid json test",
-            brokerBackendProcessing,
-            brokerProtocol,
-            "<invalid json>",
-            context
-            );
-    }
-    catch( bl::ServerErrorException& e )
-    {
-        const auto* ec = bl::eh::get_error_info< bl::eh::errinfo_error_code >( e );
+            testBackendProcessingTaskJson(
+                "invalid json test",
+                brokerBackendProcessing,
+                brokerProtocol,
+                text,
+                context
+                );
 
-        UTF_REQUIRE( ec );
-        UTF_REQUIRE_EQUAL( *ec, bl::eh::errc::make_error_code( BrokerErrorCodes::ProtocolValidationFailed ) );
-    }
+            UTF_FAIL( "The code above is expected to throw" );
+        }
+        catch( bl::ServerErrorException& e )
+        {
+            const auto* ec = bl::eh::get_error_info< bl::eh::errinfo_error_code >( e );
+
+            UTF_REQUIRE( ec );
+            UTF_CHECK_EQUAL( *ec, bl::eh::errc::make_error_code( BrokerErrorCodes::ProtocolValidationFailed ) );
+
+            const auto* cause = bl::eh::get_error_info< bl::eh::errinfo_nested_exception_ptr >( e );
+
+            UTF_REQUIRE( cause && *cause );
+
+            return *cause;
+        }
+
+        return nullptr;
+    };
+
+    UTF_CHECK_THROW(
+        bl::cpp::safeRethrowException( causeOfRefusedText( "<invalid json>" ) ),
+        bl::JsonException
+        );
+
+    /*
+     * And one which is JSON, and has no message id
+     */
+
+    UTF_CHECK_THROW(
+        bl::cpp::safeRethrowException( causeOfRefusedText( "{ \"messageType\" : \"AsyncRpcDispatch\" }" ) ),
+        bl::UserMessageException
+        );
+
+    /*
+     * And one which can be read and cannot be written again, since no double can hold its number
+     */
+
+    const auto id = "\"" + bl::uuids::uuid2string( bl::uuids::create() ) + "\"";
+
+    UTF_CHECK_THROW(
+        bl::cpp::safeRethrowException(
+            causeOfRefusedText(
+                "{ \"messageType\" : \"AsyncRpcDispatch\", \"messageId\" : " + id +
+                ", \"conversationId\" : " + id + ", \"passThroughUserData\" : { \"number\" : 1e999 } }"
+                )
+            ),
+        bl::JsonException
+        );
 
     const auto testInvalidArgumentFailure = [ & ]( SAA_in const bl::om::ObjPtr< BrokerProtocol >& brokerProtocol )
         -> void
@@ -1131,6 +1174,8 @@ UTF_AUTO_TEST_CASE( BackendTests )
         try
         {
             testBackendProcessingTask( "invalid argument test", brokerBackendProcessing, brokerProtocol );
+
+            UTF_FAIL( "The code above is expected to throw" );
         }
         catch( bl::ServerErrorException& e )
         {
@@ -1158,6 +1203,17 @@ UTF_AUTO_TEST_CASE( BackendTests )
     {
         const auto brokerProtocol = createProtocolMessage( freshCookiesText );
         brokerProtocol -> conversationId( "foo" );
+
+        testInvalidArgumentFailure( brokerProtocol );
+    }
+
+    {
+        /*
+         * What goes on to other peers is the text, and not what was read out of it
+         */
+
+        const auto brokerProtocol = createProtocolMessage( freshCookiesText );
+        brokerProtocol -> messageId( " " + bl::uuids::uuid2string( bl::uuids::create() ) );
 
         testInvalidArgumentFailure( brokerProtocol );
     }

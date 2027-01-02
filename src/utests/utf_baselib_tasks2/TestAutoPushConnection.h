@@ -33,7 +33,9 @@
 #include <baselib/core/BaseIncludes.h>
 
 #include <atomic>
+#include <exception>
 #include <memory>
+#include <vector>
 
 #include <utests/baselib/Utf.h>
 
@@ -264,6 +266,42 @@ UTF_AUTO_TEST_CASE( Tasks_NothingWaitsForTheHeartbeatTests )
 
     UTF_REQUIRE( endsWithin( time::seconds( 10 ) ) );
     UTF_CHECK( ! connection -> connection() -> isCanceled() );
+
+    /*
+     * The messages which wait when a connection ends have several senders, and each of them writes the failure to the
+     * log on a thread of its own. That writes into the exception, so each message gets one of its own
+     */
+
+    {
+        const auto other = utest::autopush::IdleConnection::createInstance( time::seconds( 120 ) );
+
+        std::vector< std::exception_ptr > failures;
+
+        const auto keep = [ &failures ]( SAA_in_opt const std::exception_ptr& failure ) -> void
+        {
+            failures.push_back( failure );
+        };
+
+        for( std::size_t i = 0U; i < 2U; ++i )
+        {
+            UTF_REQUIRE(
+                other -> tryScheduleBlock(
+                    uuids::create()                                             /* targetPeerId */,
+                    data::DataBlock::createInstance( 16U ),
+                    keep
+                    )
+                );
+        }
+
+        other -> requestCancel();
+
+        UTF_CHECK( ! other -> continuationTask() );
+
+        UTF_REQUIRE_EQUAL( failures.size(), 2U );
+        UTF_CHECK( asio::error::operation_aborted == eh::errorCodeFromExceptionPtr( failures[ 0U ] ) );
+        UTF_CHECK( asio::error::operation_aborted == eh::errorCodeFromExceptionPtr( failures[ 1U ] ) );
+        UTF_CHECK( failures[ 0U ] != failures[ 1U ] );
+    }
 }
 
 #endif /* __UTEST_TESTAUTOPUSHCONNECTION_H_ */

@@ -39,6 +39,7 @@
 #include <baselib/core/EnumUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <atomic>
 #include <cstring>
 
 namespace bl
@@ -128,6 +129,12 @@ namespace bl
             const properties_map_t                                                  m_uniqueProperties;
             const str::regex                                                        m_regexUpdatedTokenProperty;
 
+            /*
+             * Whether an answer which cannot be read was logged, and nobody has been let in since
+             */
+
+            mutable std::atomic< bool >                                             m_isUnreadableAnswerLogged;
+
             AuthorizationServiceRestT(
                 SAA_in          om::ObjPtr< rest_config_t >&&                       config,
                 SAA_in_opt      std::string&&                                       contentTemplate,
@@ -149,7 +156,8 @@ namespace bl
                 m_config( BL_PARAM_FWD( config ) ),
                 m_configPath( BL_PARAM_FWD( configPath ) ),
                 m_uniqueProperties( getUniqueProperties( m_config ) ),
-                m_regexUpdatedTokenProperty( m_config -> regexUpdatedTokenProperty() )
+                m_regexUpdatedTokenProperty( m_config -> regexUpdatedTokenProperty() ),
+                m_isUnreadableAnswerLogged( false )
             {
                 BL_CHK_T(
                     false,
@@ -572,7 +580,71 @@ namespace bl
                 return om::moveAs< tasks::Task >( taskImpl );
             }
 
+            /**
+             * @brief Reads the principal out of the answer of the service
+             *
+             * An answer which refuses the sender is a SecurityException with the status of the service. One which
+             * cannot be read refuses the sender too, and everybody else as long as the service answers so. Whoever runs
+             * it has to hear of that: the log has it whole at level error, once, and again only after an answer which
+             * has let somebody in. Decided by the maintainer on 2027-01-01 (D11 of
+             * notes/plans/http2-branch-review-implementation-plan.md)
+             */
+
             auto extractSecurityPrincipal( SAA_in const om::ObjPtr< tasks::Task >& executedAuthorizationTask ) const
+                -> om::ObjPtr< SecurityPrincipal >
+            {
+                try
+                {
+                    auto principal = readSecurityPrincipal( executedAuthorizationTask );
+
+                    m_isUnreadableAnswerLogged = false;
+
+                    return principal;
+                }
+                catch( SecurityException& e )
+                {
+                    if( ! eh::get_error_info< eh::errinfo_service_status >( e ) )
+                    {
+                        logUnreadableAnswer( e );
+                    }
+
+                    throw;
+                }
+                catch( ArgumentException& e )
+                {
+                    /*
+                     * A token which is no Base64
+                     */
+
+                    logUnreadableAnswer( e );
+
+                    throw;
+                }
+            }
+
+        protected:
+
+            /**
+             * @brief The failure names the property which is at fault and never its value. The answer stays out of the
+             * line, since there can be a new token in it
+             */
+
+            void logUnreadableAnswer( SAA_in const std::exception& exception ) const
+            {
+                if( ! m_isUnreadableAnswerLogged.exchange( true ) )
+                {
+                    BL_LOG_MULTILINE(
+                        Logging::error(),
+                        BL_MSG()
+                            << "The authorization service '"
+                            << m_config -> host()
+                            << "' has given an answer which cannot be read. Everybody is refused until that changes:\n"
+                            << eh::diagnostic_information( exception )
+                        );
+                }
+            }
+
+            auto readSecurityPrincipal( SAA_in const om::ObjPtr< tasks::Task >& executedAuthorizationTask ) const
                 -> om::ObjPtr< SecurityPrincipal >
             {
                 const auto taskImpl = om::qi< task_impl_t >( executedAuthorizationTask );

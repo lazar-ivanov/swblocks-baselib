@@ -772,17 +772,29 @@ namespace bl
 
                 if( m_currentMessage.brokerProtocol )
                 {
-                    utils::tryCatchLog(
-                        "Message conversation failed to process current message",
-                        [ & ]() -> void
-                        {
-                            processCurrentMessage();
-                        } /* cbBlock */,
-                        [ & ]() -> void
-                        {
-                            throw;
-                        } /* cbOnError */
-                        );
+                    try
+                    {
+                        processCurrentMessage();
+                    }
+                    catch( std::exception& e )
+                    {
+                        BL_LOG_MULTILINE(
+                            Logging::warning(),
+                            BL_MSG()
+                                << "Message conversation failed to process current message ["
+                                << e.what()
+                                << "]"
+                            );
+
+                        BL_LOG_MULTILINE(
+                            Logging::debug(),
+                            BL_MSG()
+                                << "\nFull exception details:\n"
+                                << eh::diagnostic_information( e )
+                            );
+
+                        throw;
+                    }
                 }
                 else
                 {

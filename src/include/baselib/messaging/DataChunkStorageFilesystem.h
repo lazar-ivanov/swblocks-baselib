@@ -21,6 +21,7 @@
 
 #include <baselib/data/DataBlock.h>
 
+#include <baselib/core/FsUtils.h>
 #include <baselib/core/Uuid.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/ObjModelDefs.h>
@@ -195,12 +196,85 @@ namespace bl
             {
                 auto chunkPath = getChunkPath( chunkId );
 
-                if( ! fs::path_exists( chunkPath ) )
+                eh::error_code ec;
+
+                if( ! fs::path_exists( chunkPath, ec ) )
                 {
+                    if( ec && ! isChunkGoneErrorCode( ec ) )
+                    {
+                        throwStorageFailed( ec, chunkPath );
+                    }
+
                     base_type::throwChunkDoesNotExist( chunkId );
                 }
 
                 return chunkPath;
+            }
+
+        private:
+
+            SAA_noreturn
+            static void throwStorageFailed(
+                SAA_in                  const eh::error_code&                           ec,
+                SAA_in                  const fs::path&                                 chunkPath
+                )
+            {
+                BL_THROW_EC(
+                    ec,
+                    BL_MSG()
+                        << "The file of a chunk cannot be looked at: "
+                        << fs::normalizePathParameterForPrint( chunkPath )
+                    );
+            }
+
+            /**
+             * @brief Whether this code of the file system says that the chunk is gone. Another client can remove one at
+             * any time
+             *
+             * "No such file" says so. So does "access denied" on Windows, which a file gives that is just being
+             * deleted. A real one cannot be told from it there. Every other code is a failure of the storage, which
+             * ends the server on purpose: a broken disk is no missing chunk (P31 of
+             * notes/plans/http2-branch-review-implementation-plan.md)
+             *
+             * By the condition and not by eh::isErrorCondition( ), which does not know the numbers of Windows
+             */
+
+            static bool isChunkGoneErrorCode( SAA_in const eh::error_code& ec )
+            {
+                return
+                    eh::errc::no_such_file_or_directory == ec ||
+                    ( os::onWindows() && eh::errc::permission_denied == ec );
+            }
+
+            /**
+             * @brief The same for a failure to open or to remove the file. Behind "access denied" on Windows the file
+             * system is asked once more, and where it does not know either, this is the failure which goes on (P31)
+             */
+
+            static bool isChunkGone(
+                SAA_in                  const eh::error_code&                           ec,
+                SAA_in                  const fs::path&                                 chunkPath
+                )
+            {
+                if( eh::errc::no_such_file_or_directory == ec )
+                {
+                    return true;
+                }
+
+                if( ! isChunkGoneErrorCode( ec ) )
+                {
+                    return false;
+                }
+
+                /*
+                 * For a file which is gone this answers no, and sets the code as well
+                 */
+
+                eh::error_code ecExists;
+
+                return
+                    ! fs::path_exists( chunkPath, ecExists ) &&
+                    ( ! ecExists || eh::errc::no_such_file_or_directory == ecExists );
             }
 
         public:
@@ -234,6 +308,11 @@ namespace bl
 
                 if( ec )
                 {
+                    if( ! isChunkGoneErrorCode( ec ) )
+                    {
+                        throwStorageFailed( ec, chunkPath );
+                    }
+
                     base_type::throwChunkDoesNotExist( chunkId );
                 }
 
@@ -254,9 +333,9 @@ namespace bl
                     {
                         filePtr = os::fopen( chunkPath, "rb" );
                     }
-                    catch( std::exception& )
+                    catch( eh::system_error& e )
                     {
-                        if( ! fs::path_exists( chunkPath ) )
+                        if( isChunkGone( e.code(), chunkPath ) )
                         {
                             base_type::throwChunkDoesNotExist( chunkId );
                         }
@@ -306,9 +385,9 @@ namespace bl
                 {
                     fs::safeRemove( chunkPath );
                 }
-                catch( std::exception& )
+                catch( eh::system_error& e )
                 {
-                    if( ! fs::path_exists( chunkPath ) )
+                    if( isChunkGone( e.code(), chunkPath ) )
                     {
                         base_type::throwChunkDoesNotExist( chunkId );
                     }

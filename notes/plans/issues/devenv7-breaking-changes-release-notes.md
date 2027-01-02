@@ -1138,3 +1138,49 @@ or as a JSON document. No built-in profile sends anything else than before.
 
 **Who is affected:** a program which uses one of the two names, or whose tests pin one of the old answers. Whoever
 watches for the line "ERROR: RIP" finds it as before.
+
+---
+
+## 29. A broker and its storage say what has failed (2027-01-02)
+
+**Presents as:** lines at level `error` in the log of a broker, and other answers to some bad messages.
+
+`messaging/BrokerBackendProcessing.h`, `messaging/BrokerDispatchingBackendProcessing.h`,
+`messaging/BackendProcessingBase.h`, `messaging/TcpBlockTransferServer.h`, `messaging/DataChunkStorageFilesystem.h`,
+`security/AuthorizationCacheImpl.h`, `security/AuthorizationServiceRest.h`, `security/SecurityInterfaces.h`
+
+**What the log says**
+
+| What happens | Before | Now |
+|---|---|---|
+| A failure of the broker's own, or of a backend behind it, which has no code | the failure, at debug level | the failure whole, at level `error` |
+| The authorization service cannot be asked: no connection, no answer in time, a 5xx, a 407, a 408 or a 429 | nothing, or a line at debug level | the failure whole, at level `error`, once for each outage. The next line comes only after a sender was let in |
+| The authorization cache itself fails | the failure, at debug level | the same as in the row above |
+| The library's own authorization service gets an answer which it cannot read | the failure, at debug level | the same, without the answer, in which there can be a token |
+| A backend loses a connection of its own, or another failure which the client is not told | nothing | the failure, at debug level |
+| `tryUpdate( )` of the authorization cache, where the service has failed | nothing | the failure, at debug level |
+
+Every sender is still told `AuthorizationFailed`, whatever has failed.
+
+**What a client sees**
+
+| What happens | Before | Now |
+|---|---|---|
+| A message without a required property, such as `messageId` | `AuthorizationFailed` | `ProtocolValidationFailed` |
+| A message with a number which no double can hold, such as `1e999` | `AuthorizationFailed` | `ProtocolValidationFailed` |
+| An identifier with white space ahead of it | accepted | `ProtocolValidationFailed`, as with white space behind it |
+| The broker cannot dispatch a message: no dispatcher, or one which throws or returns no task | the connection ends, with the messages of others on it. Where no task was returned, the broker's process ended | `AuthorizationFailed`, and the connection goes on |
+| A storage of files whose disk fails | "the chunk does not exist" | the connection ends, and the server stops, as it does for every other failure of a storage |
+
+**What a broker does:** it stops at once where a cancel comes while it reads a message. Before, it could wait for the
+check of the sender, as long as the authorization service took.
+
+**Who is affected:**
+- whoever watches the log of a broker for errors;
+- a program with an authorization cache of its own, by `security::AuthorizationCache`. It says that a token is no good
+  by a `SecurityException`, an `ArgumentException` or an `InvalidDataFormatException`. A failure of any other type
+  without a code is taken for one of the cache, and logged at level `error`;
+- a program with an authorization service of its own. The failure of its task goes to the log now, so it may not have
+  the token in it. And the broker goes by it: a `SecurityException`, or an `HttpException` with a status from 400 to
+  499, refuses the sender. Any other one but a cancel says that the service cannot be asked, and so do the statuses 407,
+  408 and 429, which say nothing about the sender.

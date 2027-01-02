@@ -95,7 +95,7 @@ A place which is corrected gets the change-set and the day in its row.
 | `messaging/BackendProcessingBase.h:244` | `chkToWrapInServerErrorAndThrowT( )` | right: translates it, with the cause |
 | `messaging/BackendProcessingBase.h:276` | `chkToRemapToServerError( )` | right: looks into a held one |
 | `messaging/BrokerErrorCodes.h:124` | `isExpectedException( )` | right: looks into a held one |
-| `messaging/DataChunkStorageFilesystem.h:257` | `load( )` | **defect:** catches more than the call throws. CS-54a, step 3 |
+| `messaging/DataChunkStorageFilesystem.h:257` | `load( )` | **defect:** catches more than the call throws. CS-54a, step 3, done 2027-01-02 |
 | `messaging/DataChunkStorageFilesystem.h:309` | `remove( )` | **defect:** as the one above |
 | `messaging/MessagingClientImpl.h:283` | `checkIfReconnected( )` | right: looks into a held one |
 | `messaging/MessagingUtils.h:118` | `isRetryableMessagingBrokerError( )` | right: looks into a held one |
@@ -159,9 +159,9 @@ is right, since each call decides what it means. So the calls have to be judged,
 |---|---|
 | `core/ThreadPoolImpl.h:104` | right: the process ends behind it. Since CS-53 (2027-01-02) the whole failure is in its last words too |
 | `core/Transaction.h:97` | right: one for each step which is rolled back, so that no failure skips the rest. `run( )` rethrows the first failure |
-| `messaging/BrokerBackendProcessing.h:217`, `:273` | **defect:** a new exception without the cause, and the second one takes any exception for a bad UUID. CS-54a, step 1 |
+| `messaging/BrokerBackendProcessing.h:217`, `:273` | **defect:** a new exception without the cause, and the second one takes any exception for a bad UUID. CS-54a, step 1, done 2027-01-02 |
 | `messaging/BrokerDispatchingBackendProcessing.h:281` | right: a teardown on which nothing depends |
-| `messaging/ProxyDataChunkStorageImpl.h:556`, `messaging/asyncrpc/ConversationProcessingBaseImpl.h:775` | **defect:** `throw;` stands in the callback, and so outside its handler (`ProxyDataChunkStorageImpl.h:580`, `ConversationProcessingBaseImpl.h:783`). The failure itself goes on. CS-54a, step 2 |
+| `messaging/ProxyDataChunkStorageImpl.h:556`, `messaging/asyncrpc/ConversationProcessingBaseImpl.h:775` | **defect:** `throw;` stands in the callback, and so outside its handler (`ProxyDataChunkStorageImpl.h:580`, `ConversationProcessingBaseImpl.h:783`). The failure itself goes on. CS-54a, step 2, done 2027-01-02 |
 | `messaging/asyncrpc/ConversationProcessingBaseImpl.h:246` | right: the end of the line. The answer to the client is made of it |
 | `reactive/ObservableBase.h:578` | right: the first failure is kept for the caller, and each is logged |
 | `reactive/ObserverBase.h:54` | right: what an observer does with a failure unless it is told otherwise. The observable still holds it |
@@ -214,12 +214,12 @@ messaging (P38 of the plan), and none where the server is a storage's.
 
 **Failures of which nobody hears.** Where two things fail and one failure goes on, the other one must be found
 somewhere. And where a task goes away with its queue, somebody must have asked for its failure, unless the task has a
-name and has written it to the log itself. At fifteen places that is not so, whatever the level of the log. The names
+name and has written it to the log itself. At sixteen places that is not so, whatever the level of the log. The names
 are those of the functions:
 
 | Place | What is lost |
 |---|---|
-| `onReady( )` (`tasks/ExecutionQueueImpl.h:537`), `onOperationTaskReady( )` (`async/AsyncExecutorImpl.h:471`) | **defect:** the failure of a task whose continuation throws. And that of the continuation where the task has a name, or where the queue does not keep it |
+| `onReady( )` (`tasks/ExecutionQueueImpl.h:537`), `onOperationTaskReady( )` (`async/AsyncExecutorImpl.h:471`), and for the authorization task, since CS-54a, `continueWithTheNextTask( )` (`messaging/BrokerBackendProcessing.h`) | **defect:** the failure of a task whose continuation throws. And that of the continuation where the task has a name, or where the queue does not keep it |
 | `clearQueue( )` (`tasks/ExecutionQueueImpl.h:830`) | **defect:** the failures of all ready tasks at which nobody has looked when the queue is flushed, cancelled or disposed. Every `scheduleAndExecuteInParallel( )` ends there, and so do a fan-out and the queues of the observers |
 | `executeQueueAndCancelOnFailure( )` (`tasks/TasksUtils.h:224`) | **defect:** what fails once the rest has been cancelled |
 | `onOperationCompleted( )` (`tasks/MultiOperationTask.h:415`) | **defect:** the failure of each operation behind the first one which has failed |
@@ -248,7 +248,9 @@ All but the last one: CS-54b, step 4. These are right:
 **One exception which two threads hold.** Whoever writes a failure out, or adds to it, writes into the exception. So
 each thread needs one of its own. `OwnFailure` makes such a copy, and three places go without: the two of
 `reactive/InputConnector.h` in §1, and `notifyOnErrorNothrow( )` (`reactive/ObservableBase.h:882`), which hands the
-same one to every observer. **Defect.** CS-54b, step 2.
+same one to every observer. **Defect.** CS-54b, step 2. *Found by the review of CS-54a,* which made it matter: a
+fourth place, the messages which wait for a connection when it ends (`messaging/TcpBlockTransferClient.h:1877`,
+`:1884`). Done 2027-01-02, by the same change-set.
 
 **`throw;` outside a handler:** the two callbacks above. **`throw e;`:** one place,
 `core/detail/JsonSpiritImpl.h:1083`, which is never reached. CS-53, step 7, done 2027-01-02: it is gone.
@@ -261,7 +263,7 @@ which means the same whatever it says, came from reading.
 |---|---|
 | The cancel of a socket, in `tasks/TaskBase.h:1050`, `:1097`, `tasks/TcpBaseTasks.h:372`, `httpclient/Http1ConnectionTask.h:2339` and `http2/Http2ConnectionTask.h:3976` | **defect:** a cancel which fails is hardly seen, and the task may wait for good. CS-51, done 2027-01-01 |
 | `onIdleDeadline( )` of `httpclient/Http1ConnectionTask.h:2260`, `onTimer( )` of `http/SimpleHttpTask.h:397` | **defect:** a code which a timer does not have is taken for a cancel, or for an expiry. CS-50, done 2027-01-01 |
-| `messaging/DataChunkStorageFilesystem.h:233` | **defect:** every code means "the chunk does not exist". CS-54a, step 3. Ahead of it the first look at `:198` has no code at all: it throws, and ends the server on Windows over a chunk which is just being deleted. **Defect.** The same step |
+| `messaging/DataChunkStorageFilesystem.h:233` | **defect:** every code means "the chunk does not exist". CS-54a, step 3. Ahead of it the first look at `:198` has no code at all: it throws, and ends the server on Windows over a chunk which is just being deleted. **Defect.** The same step. Both: done 2027-01-02 |
 | `core/NetUtils.h:167` | **defect:** every code means "unknown". CS-53, step 9, done 2027-01-02 |
 | The cancel of a timer, nine times | right: it cannot fail in Boost 1.90, and nothing depends on it |
 | `tasks/TcpBaseTasks.h:1471`, the close ahead of an attempt to connect | right: the handle is gone whatever it says, and the attempt opens a new one |
@@ -279,10 +281,10 @@ which means the same whatever it says, came from reading.
 
 Two more have no handler. An answer of the authorization service which cannot be read is a refusal like any other, and
 only the debug log says what it was (`security/AuthorizationServiceRest.h:244`, `:575`). Decided by the maintainer on
-2027-01-01: it is logged at `error` (D11 of the plan). **Defect.** CS-54a, step 6. And `tryUpdate( )` of the
-authorization cache answers null when the authorization task has failed, for whatever reason
+2027-01-01: it is logged at `error` (D11 of the plan). **Defect.** CS-54a, step 6, done 2027-01-02. And `tryUpdate( )`
+of the authorization cache answers null when the authorization task has failed, for whatever reason
 (`security/AuthorizationCacheImpl.h:254`). That is its contract, and stays. But nobody hears of the failure.
-**Defect.** CS-54a, step 5.
+**Defect.** CS-54a, step 5, done 2027-01-02.
 
 The other `try…` functions answer `false` for the one thing which they ask, and let the rest out.
 `getServerErrorAsJson( )` and the two formatters make a document of a failure which the server has logged.
@@ -292,7 +294,7 @@ One code stands for every failure which has none: the broker tells its client `A
 by the maintainer on 2027-01-01 (D10 of the plan). But nothing tells the operator what has failed. **Defect.** And a
 failure which the broker's continuation throws itself (`messaging/BrokerBackendProcessing.h:586`, `:593`, and that of a
 backend's own task at `messaging/BrokerDispatchingBackendProcessing.h:106`) does not even get this code: the client's
-connection ends. **Defect.** Both: CS-54a, step 4. At a third place the broker gives no code at all
+connection ends. **Defect.** Both: CS-54a, step 4, done 2027-01-02. At a third place the broker gives no code at all
 (`messaging/BrokerDispatchingBackendProcessing.h:116`), and the block server then tells of a success (above).
 **Defect.** *Done 2027-01-01, CS-58:* the server itself gives this code now where a failure has none.
 
@@ -530,7 +532,8 @@ The lines are those of `dac9983`. The branch `hotfixes` had corrected five place
   as ever. That is the caller's input, and nothing of a server's has this type in the HTTP clients any more. A decoder
   for coded content, which a program brings along, throws an `HttpException` for a body which was cut short: so says
   the contract since CS-59 (`httpclient/ContentDecoder.h:138`).
-- *An answer of the authorization service which cannot be read* is a `SecurityException`. CS-54a deals with it (D11).
+- *An answer of the authorization service which cannot be read* is a `SecurityException`. It has its line in the log
+  since CS-54a (D11).
 - *A broker which is not connected* (`messaging/MessagingUtils.h:716`, `MessagingClientImpl.h:571`,
   `TcpBlockTransferClient.h:1922`) is a `NotSupportedException`. Callers know it by the error uuid which goes with it,
   `ErrorUuidNotConnectedToBroker( )`, and the code is older (P42).

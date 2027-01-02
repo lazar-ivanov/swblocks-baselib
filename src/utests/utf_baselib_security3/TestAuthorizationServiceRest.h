@@ -21,6 +21,8 @@
 #include <baselib/core/SerializationUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <utests/baselib/LogCollector.h>
+#include <utests/baselib/LoggerUtils.h>
 #include <utests/baselib/Utf.h>
 #include <utests/baselib/TestUtils.h>
 
@@ -285,6 +287,13 @@ UTF_AUTO_TEST_CASE( AuthorizationServiceRest_StatusCategoryGateTests )
 {
     using namespace bl;
     using namespace bl::security;
+
+    /*
+     * An answer which cannot be read is logged at level error (D11 of
+     * notes/plans/http2-branch-review-implementation-plan.md)
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     /*
      * The status carried by all three responses is the configured success status, so the status
@@ -717,6 +726,13 @@ UTF_AUTO_TEST_CASE( AuthorizationServiceRest_ResponseParsingGuards )
     using namespace bl::security;
 
     /*
+     * An answer which cannot be read is logged at level error (D11 of
+     * notes/plans/http2-branch-review-implementation-plan.md)
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
+
+    /*
      * extractSecurityPrincipal() normalises the response by erasing every '\r' and then
      * applies four config driven validations, each of which raises a user friendly
      * SecurityException. All four are reachable through the *configuration*, which is
@@ -849,5 +865,66 @@ UTF_AUTO_TEST_CASE( AuthorizationServiceRest_ResponseParsingGuards )
             SecurityException,
             "Token property value parsed from authorization response can't be empty"
             );
+    }
+
+    /*
+     * (7) An answer which cannot be read refuses everybody, so it is in the log at level error: once, and again only
+     * after an answer which has let somebody in. A refusal is none, and the text of an answer stays out
+     */
+
+    {
+        const auto config = loadConfig();
+
+        config -> readOnly( false );
+        config -> isTokenBinary( true );
+        config -> isTokenMultiProperties( false );
+        config -> urlPathTemplate( "/test/authorize" );
+
+        const auto service = AuthorizationServiceRest::create( om::copy( config ) );
+
+        const std::string errorPage( "<html>the page of a proxy</html>\n" );
+
+        std::size_t linesBehindTheRefusal = 0U;
+        std::size_t linesInAll = 0U;
+        auto level = Logging::Level( Logging::LL_NONE );
+        bool hasAnAnswer = false;
+
+        {
+            const utest::LogCollector log;
+
+            const std::string logged( "has given an answer which cannot be read" );
+
+            UTF_CHECK_THROW( extractFromResponse( service, tokenText, errorPage ), SecurityException );
+            UTF_CHECK_THROW( extractFromResponse( service, tokenText, errorPage ), SecurityException );
+
+            UTF_CHECK_THROW(
+                extractFromResponse( service, tokenText, "Status::7\nStatusMessage::no\n" ),
+                SecurityException
+                );
+
+            UTF_CHECK_THROW( extractFromResponse( service, tokenText, errorPage ), SecurityException );
+
+            linesBehindTheRefusal = log.count( logged );
+            level = log.levelOf( logged );
+
+            UTF_CHECK_NO_THROW( extractFromResponse( service, tokenText, "Status::2\nSid::ID_BINARY\n" ) );
+
+            UTF_CHECK_THROW(
+                extractFromResponse(
+                    service,
+                    tokenText,
+                    "Status::2\nSid::ID_BINARY\nUpdatedBinaryToken::the new token?\n"
+                    ),
+                ArgumentException
+                );
+
+            linesInAll = log.count( logged );
+            hasAnAnswer = log.has( "the page of a proxy" ) || log.has( "the new token" );
+        }
+
+        UTF_CHECK_EQUAL( linesBehindTheRefusal, 1U );
+        UTF_CHECK_EQUAL( linesInAll, 2U );
+        UTF_CHECK_EQUAL( level, Logging::Level( Logging::LL_ERROR ) );
+        UTF_CHECK( ! hasAnAnswer );
     }
 }

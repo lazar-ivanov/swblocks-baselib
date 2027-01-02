@@ -192,6 +192,12 @@ namespace bl
              *
              * If the authentication token does not exist in the cache or the cache is not fresh enough it will return nullptr
              * to indicate that update is necessary (via createAuthorizationTask / tryUpdate / update APIs)
+             *
+             * This function, createAuthorizationTask and update say by three types that the token is no good: by a
+             * SecurityException, by an ArgumentException for one which is no Base64, and by an
+             * InvalidDataFormatException for one which cannot be read. The broker takes a failure of any other type,
+             * which has neither an errno nor an error code, for one of the cache itself. It logs that at level error,
+             * once for each outage, and refuses the sender all the same
              */
 
             virtual auto tryGetAuthorizedPrinciplal(
@@ -205,6 +211,12 @@ namespace bl
              *
              * This API is necessary to enable asynchronous authorization execution and full control of when and how the
              * authorization operation is executed by the caller
+             *
+             * When the task fails, the broker goes by its failure. A SecurityException, and an HttpException with a
+             * status from 400 to 499 other than 407, 408 and 429, say that the service has refused this sender. A
+             * cancel says nothing. Any other failure means that the service cannot be asked, and the broker logs it at
+             * level error, once for each outage. It and tryUpdate write the failure whole, so it may not have the token
+             * in it
              */
 
             virtual auto createAuthorizationTask(

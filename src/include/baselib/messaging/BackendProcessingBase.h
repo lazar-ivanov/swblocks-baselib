@@ -138,6 +138,39 @@ namespace bl
                 return callback( service.get() );
             }
 
+        private:
+
+            /**
+             * @brief Writes a failure of the server's own to the log, whole and at level error
+             *
+             * It is one which has neither an errno nor an error code. Then the client is told a code which says nothing
+             * of it, and whoever runs the server would not hear of it. One with a code is an ordinary end, such as a
+             * cancel or a peer which has gone. Decided by the maintainer on 2027-01-01 (D10 of
+             * notes/plans/http2-branch-review-implementation-plan.md)
+             */
+
+            static void chkToLogOwnFailure(
+                SAA_in          const std::exception&               exception,
+                SAA_in          const std::string&                  messagePrefix
+                )
+            {
+                if(
+                    eh::get_error_info< eh::errinfo_errno >( exception ) ||
+                    eh::get_error_info< eh::errinfo_error_code >( exception )
+                    )
+                {
+                    return;
+                }
+
+                BL_LOG_MULTILINE(
+                    Logging::error(),
+                    BL_MSG()
+                        << messagePrefix
+                        << " has failed on the server's side:\n"
+                        << eh::diagnostic_information( exception )
+                    );
+            }
+
         public:
 
             static auto wrapInServerError(
@@ -191,7 +224,14 @@ namespace bl
                 }
                 else if( defaultError != eh::errc::success )
                 {
-                    const auto ecDefault = eh::errc::make_error_code( defaultError );
+                    /*
+                     * Where the failure has an errno, that one is what it says, and the default is not
+                     */
+
+                    const auto ecDefault =
+                        errorNo ?
+                            eh::error_code( *errorNo, eh::generic_category() ) :
+                            eh::errc::make_error_code( defaultError );
 
                     newException << eh::errinfo_error_code( ecDefault );
                     newException << eh::errinfo_error_code_message( ecDefault.message() );
@@ -230,7 +270,8 @@ namespace bl
             static RETURN chkToWrapInServerErrorAndThrowT(
                 SAA_in          const cpp::function< RETURN () >&   callback,
                 SAA_in          const std::string&                  messagePrefix,
-                SAA_in          const eh::errc::errc_t              defaultError = eh::errc::success
+                SAA_in          const eh::errc::errc_t              defaultError = eh::errc::success,
+                SAA_in          const bool                          isOwnFailureLogged = false
                 )
             {
                 try
@@ -243,6 +284,11 @@ namespace bl
                 }
                 catch( std::exception& e )
                 {
+                    if( isOwnFailureLogged )
+                    {
+                        chkToLogOwnFailure( e, messagePrefix );
+                    }
+
                     throw wrapInServerError( std::current_exception(), e, messagePrefix, defaultError );
                 }
             }
@@ -259,7 +305,8 @@ namespace bl
             static auto chkToRemapToServerError(
                 SAA_in          const std::exception_ptr&           eptr,
                 SAA_in          const std::string&                  messagePrefix,
-                SAA_in          const eh::errc::errc_t              defaultError = eh::errc::success
+                SAA_in          const eh::errc::errc_t              defaultError = eh::errc::success,
+                SAA_in          const bool                          isOwnFailureLogged = false
                 )
                 -> std::exception_ptr
             {
@@ -275,6 +322,11 @@ namespace bl
                 }
                 catch( std::exception& e )
                 {
+                    if( isOwnFailureLogged )
+                    {
+                        chkToLogOwnFailure( e, messagePrefix );
+                    }
+
                     return std::make_exception_ptr(
                         wrapInServerError( eptr, e, messagePrefix, defaultError )
                         );

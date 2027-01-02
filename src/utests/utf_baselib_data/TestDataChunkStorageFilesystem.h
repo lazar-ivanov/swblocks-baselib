@@ -602,6 +602,65 @@ UTF_AUTO_TEST_CASE( TestDataChunkStorageFilesystemMultiFiles )
     TestDataChunkStorageFilesystemLocalHelper::executeTests< DataChunkStorageFilesystemMultiFiles >(
         "DataChunkStorageFilesystemMultiFiles tests"
         );
+
+    /*
+     * A directory stands where the file of a chunk belongs. That is a broken storage, which ends the server, and no
+     * chunk which is not there - CS-54a of notes/plans/http2-branch-review-implementation-plan.md
+     */
+
+    bl::fs::TmpDir tempDir;
+
+    const auto storage = bl::om::lockDisposable(
+        DataChunkStorageFilesystemMultiFiles::createInstance< DataChunkStorage >( bl::cpp::copy( tempDir.path() ) )
+        );
+
+    const auto data = DataBlock::createInstance( 128U );
+
+    data -> setSize( 1U );
+
+    const auto sessionId = bl::uuids::create();
+    const auto chunkId = bl::uuids::create();
+    const auto missingChunkId = bl::uuids::create();
+
+    storage -> save( sessionId, chunkId, data );
+
+    bool isReplaced = false;
+
+    for( bl::fs::recursive_directory_iterator i( tempDir.path() ), end; i != end && ! isReplaced; ++i )
+    {
+        const auto path = i -> path();
+
+        if( bl::uuids::uuid2string( chunkId ) == path.filename().string() )
+        {
+            bl::fs::safeRemove( path );
+            bl::fs::safeMkdirs( path );
+
+            isReplaced = true;
+        }
+    }
+
+    UTF_REQUIRE( isReplaced );
+
+    UTF_CHECK_THROW( storage -> load( sessionId, chunkId, data ), bl::SystemException );
+    UTF_CHECK_THROW( storage -> load( sessionId, missingChunkId, data ), bl::ServerErrorException );
+    UTF_CHECK_THROW( storage -> remove( sessionId, missingChunkId ), bl::ServerErrorException );
+
+    if( ! bl::os::onWindows() )
+    {
+        /*
+         * A file stands where the directory of the chunks belongs, and already the first look at a chunk fails. Windows
+         * says "no such path" there, which is a chunk that is gone
+         */
+
+        const auto chunksPath = tempDir.path() / "chunks";
+
+        bl::fs::safeRemoveAll( chunksPath );
+
+        ( void ) bl::os::fopen( chunksPath, "wb" );
+
+        UTF_CHECK_THROW( storage -> load( sessionId, missingChunkId, data ), bl::SystemException );
+        UTF_CHECK_THROW( storage -> remove( sessionId, missingChunkId ), bl::SystemException );
+    }
 }
 
 UTF_AUTO_TEST_CASE( TestDataChunkStorageFilesystemSingleFile )

@@ -540,6 +540,45 @@ namespace bl
             return isPeerClosedErrorCode( ec ) && ! isCleanEndOfStreamErrorCode( ec );
         }
 
+        /**
+         * @brief Whether a failure is a cancel, and nothing else than cancels stands behind it
+         *
+         * Such a failure says nothing but that somebody has cancelled, so nobody needs a line of the log on it. To look
+         * for a nested cause does not tell it from a cancel with a reason, such as that of a deadline
+         * ( tasks::TcpSocketCommonBase::cancelOnDeadlineInternal( ) ): a task whose socket was shut down by the cancel
+         * puts a cancel around whatever it has failed with ( TcpSocketCommonBase::onTaskStoppedNothrow( ) ), which is
+         * another cancel most of the time, and the servers of messages put an exception of their own around every
+         * failure, with the code of that one ( messaging::BackendProcessingBase::wrapInServerError( ) )
+         *
+         * A cancel of a TLS handshake can have a truncated stream behind it, or on Windows the code 10058. That one is
+         * not bare here, which is right for a log: a line too many, and a real failure behind a cancel stays visible.
+         * Do not ask this where something is decided by it
+         *
+         * A null is no cancel, and a chain of more than MAX_LINKS is not looked at to its end, as in the formatter
+         */
+
+        inline bool isBareCancel( SAA_in_opt const std::exception_ptr& eptr ) NOEXCEPT
+        {
+            enum : std::size_t
+            {
+                MAX_LINKS = 32U,
+            };
+
+            auto link = eptr;
+
+            for( std::size_t i = 0U; link && i < MAX_LINKS; ++i )
+            {
+                if( asio::error::operation_aborted != eh::errorCodeFromExceptionPtr( link ) )
+                {
+                    return false;
+                }
+
+                link = eh::nestedExceptionFromExceptionPtr( link );
+            }
+
+            return eptr && ! link;
+        }
+
         template
         <
             typename T

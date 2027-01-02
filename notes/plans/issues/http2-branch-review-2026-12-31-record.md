@@ -325,6 +325,8 @@ did not.
 
 **The fix.** The handler stands there itself, logs and rethrows.
 
+*Done 2027-01-02, CS-54a,* and in the proxy of the chunks as well.
+
 ### 14. The fidelity report does not say where the length of a streamed body goes
 
 The report says where the driver puts `content-length` when the profile has no place for it, which is so for Safari's.
@@ -575,7 +577,7 @@ From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
 
 - **Causes which are cut off.** `parseAndProcessProtocolData( )` (`messaging/BrokerBackendProcessing.h:217`, `:273`)
   makes a new exception in place of the parser's, and takes every exception for a bad UUID. A comment there explains
-  the second with a defect of GCC 5 and 6. The same goes for the JSON parser's own exception
+  the second with a defect of GCC 5 and 6. *Done 2027-01-02, CS-54a.* The same goes for the JSON parser's own exception
   (`core/detail/BoostJsonImpl.h:385`, `:457`) and for a command line which cannot be split
   (`core/detail/OSImplUNIX.h:1518`). *These two: done 2027-01-02, CS-53.*
 - **Only `e.what( )` is logged** where an observer has gone (`reactive/ObservableBase.h:515`).
@@ -597,10 +599,11 @@ From Astra's review, checked at the source, and not in ISSUE-3's list yet either
   `AuthorizationFailed` (`messaging/BrokerBackendProcessing.h:526`,
   `messaging/BrokerDispatchingBackendProcessing.h:384`), and a client of the gateway sees a 401. A comment says that it
   is meant so. *Decided by the maintainer, 2027-01-01, as recommended:* it stays, and the broker logs such a failure
-  whole at level `error` (D10 of the same plan).
+  whole at level `error` (D10 of the same plan). *Done 2027-01-02, CS-54a.*
 - **The storage which keeps chunks as files** answers "the chunk does not exist" to every error of `file_size( )`, and
   asks the file system a second time to find out what another failure was
-  (`messaging/DataChunkStorageFilesystem.h:233`, `:257`, `:309`).
+  (`messaging/DataChunkStorageFilesystem.h:233`, `:257`, `:309`). *Done 2027-01-02, CS-54a:* it goes by the error
+  code.
 - **`FanoutTasksObservable`** drops what `flushAllPendingTasks( )` throws while it shuts down, and then asks again and
   again (`reactive/FanoutTasksObservable.h:245`). The comment below says that it disconnects. No class of the library
   gets there, because none of their flushes throws once the observable has failed.
@@ -734,7 +737,7 @@ The numbers are Carbon's. *No effect* means that the code is as described, and n
 | Carbon | Its rating | What became of it |
 |---|---|---|
 | 2.1 The flag of a forced shutdown | High | Point 9. Low: both threads write the same value |
-| 2.2 A cancel is lost between the stages of a task | Medium | No effect. The gateway's task is the one which can wait for long, and only a server which stops cancels it, which does so again every 50 ms. The broker's two go on to send one block, and end. `m_state` of the server's connection is used by one thread at a time. The 504 after a cancel is meant so, since a backend's time limit is a cancel. A cancelled conversation runs one turn more, and ends. Carbon suggests in its answer to hand the cancel to that turn as well (`messaging/asyncrpc/ConversationProcessingTask.h:136`), as the block transfer client does since the same change-set (`messaging/TcpBlockTransferClient.h:1556`). That moves three lines. Nothing goes wrong without it, so it is optional, and can go with point 13. *Corrected 2027-01-01:* for one of the broker's two it does have an effect. A cancel which comes while the message is read does not reach the check of its sender, and a broker which stops waits for that, as long as the request may take. It is rare, and CS-54a of the plan mends it. *Done 2027-01-01, CS-51,* for the conversation |
+| 2.2 A cancel is lost between the stages of a task | Medium | No effect. The gateway's task is the one which can wait for long, and only a server which stops cancels it, which does so again every 50 ms. The broker's two go on to send one block, and end. `m_state` of the server's connection is used by one thread at a time. The 504 after a cancel is meant so, since a backend's time limit is a cancel. A cancelled conversation runs one turn more, and ends. Carbon suggests in its answer to hand the cancel to that turn as well (`messaging/asyncrpc/ConversationProcessingTask.h:136`), as the block transfer client does since the same change-set (`messaging/TcpBlockTransferClient.h:1556`). That moves three lines. Nothing goes wrong without it, so it is optional, and can go with point 13. *Corrected 2027-01-01:* for one of the broker's two it does have an effect. A cancel which comes while the message is read does not reach the check of its sender, and a broker which stops waits for that, as long as the request may take. It is rare, and CS-54a of the plan has mended it (2027-01-02). *Done 2027-01-01, CS-51,* for the conversation |
 | 2.3 `accept-encoding` in a `headerMap` | Medium | Point 11. Low: only a profile made in code can do it |
 | 2.4 The fidelity report on `content-length` | Low | Point 14, in part |
 | 2.5 An overflow in `fitsBlock( )` | Low | Cannot happen: the sizes are those of a block and a string in memory, and together they would have to pass 4 GB in a 32-bit process |

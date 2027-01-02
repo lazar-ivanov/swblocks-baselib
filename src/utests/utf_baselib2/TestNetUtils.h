@@ -422,3 +422,75 @@ UTF_AUTO_TEST_CASE( NetUtils_Ipv4HeaderTests )
         UTF_REQUIRE_EQUAL( 24U, static_cast< unsigned >( header.headerLength() ) );
     }
 }
+
+/**
+ * @brief A cancel with nothing behind it but cancels - CS-54a of notes/plans/http2-branch-review-implementation-plan.md
+ */
+
+UTF_AUTO_TEST_CASE( NetUtils_ABareCancelTests )
+{
+    using namespace bl;
+
+    const auto coded = [](
+        SAA_in      const eh::error_code&                                   ec,
+        SAA_in_opt  const std::exception_ptr&                               cause
+        )
+        -> std::exception_ptr
+    {
+        auto exception = SystemException::create( ec, BL_SYSTEM_ERROR_DEFAULT_MSG );
+
+        if( cause )
+        {
+            exception << eh::errinfo_nested_exception_ptr( cause );
+        }
+
+        return std::make_exception_ptr( exception );
+    };
+
+    const auto cancel = [ &coded ]( SAA_in_opt const std::exception_ptr& cause ) -> std::exception_ptr
+    {
+        return coded( asio::error::operation_aborted, cause );
+    };
+
+    const auto cancels = [ &cancel ]( SAA_in const std::size_t count ) -> std::exception_ptr
+    {
+        std::exception_ptr chain;
+
+        for( std::size_t i = 0U; i < count; ++i )
+        {
+            chain = cancel( chain );
+        }
+
+        return chain;
+    };
+
+    const auto wrapped = []( SAA_in const std::exception_ptr& cause ) -> std::exception_ptr
+    {
+        return std::make_exception_ptr(
+            BL_EXCEPTION(
+                ServerErrorException()
+                    << eh::errinfo_errno( eh::errc::permission_denied )
+                    << eh::errinfo_error_code( asio::error::make_error_code( asio::error::operation_aborted ) )
+                    << eh::errinfo_nested_exception_ptr( cause ),
+                "the server's own exception"
+                )
+            );
+    };
+
+    const auto timeout = std::make_exception_ptr( BL_EXCEPTION( TimeoutException(), "the reason of a deadline" ) );
+
+    UTF_CHECK( net::isBareCancel( cancels( 1U ) ) );
+    UTF_CHECK( net::isBareCancel( cancels( 2U ) ) );
+    UTF_CHECK( net::isBareCancel( wrapped( cancels( 2U ) ) ) );
+    UTF_CHECK( net::isBareCancel( cancels( 32U ) ) );
+
+    UTF_CHECK( ! net::isBareCancel( nullptr ) );
+    UTF_CHECK( ! net::isBareCancel( timeout ) );
+    UTF_CHECK( ! net::isBareCancel( cancel( timeout ) ) );
+    UTF_CHECK( ! net::isBareCancel( cancel( cancel( timeout ) ) ) );
+    UTF_CHECK( ! net::isBareCancel( wrapped( cancel( timeout ) ) ) );
+    UTF_CHECK( ! net::isBareCancel( cancel( coded( asio::ssl::error::stream_truncated, nullptr ) ) ) );
+    UTF_CHECK( ! net::isBareCancel( cancel( coded( asio::error::connection_reset, nullptr ) ) ) );
+    UTF_CHECK( ! net::isBareCancel( coded( asio::error::connection_reset, cancels( 1U ) ) ) );
+    UTF_CHECK( ! net::isBareCancel( cancels( 33U ) ) );
+}

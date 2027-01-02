@@ -284,7 +284,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-59 | The type says whose failure it is | **ISSUE-4** | M | library | CS-51 and the merge of `hotfixes` | done 2027-01-02 |
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | done 2027-01-02 |
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | done 2027-01-02 |
-| CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | |
+| CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | done 2027-01-02 |
 | CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | |
 | CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | |
 | CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | |
@@ -2234,6 +2234,33 @@ required property is told so, an identifier with white space in front is refused
 where the broker's dispatching fails, a broker which stops does not wait for a check any more, and the three lines at
 level `error`: two of the broker, and one of the authorization service.
 
+**What the implementation adds** (2027-01-02):
+- `eh::nestedExceptionFromExceptionPtr( )` (`core/ErrorHandling.h`), the cause behind a failure. Both walks use it:
+  `net::isBareCancel( )`, and the one of D8 which looks for a `TimeoutException`.
+- `messaging/BrokerBackendProcessing.h` includes what it uses. A unit which began with it did not compile.
+- Step 4, "a failure which is marked as expected": a failure which ends the server's connection is treated as before.
+  The line is for the one where the client is told a default code.
+
+Four things more were found by its first review:
+- *One failure for the messages of several senders.* When the connection of a recipient ends, each message which waits
+  for it fails with the same exception (`messaging/TcpBlockTransferClient.h:1877`). Since step 4 the connection of each
+  sender writes it to the debug log, on a thread of its own, and to write it out writes into the exception. A broker
+  with such a log ended with a broken heap (*tried*). Each message gets a copy now, `OwnFailure::copyOf( )`.
+- *An authorization task whose continuation throws.* Each request of `httpclient/SimpleHttp2Task.h` says so how it has
+  failed. It went past the function of D8: a 401 had a line at level `error` for each message, as a failure of the
+  broker's own, and a service which cannot be reached had none. What the continuation throws is the failure of the task
+  now, as a queue has it.
+- *A message with a number which no double can hold,* such as `1e999`, can be read and cannot be written again. Whoever
+  could send a message, also without a token, put a whole failure at level `error` into the log with it. That is a bad
+  message now: `ProtocolValidationFailed`.
+- *A cancel with the type `HttpException`,* which a request of the new client has where its connection was cancelled. By
+  step 4 the code is asked first, and the function of D8 went by the type alone.
+
+And step 4 has another rule for three statuses: 407, 408 and 429 are no refusal of the sender. A proxy on the way asks
+who the broker is, the service has not got the request in time, or it gets too many of them. While they last nobody can
+be checked, which is what D8 wants to have in the log. The client hears the same. *What would reverse it:* a service
+which answers a bad token with one of the three.
+
 **Windows:** step 3 with a file which is being deleted, and two clients of which one removes a chunk while the other
 one loads or removes it (`utf_baselib_io` and the blob transfer modules). And `utf_baselib_tasks5`, for the cancel of a
 TLS handshake in step 4. There the code 10058 stands behind it (`issues/astra2-cs6-lost-forced-cancel-design.md:413`).
@@ -2259,8 +2286,9 @@ process; and CS-54a, which makes `net::isBareCancel( )`.
    test). The note loses its last sentence, on `InputConnector`. The case moves to `utf_baselib_tasks5` with its recipe
    in `notes.txt`, and §1, "Test modules", has the two commands which show that it still does its work. The design
    (`http2-design.md:1585`) and the handoff to Windows (`issues/windows-matrix-handoff.md`, AF2) name the new path, and
-   the latter the new module as well. Three things are new in the class. The sketch `p37.sketch.diff` (Appendix B) has
-   the last one, and the first one in another way:
+   the latter the new module as well. Since CS-54a `messaging/TcpBlockTransferClient.h` uses the class too: one include
+   more, and two calls which lose `httpclient::`. Three things are new in the class. The sketch `p37.sketch.diff`
+   (Appendix B) has the last one, and the first one in another way:
    - *`copyOf( )` is a `NOEXCEPT` block.* So a copy which fails ends the process (D13), and the comment names the
      decision. Without this, step 2 would make an ordinary end of such a failure (*tried*,
      `logs/plan-review-astra2-2027-01-01/copy.txt`). A copy is made twice, by `e.clone( )` (`:95`) and by
@@ -2330,6 +2358,7 @@ process; and CS-54a, which makes `net::isBareCancel( )`.
    | `clearQueue( )`, `:830`, for the ready tasks. Not where `flush( )` discards the pending ones (`:901`): a task which runs again keeps the failure of its last run until it starts, and somebody has dealt with that | a task has failed, and nobody has asked for it when the queue is cleared. `flush( )`, `cancelAll( )`, `forceFlushNoThrow( )` and `dispose( )` end here, and so do `scheduleAndExecuteInParallel( )`, the fan-out, and the queues of the observers | the second function, but not for the task whose failure `flush( )` throws (`:957`) |
    | `executeQueueAndCancelOnFailure( )`, `tasks/TasksUtils.h:224` | once it has cancelled the rest it looks at no task any more | the second |
    | `onOperationTaskReady( )`, `async/AsyncExecutorImpl.h:471` | as in the first row | the second, ahead of the new exception |
+   | `continueWithTheNextTask( )`, `messaging/BrokerBackendProcessing.h` | the same for the authorization task, whose continuation the broker's own task asks for since CS-54a | the first, with the failure of the task |
    | `onOperationCompleted( )`, `tasks/MultiOperationTask.h:415` | an operation fails behind the first which did | the first, outside the accounting lock, and not where its handler calls the failure expected |
    | `chk2WaitAllEvents2Flush( )`, `reactive/ObservableBase.h:1040` | an observer fails when the observable has a failure already | the first |
    | `dispatchException( )`, `reactive/ObservableBase.h:1258` | the observable is given a failure when it has one already. Or when it has ended, since nobody looks at it any more where `m_completed` or `m_notifyCompleteOnError` is set | the first. Such a failure is not kept |
@@ -2444,7 +2473,13 @@ process; and CS-54a, which makes `net::isBareCancel( )`.
    It keeps the exception as well, in a member which is cleared where the others are (`:778`). `enhanceException( )`
    (`:724`) is `const` and can be asked for several failures of one connection. So it adds `OwnFailure::copyOf( )` of
    it (step 1) as the nested cause, where there is none.
-9. **A sentence at the two comparisons** of `crypto/TlsPeerVerification.h` (`:134`, `:162`): OpenSSL answers 1 for a
+9. **A request of the facade which has failed can be repeated** (`httpclient/SimpleHttp2Task.h`, `continuationTask( )`).
+   *Found by the review of CS-54a.* Its failure is thrown by the continuation today. A queue takes that for the failure
+   of the task. But a wrapper asks the task itself, so a `RetryableWrapperTask` never repeats such a request: with
+   nobody listening it makes the task of the old client four times, and that of the facade once (*tried*,
+   `logs/reviewer/cs54a/facade.diff` and the probe beside it). What `mapResponse( )` throws is put where the failures of
+   the request are, as the function does already where the next try cannot start.
+10. **A sentence at the two comparisons** of `crypto/TlsPeerVerification.h` (`:134`, `:162`): OpenSSL answers 1 for a
    match, 0 for none, and -2 for a name which is no address or no host name. No certificate can have that, so all but 1
    is "does not match". It answers -1 only where the name in the certificate is asked for, which is not done here.
 
@@ -2490,6 +2525,8 @@ process; and CS-54a, which makes `net::isBareCancel( )`.
 | the same case, what may not be there and what must | a bare cancel in place of the lost one, and that of a connection, which has another one behind it; a cancel with a reason behind it; and a request whose cause has a server's text | no line for the first two, as today. The reason of the third is new, and so is the last, whose line has everything but the text |
 | the same case, a control | the log at info level: nothing is copied, as an exception which counts its copies shows | catches a copy ahead of the question |
 | the same case, a control | a task which has failed runs again and waits in the queue when that is flushed with `discardPending`: no line for its old failure | catches a `clearQueue( )` which looks at every queue |
+| `SimpleHttp2_EquivalenceTests` (h2client15), a part more, since that module is over the target | a `RetryableWrapperTask` whose task is one of the facade, with nobody listening: it makes as many as it may, and its failure is that of the last one. The old client's task is a control | it makes one |
+| `Tasks_TheBrokerTellsItsFailureFromARefusalTests` (tasks5), a row more | an authorization task which fails, and whose continuation throws another failure: the log has the first one too, whole and at debug level | it has the second one only |
 | `HttpServer_TheSecondFailureOfARequestIsLoggedTests` (http4) | the scripted backend of `TestHttpServerAnswers.h` throws in the task and behind it, with the logger for errors, since the second one is answered with a 500. And the set-up of `HttpServer_TheWritesDeadlineSaysSoTests` (CS-50), through the connection's own task: a response which nobody reads | the log has nothing of the first failure, and of the second part nothing but the line of the deadline |
 | `ForwardingBackendConnectFailureTests` (messaging), a row more | two endpoints at which nobody listens: the log has a failure for each connection but the one which the exception has | none of them |
 | `TaskBase_AnotherFailureOfACancelEndsTheProcessTests` (tasks5) | a task whose `cancelTask( )` throws an `UnexpectedException` is cancelled, in a child process (`ChildProcessTestUtils.h`, CS-53). The child ends, and its last words have the exception whole | a control, which holds step 4 of CS-51 |
@@ -2498,7 +2535,7 @@ process; and CS-54a, which makes `net::isBareCancel( )`.
 | `Jni_JavaBridgeCallback` (jni), a part more | a callback which throws `std::runtime_error( "" )` for one word, through `JavaBridgeCallbackException` of the test's Java classes, which takes that for a failure of the test. So `dispatch( )` throws either way, and the case looks at the text | Java hears of no failure, and complains of what it found in the buffer |
 | `Jni_ABufferWhichCannotBeReadIsToldTests` (jni) | in C++ alone: `JavaBridge::javaCallback( )` with a read-only buffer, as `TestJni.h:1005` makes one, and with an object of `JavaBridgeCallbackException` (`getInstance( )`), whose `JniException` is what the function looks for. Behind the call a Java exception is pending, and its message says that such a buffer is not supported | the process ends. Show that red once by hand |
 
-Steps 8 and 9 have no case: the one needs a broken OpenSSL context, and the other changes nothing. Of step 4 these
+Steps 8 and 10 have no case: the one needs a broken OpenSSL context, and the other changes nothing. Of step 4 these
 places have none, and their change is read: an observer which fails when the observable has a failure already; the
 timer and the two tasks which wait for the signals, since nothing in a test makes one fail; and the facade. What the
 facade hands over is a row of `Tasks_NoFailureIsLostTests`, the request whose cause has a server's text. Nor has a
@@ -2792,7 +2829,7 @@ be run together.
 | CS-50 | that a deadline's reason stands behind the failure, whatever code the forced shutdown gives: `utf_baselib_http4`, `utf_baselib_http2`, `utf_baselib_h2client19` |
 | CS-51 | the one thing which Linux cannot show: a cancel which fails. Look for its line, at level `error`, in the logs of every module which has sockets. Where it is a server's acceptor, the server has to end all the same. Such a line in the log of a driver whose connection hangs reverses P27, and such lines at all decide whether D5 stays |
 | CS-53 | `OSImplWindows.h` compiles; `utf_baselib_setprio`; the case of `utf_baselib_utils` which runs itself as a child, where the child ends by itself and opens no dialog; and `FsUtils_TestSafeRemove` (`utf_baselib`), whose new row is red there without step 12, and `FsUtils_TestSafeRemoveAll` beside it, whose junctions are removed another way now |
-| CS-54a | a chunk file which is just being deleted while another client loads or removes it: the server goes on (`utf_baselib_io` and the blob transfer modules). And `utf_baselib_tasks5`, for the cancel of a TLS handshake |
+| CS-54a | a chunk file which is just being deleted while another client loads or removes it: the server goes on (`utf_baselib_io` and the blob transfer modules). And `utf_baselib_tasks5`, for the cancel of a TLS handshake. And the copies which the messages get of the failure of a connection, each of which rethrows the original there |
 | CS-54b | the pinger (`utf_baselib_tasks5`), and `utf_baselib_jni` |
 | CS-55 | the thirteen cancels of its step 8 (`utf_baselib_h2core`, `utf_baselib_http`, `utf_baselib_http2`, `utf_baselib_h2client`, `utf_baselib_h2client13`, `utf_baselib_tasks2`). And the peer's `shutdownSend( )`, which is there for Windows: `utf_baselib_h2client6`, `utf_baselib_h2client16`, `utf_baselib_h2client17`, `utf_baselib_h2client19` |
 | CS-47, CS-50 | the object sizes of the new modules `utf_baselib_rest3` and `utf_baselib_tasks5` (`make utests-sizes`), where the ceiling is enforced |
@@ -2843,7 +2880,7 @@ List them in the handoff, as the last plan did (AL1 there).
 | Row 2.2 of its §7, which is optional | CS-51, step 7, and CS-54a, step 4 | taken: for the conversation three lines, in a function which the same change-set changes. For the broker it is a defect after all, which the review of the fifth revision found |
 | Astra's 19, its comment | CS-51, step 8 | a sentence |
 | Astra's 22, its comment | CS-46, step 7 | a sentence |
-| Astra's 33, its comment | CS-54b, step 9 | a sentence |
+| Astra's 33, its comment | CS-54b, step 10 | a sentence |
 | Everything else which its §7 and §8 call "no memory", "no effect", "meant so" or "does not hold" | – | nothing, for the reasons there |
 
 *The older code of the record's §3, and the list of ISSUE-3*
@@ -2886,7 +2923,7 @@ List them in the handoff, as the last plan did (AL1 there).
 | The last words of a process | CS-53, step 1 |
 | A server's acceptor, whose cancel stops at the first step which fails | CS-51, step 2 |
 | Observers of one observable which fail together: all but the first leave no trace | CS-54b, step 5 |
-| Other failures of which nobody hears, since another one takes their place or a queue throws their task away, at thirteen places | CS-54b, step 4 (P37) |
+| Other failures of which nobody hears, since another one takes their place or a queue throws their task away, at fourteen places | CS-54b, step 4 (P37) |
 | A server which goes down since its wait for the signals has failed, and does not say so | CS-54b, step 4 |
 | What the continuation of a backend's own task throws, which ends the client's connection | CS-54a, step 4 |
 | A failure of the authorization cache itself, which looks like a refusal | CS-54a, step 4 |

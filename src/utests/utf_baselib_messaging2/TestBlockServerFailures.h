@@ -28,9 +28,11 @@
 
 #include <baselib/core/BaseIncludes.h>
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 
+#include <utests/baselib/LogCollector.h>
 #include <utests/baselib/MachineGlobalTestLock.h>
 #include <utests/baselib/TestTaskUtils.h>
 #include <utests/baselib/Utf.h>
@@ -57,8 +59,49 @@ namespace utest
         typedef TcpConnectionEstablisherConnectorImpl< TcpSocketAsyncBase >     connector_t;
 
         /**
+         * @brief A task whose continuation does what the case says
+         */
+
+        template
+        <
+            typename E = void
+        >
+        class ScriptedTaskT : public SimpleTaskT<>
+        {
+            BL_DECLARE_OBJECT_IMPL( ScriptedTaskT )
+
+        protected:
+
+            const cpp::void_callback_t                                          m_continue;
+
+            ScriptedTaskT(
+                SAA_in          cpp::void_callback_t&&                          process,
+                SAA_in          cpp::void_callback_t&&                          continueWith
+                )
+                :
+                SimpleTaskT<>( BL_PARAM_FWD( process ) ),
+                m_continue( BL_PARAM_FWD( continueWith ) )
+            {
+            }
+
+        public:
+
+            virtual om::ObjPtr< Task > continuationTask() OVERRIDE
+            {
+                if( m_continue )
+                {
+                    m_continue();
+                }
+
+                return nullptr;
+            }
+        };
+
+        typedef om::ObjectImpl< ScriptedTaskT<> >                               ScriptedTask;
+
+        /**
          * @brief A processing backend of a program's own, which leaves the dispatching to the broker. Its task does
-         * what the case says
+         * what the case says, and so does whoever makes the task
          */
 
         class ScriptedBackend : public BackendProcessingBase
@@ -66,6 +109,8 @@ namespace utest
         protected:
 
             cpp::void_callback_t                                                m_process;
+            cpp::void_callback_t                                                m_continue;
+            cpp::void_callback_t                                                m_makeTask;
 
         public:
 
@@ -73,9 +118,15 @@ namespace utest
              * @brief To be called only while no message is being processed
              */
 
-            void process( SAA_in cpp::void_callback_t&& process )
+            void process(
+                SAA_in          cpp::void_callback_t&&                          process,
+                SAA_in_opt      cpp::void_callback_t&&                          continueWith = cpp::void_callback_t(),
+                SAA_in_opt      cpp::void_callback_t&&                          makeTask = cpp::void_callback_t()
+                )
             {
                 m_process = BL_PARAM_FWD( process );
+                m_continue = BL_PARAM_FWD( continueWith );
+                m_makeTask = BL_PARAM_FWD( makeTask );
             }
 
             virtual auto createBackendProcessingTask(
@@ -97,7 +148,12 @@ namespace utest
                 BL_UNUSED( targetPeerId );
                 BL_UNUSED( data );
 
-                return SimpleTaskImpl::createInstance< Task >( cpp::copy( m_process ) );
+                if( m_makeTask )
+                {
+                    m_makeTask();
+                }
+
+                return ScriptedTask::createInstance< Task >( cpp::copy( m_process ), cpp::copy( m_continue ) );
             }
         };
 
@@ -205,11 +261,19 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedMessageIsNotAcknowledgedTests )
 
     test::MachineGlobalTestLock lock;
 
+    /*
+     * The level is that of the line which has the failure. Where the client hears a code which says nothing of it, the
+     * log is the only place which does
+     */
+
     struct Row
     {
         const char*                                                             name;
         cpp::void_callback_t                                                    process;
+        cpp::void_callback_t                                                    continueWith;
         std::string                                                             expected;
+        Logging::Level                                                          level;
+        cpp::void_callback_t                                                    makeTask;
     };
 
     const int busy = eh::errc::device_or_resource_busy;
@@ -223,7 +287,24 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedMessageIsNotAcknowledgedTests )
             {
                 BL_THROW( UnexpectedException() << eh::errinfo_errno( busy ), "the processing fails" );
             },
-            codeText( busy )
+            cpp::void_callback_t(),
+            codeText( busy ),
+            Logging::LL_DEBUG,
+            cpp::void_callback_t()
+        },
+        {
+            "an errno, of a failure which is marked as expected (a control)",
+            [ = ]() -> void
+            {
+                BL_THROW(
+                    UnexpectedException() << eh::errinfo_errno( busy ) << eh::errinfo_is_expected( true ),
+                    "the processing fails"
+                    );
+            },
+            cpp::void_callback_t(),
+            codeText( busy ),
+            Logging::LL_NONE,
+            cpp::void_callback_t()
         },
         {
             "a code of the generic category and no errno (a control)",
@@ -235,7 +316,10 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedMessageIsNotAcknowledgedTests )
                     "the processing fails"
                     );
             },
-            codeText( busy )
+            cpp::void_callback_t(),
+            codeText( busy ),
+            Logging::LL_DEBUG,
+            cpp::void_callback_t()
         },
         {
             "no code",
@@ -243,7 +327,32 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedMessageIsNotAcknowledgedTests )
             {
                 BL_THROW( UnexpectedException(), "the processing fails" );
             },
-            codeText( BrokerErrorCodes::AuthorizationFailed )
+            cpp::void_callback_t(),
+            codeText( BrokerErrorCodes::AuthorizationFailed ),
+            Logging::LL_ERROR,
+            cpp::void_callback_t()
+        },
+        {
+            "no code, from the continuation",
+            []() -> void {},
+            []() -> void
+            {
+                BL_THROW( UnexpectedException(), "the processing fails" );
+            },
+            codeText( BrokerErrorCodes::AuthorizationFailed ),
+            Logging::LL_ERROR,
+            cpp::void_callback_t()
+        },
+        {
+            "no code, where the task is made",
+            []() -> void {},
+            cpp::void_callback_t(),
+            codeText( BrokerErrorCodes::AuthorizationFailed ),
+            Logging::LL_ERROR,
+            []() -> void
+            {
+                BL_THROW( UnexpectedException(), "the processing fails" );
+            }
         },
         {
             "a code of the system's",
@@ -251,7 +360,21 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedMessageIsNotAcknowledgedTests )
             {
                 BL_THROW_EC( eh::error_code( 104, eh::system_category() ), "the processing fails" );
             },
-            codeText( BrokerErrorCodes::AuthorizationFailed )
+            cpp::void_callback_t(),
+            codeText( BrokerErrorCodes::AuthorizationFailed ),
+            Logging::LL_DEBUG,
+            cpp::void_callback_t()
+        },
+        {
+            "a cancel with nothing behind it",
+            []() -> void
+            {
+                BL_THROW_EC( asio::error::make_error_code( asio::error::operation_aborted ), "the processing fails" );
+            },
+            cpp::void_callback_t(),
+            codeText( BrokerErrorCodes::AuthorizationFailed ),
+            Logging::LL_NONE,
+            cpp::void_callback_t()
         },
         {
             "a ServerErrorException without a code",
@@ -259,7 +382,10 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedMessageIsNotAcknowledgedTests )
             {
                 BL_THROW( ServerErrorException(), "the processing fails" );
             },
-            codeText( BrokerErrorCodes::AuthorizationFailed )
+            cpp::void_callback_t(),
+            codeText( BrokerErrorCodes::AuthorizationFailed ),
+            Logging::LL_DEBUG,
+            cpp::void_callback_t()
         },
     };
 
@@ -286,12 +412,32 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedMessageIsNotAcknowledgedTests )
                     {
                         const auto transfer = connect( eq );
 
-                        backend -> process( cpp::copy( row.process ) );
+                        backend -> process(
+                            cpp::copy( row.process ),
+                            cpp::copy( row.continueWith ),
+                            cpp::copy( row.makeTask )
+                            );
+
+                        std::string answer;
+                        auto level = Logging::Level( Logging::LL_NONE );
+                        bool isWhole = false;
+
+                        {
+                            const utest::LogCollector log;
+
+                            answer = send( eq, transfer, uuids::create() );
+
+                            level = log.levelOf( "the processing fails" );
+                            isWhole = log.has( "Throw in function" );
+                        }
 
                         UTF_CHECK_EQUAL(
-                            std::string( row.name ) + ": " + send( eq, transfer, uuids::create() ),
+                            std::string( row.name ) + ": " + answer,
                             std::string( row.name ) + ": " + row.expected
                             );
+
+                        UTF_CHECK_EQUAL( level, row.level );
+                        UTF_CHECK( isWhole || Logging::LL_NONE == row.level );
 
                         /*
                          * A messaging client goes on after one of the broker's own codes. Over anything else it ends
@@ -392,6 +538,8 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedCheckLetsNobodyInTests )
     {
         const auto storage = om::lockDisposable( utest::BackendImplTestImpl::createInstance() );
 
+        std::atomic< bool > isRefusedNow( false );
+
         const auto asyncStorage = om::lockDisposable(
             AsyncDataChunkStorage::createInstance(
                 om::copy< data::DataChunkStorage >( storage )                   /* writeStorage */,
@@ -400,9 +548,14 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedCheckLetsNobodyInTests )
                 nullptr                                                         /* controlToken */,
                 0U                                                              /* maxConcurrentTasks */,
                 nullptr                                                         /* dataBlocksPool */,
-                [ &row ]( SAA_in const om::ObjPtr< data::DataBlock >& data ) -> void
+                [ &row, &isRefusedNow ]( SAA_in const om::ObjPtr< data::DataBlock >& data ) -> void
                 {
                     BL_UNUSED( data );
+
+                    if( isRefusedNow )
+                    {
+                        BL_THROW( SecurityException(), "the check fails" );
+                    }
 
                     row.check();
                 }
@@ -459,6 +612,25 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedCheckLetsNobodyInTests )
 
                         UTF_CHECK_EQUAL( isLetIn ? 1U : 0U, storage -> saveCalls() );
 
+                        /*
+                         * Who was let in and is refused the next time is out again. An earlier connection was refused
+                         * already, and ends then
+                         */
+
+                        if( isLetIn )
+                        {
+                            isRefusedNow = true;
+
+                            UTF_CHECK_EQUAL(
+                                send( eq, transfer, uuids::nil(), BlockTransferDefs::BlockType::Authentication ),
+                                codeText( denied )
+                                );
+
+                            UTF_CHECK_EQUAL( send( eq, transfer, uuids::create() ), codeText( denied ) );
+
+                            UTF_CHECK_EQUAL( 1U, storage -> saveCalls() );
+                        }
+
                         eq -> forceFlushNoThrow();
                     }
                     );
@@ -467,6 +639,8 @@ UTF_AUTO_TEST_CASE( Messaging_AFailedCheckLetsNobodyInTests )
             std::string( test::UtfArgsParser::host() ),
             test::UtfArgsParser::port()
             );
+
+        storage -> assertions().requireNone();
     }
 }
 

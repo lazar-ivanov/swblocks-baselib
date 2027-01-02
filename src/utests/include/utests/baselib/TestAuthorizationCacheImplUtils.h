@@ -22,6 +22,7 @@
 #include <baselib/core/BaseIncludes.h>
 
 #include <utests/baselib/HttpServerHelpers.h>
+#include <utests/baselib/LogCollector.h>
 #include <utests/baselib/UtfArgsParser.h>
 #include <utests/baselib/Utf.h>
 
@@ -364,6 +365,8 @@ namespace utest
 
                         const auto taskImpl = om::qi< task_impl_t >( authorizationTask );
 
+                        bool isFailureLogged = false;
+
                         taskImpl -> exception(
                             BL_MAKE_EXCEPTION_PTR(
                                 UnexpectedException(),
@@ -372,7 +375,18 @@ namespace utest
                                 )
                             );
 
-                        UTF_REQUIRE( nullptr == cache -> tryUpdate( authenticationToken1, authorizationTask ) );
+                        {
+                            const utest::LogCollector log;
+
+                            const auto updated = cache -> tryUpdate( authenticationToken1, authorizationTask );
+
+                            isFailureLogged =
+                                log.has( "HTTP task has failed unexpectedly" ) && log.has( "Throw in function" );
+
+                            UTF_REQUIRE( nullptr == updated );
+                        }
+
+                        UTF_CHECK( isFailureLogged );
 
                         UTF_REQUIRE_THROW_MESSAGE(
                             cache -> update( authenticationToken1, authorizationTask ),

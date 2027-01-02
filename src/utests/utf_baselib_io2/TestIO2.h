@@ -576,6 +576,21 @@ UTF_AUTO_TEST_CASE( IO_MessagingBackendProcessingHelpers )
             )
         );
 
+    /*
+     * The errno of the failure says what it is, and the default does not. So the error code is made of the first one
+     */
+
+    testWrappingCase(
+        cpp::bind< void >(
+            cpp::safeRethrowException,
+            BackendProcessingBase::chkToRemapToServerError(
+                convertToEptr( throwPartiallyDecoratedArgumentException ),
+                messagePrefix,
+                eh::errc::permission_denied
+                )
+            )
+        );
+
 
     /*
      * Four more arms of wrapInServerError(), none of which the three lambdas above can reach

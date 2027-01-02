@@ -553,33 +553,45 @@ namespace bl
 
                         if( ! inCache )
                         {
-                            utils::tryCatchLog(
-                                "Saving chunk in the cache failed with an exception",
-                                [ & ]() -> void
+                            try
+                            {
+                                m_storage -> save( uuids::nil() /* sessionId */, chunkId, data );
+
                                 {
-                                    m_storage -> save( uuids::nil() /* sessionId */, chunkId, data );
+                                    os::unique_lock< decltype( m_cacheLock ) > exclusiveLock( m_cacheLock );
 
-                                    {
-                                        os::unique_lock< decltype( m_cacheLock ) > exclusiveLock( m_cacheLock );
-
-                                        m_cachedChunks.insert( chunkId );
-                                    }
-                                },
-                                [ & ]() -> void
-                                {
-                                    /*
-                                     * If proxy caching is enabled and we fail to write to the cache (due to disk
-                                     * space issue or other reason) we don't swallow the error, but re-throw, so
-                                     * the server will exit and allow for alerts to be triggered and the issue
-                                     * investigated and addressed by operate team
-                                     *
-                                     * We don't want the proxy server with caching enabled to continue running if
-                                     * the local data store cache is unavailable
-                                     */
-
-                                    throw;
+                                    m_cachedChunks.insert( chunkId );
                                 }
-                                );
+                            }
+                            catch( std::exception& e )
+                            {
+                                BL_LOG_MULTILINE(
+                                    Logging::warning(),
+                                    BL_MSG()
+                                        << "Saving chunk in the cache failed with an exception ["
+                                        << e.what()
+                                        << "]"
+                                    );
+
+                                BL_LOG_MULTILINE(
+                                    Logging::debug(),
+                                    BL_MSG()
+                                        << "\nFull exception details:\n"
+                                        << eh::diagnostic_information( e )
+                                    );
+
+                                /*
+                                 * If proxy caching is enabled and we fail to write to the cache (due to disk
+                                 * space issue or other reason) we don't swallow the error, but re-throw, so
+                                 * the server will exit and allow for alerts to be triggered and the issue
+                                 * investigated and addressed by operate team
+                                 *
+                                 * We don't want the proxy server with caching enabled to continue running if
+                                 * the local data store cache is unavailable
+                                 */
+
+                                throw;
+                            }
                         }
                     }
                 }

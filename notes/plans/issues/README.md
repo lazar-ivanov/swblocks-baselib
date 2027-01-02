@@ -187,6 +187,7 @@ guard would say the same with less code.
   [ProxyDataChunkStorageImpl.h](../../../src/include/baselib/messaging/ProxyDataChunkStorageImpl.h#L580) and
   [ConversationProcessingBaseImpl.h](../../../src/include/baselib/messaging/asyncrpc/ConversationProcessingBaseImpl.h#L766),
   in callbacks which `tryCatchLog( )` calls from its own handler. It works, but the rules want it in the handler itself.
+  *Done on the branch `http2`, 2027-01-02, by CS-54a.*
 - `tryRetryOnAllErrors( )` in [Utils.h](../../../src/include/baselib/core/Utils.h#L205) answers `false` to every failure,
   and logs it only when the caller asks. In this repository only tests call it.
   *Done on the branch `http2`, 2027-01-02, by CS-53:* it is gone, by the maintainer's decision. `retryOnAllErrors( )`

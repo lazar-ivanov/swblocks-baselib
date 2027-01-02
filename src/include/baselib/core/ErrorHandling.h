@@ -582,6 +582,29 @@ namespace bl
             return eh::error_code();
         }
 
+        /**
+         * @brief The cause which was given to a failure by errinfo_nested_exception_ptr, or null where there is none
+         */
+
+        inline std::exception_ptr nestedExceptionFromExceptionPtr( SAA_in const std::exception_ptr& eptr ) NOEXCEPT
+        {
+            try
+            {
+                cpp::safeRethrowException( eptr );
+            }
+            catch( std::exception& e )
+            {
+                const auto* const nested = eh::get_error_info< eh::errinfo_nested_exception_ptr >( e );
+
+                if( nested )
+                {
+                    return *nested;
+                }
+            }
+
+            return nullptr;
+        }
+
     } // eh
 
     /**

@@ -1730,3 +1730,19 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   the exception for it is not known. If it has none, the case is red on the details.
 - **AT4. Tier 3** reports other counts of checks for the cases of `utf_baselib`, `utf_baselib_cmdline` and
   `utf_baselib_data` which the work order names, and the cases of `utf_baselib_utils` as added.
+
+### CS-54a, 2027-01-02 — error handling in `messaging/`
+
+- **AU1. A chunk which is just being deleted.** Two clients of one storage of files, of which one removes a chunk while
+  the other one loads or removes it: the server goes on. Run `utf_baselib_io` and the modules of the block transfer. No
+  run on Linux shows a mistake there, since the file system gives other codes on Windows.
+- **AU2. What stands behind a cancel.** `utf_baselib_tasks5`. During a TLS handshake it is the code 10058 there, and the
+  broker may not take that for an outage.
+- **AU3. Tier 3** reports other counts of checks for the cases which got rows: `BackendTests` (`utf_baselib_messaging`),
+  `IO_MessagingBackendProcessingHelpers` (`utf_baselib_io2`), `TestDataChunkStorageFilesystemMultiFiles`
+  (`utf_baselib_data`), and those of `utf_baselib_security3` on the cache and on the service.
+- **AU4. One failure for the messages of several senders.** When the connection of a recipient ends, each message which
+  waits for it gets a copy of its failure, by the helper of AF2. There it matters at every level of the log, since
+  `net::isBareCancel( )` rethrows each link of the chain. `Tasks_NothingWaitsForTheHeartbeatTests`
+  (`utf_baselib_tasks2`), and `http2-l0-state/logs/reviewer/cs54a/probes/SharedFailureCrash.cpp` for 20 seconds, ten
+  times with the log at debug level, and ten times with `--is-server`, which sets it to error. It has to end by itself.

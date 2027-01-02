@@ -199,24 +199,37 @@ namespace bl
                 SAA_in                  const bool                                      isFatal,
                 SAA_in                  const std::exception_ptr&                       eptr,
                 SAA_in                  const std::exception&                           exception,
-                SAA_in_opt              const eh::error_code*                           errorCode
+                SAA_in_opt              const eh::error_code*                           errorCode,
+                SAA_in                  const bool                                      isExpectedLeftOut
                 )
             {
-                const bool* isExpected = eh::get_error_info< eh::errinfo_is_expected >( exception );
-
-                if( isExpected && *isExpected )
+                if( isExpectedLeftOut )
                 {
-                    /*
-                     * This is an expected exception - no need to dump anything in the logs
-                     */
+                    const bool* isExpected = eh::get_error_info< eh::errinfo_is_expected >( exception );
 
-                    return;
+                    if( isExpected && *isExpected )
+                    {
+                        /*
+                         * This is an expected exception - no need to dump anything in the logs
+                         */
+
+                        return;
+                    }
+
+                    if( this_type::isExpectedException( eptr, exception, errorCode ) )
+                    {
+                        /*
+                         * This is an expected exception - no need to dump anything in the logs
+                         */
+
+                        return;
+                    }
                 }
-
-                if( this_type::isExpectedException( eptr, exception, errorCode ) )
+                else if( net::isBareCancel( eptr ) )
                 {
                     /*
-                     * This is an expected exception - no need to dump anything in the logs
+                     * The client does not hear why, and so the log is the only place which can say it, also for a
+                     * failure which is marked as expected. Such a cancel has nothing to say
                      */
 
                     return;
@@ -310,7 +323,21 @@ namespace bl
                         }
                     }
 
-                    checkToPrintExceptionInfo( false /* isFatal */, std::current_exception(), e, errorCode );
+                    /*
+                     * The value can also be that of a default, which says nothing of the failure
+                     */
+
+                    const bool isCodeToldToTheClient =
+                        errorValue &&
+                        ( ! errorCode || eh::error_code( errorValue, eh::generic_category() ) == *errorCode );
+
+                    checkToPrintExceptionInfo(
+                        false /* isFatal */,
+                        std::current_exception(),
+                        e,
+                        errorCode,
+                        isCodeToldToTheClient /* isExpectedLeftOut */
+                        );
 
                     /*
                      * Check for some specific server errors to be ignored
@@ -352,7 +379,13 @@ namespace bl
 
                     m_isFatalServerError = ( asio::error::operation_aborted != errorCode );
 
-                    checkToPrintExceptionInfo( m_isFatalServerError, std::current_exception(), e, &errorCode );
+                    checkToPrintExceptionInfo(
+                        m_isFatalServerError,
+                        std::current_exception(),
+                        e,
+                        &errorCode,
+                        true /* isExpectedLeftOut */
+                        );
 
                     throw;
                 }
@@ -368,7 +401,13 @@ namespace bl
 
                     const auto* errorCode = eh::get_error_info< eh::errinfo_error_code >( e );
 
-                    checkToPrintExceptionInfo( m_isFatalServerError, std::current_exception(), e, errorCode );
+                    checkToPrintExceptionInfo(
+                        m_isFatalServerError,
+                        std::current_exception(),
+                        e,
+                        errorCode,
+                        true /* isExpectedLeftOut */
+                        );
 
                     throw;
                 }

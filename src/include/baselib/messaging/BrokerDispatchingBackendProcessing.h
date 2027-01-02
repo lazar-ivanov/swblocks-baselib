@@ -101,6 +101,24 @@ namespace bl
 
                 virtual om::ObjPtr< tasks::Task > continuationTask() OVERRIDE
                 {
+                    /*
+                     * What the continuation of the backend's task throws is told to the client as its failure is. It
+                     * would lose its connection otherwise
+                     */
+
+                    return BackendProcessingBase::chkToWrapInServerErrorAndThrowT< om::ObjPtr< tasks::Task > >(
+                        [ this ]() -> om::ObjPtr< tasks::Task >
+                        {
+                            return continueWithTheNextTask();
+                        },
+                        "Broker backend operation" /* messagePrefix */,
+                        eh::errc::success /* no default: the server has one */,
+                        true /* isOwnFailureLogged */
+                        );
+                }
+
+                om::ObjPtr< tasks::Task > continueWithTheNextTask()
+                {
                     auto task = base_type::handleContinuationForward();
 
                     if( task )
@@ -115,7 +133,9 @@ namespace bl
                         tasks::WrapperTaskBase::exception(
                             BackendProcessingBase::chkToRemapToServerError(
                                 eptr,
-                                "Broker backend operation" /* messagePrefix */
+                                "Broker backend operation" /* messagePrefix */,
+                                eh::errc::success /* no default: the server has one */,
+                                true /* isOwnFailureLogged */
                                 )
                             );
 
@@ -381,7 +401,14 @@ namespace bl
                         return processingTask;
                     },
                     "Broker backend operation" /* messagePrefix */,
-                    BrokerErrorCodes::AuthorizationFailed
+
+                    /*
+                     * Whatever has failed, since every client survives this code. Decided by the maintainer on
+                     * 2027-01-01 (D10 of notes/plans/http2-branch-review-implementation-plan.md)
+                     */
+
+                    BrokerErrorCodes::AuthorizationFailed,
+                    true /* isOwnFailureLogged */
                     );
             }
 

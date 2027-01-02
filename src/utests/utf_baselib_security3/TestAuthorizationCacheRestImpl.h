@@ -193,6 +193,13 @@ UTF_AUTO_TEST_CASE( AuthorizationCacheRestImplBasicTests )
     using namespace utest::http;
     using namespace utest::security;
 
+    /*
+     * An answer which cannot be read is logged at level error (D11 of
+     * notes/plans/http2-branch-review-implementation-plan.md)
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
+
     const auto testAuthorizationServiceForResponse =
         [](
             SAA_in          const om::ObjPtr< AuthorizationServiceRest >&           authorizationService,

@@ -50,6 +50,7 @@
 #include <baselib/core/BaseIncludes.h>
 #include <baselib/core/EndpointSelectorImpl.h>
 
+#include <utests/baselib/LoggerUtils.h>
 #include <utests/baselib/MachineGlobalTestLock.h>
 #include <utests/baselib/TestTaskUtils.h>
 #include <utests/baselib/UtfArgsParser.h>
@@ -5680,6 +5681,12 @@ UTF_AUTO_TEST_CASE( IO_BrokerDispatchingBackendTaskSelectionTests )
     typedef BrokerDispatchingBackendProcessingImpl                                          dispatching_backend_t;
 
     test::MachineGlobalTestLock lock;
+
+    /*
+     * The backend fails without a code, which the broker logs at level error
+     */
+
+    const Logging::LineLoggerPusher pushLogger( &utest::errorToDebugLineLogger );
 
     const auto controlToken = SimpleTaskControlTokenImpl::createInstance< TaskControlTokenRW >();
     const auto dataBlocksPool = datablocks_pool_type::createInstance();

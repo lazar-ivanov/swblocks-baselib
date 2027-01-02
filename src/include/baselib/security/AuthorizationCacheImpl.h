@@ -255,6 +255,26 @@ namespace bl
                 {
                     if( tryOnly )
                     {
+                        /*
+                         * The answer is null whatever has failed, by the contract of tryUpdate( ). So this line is the
+                         * only trace
+                         */
+
+                        try
+                        {
+                            cpp::safeRethrowException( executedAuthorizationTask -> exception() );
+                        }
+                        catch( std::exception& e )
+                        {
+                            BL_LOG_MULTILINE(
+                                Logging::debug(),
+                                BL_MSG()
+                                    << "The authorization cache was not updated, since the authorization task has "
+                                    << "failed:\n"
+                                    << eh::diagnostic_information( e )
+                                );
+                        }
+
                         return nullptr;
                     }
 

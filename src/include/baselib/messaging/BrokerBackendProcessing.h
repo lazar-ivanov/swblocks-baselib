@@ -17,20 +17,95 @@
 #ifndef __BL_MESSAGING_BROKERBACKENDPROCESSING_H_
 #define __BL_MESSAGING_BROKERBACKENDPROCESSING_H_
 
+#include <baselib/messaging/AcceptorNotify.h>
 #include <baselib/messaging/BackendProcessingBase.h>
 #include <baselib/messaging/BrokerErrorCodes.h>
 #include <baselib/messaging/AsyncBlockDispatcher.h>
+#include <baselib/messaging/MessagingUtils.h>
 
 #include <baselib/data/models/JsonMessaging.h>
 
 #include <baselib/security/SecurityInterfaces.h>
 
+#include <baselib/core/NetUtils.h>
 #include <baselib/core/BaseIncludes.h>
+
+#include <atomic>
 
 namespace bl
 {
     namespace messaging
     {
+        /**
+         * @brief Says in the log that no sender can be checked: whole, at level error, and once for each outage
+         *
+         * Every sender is refused then, and only the broker can say that they are not at fault. Decided by the
+         * maintainer on 2027-01-01 (D8 of notes/plans/http2-branch-review-implementation-plan.md)
+         *
+         * One object serves all the tasks of a broker. An outage is over when a sender was let in. A refusal does not
+         * end it, although the service has answered then: a client with a bad token could bring the line back again and
+         * again, while the service answers only now and then
+         */
+
+        template
+        <
+            typename E = void
+        >
+        class AuthorizationOutageLogT : public om::ObjectDefaultBase
+        {
+        private:
+
+            std::atomic< bool >                                                     m_isServiceLogged;
+            std::atomic< bool >                                                     m_isCacheLogged;
+
+            static void logOnce(
+                SAA_inout           std::atomic< bool >&                            isLogged,
+                SAA_in              const std::exception&                           exception,
+                SAA_in              const char*                                     message
+                )
+            {
+                if( ! isLogged.exchange( true ) )
+                {
+                    BL_LOG_MULTILINE(
+                        Logging::error(),
+                        BL_MSG()
+                            << message
+                            << ". Every sender who is not known yet is refused until that changes:\n"
+                            << eh::diagnostic_information( exception )
+                        );
+                }
+            }
+
+        protected:
+
+            AuthorizationOutageLogT()
+                :
+                m_isServiceLogged( false ),
+                m_isCacheLogged( false )
+            {
+            }
+
+        public:
+
+            void onServiceFailed( SAA_in const std::exception& exception )
+            {
+                logOnce( m_isServiceLogged, exception, "The authorization service cannot be asked" );
+            }
+
+            void onCacheFailed( SAA_in const std::exception& exception )
+            {
+                logOnce( m_isCacheLogged, exception, "The authorization cache has failed" );
+            }
+
+            void onSenderLetIn() NOEXCEPT
+            {
+                m_isServiceLogged = false;
+                m_isCacheLogged = false;
+            }
+        };
+
+        typedef om::ObjectImpl< AuthorizationOutageLogT<> > AuthorizationOutageLog;
+
         /**
          * @brief The peer id routing cache
          *
@@ -118,6 +193,7 @@ namespace bl
             const om::ObjPtr< om::Proxy >                                           m_hostServices;
             const om::ObjPtr< PeerIdRoutingCache >                                  m_peerIdRoutingCache;
             const om::ObjPtr< AuthorizationCache >                                  m_authorizationCache;
+            const om::ObjPtr< AuthorizationOutageLog >                              m_outageLog;
 
             const om::ObjPtr< data::DataBlock >                                     m_data;
             const uuid_t                                                            m_sourcePeerId;
@@ -132,6 +208,8 @@ namespace bl
 
             cpp::ScalarTypeIniter< bool >                                           m_isBackendOnlyMessage;
             uuid_t                                                                  m_resolvedTargetPeerId;
+
+            cpp::ScalarTypeIniter< bool >                                           m_isCancelRequested;
 
         protected:
 
@@ -149,6 +227,7 @@ namespace bl
                 SAA_in_opt          const om::ObjPtr< om::Proxy >&                  hostServices,
                 SAA_in_opt          const om::ObjPtr< PeerIdRoutingCache >&         peerIdRoutingCache,
                 SAA_in              const om::ObjPtr< AuthorizationCache >&         authorizationCache,
+                SAA_in              const om::ObjPtr< AuthorizationOutageLog >&     outageLog,
                 SAA_in              const om::ObjPtr< data::DataBlock >&            data,
                 SAA_in_opt          const uuid_t&                                   sourcePeerId,
                 SAA_in_opt          const uuid_t&                                   targetPeerId
@@ -157,6 +236,7 @@ namespace bl
                 m_hostServices( om::copy( hostServices ) ),
                 m_peerIdRoutingCache( om::copy( peerIdRoutingCache ) ),
                 m_authorizationCache( om::copy( authorizationCache ) ),
+                m_outageLog( om::copy( outageLog ) ),
                 m_data( om::copy( data ) ),
                 m_sourcePeerId( sourcePeerId ),
                 m_targetPeerId( targetPeerId ),
@@ -173,12 +253,24 @@ namespace bl
 
             void serializeBrokerProtocolMessage()
             {
-                MessagingUtils::updateBrokerProtocolMessageInBlock(
-                    m_brokerProtocol,
-                    m_data,
-                    m_sourcePeerId,
-                    m_targetPeerId
-                    );
+                try
+                {
+                    MessagingUtils::updateBrokerProtocolMessageInBlock(
+                        m_brokerProtocol,
+                        m_data,
+                        m_sourcePeerId,
+                        m_targetPeerId
+                        );
+                }
+                catch( JsonException& )
+                {
+                    /*
+                     * The message could be read, and cannot be written again: it has a number which no double can hold,
+                     * such as 1e999. So the sender is at fault
+                     */
+
+                    throwNotInTheExpectedFormat( std::current_exception() );
+                }
             }
 
             void parseAndProcessProtocolData()
@@ -214,23 +306,22 @@ namespace bl
 
                 m_brokerProtocol =  BrokerProtocol::createInstance();
 
-                utils::tryCatchLog< void, JsonException >(
-                    "Error while trying to parse broker protocol message",
-                    [ & ]() -> void
-                    {
-                        m_brokerProtocol =
-                            dm::DataModelUtils::loadFromJsonText< BrokerProtocol >( protocolData );
-                    },
-                    []() -> void
-                    {
-                        BL_THROW_SERVER_ERROR(
-                            BrokerErrorCodes::ProtocolValidationFailed,
-                            BL_MSG()
-                                << "Input is not in the expected JSON format"
-                            );
-                    },
-                    utils::LogFlags::DEBUG_ONLY
-                    );
+                try
+                {
+                    m_brokerProtocol = dm::DataModelUtils::loadFromJsonText< BrokerProtocol >( protocolData );
+                }
+                catch( JsonException& )
+                {
+                    throwNotInTheExpectedFormat( std::current_exception() );
+                }
+                catch( UserMessageException& )
+                {
+                    /*
+                     * A required property is not there
+                     */
+
+                    throwNotInTheExpectedFormat( std::current_exception() );
+                }
 
                 /*
                  * Then we copy parameters which will be pass-through (e.g. sourcePeerId & sourcePeerId)
@@ -257,41 +348,15 @@ namespace bl
 
                 const auto validateAsUuid = []( SAA_in const std::string& id ) -> uuid_t
                 {
-                    /*
-                     * TODO: due to a regression bug in GCC [5/6] std::ios_base::failure can't be caught
-                     * when thrown from the standard library as it is thrown with the old ABI signature
-                     *
-                     * For more details see the following links:
-                     *
-                     * https://gcc.gnu.org/bugzilla/show_bug.cgi?id=66145
-                     * http://stackoverflow.com/questions/38471518/how-to-get-io-error-messages-when-creating-a-file-in-c
-                     *
-                     * Apparently this bug will be fixed in GCC 7, but for now as a workaround we must
-                     * catch it as std::exception
-                     */
-
-                    return utils::tryCatchLog
-                        <
-                            uuid_t,
-                            std::exception /* TODO: must be std::ios_base::failure - see comment above */
-                        >(
-                        "Error while trying to parse property of type UUID",
-                        [ & ]() -> uuid_t
-                        {
-                            return uuids::string2uuid( id );
-                        },
-                        []() -> uuid_t
-                        {
-                            BL_THROW_SERVER_ERROR(
-                                BrokerErrorCodes::ProtocolValidationFailed,
-                                BL_MSG()
-                                    << "Property is not in the expected UUID format"
-                                );
-
-                            return uuids::nil();
-                        },
-                        utils::LogFlags::DEBUG_ONLY
+                    BL_CHK_SERVER_ERROR(
+                        false,
+                        uuids::isUuid( id ),
+                        BrokerErrorCodes::ProtocolValidationFailed,
+                        BL_MSG()
+                            << "Property is not in the expected UUID format"
                         );
+
+                    return uuids::string2uuid( id );
                 };
 
                 ( void ) validateAsUuid( m_brokerProtocol -> conversationId() );
@@ -472,19 +537,85 @@ namespace bl
 
                 const auto& cookiesText = authenticationToken -> data();
 
-                m_authenticationToken = AuthorizationCache::createAuthenticationToken( cookiesText );
+                checkSender(
+                    [ & ]() -> void
+                    {
+                        m_authenticationToken = AuthorizationCache::createAuthenticationToken( cookiesText );
 
-                m_principal = m_authorizationCache -> tryGetAuthorizedPrinciplal( m_authenticationToken );
+                        m_principal = m_authorizationCache -> tryGetAuthorizedPrinciplal( m_authenticationToken );
 
-                if( ! m_principal )
-                {
-                    /*
-                     * The cache is not populated for this credential, so we need to do actual authorization
-                     * with the authorization service
-                     */
+                        if( ! m_principal )
+                        {
+                            /*
+                             * The cache is not populated for this credential, so we need to do actual authorization
+                             * with the authorization service
+                             */
 
-                    m_authorizationTask = m_authorizationCache -> createAuthorizationTask( m_authenticationToken );
-                }
+                            m_authorizationTask =
+                                m_authorizationCache -> createAuthorizationTask( m_authenticationToken );
+                        }
+                    }
+                    );
+            }
+
+            SAA_noreturn
+            static void throwNotInTheExpectedFormat( SAA_in const std::exception_ptr& cause )
+            {
+                BL_THROW(
+                    ServerErrorException()
+                        << eh::errinfo_error_code(
+                            eh::errc::make_error_code( BrokerErrorCodes::ProtocolValidationFailed )
+                            )
+                        << eh::errinfo_nested_exception_ptr( cause ),
+                    BL_MSG()
+                        << "Input is not in the expected JSON format"
+                    );
+            }
+
+            /**
+             * @brief Runs a part of the check of the sender. What it throws refuses the sender
+             *
+             * The cache says by three types that a token is no good (see security::AuthorizationCache). Anything else
+             * which has no code is a failure of the cache itself, and then nobody can be checked
+             */
+
+            void checkSender( SAA_in const cpp::void_callback_t& callback )
+            {
+                BackendProcessingBase::chkToWrapInServerErrorAndThrow(
+                    [ & ]() -> void
+                    {
+                        try
+                        {
+                            callback();
+                        }
+                        catch( SecurityException& )
+                        {
+                            throw;
+                        }
+                        catch( ArgumentException& )
+                        {
+                            throw;
+                        }
+                        catch( InvalidDataFormatException& )
+                        {
+                            throw;
+                        }
+                        catch( std::exception& e )
+                        {
+                            if(
+                                ! eh::get_error_info< eh::errinfo_errno >( e ) &&
+                                ! eh::get_error_info< eh::errinfo_error_code >( e )
+                                )
+                            {
+                                m_outageLog -> onCacheFailed( e );
+                            }
+
+                            throw;
+                        }
+                    },
+                    "Broker backend operation" /* messagePrefix */,
+                    BrokerErrorCodes::AuthorizationFailed
+                    );
             }
 
             void postAuthorization()
@@ -496,7 +627,14 @@ namespace bl
                      * cache and obtain the security principal
                      */
 
-                    m_principal = m_authorizationCache -> update( m_authenticationToken, m_authorizationTask );
+                    checkSender(
+                        [ & ]() -> void
+                        {
+                            m_principal = m_authorizationCache -> update( m_authenticationToken, m_authorizationTask );
+                        }
+                        );
+
+                    m_outageLog -> onSenderLetIn();
                 }
 
                 BL_ASSERT( m_principal );
@@ -506,24 +644,189 @@ namespace bl
                 serializeBrokerProtocolMessage();
             }
 
-            virtual om::ObjPtr< tasks::Task > continuationTask() OVERRIDE
-            {
-                auto task = base_type::handleContinuationForward();
+            /**
+             * @brief Whether the service refuses the sender with this status. Three of the 4xx say nothing about the
+             * sender, and while they last nobody can be checked: a proxy on the way asks who the broker is, the service
+             * has not got the request in time, or it gets too many of them
+             */
 
-                if( task )
+            static bool isRefusalStatus( SAA_in const int status ) NOEXCEPT
+            {
+                switch( status )
                 {
-                    return task;
+                    case 407 /* Proxy Authentication Required */:
+                    case 408 /* Request Timeout */:
+                    case 429 /* Too Many Requests */:
+
+                        return false;
                 }
 
-                const auto eptr = exception();
+                return status >= 400 && status <= 499;
+            }
+
+            /**
+             * @brief Whether the failure of an authorization task means that nobody can be checked, and not that the
+             * service has refused this sender
+             *
+             * A cancel is neither. It is asked for by the code of the outermost exception, since a cancel of a TLS
+             * handshake can have a truncated stream behind it. But where a TimeoutException stands behind it, a
+             * deadline has cancelled the task, and so there was no answer in time
+             */
+
+            static bool isOutageOfTheService( SAA_in const std::exception_ptr& eptr )
+            {
+                try
+                {
+                    cpp::safeRethrowException( eptr );
+                }
+                catch( SecurityException& )
+                {
+                    return false;
+                }
+                catch( HttpException& e )
+                {
+                    const auto* const status = e.httpStatusCode();
+
+                    if( status && isRefusalStatus( *status ) )
+                    {
+                        return false;
+                    }
+
+                    /*
+                     * One without a status can be a cancel as well: a request whose connection was cancelled has this
+                     * type (see httpclient/HttpClientRequestTask.h)
+                     */
+                }
+                catch( std::exception& )
+                {
+                    /*
+                     * Every other one says that nobody has answered, but for a cancel
+                     */
+                }
+
+                return
+                    asio::error::operation_aborted != eh::errorCodeFromExceptionPtr( eptr ) ||
+                    isTimeoutBehind( eptr );
+            }
+
+            static bool isTimeoutBehind( SAA_in const std::exception_ptr& eptr )
+            {
+                enum : std::size_t
+                {
+                    MAX_LINKS = 32U,
+                };
+
+                auto link = eh::nestedExceptionFromExceptionPtr( eptr );
+
+                for( std::size_t i = 1U; link && i < MAX_LINKS; ++i )
+                {
+                    try
+                    {
+                        cpp::safeRethrowException( link );
+                    }
+                    catch( TimeoutException& )
+                    {
+                        return true;
+                    }
+                    catch( std::exception& )
+                    {
+                        /*
+                         * This one is something else. The next one stands behind it
+                         */
+                    }
+
+                    link = eh::nestedExceptionFromExceptionPtr( link );
+                }
+
+                return false;
+            }
+
+            void chkToLogOutageOfTheService( SAA_in const std::exception_ptr& eptr )
+            {
+                if( ! isOutageOfTheService( eptr ) )
+                {
+                    return;
+                }
+
+                try
+                {
+                    cpp::safeRethrowException( eptr );
+                }
+                catch( std::exception& e )
+                {
+                    m_outageLog -> onServiceFailed( e );
+                }
+            }
+
+            virtual om::ObjPtr< tasks::Task > continuationTask() OVERRIDE
+            {
+                /*
+                 * What is thrown here is a failure of the broker's own, and the client is told of it as of any other.
+                 * It would lose its connection otherwise, with the messages of others on it
+                 */
+
+                return BackendProcessingBase::chkToWrapInServerErrorAndThrowT< om::ObjPtr< tasks::Task > >(
+                    [ this ]() -> om::ObjPtr< tasks::Task >
+                    {
+                        return continueWithTheNextTask();
+                    },
+                    "Broker backend operation" /* messagePrefix */,
+                    BrokerErrorCodes::AuthorizationFailed,
+                    true /* isOwnFailureLogged */
+                    );
+            }
+
+            om::ObjPtr< tasks::Task > continueWithTheNextTask()
+            {
+                std::exception_ptr eptr;
+
+                try
+                {
+                    auto task = base_type::handleContinuationForward();
+
+                    if( task )
+                    {
+                        return task;
+                    }
+
+                    eptr = exception();
+                }
+                catch( std::exception& )
+                {
+                    /*
+                     * What the continuation of a task throws is the failure of that task, as a queue has it. Each
+                     * request of httpclient/SimpleHttp2Task.h says in this way how it has failed, a 401 as well
+                     */
+
+                    eptr = std::current_exception();
+                }
 
                 if( eptr )
                 {
+                    const bool isAuthorization = ( Authorization == state() );
+
+                    /*
+                     * Ahead of the remapping, behind which the type and the status are in the nested cause only
+                     */
+
+                    if( isAuthorization )
+                    {
+                        chkToLogOutageOfTheService( eptr );
+                    }
+
+                    /*
+                     * The code is AuthorizationFailed whatever has failed, since every client survives that one.
+                     * Decided by the maintainer on 2027-01-01 (D10 of
+                     * notes/plans/http2-branch-review-implementation-plan.md). The log says what it was: here for a
+                     * failure of the broker's own, and the one of the check of a sender has its line where it failed
+                     */
+
                     tasks::WrapperTaskBase::exception(
                         BackendProcessingBase::chkToRemapToServerError(
                             eptr,
                             "Broker backend operation" /* messagePrefix */,
-                            BrokerErrorCodes::AuthorizationFailed
+                            BrokerErrorCodes::AuthorizationFailed,
+                            ! isAuthorization /* isOwnFailureLogged */
                             )
                         );
 
@@ -590,17 +893,19 @@ namespace bl
                                     << "Host services do not provide block dispatching service"
                                 );
 
-                            m_wrappedTask = blockDispatcher -> createDispatchTask(
+                            auto dispatchTask = blockDispatcher -> createDispatchTask(
                                 m_resolvedTargetPeerId != uuids::nil() ? m_resolvedTargetPeerId : m_targetPeerId,
                                 m_data
                                 );
 
                             BL_CHK(
                                 false,
-                                nullptr != m_wrappedTask,
+                                nullptr != dispatchTask,
                                 BL_MSG()
                                     << "The block dispatching service did not create a dispatching task"
                                 );
+
+                            m_wrappedTask = std::move( dispatchTask );
 
                             m_state = Process;
                         }
@@ -622,7 +927,52 @@ namespace bl
                 return om::copyAs< Task >( this );
             }
 
+            State state() const
+            {
+                BL_MUTEX_GUARD( m_lock );
+
+                return m_state;
+            }
+
         public:
+
+            /*
+             * The wrapper hands a cancel to the task which it has at that moment. The first one reads the message, and
+             * a cancel only marks such a task. So the cancel is kept, and handed to whichever task starts behind it.
+             * Without that the check of the sender would run to its end, and a broker which stops would wait for it
+             */
+
+            virtual void scheduleNothrow(
+                SAA_in                  const std::shared_ptr< tasks::ExecutionQueue >& eq,
+                SAA_in                  cpp::void_callback_noexcept_t&&                 callbackReady
+                ) NOEXCEPT OVERRIDE
+            {
+                base_type::scheduleNothrow( eq, BL_PARAM_FWD( callbackReady ) );
+
+                BL_NOEXCEPT_BEGIN()
+
+                BL_MUTEX_GUARD( m_lock );
+
+                if( m_isCancelRequested )
+                {
+                    m_wrappedTask -> requestCancel();
+                }
+
+                BL_NOEXCEPT_END()
+            }
+
+            virtual void requestCancel() NOEXCEPT OVERRIDE
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                BL_MUTEX_GUARD( m_lock );
+
+                m_isCancelRequested = true;
+
+                BL_NOEXCEPT_END()
+
+                base_type::requestCancel();
+            }
 
             /*
              * TODO: This is a small helper function currently exposed here to avoid restructuring the
@@ -683,13 +1033,15 @@ namespace bl
 
             const om::ObjPtr< PeerIdRoutingCache >                                      m_peerIdRoutingCache;
             const om::ObjPtr< AuthorizationCache >                                      m_authorizationCache;
+            const om::ObjPtr< AuthorizationOutageLog >                                  m_outageLog;
 
         protected:
 
             BrokerBackendProcessingT( SAA_in om::ObjPtr< AuthorizationCache >&& authorizationCache )
                 :
                 m_peerIdRoutingCache( PeerIdRoutingCache::createInstance() ),
-                m_authorizationCache( BL_PARAM_FWD( authorizationCache ) )
+                m_authorizationCache( BL_PARAM_FWD( authorizationCache ) ),
+                m_outageLog( AuthorizationOutageLog::createInstance() )
             {
             }
 
@@ -723,6 +1075,7 @@ namespace bl
                         m_hostServices,
                         m_peerIdRoutingCache,
                         m_authorizationCache,
+                        m_outageLog,
                         data,
                         sourcePeerId,
                         targetPeerId

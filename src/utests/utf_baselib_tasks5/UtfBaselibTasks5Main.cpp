@@ -41,3 +41,4 @@
 #include "TestTcpCancelReason.h"
 #include "TestTaskFailedCancel.h"
 #include "TestPingerCancel.h"
+#include "TestBrokerOwnFailures.h"

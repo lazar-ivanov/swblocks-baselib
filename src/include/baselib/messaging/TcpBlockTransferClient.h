@@ -21,6 +21,8 @@
 #include <baselib/messaging/BrokerErrorCodes.h>
 #include <baselib/messaging/AcceptorNotify.h>
 
+#include <baselib/httpclient/OwnFailure.h>
+
 namespace bl
 {
     namespace tasks
@@ -1861,6 +1863,9 @@ namespace bl
 
                 /*
                  * Callbacks are always called outside of holding any locks
+                 *
+                 * The blocks belong to several senders, and each of them deals with the failure on a thread of its own.
+                 * To write it to the log writes into the exception, so each block gets one of its own
                  */
 
                 for( const auto eventId : notifyEvents )
@@ -1874,14 +1879,14 @@ namespace bl
                     {
                         if( blockInfo.callback )
                         {
-                            blockInfo.callback( exception );
+                            blockInfo.callback( httpclient::OwnFailure::copyOf( exception ) );
                         }
                     }
                 }
 
                 if( blockInfoNotify.callback )
                 {
-                    blockInfoNotify.callback( exception );
+                    blockInfoNotify.callback( httpclient::OwnFailure::copyOf( exception ) );
                 }
 
                 return safeToContinue ? om::copyAs< Task >( this ) : nullptr;
