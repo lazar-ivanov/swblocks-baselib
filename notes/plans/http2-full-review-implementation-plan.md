@@ -1714,7 +1714,9 @@ which has the driver's other cases over TLS, is full); `utf_baselib_httpclient14
    retry. The `try` goes around `serializeRequestHead( )` alone and catches `InvalidDataFormatException`, which is what
    the serializer throws for a method, a target or a field that may not be sent. That arm passes `false` for
    `isRetryable`, logs the exception whole, and the connection stays usable. Any other exception is no fault of the
-   request's and fails the connection, through the accounting as when a write cannot be started.
+   request's and fails the connection, through the accounting as when a write cannot be started. *Since 2027-01-01,
+   CS-48 of `http2-branch-review-implementation-plan.md`:* that arm is gone. Nothing which the serializer checks could
+   fail behind `submit( )`, and now `submit( )` also refuses a URL without a scheme or a host.
 3. **The read buffer follows the limit (N19):** its size is the larger of `DEFAULT_READ_BUFFER_SIZE` and
    `m_limits.maxHeadersSize`. `m_limits` is declared before `m_readBuffer`, so the initialiser may read it. The comment
    at the constant says so.
@@ -1895,7 +1897,9 @@ nothing outside a test sets `errinfo_http2_goaway_last_stream_id`, `errinfo_http
    - the server's close, in `onPeerClosed( )`: "the server closed the connection before it answered" when `parseEof( )`
      says `NoResponse`, and otherwise "the server closed the connection in the middle of the response". Do not take the
      codec's text there: to it a message which was cut is a malformed one;
-   - a request which cannot be written: the serializer's own exception.
+   - a request which cannot be written: the serializer's own exception. *Since 2027-01-01, CS-48 of
+     `http2-branch-review-implementation-plan.md`, there is none: `submit( )` refuses it, with the reason. The same goes
+     for HTTP/2, where such a request ended late and without a cause, which this list did not name.*
 
    For the first two the exception is an `HttpException`.
 6. The request task: `onFailure( )` posts an event of a new kind, `Failed`, with the member `exception` which `Event`

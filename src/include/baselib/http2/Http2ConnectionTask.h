@@ -1104,12 +1104,11 @@ namespace bl
              * request above the server's limit goes on waiting: it was not sent, so nothing is lost,
              * where one which is sent over the limit costs the connection.
              *
-             * A request which is not well formed cannot be sent on any connection: it is answered, for
-             * good, and the next one has its turn. NOTHING WHICH submitRequest( ) THROWS IS HANDLED HERE.
-             * It is no fault of the request then, but a lack of memory or a broken invariant, with a
-             * stream half opened or a block in the encoder's table which nobody sent. The connection
-             * cannot be used any more: the handler fails it, and every request is answered as at any
-             * other end
+             * NOTHING WHICH submitRequest( ) THROWS IS HANDLED HERE. It is no fault of the request then,
+             * since submit( ) has refused one which cannot be sent, but a lack of memory or a broken
+             * invariant, with a stream half opened or a block in the encoder's table which nobody sent.
+             * The connection cannot be used any more: the handler fails it, and every request is answered
+             * as at any other end
              */
 
             void openWaitingStreams()
@@ -1142,27 +1141,6 @@ namespace bl
                     const auto handle = m_waiting.front();
 
                     auto& state = m_streams.find( handle ) -> second;
-
-                    if( ! http2::Session::isRequestWellFormed( state.request ) )
-                    {
-                        BL_LOG(
-                            Logging::debug(),
-                            BL_MSG()
-                                << "An HTTP/2 request to '"
-                                << base_type::key().host
-                                << "' was refused, since it has no method, no scheme or no path"
-                            );
-
-                        closeStream(
-                            handle,
-                            eh::errc::make_error_code( eh::errc::invalid_argument ),
-                            false /* isRetryable */
-                            );
-
-                        isAnyClosed = true;
-
-                        continue;
-                    }
 
                     const auto streamId = m_session -> submitRequest( state.request );
 
@@ -2301,10 +2279,10 @@ namespace bl
              * one that is safe everywhere is the better design: the settings timer's safety rests
              * on nothing but the order inside pumpWrites( ), which a reorder could take away in
              * silence. One more site can be reached from the negotiation chain with the count at zero:
-             * a request which waits there is closed when it was cancelled or is at fault, and
-             * chkStreamsDrained( ) then arms the idle timer. Giving the operation back is right for it
-             * as well. postCommand( ), the eighth, holds no task lock and is its own case: it CAN begin
-             * at zero, and its own guard says what that costs
+             * a request which waits there is closed when it was cancelled, and chkStreamsDrained( )
+             * then arms the idle timer. Giving the operation back is right for it as well.
+             * postCommand( ), the eighth, holds no task lock and is its own case: it CAN begin at zero,
+             * and its own guard says what that costs
              *
              * h1 IS NOT THE COUNTER-EXAMPLE IT LOOKS LIKE. Its scheduleRead( ) reached from
              * scheduleTask( ) with the count at zero was the defect design 4 records as A4; it now
@@ -4457,11 +4435,15 @@ namespace bl
                 -> http2::SessionRequest
             {
                 /*
-                 * A method is a token on every protocol, and nothing past this point checks its
-                 * octets: the engine requires only that it is not empty (CS-13)
+                 * The rules which hold on every protocol, in the order of the HTTP/1.1 driver, so that a
+                 * request which breaks two of them is refused for the same one. The last of them, on the
+                 * Host, is in normalizeHeaders( ). Nothing past this point checks a method's octets: the
+                 * engine requires only that it is not empty (CS-13)
                  */
 
                 http::RequestFields::chkRequestMethod( request.method() );
+                http::RequestFields::chkRequestUrl( request.url() );
+                http::RequestFields::chkTraceRequest( request.method(), request.headers(), request.hasContent() );
 
                 http2::SessionRequest result;
 

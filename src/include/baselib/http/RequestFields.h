@@ -52,9 +52,10 @@ namespace bl
         };
 
         /**
-         * @brief The rules a request's method, its Host field and the fields on its content are held to on
-         * every protocol - CS-13 (notes/plans/issues/cs13-rider-host-refusal-design.md), and CS-30 of
-         * notes/plans/http2-full-review-implementation-plan.md for the last of them
+         * @brief The rules a request's method, its URL, its Host field and the fields on its content are held to
+         * on every protocol - CS-13 (notes/plans/issues/cs13-rider-host-refusal-design.md), CS-30 of
+         * notes/plans/http2-full-review-implementation-plan.md for the last of them, and CS-48 of
+         * notes/plans/http2-branch-review-implementation-plan.md for the URL and for TRACE
          *
          * ONE RULE FOR BOTH DRIVERS. RFC 9112 3.2 has an HTTP/1.1 client send a Host identical to
          * the target URI's authority, and has a server answer 400 to more than one Host and to an
@@ -238,6 +239,70 @@ namespace bl
                         << "A request's method is empty or carries a character which is not allowed "
                         << "in a token"
                     );
+            }
+
+            /**
+             * @brief Refuses a URL without a scheme or without a host
+             *
+             * An http or https URI has a host which is not empty (RFC 9110 4.2.1 and 4.2.2), and over HTTP/2 a request
+             * without :scheme is malformed (RFC 9113 8.3.1). HTTP/1.1 could send one which lacks the scheme alone, and
+             * refuses it as well, so that the outcome does not depend on the protocol
+             *
+             * @throw ArgumentException, which does not echo the URL
+             */
+
+            static void chkRequestUrl( SAA_in const net::Uri& url )
+            {
+                BL_CHK_T(
+                    true,
+                    url.scheme().empty() || url.host().empty(),
+                    ArgumentException(),
+                    BL_MSG()
+                        << "The URL of a request has no scheme or no host"
+                    );
+            }
+
+            /**
+             * @brief Refuses a TRACE with content, or with a field which may have a credential in it
+             *
+             * A server answers a TRACE with the request as it came, so whoever reads the answer reads them too. RFC
+             * 9110 9.3.8 forbids a client both. The method as such is allowed: browsers refuse it, but a program may
+             * need it. Like every method it is compared exactly, so 'trace' is another one
+             *
+             * @throw ArgumentException, which names the field and not its value
+             */
+
+            static void chkTraceRequest(
+                SAA_in          const std::string&                              method,
+                SAA_in          const HeaderList&                               headers,
+                SAA_in          const bool                                      hasContent
+                )
+            {
+                if( "TRACE" != method )
+                {
+                    return;
+                }
+
+                BL_CHK_T(
+                    true,
+                    hasContent,
+                    ArgumentException(),
+                    BL_MSG()
+                        << "A TRACE request cannot have content"
+                    );
+
+                for( const auto* const name : { "Authorization", "Cookie", "Proxy-Authorization" } )
+                {
+                    BL_CHK_T(
+                        true,
+                        headers.has( name ),
+                        ArgumentException(),
+                        BL_MSG()
+                            << "A TRACE request cannot have the field "
+                            << name
+                            << ", since the server sends back what it gets"
+                        );
+                }
             }
 
             /**

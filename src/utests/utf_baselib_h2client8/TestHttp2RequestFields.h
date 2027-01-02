@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <string>
 
+#include <utests/baselib/Http2DriverTestUtils.h>
 #include <utests/baselib/LocaleTestUtils.h>
 #include <utests/baselib/Utf.h>
 
@@ -139,6 +140,69 @@ UTF_AUTO_TEST_CASE( H2Driver_RequestFieldsAreRefusedAsOnEveryProtocolTests )
         NotSupportedException,
         "To go through a proxy, configure it on the session"
         );
+
+    /*
+     * CS-48 of notes/plans/http2-branch-review-implementation-plan.md: a URL which does not say where the request goes,
+     * and a TRACE, which the server would send back with its content and its fields. Both are asked ahead of the Host,
+     * as over HTTP/1.1. A TRACE with nothing of it goes out, and a block without octets is no content
+     */
+
+    for( const std::string url : { "http:/no-host", "/no-scheme", "//example.com/no-scheme" } )
+    {
+        UTF_MESSAGE( "The URL '" + url + "' - refused" );
+
+        auto request = makeRequest( url );
+
+        UTF_CHECK_THROW_MESSAGE(
+            ( void ) driver_t::toSessionRequest( request ),
+            ArgumentException,
+            "has no scheme or no host"
+            );
+
+        request.headers().append( "Host", "attacker.example" );
+
+        UTF_CHECK_THROW_MESSAGE(
+            ( void ) driver_t::toSessionRequest( request ),
+            ArgumentException,
+            "has no scheme or no host"
+            );
+    }
+
+    auto trace = makeRequest( "https://example.com/p", "TRACE" );
+
+    UTF_CHECK_EQUAL( pseudoHeaderOf( emittedFields( trace ), ":method" ), std::string( "TRACE" ) );
+
+    auto block = data::DataBlock::copy( "body", 4U );
+
+    block -> setOffset1( 4U );
+
+    trace.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
+
+    UTF_CHECK_NO_THROW( ( void ) driver_t::toSessionRequest( trace ) );
+
+    block -> setOffset1( 3U );
+
+    const auto chkTraceRefused = [ &trace ]( SAA_in const std::string& reason ) -> void
+    {
+        UTF_CHECK_THROW_MESSAGE( ( void ) driver_t::toSessionRequest( trace ), ArgumentException, reason );
+    };
+
+    chkTraceRefused( "A TRACE request cannot have content" );
+
+    trace.bodySource(
+        om::ObjPtrCopyable< httpclient::BodySource >(
+            om::qi< httpclient::BodySource >( utest::h2driver::StubBodySource::createInstance() )
+            )
+        );
+
+    chkTraceRefused( "A TRACE request cannot have content" );
+
+    trace = makeRequest( "https://example.com/p", "TRACE" );
+
+    trace.headers().append( "Host", "attacker.example" );
+    trace.headers().append( "cookie", "login=1" );
+
+    chkTraceRefused( "A TRACE request cannot have the field Cookie" );
 
     /*
      * Controls, green on both sides: a token which is not one of the common methods goes out as

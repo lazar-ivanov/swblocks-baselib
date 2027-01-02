@@ -30,7 +30,6 @@
 #include <cstddef>
 #include <set>
 #include <string>
-#include <vector>
 
 #include <utests/baselib/Http1DriverTestUtils.h>
 #include <utests/baselib/Utf.h>
@@ -69,69 +68,53 @@ namespace utest
                 {
                     return e.what();
                 }
-                catch( InvalidDataFormatException& e )
-                {
-                    return std::string( "The serializer: " ) + e.what();
-                }
             }
 
             return std::string();
         }
 
         /**
-         * @brief Sends these requests over one connection, one behind the other, to a server which answers each that
-         * it gets with these octets and closes behind the last. Returns the cause of each
+         * @brief The cause of a request to a server which answers it with these octets, and then closes
          */
 
-        inline auto causesAfter(
-            SAA_in          const std::vector< bl::httpclient::ClientRequest >& requests,
-            SAA_in          const std::vector< std::string >&                   responses,
+        inline auto causeAfter(
+            SAA_in          const std::string&                                  response,
             SAA_in_opt      const bl::httpclient::Http1ResponseLimits&          limits =
                                 bl::httpclient::Http1ResponseLimits()
             )
-            -> std::vector< std::string >
+            -> std::string
         {
             using namespace bl;
             using namespace bl::tasks;
 
             ScriptedPeer peer(
-                [ &responses ]( SAA_inout ScriptedPeer&, SAA_inout asio::ip::tcp::socket& socket ) -> void
+                [ &response ]( SAA_inout ScriptedPeer&, SAA_inout asio::ip::tcp::socket& socket ) -> void
                 {
-                    for( const auto& response : responses )
-                    {
-                        ( void ) ScriptedPeer::readRequest( socket );
+                    ( void ) ScriptedPeer::readRequest( socket );
 
-                        ScriptedPeer::send( socket, response );
-                    }
-
+                    ScriptedPeer::send( socket, response );
                     ScriptedPeer::closeSocket( socket );
                 }
                 );
 
-            std::vector< std::string > result;
+            const auto sink = RecordingSinkImpl::createInstance();
 
             scheduleAndExecuteInParallel(
                 [ & ]( SAA_in const queue_ptr_t& eq ) -> void
                 {
                     eq -> setOptions( ExecutionQueue::OptionKeepAll );
 
-                    const auto driver = establishWithLimits< UncheckedDriver >( eq, peer.port(), limits );
+                    const auto driver = establishWithLimits( eq, peer.port(), limits );
                     const auto driverTask = om::qi< Task >( driver );
 
                     eq -> push_back( driverTask );
 
-                    for( const auto& request : requests )
-                    {
-                        const auto sink = RecordingSinkImpl::createInstance();
+                    ( void ) driver -> submit(
+                        makeRequest( peer.port() ),
+                        om::qi< httpclient::ClientStreamEventSink >( sink )
+                        );
 
-                        driver -> submitUnchecked( request, om::qi< httpclient::ClientStreamEventSink >( sink ) );
-
-                        UTF_REQUIRE( sink -> waitForClosed() );
-
-                        result.push_back( causeOf( sink ) );
-
-                        UTF_CHECK_EQUAL( ! sink -> errorCode(), result.back().empty() );
-                    }
+                    UTF_REQUIRE( sink -> waitForClosed() );
 
                     eq -> wait( driverTask );
                 }
@@ -139,7 +122,11 @@ namespace utest
 
             UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
 
-            return result;
+            const auto cause = causeOf( sink );
+
+            UTF_CHECK_EQUAL( ! sink -> errorCode(), cause.empty() );
+
+            return cause;
         }
 
         /**
@@ -203,23 +190,13 @@ namespace utest
             return causeOf( sink );
         }
 
-        inline auto causeAfter(
-            SAA_in          const std::string&                                  response,
-            SAA_in_opt      const bl::httpclient::Http1ResponseLimits&          limits =
-                                bl::httpclient::Http1ResponseLimits()
-            )
-            -> std::string
-        {
-            return causesAfter( { makeRequest( 80U ) }, { response }, limits )[ 0U ];
-        }
-
     } // http1causes
 
 } // utest
 
 /**
- * @brief Each way in which a response can be refused has a sentence of its own, and so have the server's close and a
- * request which cannot be written
+ * @brief Each way in which a response can be refused has a sentence of its own, and so has the server's close. A
+ * complete response has none, and a request which its caller gives up has none either
  */
 
 UTF_AUTO_TEST_CASE( Http1Driver_ABadResponseIsExplainedTests )
@@ -305,27 +282,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_ABadResponseIsExplainedTests )
     UTF_CHECK_EQUAL( causeAfter( ok + "\r\nall of it" ), std::string() );
 
     /*
-     * A request which cannot be written, and one behind it whose response is cut: each has its own cause
-     */
-
-    const auto causes = causesAfter(
-        { makeRequest( 80U, "/", "GET\r\n" ), makeRequest( 80U ) },
-        { ok + "Content-Length: 5\r\n\r\nab" }
-        );
-
-    UTF_REQUIRE_EQUAL( causes.size(), 2U );
-
-    UTF_CHECK_EQUAL(
-        causes[ 0U ],
-        std::string(
-            "The serializer: The HTTP request method is empty or carries a character which is not allowed in a token"
-            )
-        );
-
-    UTF_CHECK_EQUAL( causes[ 1U ], middle );
-
-    /*
-     * And one behind it which its caller gives up has none
+     * A request which its caller gives up has no cause
      */
 
     ScriptedPeer peer(
@@ -336,7 +293,6 @@ UTF_AUTO_TEST_CASE( Http1Driver_ABadResponseIsExplainedTests )
         }
         );
 
-    const auto unwritable = RecordingSinkImpl::createInstance();
     const auto cancelled = RecordingSinkImpl::createInstance();
 
     tasks::scheduleAndExecuteInParallel(
@@ -344,17 +300,10 @@ UTF_AUTO_TEST_CASE( Http1Driver_ABadResponseIsExplainedTests )
         {
             eq -> setOptions( tasks::ExecutionQueue::OptionKeepAll );
 
-            const auto driver = establishWithLimits< UncheckedDriver >( eq, peer.port() );
+            const auto driver = establishDriver( eq, peer.port() );
             const auto driverTask = om::qi< tasks::Task >( driver );
 
             eq -> push_back( driverTask );
-
-            driver -> submitUnchecked(
-                makeRequest( peer.port(), "/", "GET\r\n" ),
-                om::qi< httpclient::ClientStreamEventSink >( unwritable )
-                );
-
-            UTF_REQUIRE( unwritable -> waitForClosed() );
 
             const auto handle = driver -> submit(
                 makeRequest( peer.port() ),
@@ -369,7 +318,6 @@ UTF_AUTO_TEST_CASE( Http1Driver_ABadResponseIsExplainedTests )
         }
         );
 
-    UTF_CHECK( ! causeOf( unwritable ).empty() );
     UTF_CHECK( asio::error::operation_aborted == cancelled -> errorCode() );
     UTF_CHECK_EQUAL( causeOf( cancelled ), std::string() );
 }

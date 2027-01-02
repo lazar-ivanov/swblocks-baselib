@@ -140,6 +140,8 @@ rule gets its rows in `utf_baselib_httpclient11/TestRequestFields.h`. No other t
 texts: ISSUE-3's row for `onStartRequest( )`, CS-32's step 2 and CS-33's note in the plan, and a line in the release
 notes.
 
+*Done 2027-01-01, CS-48.* The release notes have no line, since the client is new.
+
 ### 3. A failed cancel at the end of a connection is swallowed
 
 It is as Fable says. The HTTP/2 driver uses the cancel which throws, and `applyDecision( )`
@@ -437,6 +439,8 @@ fields can be read in the answer. It takes a program which asks for this method 
 goes with point 2, which changes the same file. To refuse the method altogether, as browsers do, would be less code.
 But it would take a valid request away from whoever sends one today.
 
+*Done 2027-01-01, CS-48.*
+
 ### 28. When a connection fails, its requests are told the reason, but not the exception behind it
 
 When the engine ends a connection by an error, it closes every stream with the error's code and text
@@ -455,6 +459,10 @@ host out on purpose. Then it adds the request's URL to the exception, with the h
 writes a password where only the name of a host belongs.
 
 **The fix.** When it is the URL which was refused, the exception gets none.
+
+*Done 2027-01-01, CS-48.* Where the host was refused, the error info says `[REFUSED]`, and so does each message which
+names the URL. Two did, for a timeout which is over at once and in `throwHttpException( )`. Where only the path was
+refused, the host stays in.
 
 ### 32. The gateway writes the cookies of a reply which it rejects into its log
 

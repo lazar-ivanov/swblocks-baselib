@@ -5,11 +5,10 @@
 --log_level=test_suite --run_test=Http1Codec_WhatStaysAnErrorWithoutTheSpaceTests
 --log_level=test_suite --run_test=Http1Codec_AStatusBelow100IsRefusedTests
 
-# CS-32 as well - how a request of the HTTP/1.1 driver ends: a cancel, a head which cannot be written, a long line
+# CS-32 as well - how a request of the HTTP/1.1 driver ends: a cancel, a long line
 --log_level=test_suite --run_test=Http1Driver_ACancelAfterTheStartEndsTheConnectionTests
 --log_level=test_suite --run_test=Http1Driver_ACancelInTheMiddleOfTheContentTests
 --log_level=test_suite --run_test=Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests
---log_level=test_suite --run_test=Http1Driver_AnUnwritableRequestIsNotRetryableTests
 --log_level=test_suite --run_test=Http1Driver_ALongFieldLineFitsARaisedLimitTests
 --log_level=test_suite --run_test=Http1Driver_ALineWithoutAnEndIsRefusedTests
 

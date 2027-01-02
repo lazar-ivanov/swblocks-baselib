@@ -475,6 +475,17 @@ namespace bl
                 return nullptr != m_body || nullptr != m_bodySource;
             }
 
+            /**
+             * @brief Whether the request has content: a streamed body, or a buffered one which is not empty
+             */
+
+            bool hasContent() const NOEXCEPT
+            {
+                return
+                    nullptr != m_bodySource ||
+                    ( nullptr != m_body && m_body -> size() > m_body -> offset1() );
+            }
+
             HttpRequestKind kind() const NOEXCEPT
             {
                 return m_kind;

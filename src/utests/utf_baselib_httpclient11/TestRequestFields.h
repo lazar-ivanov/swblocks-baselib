@@ -796,6 +796,80 @@ UTF_AUTO_TEST_CASE( Http1Driver_SubmitRefusesARequestAtFaultTests )
         scripts.push_back( std::move( script ) );
     }
 
+    /*
+     * CS-48 of notes/plans/http2-branch-review-implementation-plan.md: a URL which does not say where the request goes,
+     * and a TRACE, which the server would send back with its content and its fields. Both are asked ahead of the Host,
+     * as over HTTP/2
+     */
+
+    for( const auto& url :
+        { std::string( "http:/no-host" ), std::string( "/no-scheme" ), "//" + authority + "/no-scheme" } )
+    {
+        Script script;
+
+        script.description = "the URL '" + url + "'";
+        script.request = makeRequestTo( url );
+        script.isArgument = true;
+        script.reason = "has no scheme or no host";
+        script.unechoed = "no-";
+
+        scripts.push_back( std::move( script ) );
+    }
+
+    {
+        Script script;
+
+        script.description = "a URL without a scheme, and a Host naming another authority";
+        script.request = makeRequestTo( "//" + authority + "/no-scheme" );
+        script.request.headers().append( "Host", "attacker.example" );
+        script.isArgument = true;
+        script.reason = "has no scheme or no host";
+
+        scripts.push_back( std::move( script ) );
+    }
+
+    {
+        Script script;
+
+        script.description = "a TRACE with a body";
+        script.request = makeRequestTo( origin + "/trace", "TRACE" );
+        script.request.body( om::ObjPtrCopyable< data::DataBlock >( data::DataBlock::copy( "body", 4U ) ) );
+        script.isArgument = true;
+        script.reason = "A TRACE request cannot have content";
+
+        scripts.push_back( std::move( script ) );
+    }
+
+    {
+        Script script;
+
+        script.description = "a TRACE with a streamed body";
+        script.request = makeRequestTo( origin + "/trace-streamed", "TRACE" );
+        script.request.bodySource(
+            om::ObjPtrCopyable< httpclient::BodySource >(
+                om::qi< httpclient::BodySource >( RefusingBodySourceImpl::createInstance() )
+                )
+            );
+        script.isArgument = true;
+        script.reason = "A TRACE request cannot have content";
+
+        scripts.push_back( std::move( script ) );
+    }
+
+    {
+        Script script;
+
+        script.description = "a TRACE with a cookie, and a Host naming another authority";
+        script.request = makeRequestTo( origin + "/trace-cookie", "TRACE" );
+        script.request.headers().append( "Host", "attacker.example" );
+        script.request.headers().append( "cookie", "login=s3cr3t" );
+        script.isArgument = true;
+        script.reason = "A TRACE request cannot have the field Cookie";
+        script.unechoed = "s3cr3t";
+
+        scripts.push_back( std::move( script ) );
+    }
+
     std::vector< Submission > submissions;
 
     httpclient::ConnectionState stateAfterRefusals = httpclient::ConnectionState::Closed;

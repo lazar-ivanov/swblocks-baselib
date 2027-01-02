@@ -201,6 +201,44 @@ UTF_AUTO_TEST_CASE( ClientSession_TheCookiesAreThoseOfTheStartTests )
 }
 
 /**
+ * @brief A server sends a TRACE back as it came, so it gets no cookie of the jar - point 27 of the same record, CS-48
+ * of the same plan
+ */
+
+UTF_AUTO_TEST_CASE( ClientSession_ATraceHasNoCookieTests )
+{
+    using namespace bl;
+    using namespace utest::sessionstart;
+
+    Http1Peer peer( { ok(), ok() } );
+
+    const auto session = makeSession();
+
+    auto request = requestTo( peer, "/" );
+
+    ( void ) session -> cookieJar().setCookie( request.url(), "login=1" );
+
+    const auto get = session -> createRequestTask( request );
+
+    request.method( "TRACE" );
+
+    const auto trace = session -> createRequestTask( request );
+
+    UTF_CHECK_EQUAL( runOnce( get ), std::string() );
+    UTF_CHECK_EQUAL( runOnce( trace ), std::string() );
+
+    session -> dispose();
+
+    const auto received = peer.received();
+
+    UTF_REQUIRE_EQUAL( received.size(), 2U );
+
+    UTF_CHECK_EQUAL( cookieOf( received[ 0U ] ), std::string( "login=1" ) );
+    UTF_CHECK_EQUAL( received[ 1U ].method, std::string( "TRACE" ) );
+    UTF_CHECK_EQUAL( cookieOf( received[ 1U ] ), std::string( "none" ) );
+}
+
+/**
  * @brief A request which is sent again reads the jar again
  */
 

@@ -201,7 +201,7 @@ pushes the rest outward, and the author accepted the result:
 | `crypto/CryptoBase.h` | `bl::crypto` | shaped client contexts, floor check (3.3) *(since the TLS isolation, 2026-12-22)* |
 | `httpclient/impersonation/*.h` | `bl::httpclient::impersonation` | TLS client profiles, their name rules and contexts; ClientHello parsing, JA3 and JA4; browser profiles and their loader (3.3, 6.2) *(moved from `crypto/` and `httpclient/` by the TLS isolation, 2026-12-22, `issues/tls-impersonation-isolation-design.md`)* |
 | `http/HeaderList.h` | `bl::http` | ordered multi-value header list (3.5) |
-| `http/RequestFields.h` | `bl::http` | the rules a request's method and `Host` field are held to, by both drivers *(since CS-13, 2026-12-23, `issues/cs13-rider-host-refusal-design.md`)* |
+| `http/RequestFields.h` | `bl::http` | the rules a request's method and `Host` field are held to, by both drivers *(since CS-13, 2026-12-23, `issues/cs13-rider-host-refusal-design.md`)*, the fields on its content *(CS-30, 2026-12-30)*, its URL, and what a `TRACE` may have *(CS-48, 2027-01-01)* |
 | `http/TrailerFields.h` | `bl::http` | the fields a trailer section may not carry, for both protocols *(since CS-26, 2026-12-30)* |
 | `http2/*.h` | `bl::http2` | frames, HPACK, flow control, stream states, `Session`, fingerprint |
 | `http2/Http2ConnectionTask.h` | `bl::tasks` | the HTTP/2 I/O shell |
@@ -1235,6 +1235,14 @@ browser profile's `te: trailers`, which a browser sends over HTTP/2, off HTTP/1.
 - *`Expect`* goes from a request without content, as RFC 9110 section 10.1.1 asks.
 - *The method `CONNECT`* is refused. The tunnel stage (3.6) speaks it, and nothing else does.
 
+*Since CS-48 (2027-01-01) two rules more are held at submit, over both protocols and in the same order:*
+
+- *The URL* has a scheme and a host. The session, the facade and the pool's key need both anyway, so this is for a
+  program which uses a driver by itself. Before, one without a host went out, with an empty `Host` or without
+  `:authority`. One without a scheme went out over HTTP/1.1, and failed late and without a reason over HTTP/2.
+- *A `TRACE`* has no content, and no `Authorization`, `Cookie` or `Proxy-Authorization`, as RFC 9110 section 9.3.8
+  asks: a server sends it back as it came. The session puts no cookie of its jar on one.
+
 *Since CS-32 (2026-12-30):*
 
 - *A cancel ends the connection at once*, since HTTP/1.1 cannot reset a stream: the socket is shut down, whether the
@@ -1242,7 +1250,8 @@ browser profile's `te: trailers`, which a browser sends over HTTP/2, off HTTP/1.
   there either. Only a cancel ahead of the driver's own start ends with one. The accepted limit of a cancel which lands
   between two steps of a TLS read holds here too (`issues/astra2-cs6-lost-forced-cancel-design.md` §5). Behind the pool
   its own cancel follows, and ends such a read as well.
-- *A request which cannot be written* fails by itself, is not sent again, and leaves its connection in the pool.
+- *A request which cannot be written* fails by itself, is not sent again, and leaves its connection in the pool. *Since
+  CS-48 (2027-01-01) there is none: `submit( )` refuses it.*
 - *A status line which ends right behind the status code* is read, as every browser reads it, although RFC 9112 section
   4 wants a space there also ahead of an empty reason. Here Beast is too strict, where the points below are about what
   it is too lenient for. A status below 100 is refused, and one from 600 on is handed over as it came, as over HTTP/2.

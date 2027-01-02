@@ -198,8 +198,8 @@ namespace bl
              *
              * The refusals below are made here. What a connection refuses, such as a method which no protocol may
              * carry, fails the task when it runs. The cookies which the request is sent with are those which the jar
-             * has when the task starts, and the time limit begins then too. A request which is never run leaves the
-             * jar alone
+             * has when the task starts, or none for a TRACE, and the time limit begins then too. A request which is
+             * never run leaves the jar alone
              *
              * @throw ArgumentException when the URL is not an absolute http or https URL, or when a
              * request with a streamed body has more than one Content-Length
@@ -1917,13 +1917,15 @@ namespace bl
                 advanceFetchSite( m_next.url() );
 
                 /*
-                 * isHttpApi is TRUE from this client and there is no second answer to give - see
-                 * the note at ClientSessionT on RFC 6265 5.3 step 11
+                 * A TRACE gets no cookie, since the server sends back what it gets ( http::RequestFields::
+                 * chkTraceRequest( ) ). isHttpApi is TRUE from this client and there is no second answer to
+                 * give - see the note at ClientSessionT on RFC 6265 5.3 step 11
                  */
 
                 m_request = prepareRequest(
                     m_next,
-                    isJarRead ? m_plan.state -> cookieJar.cookieHeaderValue( m_next.url() ) : std::string()
+                    isJarRead && "TRACE" != m_next.method() ?
+                        m_plan.state -> cookieJar.cookieHeaderValue( m_next.url() ) : std::string()
                     );
 
                 if( HttpClientRequestConfig::isArmed( remaining ) )

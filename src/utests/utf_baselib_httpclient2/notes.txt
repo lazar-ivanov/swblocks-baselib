@@ -26,3 +26,7 @@
 --log_level=test_suite --run_test=TcpTunnelStage_TheReadsAreExactTests
 --log_level=test_suite --run_test=TcpTunnelStage_TheRefusalIsPrintableTests
 --log_level=test_suite --run_test=TcpTunnelStage_NoLocaleReachesTheConnectTests
+
+# CS-48 of notes/plans/http2-branch-review-implementation-plan.md - what a request's URL and a TRACE may say
+--log_level=test_suite --run_test=RequestFields_TheUrlNeedsASchemeAndAHostTests
+--log_level=test_suite --run_test=RequestFields_ATraceCarriesNothingSensitiveTests

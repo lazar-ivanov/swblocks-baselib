@@ -415,6 +415,15 @@ namespace bl
 
             cpp::ScalarTypeIniter< bool >                                           m_isScheduled;
             cpp::ScalarTypeIniter< bool >                                           m_isCancelLatched;
+
+            /*
+             * The URL of the request, which is made first, and whether its host was refused. Such a host can be
+             * anything, credentials included, so nothing shows it then - see createUrl( )
+             */
+
+            net::Uri                                                                m_requestUrl;
+            cpp::ScalarTypeIniter< bool >                                           m_isHostRefused;
+
             om::ObjPtr< httpclient::ClientRequestTask >                             m_requestTask;
             om::ObjPtr< detail::SimpleHttp2BodySinkImpl >                           m_sink;
             time::ptime                                                             m_scheduledAt;
@@ -463,11 +472,16 @@ namespace bl
 
             /**
              * @brief The URL in the messages and the errinfo, as the old task writes it: the port always, and the
-             * path [REDACTED] in secure mode
+             * path [REDACTED] in secure mode. Where the host was refused it is [REFUSED], in any mode
              */
 
             std::string createUrl() const
             {
+                if( m_isHostRefused )
+                {
+                    return "[REFUSED]";
+                }
+
                 return resolveMessage(
                     BL_MSG()
                         << getProtocol()
@@ -506,7 +520,7 @@ namespace bl
                 httpclient::ClientRequest request;
 
                 request.method( cpp::copy( m_action ) );
-                request.url( createRequestUrl() );
+                request.url( m_requestUrl );
 
                 /*
                  * The caller's headers, validated and ordered by name, then the two the old task sent of its own,
@@ -895,27 +909,40 @@ namespace bl
                     return failing;
                 }
 
-                if( isTimedOutAtOnce() )
-                {
-                    m_timedOut = true;
-
-                    const auto eptr = std::make_exception_ptr(
-                        BL_EXCEPTION(
-                            createException< TimeoutException >( true /* isExpected */ ),
-                            createTimeoutMessage()
-                            )
-                        );
-
-                    return SimpleTaskImpl::createInstance< Task >(
-                        [ eptr ]() -> void
-                        {
-                            cpp::safeRethrowException( eptr );
-                        }
-                        );
-                }
-
                 try
                 {
+                    /*
+                     * The host by itself first, since it is the only part which has to stay out. Where the path is
+                     * refused, the failure still says which server the request was for
+                     */
+
+                    m_isHostRefused = true;
+
+                    ( void ) http::RequestFields::makeRequestUrl( getProtocol(), m_host, m_port, "/" );
+
+                    m_isHostRefused = false;
+
+                    m_requestUrl = createRequestUrl();
+
+                    if( isTimedOutAtOnce() )
+                    {
+                        m_timedOut = true;
+
+                        const auto eptr = std::make_exception_ptr(
+                            BL_EXCEPTION(
+                                createException< TimeoutException >( true /* isExpected */ ),
+                                createTimeoutMessage()
+                                )
+                            );
+
+                        return SimpleTaskImpl::createInstance< Task >(
+                            [ eptr ]() -> void
+                            {
+                                cpp::safeRethrowException( eptr );
+                            }
+                            );
+                    }
+
                     m_sink = detail::SimpleHttp2BodySinkImpl::createInstance( m_maxResponseSize );
 
                     const auto session =

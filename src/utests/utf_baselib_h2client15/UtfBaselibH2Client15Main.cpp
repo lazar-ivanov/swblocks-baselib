@@ -30,6 +30,10 @@
  *
  * WHY THIS MODULE EXISTS, and it is the size policy: see utf_baselib_h2client14's main
  *
+ * WHAT THIS MODULE PAYS FOR, and why it is over the 40 MB target: 51.2 MB clang debug (a64), for a whole client
+ * with both drivers, which a split would pay for twice. The maintainer has allowed the case of
+ * TestSimpleHttp2RefusedHost.h here (2027-01-01)
+ *
  * The module is devenv7+ only: the stranded policies #error on a Boost older than 1.72, and the
  * devenv7_only marker next to this file is what keeps it out of the build on devenv2-6
  * (projects/make/common.mk)
@@ -44,3 +48,4 @@
  */
 
 #include "TestSimpleHttp2Task.h"
+#include "TestSimpleHttp2RefusedHost.h"

@@ -220,62 +220,6 @@ namespace utest
         typedef bl::om::ObjectImpl< ThrowingCommandProbeT<> >                   ThrowingCommandProbe;
 
         /**
-         * @brief A driver whose mailbox a case can put a request into which submit( ) would never make:
-         * one without a scheme
-         */
-
-        template
-        <
-            typename E = void
-        >
-        class MalformedRequestProbeT : public DriverProbeT< plain_policy_t >
-        {
-            BL_DECLARE_OBJECT_IMPL( MalformedRequestProbeT )
-
-        public:
-
-            typedef DriverProbeT< plain_policy_t >                                    base_type;
-
-        protected:
-
-            MalformedRequestProbeT(
-                SAA_in          ConnectionKey                                   key,
-                SAA_in          typename base_type::factory_ptr_t               driverFactory,
-                SAA_in          Http2ConnectionConfig                           h2config,
-                SAA_in          ClientConnectionConfig                          config
-                )
-                :
-                base_type(
-                    BL_PARAM_FWD( key ),
-                    BL_PARAM_FWD( driverFactory ),
-                    BL_PARAM_FWD( h2config ),
-                    BL_PARAM_FWD( config )
-                    )
-            {
-            }
-
-        public:
-
-            void submitWithoutAScheme( SAA_in const bl::om::ObjPtr< RecordingSink >& sink )
-            {
-                typename base_type::Command command;
-
-                command.kind = base_type::CommandKind::Submit;
-                command.handle = 1000000U;
-                command.request.method = "GET";
-                command.request.path = "/";
-                command.request.authority = "127.0.0.1";
-                command.sink = bl::om::ObjPtrCopyable< ClientStreamEventSink >(
-                    bl::om::qi< ClientStreamEventSink >( sink )
-                    );
-
-                UTF_REQUIRE( base_type::postCommand( std::move( command ) ) );
-            }
-        };
-
-        typedef bl::om::ObjectImpl< MalformedRequestProbeT<> >                  MalformedRequestProbe;
-
-        /**
          * @brief A block whose data begins behind 'offset' octets which are not part of it
          */
 
@@ -1074,8 +1018,8 @@ UTF_AUTO_TEST_CASE( H2Driver_HandlesFollowTheQueueTests )
 }
 
 /**
- * @brief A request at fault is refused for good and not offered for a retry, and the connection it was
- * put on goes on: it ends by its idle timer
+ * @brief A request at fault is refused out of submit( ), with the reason, so nobody tries it again. The server hears
+ * nothing of it, and the connection has the next one
  */
 
 UTF_AUTO_TEST_CASE( H2Driver_AMalformedRequestIsNotRetryableTests )
@@ -1084,50 +1028,54 @@ UTF_AUTO_TEST_CASE( H2Driver_AMalformedRequestIsNotRetryableTests )
     using namespace bl::tasks;
     using namespace utest::h2waiting;
 
-    DirectedPeer peer;
+    DirectedPeer::Options options;
 
-    Http2ConnectionConfig h2config;
+    options.isAnswering = true;
 
-    h2config.idleTimeout = time::milliseconds( 1000 );
+    DirectedPeer peer( options );
 
-    const auto driver = makeDriver< MalformedRequestProbe >( peer.port(), h2config );
+    const auto driver = makeDriver< PlainDriver >( peer.port() );
 
     const auto sink = RecordingSink::createInstance();
+    const auto refused = RecordingSink::createInstance();
 
     runDriver(
         driver,
         [ & ]() -> void
         {
-            /*
-             * Only now, since a connection arms its idle timer once more at the end of its opening.
-             * This request disarms it, and what has to arm it again is the refusal
-             */
+            const EndsThePeer ending( peer );
 
             UTF_REQUIRE( peer.waitForSettingsAcknowledged( 1U ) );
 
-            driver -> submitWithoutAScheme( sink );
+            const auto submitRefused = [ & ]( SAA_in const ClientRequest& request, SAA_in const std::string& reason )
+                -> void
+            {
+                UTF_CHECK_THROW_MESSAGE(
+                    ( void ) driver -> submit( request, om::qi< ClientStreamEventSink >( refused ) ),
+                    ArgumentException,
+                    reason
+                    );
+            };
+
+            submitRefused( makeRequest( "http:/no-host" ), "has no scheme or no host" );
+            submitRefused( makeRequest( "/no-scheme" ), "has no scheme or no host" );
+            submitRefused( requestTo( "/", "TRACE", "body" ), "A TRACE request cannot have content" );
+
+            ( void ) submitTo( om::qi< ClientConnection >( driver ), requestTo( "/next" ), sink );
 
             sink -> waitForClosed();
-
-            UTF_REQUIRE(
-                peer.waitFor(
-                    []( SAA_in const PeerSeen& seen ) -> bool
-                    {
-                        return 0U != seen.count( http2::Globals::FRAME_TYPE_GOAWAY );
-                    }
-                    )
-                );
         }
         );
 
     UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
 
-    chkTaskSucceeded( om::qi< Task >( driver ) );
+    UTF_CHECK( ! sink -> errorCode() );
+    UTF_CHECK( refused -> records().empty() );
 
-    UTF_CHECK_EQUAL( peer.seen().requests.size(), 0U );
+    const auto requests = peer.seen().requests;
 
-    UTF_CHECK_EQUAL( sink -> errorCode(), eh::errc::make_error_code( eh::errc::invalid_argument ) );
-    UTF_CHECK( ! sink -> isRetryable() );
+    UTF_REQUIRE_EQUAL( requests.size(), 1U );
+    UTF_CHECK_EQUAL( requests[ 0U ].path, std::string( "/next" ) );
 }
 
 /**

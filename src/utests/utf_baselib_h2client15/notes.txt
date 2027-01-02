@@ -8,3 +8,6 @@
 --log_level=message --run_test=SimpleHttp2_CharsetOverHttp1Tests
 --log_level=message --run_test=SimpleHttp2_UrlOverHttp1Tests
 --log_level=message --run_test=SimpleHttp2_TeardownTests
+
+# CS-48 of notes/plans/http2-branch-review-implementation-plan.md - a host which is refused stays out of the failure
+--log_level=test_suite --run_test=SimpleHttp2_ARefusedHostStaysOutTests

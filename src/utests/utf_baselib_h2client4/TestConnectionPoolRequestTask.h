@@ -124,6 +124,12 @@ namespace utest
                 try
                 {
                     bl::http::RequestFields::chkRequestMethod( request.method() );
+                    bl::http::RequestFields::chkRequestUrl( request.url() );
+                    bl::http::RequestFields::chkTraceRequest(
+                        request.method(),
+                        request.headers(),
+                        request.hasContent()
+                        );
                     bl::http::RequestFields::chkRequestHost( request.url(), request.headers() );
                 }
                 catch( std::exception& )

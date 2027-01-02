@@ -642,45 +642,16 @@ namespace bl
             }
 
             /**
-             * @brief Writes out the head of the request, or answers false where the request itself is at fault, and
-             * keeps the exception which says how
-             */
-
-            bool tryRenderRequestHead( SAA_in const httpclient::ClientRequest& request )
-            {
-                try
-                {
-                    m_requestHead = serializeRequestHead( request );
-
-                    return true;
-                }
-                catch( InvalidDataFormatException& e )
-                {
-                    BL_LOG_MULTILINE(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "An HTTP/1.1 request cannot be written:\n"
-                            << eh::diagnostic_information( e )
-                        );
-
-                    m_streamFailure = std::current_exception();
-                }
-
-                return false;
-            }
-
-            /**
              * @brief Starts the request a submit( ... ) handed over - on the stream's executor
              *
              * NOT one of the task handler macros, and that is the point of the shape below. This
              * runs from submit( )'s plain post rather than from the completion of an accounted
              * operation, so the epilogs are both wrong for it: BL_TASKS_HANDLER_END_MULTIOP would
              * account for an operation which was never begun, and an epilog which completes the
-             * task would take a terminal path with the read still in flight. Instead the
-             * failures are separated - a request which cannot be written fails the REQUEST and
-             * leaves the connection up, which is right because not one byte of it reached the wire,
-             * while any other failure to make it ready, or to start the write, fails the connection
-             * and is accounted for as an operation. The start handler also calls it, from inside its
+             * task would take a terminal path with the read still in flight. Instead a failure to
+             * make the request ready, or to start the write, fails the connection and is accounted
+             * for as an operation. A request which is at fault itself does not get here: submit( )
+             * has refused it. The start handler also calls it, from inside its
              * own accounted handler, where the same shape is right: its operation is still pending,
              * so no exit can make a terminal due
              */
@@ -752,8 +723,6 @@ namespace bl
 
                 std::vector< asio::const_buffer > buffers;
 
-                bool isRendered = false;
-
                 try
                 {
                     m_parser.reset(
@@ -783,7 +752,7 @@ namespace bl
                         }
                         );
 
-                    isRendered = tryRenderRequestHead( request );
+                    m_requestHead = serializeRequestHead( request );
 
                     m_requestBody = request.body();
 
@@ -813,22 +782,6 @@ namespace bl
                     return;
                 }
 
-                if( ! isRendered )
-                {
-                    /*
-                     * Not one byte of it reached the socket, so the connection may have the next request. This one
-                     * would fail on every other connection in the same way
-                     */
-
-                    finishStream(
-                        eh::errc::make_error_code( eh::errc::invalid_argument ),
-                        false /* isRetryable */,
-                        true /* isConnectionUsable */
-                        );
-
-                    return;
-                }
-
                 /*
                  * MARKED BEFORE THE WRITE IS ISSUED, AND NOT WHEN IT COMPLETES. From here on this
                  * request is not provably unsent: the octets may be on the wire, and acted on by
@@ -844,10 +797,9 @@ namespace bl
                  * the same reason - isHeadersProduced at hand-off, "not provably unwritten"
                  *
                  * The paths which reached no socket all return ABOVE this line: the isClosing( )
-                 * check, a request which cannot be written, and a failure to make it ready. The
-                 * exact answer - "zero octets escaped, so this is safe to
-                 * replay" - is answered in onWriteCompleted( ), which is the one place that can
-                 * know it, and only once the write has settled
+                 * check, and a failure to make the request ready. The exact answer - "zero octets
+                 * escaped, so this is safe to replay" - is answered in onWriteCompleted( ), which is
+                 * the one place that can know it, and only once the write has settled
                  *
                  * m_isWriteInFlight GOES WITH IT AND IS NOT THE SAME FLAG. From here until the
                  * completion handler runs, the buffers handed to async_write( ) point into
@@ -1712,13 +1664,12 @@ namespace bl
              * onClosed, and the pool then asks this connection whether it may be reused. If the
              * verdict were applied after the event, that question would race the answer
              *
-             * 'isConnectionUsable' IS THE CALLER'S TO STATE AND IS NOT DERIVED FROM THE ERROR, which
-             * is the distinction a first version of this got wrong: a stream can fail without the
-             * connection failing with it. A request this driver refused to render never reached the
-             * socket, so the connection underneath it is exactly as it was and the next request may
-             * have it - while a response which failed to parse has left bytes on a connection
-             * nobody can now make sense of, and that one has to go. Only the response paths consult
-             * deriveIsReusable( )
+             * 'isConnectionUsable' IS THE CALLER'S TO STATE AND IS NOT DERIVED FROM THE ERROR. Only the
+             * end of a complete response consults deriveIsReusable( ). Every other caller says no, since
+             * whatever fails a stream here ends its connection too: a response which failed to parse has
+             * left bytes on a connection nobody can now make sense of, HTTP/1.1 has no reset for a
+             * request which was cancelled, and a server which closed has ended it already. A request
+             * which is at fault itself fails no stream: submit( ) has refused it
              */
 
             void finishStream(
@@ -1857,10 +1808,10 @@ namespace bl
 
                 /*
                  * THE WRITE'S STORAGE IS THE WRITE HANDLER'S TO RELEASE, and these two are only
-                 * this function's for the paths which never issued one - the isClosing( ) return
-                 * and the render failure of onStartRequest( ), and a cancel arriving before the
-                 * request was ever started. Releasing them while a write is in flight is H01
-                 * itself: the buffers handed to async_write( ) point into them
+                 * this function's for the paths which never issued one - the isClosing( ) return of
+                 * onStartRequest( ), and a cancel arriving before the request was ever started.
+                 * Releasing them while a write is in flight is H01 itself: the buffers handed to
+                 * async_write( ) point into them
                  *
                  * AND THE WRITE'S RECORD GOES WITH THEM, under the same condition and for a
                  * second reason of its own. How a write ended is a fact about THIS message, so a
@@ -2595,15 +2546,19 @@ namespace bl
                  * lock, since they are a pure function of the request (CS-13). Each is a throw,
                  * which the request task reads as the request's fault: it is not retried, and the
                  * connection stays the pool's. Made where the request is written instead, a refusal
-                 * would reach the caller as a bare error code, without its reason
+                 * would cost the connection, and the request would be tried again on another one
                  *
-                 * The method and the Host fields are held to http::RequestFields, the rule the
-                 * HTTP/2 driver keeps too, so the outcome does not depend on the protocol. A
-                 * caller's Transfer-Encoding is this driver's own refusal - HTTP/2 frames its own
-                 * data and removes the field - see serializeRequestHead( )
+                 * The method, the URL, what a TRACE may have and the Host fields are held to
+                 * http::RequestFields, the rules the HTTP/2 driver keeps too and in the same order,
+                 * so the outcome does not depend on the protocol. Behind them nothing is left which
+                 * the serializer could refuse. A caller's Transfer-Encoding is this driver's own
+                 * refusal - HTTP/2 frames its own data and removes the field - see
+                 * serializeRequestHead( )
                  */
 
                 http::RequestFields::chkRequestMethod( request.method() );
+                http::RequestFields::chkRequestUrl( request.url() );
+                http::RequestFields::chkTraceRequest( request.method(), request.headers(), request.hasContent() );
                 http::RequestFields::chkRequestHost( request.url(), request.headers() );
 
                 BL_CHK_T(

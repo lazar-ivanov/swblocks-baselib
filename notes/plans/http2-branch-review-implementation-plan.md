@@ -262,7 +262,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-58 | A failure is not told as a success | **the first finding of Astra's second review** | S | library | – | done 2027-01-01 |
 | CS-46 | A request leaves with the cookies of its start, and a limit is a limit | **26**, 21, 25, 15, a sentence for Astra's 22 | M | client (24 modules) | – | done 2027-01-01 |
 | CS-47 | The HTTP server, the gateway and the REST server | **17**, 7 (D1), 16, 32, 36, 37, 38, D4 | M | library | – | done 2027-01-01 |
-| CS-48 | What a request may say | 2, 27, 31 | M | library | – | |
+| CS-48 | What a request may say | 2, 27, 31 | M | library | – | done 2027-01-01 |
 | CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | |
 | CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | |
 | CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | |
@@ -935,7 +935,9 @@ line which reads the jar; in `httpclient/SimpleHttp2Task.h` `createWrappedTask( 
 - The URL of a request with `net::Uri::parse( "http:///p" )` has an authority and no host. Ask the host.
 - `createRequestUrl( )` throws `InvalidDataFormatException` for a path which is not well formed. The flag is set then
   too, and the exception says `[REFUSED]` in place of its URL. Nothing else is lost than what secure mode hides anyway:
-  outside it `errinfo_http_request_details` has the path.
+  outside it `errinfo_http_request_details` has the path. *As it was done (2027-01-01):* the host is asked by itself
+  first, and the flag stands for it alone. The host would have been lost too, and secure mode does not hide that one. So
+  a space in a path would have left a failure which names no server, and in secure mode nothing of the request at all.
 - The pool gives a request to a driver only behind its key, which needs a scheme and a host. So the new refusal reaches
   only a program which uses a driver or the request task by itself, and there `submit( )` throws: the request task
   takes an `ArgumentException` for the request's own fault (CS-25).
@@ -2596,7 +2598,7 @@ List them in the handoff, as the last plan did (AL1 there).
 | 26 | **Medium** | CS-46 | the jar is read at the start |
 | 27 | Low | CS-48 | refused by a rule, and no cookie of the jar |
 | 28 | Nit | CS-50 | the exception goes along |
-| 31 | Low | CS-48 | the URL is made first, and one which was refused is named nowhere |
+| 31 | Low | CS-48 | the host is asked first, and one which was refused is named nowhere |
 | 32 | Low | CS-47 | the gateway's log lines show a few named fields, and nothing else |
 | 36 | Low | CS-47 | the time limit says so |
 | 37 | Low | CS-47 | the status which a backend names stays |

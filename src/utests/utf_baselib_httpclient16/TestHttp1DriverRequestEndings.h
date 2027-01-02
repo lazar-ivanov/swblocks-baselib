@@ -69,91 +69,20 @@ namespace utest
         };
 
         /**
-         * @brief The driver, with a way past the checks of submit( )
+         * @brief Establishes a cleartext connection with these limits on a response
          */
 
-        template
-        <
-            typename E = void
-        >
-        class UncheckedDriverT : public bl::tasks::Http1ConnectionTaskT< plain_stream_t >
-        {
-            BL_DECLARE_OBJECT_IMPL( UncheckedDriverT )
-
-        public:
-
-            typedef bl::tasks::Http1ConnectionTaskT< plain_stream_t >           base_type;
-
-        protected:
-
-            UncheckedDriverT(
-                SAA_in          bl::httpclient::NegotiatedProtocol              negotiated,
-                SAA_inout       plain_stream_t::stream_ref&&                    connectedStream,
-                SAA_in          bl::httpclient::ConnectionKey                   key,
-                SAA_in          bl::httpclient::Http1ResponseLimits             limits
-                )
-                :
-                base_type(
-                    BL_PARAM_FWD( negotiated ),
-                    BL_PARAM_FWD( connectedStream ),
-                    BL_PARAM_FWD( key ),
-                    BL_PARAM_FWD( limits )
-                    )
-            {
-            }
-
-        public:
-
-            /**
-             * @brief Submits a good request, and puts this one in its place before the driver looks at it
-             */
-
-            void submitUnchecked(
-                SAA_in          const bl::httpclient::ClientRequest&            request,
-                SAA_in          const bl::om::ObjPtr< bl::httpclient::ClientStreamEventSink >& sink
-                )
-            {
-                const auto ref = base_type::selfRef();
-                const bl::om::ObjPtrCopyable< bl::httpclient::ClientStreamEventSink > sinkCopy( sink );
-
-                base_type::postToStreamExecutor(
-                    [ this, ref, request, sinkCopy ]() -> void
-                    {
-                        ( void ) base_type::submit(
-                            makeRequest( base_type::key().port ),
-                            sinkCopy
-                            );
-
-                        BL_MUTEX_GUARD( base_type::m_stateLock );
-
-                        base_type::m_request = request;
-                    }
-                    );
-            }
-        };
-
-        typedef bl::om::ObjectImpl< UncheckedDriverT<> >                        UncheckedDriver;
-
-        /**
-         * @brief Establishes a cleartext connection for this type of driver, with these limits on a response
-         */
-
-        template
-        <
-            typename DRIVER_IMPL
-        >
         inline auto establishWithLimits(
             SAA_in          const queue_ptr_t&                                  eq,
             SAA_in          const bl::os::port_t                                port,
-            SAA_in_opt      const bl::httpclient::Http1ResponseLimits&          limits =
-                                bl::httpclient::Http1ResponseLimits()
+            SAA_in          const bl::httpclient::Http1ResponseLimits&          limits
             )
-            -> bl::om::ObjPtr< DRIVER_IMPL >
+            -> bl::om::ObjPtr< PlainDriverImpl >
         {
             using namespace bl;
             using namespace bl::tasks;
 
-            const auto slot = std::make_shared< om::ObjPtr< DRIVER_IMPL > >();
+            const auto slot = std::make_shared< om::ObjPtr< PlainDriverImpl > >();
 
             auto factory = std::make_shared< httpclient::ClientDriverFactoryT< plain_stream_t > >();
 
@@ -166,7 +95,7 @@ namespace utest
                     )
                     -> om::ObjPtr< httpclient::ClientConnection >
                 {
-                    *slot = DRIVER_IMPL::createInstance(
+                    *slot = PlainDriverImpl::createInstance(
                         cpp::copy( negotiated ),
                         BL_PARAM_FWD( connectedStream ),
                         cpp::copy( key ),
@@ -383,79 +312,6 @@ UTF_AUTO_TEST_CASE( Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests )
 }
 
 /**
- * @brief A request which cannot be written fails by itself: it is not sent again, and the next one goes out over the
- * same connection
- */
-
-UTF_AUTO_TEST_CASE( Http1Driver_AnUnwritableRequestIsNotRetryableTests )
-{
-    using namespace bl;
-    using namespace bl::tasks;
-    using namespace utest::http1endings;
-
-    ScriptedPeer peer(
-        []( SAA_inout ScriptedPeer& self, SAA_inout asio::ip::tcp::socket& socket ) -> void
-        {
-            self.record( ScriptedPeer::readRequest( socket ) );
-
-            ScriptedPeer::send( socket, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n" );
-
-            self.waitForRelease();
-        }
-        );
-
-    const auto unwritable = RecordingSinkImpl::createInstance();
-    const auto next = RecordingSinkImpl::createInstance();
-
-    scheduleAndExecuteInParallel(
-        [ & ]( SAA_in const queue_ptr_t& eq ) -> void
-        {
-            eq -> setOptions( ExecutionQueue::OptionKeepAll );
-
-            const auto driver = establishWithLimits< UncheckedDriver >( eq, peer.port() );
-            const auto driverTask = om::qi< Task >( driver );
-
-            eq -> push_back( driverTask );
-
-            /*
-             * Not in the target, since no net::Uri takes a line break
-             */
-
-            driver -> submitUnchecked(
-                makeRequest( peer.port(), "/unwritable", "GET\r\nX-Smuggled: 1" ),
-                om::qi< httpclient::ClientStreamEventSink >( unwritable )
-                );
-
-            UTF_REQUIRE( unwritable -> waitForClosed() );
-
-            UTF_CHECK( httpclient::ConnectionState::Ready == driver -> state() );
-
-            const auto handle = driver -> submit(
-                makeRequest( peer.port(), "/next" ),
-                om::qi< httpclient::ClientStreamEventSink >( next )
-                );
-
-            UTF_CHECK( httpclient::ClientConnection::INVALID_STREAM_HANDLE != handle );
-            UTF_REQUIRE( next -> waitForClosed() );
-
-            peer.release();
-
-            eq -> wait( driverTask );
-
-            chkTaskSucceeded( driverTask );
-        }
-        );
-
-    UTF_CHECK( eh::errc::make_error_code( eh::errc::invalid_argument ) == unwritable -> errorCode() );
-    UTF_CHECK( ! unwritable -> isRetryable() );
-
-    UTF_CHECK_EQUAL( next -> finalStatus(), 200U );
-
-    UTF_REQUIRE_EQUAL( peer.records().size(), 1U );
-    UTF_CHECK_EQUAL( ScriptedPeer::requestLineOf( peer.records()[ 0U ] ), std::string( "GET /next HTTP/1.1" ) );
-}
-
-/**
  * @brief Where the limits allow a larger head, a field line may be as long as they say
  */
 
@@ -494,7 +350,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_ALongFieldLineFitsARaisedLimitTests )
 
             limits.maxHeadersSize = 256U * 1024U;
 
-            const auto driver = establishWithLimits< PlainDriverImpl >( eq, peer.port(), limits );
+            const auto driver = establishWithLimits( eq, peer.port(), limits );
             const auto driverTask = om::qi< Task >( driver );
 
             eq -> push_back( driverTask );
@@ -563,7 +419,7 @@ UTF_AUTO_TEST_CASE( Http1Driver_ALineWithoutAnEndIsRefusedTests )
 
             limits.maxHeadersSize = 100U * 1024U;
 
-            const auto driver = establishWithLimits< PlainDriverImpl >( eq, peer.port(), limits );
+            const auto driver = establishWithLimits( eq, peer.port(), limits );
             const auto driverTask = om::qi< Task >( driver );
 
             eq -> push_back( driverTask );

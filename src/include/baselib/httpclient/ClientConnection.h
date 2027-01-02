@@ -320,7 +320,8 @@ namespace bl
              * which cannot take the request returns INVALID_STREAM_HANDLE and delivers nothing
              *
              * A REQUEST WHICH IS AT FAULT IS A THROW, and delivers nothing: a method or a Host
-             * field which no protocol may carry, the method CONNECT, more than one length for a
+             * field which no protocol may carry, the method CONNECT, a URL without a scheme or a
+             * host, a TRACE with content or with a field for credentials, more than one length for a
              * streamed body (http::RequestFields), and a framing field the caller may not set, which
              * the driver does not honour - a caller's Transfer-Encoding, which the HTTP/1.1 driver
              * refuses and the HTTP/2 driver removes (CS-13). A request

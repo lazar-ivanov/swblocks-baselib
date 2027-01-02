@@ -35,3 +35,6 @@
 --log_level=test_suite --run_test=ClientSession_ARequestWhichDoesNotRunLeavesTheJarAloneTests
 --log_level=test_suite --run_test=ClientSession_ARefusedRequestHasFourTriesTests
 --log_level=test_suite --run_test=ClientSession_ACancelAheadOfTheStartTests
+
+# CS-48 of notes/plans/http2-branch-review-implementation-plan.md - a TRACE has no cookie
+--log_level=test_suite --run_test=ClientSession_ATraceHasNoCookieTests

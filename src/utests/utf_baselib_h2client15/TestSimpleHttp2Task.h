@@ -527,7 +527,7 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_UrlOverHttp1Tests )
  * fails with a message which says so rather than make sessions nothing would dispose; and once it is open again, as
  * an owning AppInitDone made after that opens it, a later task makes its sessions anew
  *
- * THIS CASE IS THE MODULE'S LAST, and puts the registry back as it found it: open, under the fixture
+ * It puts the registry back as it found it, open, under the fixture, so that the cases behind it can run
  */
 
 UTF_AUTO_TEST_CASE( SimpleHttp2_TeardownTests )

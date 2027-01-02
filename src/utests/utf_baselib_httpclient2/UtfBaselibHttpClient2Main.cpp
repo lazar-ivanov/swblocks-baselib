@@ -32,7 +32,9 @@
  * utf_baselib_messaging had to do at 112.7MB
  *
  * The cookie jar's cases of CS-36 (notes/plans/http2-full-review-implementation-plan.md) are here as well, since the
- * base module is full. They are pure, and cost 0.6 MB: 26.9 MB with them, at clang debug (a64)
+ * base module is full. They are pure, and cost 0.6 MB: 26.9 MB with them, at clang debug (a64). And so are the two
+ * rules of http::RequestFields which came with CS-48 (notes/plans/http2-branch-review-implementation-plan.md), since
+ * utf_baselib_httpclient11, which has the others, is near the target
  *
  * The module is devenv7+ only: the devenv7_only marker next to this file is what keeps it out of
  * the build on devenv2-6 (projects/make/common.mk). Headers never test BL_DEVENV_VERSION; they
@@ -60,3 +62,4 @@
 #include "TestTcpTunnelStage.h"
 #include "TestCookieJarBrowserRules.h"
 #include "TestTcpTunnelStageReads.h"
+#include "TestRequestUrlRules.h"
