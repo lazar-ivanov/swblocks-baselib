@@ -9,6 +9,7 @@ rules, each item has a section with its details.
 |---|---|---|---|
 | [ISSUE-2](#issue-2) | Improvement | The browser profile's fidelity report fills the debug log, and a program cannot turn it off | Now: CS-52 of [the plan for the branch review](../http2-branch-review-implementation-plan.md) |
 | [ISSUE-3](#issue-3) | Bug | Error handling that hides a failure, or gives a wrong reason for it: to be found and fixed in the whole code base, the HTTP/2 code first | Now: CS-47 to CS-58 of [the same plan](../http2-branch-review-implementation-plan.md) |
+| [ISSUE-4](#issue-4) | Bug | Failures with the wrong exception type, such as one of the network which looks like a defect: to be found and fixed in the whole code base, the HTTP/2 code first | Now: CS-59 of [the same plan](../http2-branch-review-implementation-plan.md) |
 
 ## Closed issues
 
@@ -242,3 +243,52 @@ fixed or the maintainer has decided otherwise, and the changes are committed.
 
 **Where it comes from.** The maintainer found the handler in the HTTP/2 driver on 2026-12-29, while reading the change of
 CS-24, and added the item on the same day.
+
+## ISSUE-4
+
+**What is wrong.** Some failures are thrown with a type which says something else than what happened. The worst kind is a
+failure of the network, or of the other side, as an `UnexpectedException`. That type stands for a defect, for misuse and for
+what nobody expects, and only the text of the exception tells such a failure from one of those. The branch `hotfixes` has
+corrected five places of this kind in the new HTTP client. There are more, in that client and in the rest of the library.
+
+**Why it matters.** A program decides by the type what it does next. When the network has failed it can try again. When it has
+handed in something wrong, or has found a defect, it must not. Where the type does not tell, it can only repeat everything or
+nothing, or look at the text, which the rules in "Error Handling" of the root `AGENTS.md` forbid.
+
+**Found so far in the HTTP code.** The lines are those of `dac9983`:
+
+| Place | What it does | What is wrong |
+|---|---|---|
+| [`onBytesRead( )`](../../../src/include/baselib/httpclient/Http1ConnectionTask.h#L1231) in `Http1ConnectionTask.h`, twice | `UnexpectedException` when the server sends data on an idle connection, and when a line of its response is too long | the server is at fault. Every other bad response of its is an `HttpException` |
+| [`chkHttpResponse( )`](../../../src/include/baselib/http/SimpleHttpTask.h#L231) in `SimpleHttpTask.h`, and the check of a truncated response (`:1141`) | `UnexpectedException` for a response which cannot be read, and for one which ends too early | the same |
+| [`chkResponseSize( )`](../../../src/include/baselib/http/SimpleHttpTask.h#L179) in `SimpleHttpTask.h`, and the sink of [`SimpleHttp2Task.h`](../../../src/include/baselib/httpclient/SimpleHttp2Task.h#L304) | `UnexpectedException` when a response is larger than the caller allows | it is the caller's own limit. `HttpClientRequestTask.h` throws a `BufferTooSmallException` for the same |
+| [`chkClientProfile( )`](../../../src/include/baselib/http2/Session.h#L669) in `Session.h`, and the three functions which it calls | `UnexpectedException` for an HTTP/2 profile which cannot be used | the caller's input is at fault. For a header profile the same session throws an `ArgumentException` |
+| The answers of a proxy in [`TcpTunnelStage.h`](../../../src/include/baselib/tasks/TcpTunnelStage.h#L742), at seven places | `InvalidDataFormatException` when a proxy answers something which cannot be read | the same client throws that type for a bad header of the caller's. So the REST server, for one, answers a 400 when its processor uses a proxy which is broken |
+
+**Found so far in the rest of the library:** a messaging backend which cannot reach any broker
+(`messaging/ForwardingBackendProcessingFactory.h`), and a `ping` which fails (`tasks/utils/Pinger.h`). Both throw an
+`UnexpectedException`. `ServerNoConnectionException` and `ExternalCommandException` are there for such failures.
+
+**What is wanted.**
+
+1. Every place which throws an exception or makes one is looked at, the HTTP/2 code first (`http2/`, `httpclient/`, `http/`,
+   `httpserver/` and what they use of `tasks/` and `crypto/`), then the rest of the library and the programs. The question is
+   whether the type says whose failure it is.
+2. The wrong ones are fixed, each kind in all its places, with a test where the failure can be provoked.
+3. What stays although another type would fit is named, with the reason.
+
+**What to keep in mind**
+
+- **A program may catch the old type.** Most of the HTTP client is new, and nobody can rely on its types yet. But
+  `SimpleHttpTask.h` and the messaging code are older, so each change there goes into the release notes.
+- **Some types travel.** A server sends the name of the type to its client (`data/eh/ServerErrorHelpers.h`), and the REST
+  server chooses a status by the type (`rest/RestUtils.h`). There an `ArgumentException` or an `InvalidDataFormatException`
+  becomes a 400, which blames the client. So neither may stand for a failure of a server which was asked.
+- **A cancel of the new HTTP client stays an `UnexpectedException`** with the code `operation_aborted`. The design has it so, and
+  callers ask for the code.
+
+**Done when** every place has been looked at, the judgements are in [the audit](error-handling-audit-record.md), the wrong types
+are fixed or the maintainer has decided otherwise, and the changes are committed.
+
+**Where it comes from.** The fbl project met a server which drops its connections, and could not tell that failure from a defect.
+The branch `hotfixes` corrected what it had found. The maintainer added this item on 2027-01-02, for the places like it.

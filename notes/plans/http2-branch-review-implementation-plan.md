@@ -1,7 +1,7 @@
 # The review of the branch `http2` and the open issues: implementation plan
 
-**Status:** PLAN, 2026-12-31, revised five times on 2027-01-01. The maintainer gave the word to start on the same day,
-for all of it (§5, question 1). The status column of §3 says what has landed.
+**Status:** PLAN, 2026-12-31, revised five times on 2027-01-01, and once on 2027-01-02. The maintainer gave the word to
+start on the same day, for all of it (§5, question 1). The status column of §3 says what has landed.
 
 **The first revision.** Fable reviewed the plan beside the code, without a build, and had 24 findings. Each was checked
 at the source and is worked in. The maintainer took five decisions on them, D4 to D8 in §4, and then answered the two
@@ -40,21 +40,26 @@ which stops would have been taken for one whose service cannot be asked. And it 
 harmless: such a broker can lose a cancel, and then waits for a check (CS-54a, step 4). What was not taken, and why, is
 in `~/dev/github/http2-l0-state/logs/plan-review-carbon-2027-01-01/verdicts.md`.
 
+**The sixth revision,** on 2027-01-02, by the maintainer's word. The branch `hotfixes` is to be merged right behind
+CS-51. It corrects five failures of the network that looked like defects. The maintainer has added ISSUE-4, which asks
+for the others of this kind in the whole code base. They have a change-set of their own, CS-59, right behind that merge.
+
 **Input:**
 - `issues/http2-branch-review-2026-12-31-record.md`, "the record" below: 28 points, the decisions D1 to D3, and the
   list of older code in its §3.
-- The two open items of the issue list, `issues/README.md`: ISSUE-2 (the fidelity report in the log) and ISSUE-3 (error
-  handling in the whole code base).
+- The open items of the issue list, `issues/README.md`: ISSUE-2 (the fidelity report in the log), ISSUE-3 (error
+  handling in the whole code base), and since 2027-01-02 ISSUE-4 (failures with the wrong exception type).
 
 **Code:** the lines are those of `7443a33`, which the branches `http2` and `lazari2` both have. The code is the one of
 `2ccd3cf`, which the record cites. The first change-sets will move the lines, so each comes with the name of what
 stands there.
 
-**What it is.** One work order for each change-set: CS-46 to CS-58, of which CS-54 is two. CS-58 came last and is done
-first. The numbers go on from `http2-full-review-implementation-plan.md`, "the last plan" below. Each work order says
-which files it owns, what to read first, what the code does today, what to change and in what order, what goes wrong
-easily, which tests prove it, and which existing tests and documents change with it. The design decisions are taken. An
-implementer who finds that one does not hold stops and asks.
+**What it is.** One work order for each change-set: CS-46 to CS-59, of which CS-54 is two. CS-58 came last but one and
+is done first, and CS-59 came last and is done behind CS-51. The numbers go on from
+`http2-full-review-implementation-plan.md`, "the last plan" below. Each work order says which files it owns, what to
+read first, what the code does today, what to change and in what order, what goes wrong easily, which tests prove it,
+and which existing tests and documents change with it. The design decisions are taken. An implementer who finds that one
+does not hold stops and asks.
 
 **The documents which the work orders name,** all under `notes/plans/`:
 
@@ -275,6 +280,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | done 2027-01-01 |
 | CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | done 2027-01-01 |
 | CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | done 2027-01-01 |
+| CS-59 | The type says whose failure it is | **ISSUE-4** | M | library | CS-51 and the merge of `hotfixes` | |
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | |
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | |
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | |
@@ -283,13 +289,14 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | |
 | CS-57 | The closing sweep | the statuses of everything above | S | – | all | |
 
-Bold: what weighs most, which is the finding behind CS-58, the two points which the record rates Medium, and the two
+Bold: what weighs most, which is the finding behind CS-58, the two points which the record rates Medium, and the three
 open issues. *Size:* S touches one or two places, M a few files with up to ten tests, L more than that.
 
 **Why this order.** First the defect which gives a caller a wrong answer today. Then the two Medium points, each with
 what lies in the same files. Then what the maintainer has decided about the record (D1 is in CS-47, D2 in CS-49, D3 in
-CS-50). Then the older code of ISSUE-3, whose HTTP/2 part comes first, as the issue asks. The tests come behind the
-code which they cover. But for the needs in the table, any change-set can move.
+CS-50). Then ISSUE-4, which goes on where the hotfixes have ended. Then the older code of ISSUE-3, whose HTTP/2 part
+comes first, as the issue asks. The tests come behind the code which they cover. But for the needs in the table, any
+change-set can move.
 
 **Where one can stop.** After each. CS-46 and CS-47 have what an ordinary program can meet, and CS-58 what a program
 with a broker or a block server of its own can.
@@ -345,6 +352,8 @@ on from the last plan's P19.
 | P37 | Where several things fail together and one failure goes on, each of the others goes to the log, whole and at debug level. So does that of a task which a queue throws away before anybody has asked for it. No line is needed for a cancel with nothing behind it but cancels (`net::isBareCancel( )`, CS-54a), for a failure which the task itself calls expected, for one which another try follows, and for that of a task with a name, which writes it itself unless it calls it expected. A deadline which cancels a task writes a line of its own (CS-50), so nothing is lost there either. The text which a server has sent with its `GOAWAY` is left out of each such line | the rules on errors want each failure to stay diagnosable. A bare cancel is what the first failure brings about, but one with a reason behind it is the reason's only trace (CS-50). A failure which is tried again is handled, as the rules have it. And the design promises that the client never logs that text (`http2-design.md:1589`) | debug logs in which such lines get in the way | CS-54b, step 4 |
 | P38 | Where a failure has no code which a client can be told, the client of a messaging server hears `AuthorizationFailed`, and that of a storage hears only that the server has failed. *Changed while CS-58 was done:* no code was to be made up anywhere | in messaging one connection carries the messages of many, and a client ends it over a failure without a code. It is the reason of D10, and it holds just as well where the callback of a recipient fails. A storage's client has its connection for itself, and a code would say something which nobody knows | a proxy of chunks which cannot be updated and stands in front of a newer server. It takes a failure without a code for a success, as it does today | CS-58 |
 | P40 | The fidelity report counts as logged when its line was handed to the log, whether or not a line logger was there to take it. P39 was dropped, and its number is not used again | to take the mark back would need an answer of `BL_LOG( )`, or a second way into the log beside it, for a program which has taken its line logger away and puts it back later. All that such a program misses is one line for each profile, and `FidelityReport::render( )` gives it the report at any time | a program which swaps its loggers and needs that line | CS-52, step 6 |
+| P41 | The type of an exception says whose failure it is. *The network or the other side:* an `HttpException` in the HTTP clients, a `SystemException` where there is a code, a `TimeoutException`, and a `ServerNoConnectionException` where nobody can be reached. Not an `InvalidDataFormatException`, of which the REST server makes a 400. *What the caller hands in:* an `ArgumentException` or a `NotSupportedException`. *A limit which the caller has set:* a `BufferTooSmallException`. *Misuse, a broken invariant, and what nobody expects:* an `UnexpectedException` | a program decides by the type whether to try again. These are the types which most of the code uses so already | a type of its own for failures of the network, which all of them would share | CS-59 |
+| P42 | In code which is older than the devenv7 work a type changes only where a failure of the network or of the other side looks like a defect. A wrong argument there stays the `UnexpectedException` of `BL_CHK( )` | the first is what ISSUE-4 is about. The second would change what programs catch in some hundred places, and nobody tries again after a wrong argument | a program which has to tell its own wrong arguments from defects | CS-59 |
 
 ## 5. Questions for the maintainer
 
@@ -1507,6 +1516,94 @@ the rights of an administrator.
 **Windows:** owed. The only platform on which a cancel can fail. Run the modules of both drivers and those with a
 server, and look for the new lines in the logs. What they show decides whether D5 and P27 stay.
 
+### CS-59 — the type says whose failure it is
+
+**Items:** ISSUE-4. **Size:** M. **Gate:** library. **Depends on:** the merge of the branch `hotfixes`, whose sentence
+in the design this makes true ("a caller can tell every failure of the network from an `UnexpectedException`"), and
+CS-51.
+
+**Owns:** the files named in the steps. Tests: `utf_baselib_http`, `utf_baselib_http5`, `utf_baselib_httpclient16`,
+`utf_baselib_httpclient14`, `utf_baselib_httpclient2`, `utf_baselib_h2client4`, `utf_baselib_h2client14`,
+`utf_baselib_h2core2`, `utf_baselib_h2profiles2`, `utf_baselib_http2`, `utf_baselib_messaging`.
+
+**Read first:** ISSUE-4; "Error Handling" in the root `AGENTS.md`; P41 and P42; `data/eh/ServerErrorHelpers.h:360-460`;
+`rest/RestUtils.h:60-210`, which chooses a status by the type; `httpserver/HttpServer.h:593`.
+
+**Today.** `logs/cs59/list-throws.py` lists every place which makes an exception, with its type and its text. There are
+about 290 in the HTTP code and 1230 in the whole library. Those with an `UnexpectedException` were read for this work
+order, and the code around those in the table of ISSUE-4.
+
+**The change**
+
+1. **The HTTP/1.1 driver** (`httpclient/Http1ConnectionTask.h:1231`, `:1305`): both become an `HttpException`. The first
+   one reaches a caller too: whoever waits for that connection is told the failure of its task.
+2. **`SimpleHttpTask`** (`http/SimpleHttpTask.h`): `chkHttpResponse( )` (`:231`) and the truncated response (`:1141`)
+   become an `HttpException`, and `chkResponseSize( )` (`:179`) a `BufferTooSmallException` which a user may see, as
+   now. The sink of the facade (`httpclient/SimpleHttp2Task.h:304`) does the same as the last one. None of them gets a
+   status: nobody gave one, or it is that of a response which was cut off.
+3. **A client's HTTP/2 profile** (`http2/Session.h:668-715`, `:1464`, `:1564`, `:3071-3095`): an `ArgumentException`, as
+   for a header profile. The checks on how the engine is used stay as they are.
+4. **What an ALPN offer may have in it** (`tasks/AsioSslStreamWrapper.h:920`, `:938`, `crypto/CryptoBase.h:1057`,
+   `:1072`), **and two contexts for one stream** (`tasks/TcpSslStrandedStreams.h:168`): an `ArgumentException`. All of
+   it is newer than the devenv7 work.
+5. **The answers of a proxy** (`tasks/TcpTunnelStage.h`): what cannot be read has the type which the same proxy's
+   refusal has. That is an `HttpException` for `CONNECT` (`:742`, `:804`, `:831`, `:893`), and a `ServerErrorException`
+   for SOCKS5 (`:1158`, `:1301`, `:1355`). Two are no failure of the proxy, and become an `UnexpectedException`: data
+   past the end of the response (`:789`), which is a check on whoever feeds that class, and `chkFullTransfer( )`
+   (`:1946`), which is never reached.
+6. **The rest of the library.** `messaging/ForwardingBackendProcessingFactory.h` (`:203`, `:313`) throws a
+   `ServerNoConnectionException` where no broker can be reached, and the pinger (`tasks/utils/Pinger.h:379`) an
+   `ExternalCommandException`. Both stay as a user may see them, or may not.
+7. **The judgements** go into the audit, as a section of its own: what was looked at, what has changed, and by kind what
+   stays and why. These stay, and the section says so:
+   - a cancel in the new client, whose code says what it is;
+   - "can be executed only once", a pool which was disposed, a sink which does not take what it has asked for: misuse;
+   - the engine's checks on its own use;
+   - what a backend hands to a response (`httpserver/Response.h:105`, `:200-218`, `:282`). An `ArgumentException` would
+     make a 400 of it in the REST server, and the client is not at fault;
+   - a broken message in the block transfer and in a conversation, and a chunk which is damaged or missing. Both ends
+     are this library, so that is a defect of one of them, or a damaged store, and it does not help to try again;
+   - a wrong argument, and a file which is missing or cannot be read, in the older code (P42).
+8. **The rule** goes into "Error Handling" of the root `AGENTS.md`, behind "A failure is never an answer", in these
+   words. The maintainer has approved them on 2027-01-02:
+
+   > **The type says whose failure it is.** A failure of the network, or of a server or program which is not ours, is
+   never
+   > an `UnexpectedException`, and never a type which stands for bad input of the caller's. An `UnexpectedException` is
+   for
+   > misuse, a broken invariant and what nobody expects.
+
+**Traps**
+- *Steps 2 and 6.* `SimpleHttpTask`, the backend and the pinger have been public for long. Each change has its line in
+  the release notes.
+- *Step 2.* The REST server takes a `BufferTooSmallException` for a failure of its own, and answers a 500, as now.
+- *Step 6.* `ServerNoConnectionException` has a meaning for the block transfer's clients, which look for it. Read those
+  who catch it first.
+- *The change-sets behind this one* name the old types in two places: the row on two endpoints in CS-54b, and its
+  pinger (step 6). They follow.
+
+**Browser profiles:** nothing is sent differently.
+
+**Tests**
+
+| Case (module) | Set-up | Red today because |
+|---|---|---|
+| `Http1Driver_ALineWithoutAnEndIsRefusedTests` (httpclient16), a row more, and the case on octets behind a complete response | the connection's task fails with an `HttpException` and the text of today. Rows only, since that module is over the target | both are an `UnexpectedException` |
+| `H2Pool_…` (h2client4), a part more in the case of the hotfix | a connection which ends with such a failure while a request waits for it: the request gets that type | a control |
+| the cases on a truncated, an unreadable and a too large response (http, http5, h2client14) | as they are, with the new type | they pin the old one |
+| the cases on a client's profile (h2core2, h2profiles2, httpclient14) | the same | the same |
+| the cases on the tunnel (httpclient2) | the same | the same |
+| `ForwardingBackendConnectFailureTests` (messaging) | the same | the same |
+| `Tasks_ProcessPingerTellsWhyItFailedTests` comes with CS-54b, and wants this type then | – | – |
+
+**Existing tests which change:** those which the table names, in the type and nowhere else. A case which has to change
+in any other way has found something.
+
+**Documents:** `AGENTS.md` (step 8); the audit (step 7); ISSUE-4; the design, where it says which failure is an
+`HttpException` (§5.6, and the sentence of the hotfix); the release notes: a table of what had another type before.
+
+**Windows:** nothing beyond the matrix.
+
 ### CS-52 — profiles made by a program, and the fidelity report
 
 **Items:** 11 with Astra's 44, 14, 41, and ISSUE-2. **Size:** M. **Gate:** the modules of the client (38), since only
@@ -2603,9 +2700,9 @@ No code changes. What the sweep finds in the code goes back to the change-set it
 2. **The audit** is complete. Run the four scripts of Appendix C again and compare the numbers. Every broad handler,
    and every call and macro which stands for one, has its row. The ones which this plan brought in get a judgement. The
    same goes for the queues which keep no task: each has somebody who looks at a failure.
-3. **The issue list.** ISSUE-2 and ISSUE-3 get a dated line which says what was done and in which commits. Whether
-   their "Done when" is fulfilled is looked up there, and not assumed: for ISSUE-3 each defect of the audit has been
-   corrected then, or the maintainer has said that it stays. What is still open is named. To close them is the
+3. **The issue list.** ISSUE-2, ISSUE-3 and ISSUE-4 get a dated line which says what was done and in which commits.
+   Whether their "Done when" is fulfilled is looked up there, and not assumed: for ISSUE-3 each defect of the audit has
+   been corrected then, or the maintainer has said that it stays. What is still open is named. To close them is the
    maintainer's. The searches which ISSUE-3 asks for besides `catch` are in the audit too, with how each was made and
    what it gave.
 4. **The owed list,** `issues/astra-remediation-owed-work.md`, read against what landed.
@@ -2615,9 +2712,9 @@ No code changes. What the sweep finds in the code goes back to the change-set it
    and no work for another agent.
 8. **This plan:** its status, the column in §3, and a paragraph "What the implementation adds" in each work order which
    has something.
-9. A search of `notes/plans/` for the identifiers of the record, D1 to D13, ISSUE-2, ISSUE-3, CS-46 to CS-56 and CS-58.
-   Every statement about the present says what landed, or is dated history. And a search of `src` for D1 to D13: each
-   has its comment in the code, but for D6, which only takes functions away, and D7, which is a rule.
+9. A search of `notes/plans/` for the identifiers of the record, D1 to D13, ISSUE-2 to ISSUE-4, CS-46 to CS-56, CS-58
+   and CS-59. Every statement about the present says what landed, or is dated history. And a search of `src` for D1 to
+   D13: each has its comment in the code, but for D6, which only takes functions away, and D7, which is a rule.
 
 **Tests:** none. Read each changed paragraph beside the code which it describes.
 
@@ -2752,7 +2849,7 @@ List them in the handoff, as the last plan did (AL1 there).
 | `pump( )` of the small HTTP/2 peer of the tests, which answers the same "no" to every code | CS-55, step 3 |
 | Thirteen cancels in the tests which hold a bound, and whose failure nobody sees | CS-55, step 8 |
 
-*ISSUE-2:* CS-52, step 5.
+*ISSUE-2:* CS-52, step 5. *ISSUE-4:* CS-59.
 
 ## Appendix B. The evidence of the review, as set-ups for the cases
 
