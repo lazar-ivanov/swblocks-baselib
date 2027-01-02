@@ -926,7 +926,8 @@ itself, and record the tip in the result.
   `utf_baselib_io`'s object size on `win-x86-ccl16-debug` (G8): the wrapper gains one `std::shared_ptr` member and a
   constructor nothing in `io` calls. At a64 its object grew by 10,064 bytes at gcc debug, so it is expected to stay
   under 75 MB there, from 74.34 when it was last measured, 2026-09-21; it has moved since by other units' changes,
-  so measure it, and say if it does not.
+  so measure it, and say if it does not. *(2027-01-02: two of its cases are in `utf_baselib_io2` since CS-60. AY1 below
+  has what is expected now, and takes the place of this, of A2, of B1 and of I2 as far as the size goes.)*
 
 ## L7-F, 2026-12-22 — what a browser profile on a session owes Windows
 
@@ -1783,3 +1784,13 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
 
 - **AX1. Tier 3** reports another count for two cases of `utf_baselib_apps`: `BlTool_GenerateBase64ResourceTests` makes
   47 checks where the passes have 25, and `BlTool_HttpRequestSaveResponseTests` 11 where they have 5.
+
+### CS-60, 2027-01-02 — room in `utf_baselib_io`
+
+- **AY1. The sizes** of `utf_baselib_io` and `utf_baselib_io2` on both x86 debug flavors. In proportion to what they
+  have at a64 clang debug they come to 72.5 and 66.8 MB on `win-x86-ccl16-debug`, where the ceiling is 75 and fails the
+  build. Without this change-set the first one would be at 75.7. Record both, in
+  `windows-matrix-2026-09-21-module-sizes-record.md`.
+- **AY2. Two cases have moved** from the first module to the second:
+  `IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests` and the same over TLS. Tier 3 compares them as before,
+  since it matches the cases of all modules together.

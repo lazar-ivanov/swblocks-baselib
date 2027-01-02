@@ -418,9 +418,9 @@ Paths are relative to `src/utests/`, and those without a directory are in `src/u
 | `utf_baselib_httpclient9/TestClientSessionOutstandingCap.h:71` | `isBufferTooSmall( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
 | `utf_baselib_io/TestIO.h:1315` | `simpleConnectAndTransmitDataTest( )` | right: undoes and rethrows |
 | `utf_baselib_io/TestIO.h:1557` | `runClientPerfTest( )` | right: undoes and rethrows |
-| `utf_baselib_io/TestIO.h:1775` | `recordBlockCallback( )` | right: looks into a held one |
-| `utf_baselib_io/TestIO.h:1781` | `recordBlockCallback( )` | right: looks into a held one |
-| `utf_baselib_io/TestIO.h:2444` | `simpleConnectAndTransmitDataOutgoingTest( )` | right: undoes and rethrows |
+| `utf_baselib_io/TestIO.h:1775`, in `utf_baselib_io2` since CS-60 | `recordBlockCallback( )` | right: looks into a held one |
+| `utf_baselib_io/TestIO.h:1781`, in `utf_baselib_io2` since CS-60 | `recordBlockCallback( )` | right: looks into a held one |
+| `utf_baselib_io/TestIO.h:2444`, in `utf_baselib_io2` since CS-60 | `simpleConnectAndTransmitDataOutgoingTest( )` | right: undoes and rethrows |
 | `utf_baselib_io2/TestIO2.h:536` | `IO_MessagingBackendProcessingHelpers` | right: keeps it |
 | `utf_baselib_io2/TestIO2.h:711` | `IO_MessagingBackendProcessingHelpers` | right: looks into a held one |
 | `utf_baselib_io2/TestIO2.h:1267` | `IO_ConnectorFailureEndpointErrorInfoTests` | right: looks into a held one |

@@ -1,3 +1,5 @@
 --log_level=message --run_test=IO_MessagingBackendProcessingHelpers
 --log_level=message --run_test=IO_MessagingClientBlockDispatchLocalTests
 --log_level=message --run_test=IO_MessagingClientTests
+--log_level=message --run_test=IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests
+--log_level=message --run_test=IO_SslSimpleConnectAndTransmitDataMessageDispatcherOutgoingTests

@@ -9,7 +9,5 @@
 --log_level=message --run_test=IO_SimpleAcceptorStartStopMessageDispatcherTests
 --log_level=message --run_test=IO_SimpleConnectAndTransmitDataTests
 --log_level=message --run_test=IO_SimpleConnectAndTransmitDataMessageDispatcherTests
---log_level=message --run_test=IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests
 --log_level=message --run_test=IO_SimplePerfTests
 --log_level=message --run_test=IO_SimplePerfMessageDispatcherTests
---log_level=message --run_test=IO_SslSimpleConnectAndTransmitDataMessageDispatcherOutgoingTests

@@ -11079,7 +11079,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3242,
+   "line": 1822,
    "module": "utf_baselib_io",
    "name": "IO_AuthenticatedConnectAndTransmitDataTests",
    "namespaces": []
@@ -11091,7 +11091,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3220,
+   "line": 1800,
    "module": "utf_baselib_io",
    "name": "IO_BasicMessageDispatcherTests",
    "namespaces": []
@@ -11103,7 +11103,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3215,
+   "line": 1795,
    "module": "utf_baselib_io",
    "name": "IO_BasicTests",
    "namespaces": []
@@ -11115,7 +11115,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 4070,
+   "line": 2632,
    "module": "utf_baselib_io",
    "name": "IO_BinaryProtocolInvariants",
    "namespaces": []
@@ -11127,7 +11127,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 4989,
+   "line": 3551,
    "module": "utf_baselib_io",
    "name": "IO_BlockTransferClientCommandStateTests",
    "namespaces": []
@@ -11139,7 +11139,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5318,
+   "line": 3880,
    "module": "utf_baselib_io",
    "name": "IO_BlockTransferRemoveIgnoreIfNotFoundTests",
    "namespaces": []
@@ -11151,7 +11151,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 4663,
+   "line": 3225,
    "module": "utf_baselib_io",
    "name": "IO_BlockTransferServerMalformedCommandTests",
    "namespaces": []
@@ -11163,7 +11163,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 4431,
+   "line": 2993,
    "module": "utf_baselib_io",
    "name": "IO_BlockTransferServerProtocolNegotiationNegativeTests",
    "namespaces": []
@@ -11187,7 +11187,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5673,
+   "line": 4235,
    "module": "utf_baselib_io",
    "name": "IO_BrokerDispatchingBackendTaskSelectionTests",
    "namespaces": []
@@ -11271,7 +11271,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3906,
+   "line": 2468,
    "module": "utf_baselib_io",
    "name": "IO_MaxConnectionsTest",
    "namespaces": []
@@ -11523,7 +11523,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 5984,
+   "line": 4546,
    "module": "utf_baselib_io",
    "name": "IO_OutgoingAcceptorNotifyRejectionTests",
    "namespaces": []
@@ -11535,7 +11535,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3797,
+   "line": 2359,
    "module": "utf_baselib_io",
    "name": "IO_OutgoingBackendStateHeartbeatOutsideLockTests",
    "namespaces": []
@@ -11547,7 +11547,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3547,
+   "line": 2109,
    "module": "utf_baselib_io",
    "name": "IO_OutgoingBackendStateRegistrationTests",
    "namespaces": []
@@ -11559,7 +11559,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3889,
+   "line": 2451,
    "module": "utf_baselib_io",
    "name": "IO_PerfStartClient",
    "namespaces": []
@@ -11571,7 +11571,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3880,
+   "line": 2442,
    "module": "utf_baselib_io",
    "name": "IO_PerfStartMessageDispatcherServer",
    "namespaces": []
@@ -11583,7 +11583,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3871,
+   "line": 2433,
    "module": "utf_baselib_io",
    "name": "IO_PerfStartServer",
    "namespaces": []
@@ -11595,7 +11595,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3230,
+   "line": 1810,
    "module": "utf_baselib_io",
    "name": "IO_SimpleAcceptorStartStopMessageDispatcherTests",
    "namespaces": []
@@ -11607,7 +11607,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3225,
+   "line": 1805,
    "module": "utf_baselib_io",
    "name": "IO_SimpleAcceptorStartStopTests",
    "namespaces": []
@@ -11615,12 +11615,12 @@
   {
    "body_sha": "5df862e5eeed3814075f22bfae1e59d3",
    "doc_sha": null,
-   "file": "utf_baselib_io/TestIO.h",
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3264,
-   "module": "utf_baselib_io",
+   "line": 1305,
+   "module": "utf_baselib_io2",
    "name": "IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests",
    "namespaces": []
   },
@@ -11631,7 +11631,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3250,
+   "line": 1830,
    "module": "utf_baselib_io",
    "name": "IO_SimpleConnectAndTransmitDataMessageDispatcherTests",
    "namespaces": []
@@ -11643,7 +11643,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3235,
+   "line": 1815,
    "module": "utf_baselib_io",
    "name": "IO_SimpleConnectAndTransmitDataTests",
    "namespaces": []
@@ -11655,7 +11655,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3859,
+   "line": 2421,
    "module": "utf_baselib_io",
    "name": "IO_SimplePerfMessageDispatcherTests",
    "namespaces": []
@@ -11667,7 +11667,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3847,
+   "line": 2409,
    "module": "utf_baselib_io",
    "name": "IO_SimplePerfTests",
    "namespaces": []
@@ -11675,12 +11675,12 @@
   {
    "body_sha": "8654514855540a0b2eeb20cd8029e815",
    "doc_sha": null,
-   "file": "utf_baselib_io/TestIO.h",
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3273,
-   "module": "utf_baselib_io",
+   "line": 1314,
+   "module": "utf_baselib_io2",
    "name": "IO_SslSimpleConnectAndTransmitDataMessageDispatcherOutgoingTests",
    "namespaces": []
   },
@@ -11691,7 +11691,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3257,
+   "line": 1837,
    "module": "utf_baselib_io",
    "name": "IO_SslSimpleConnectAndTransmitDataMessageDispatcherTests",
    "namespaces": []
@@ -11703,7 +11703,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 6237,
+   "line": 4799,
    "module": "utf_baselib_io",
    "name": "IO_TraceTierSmokeTests",
    "namespaces": []
@@ -11715,7 +11715,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 3292,
+   "line": 1854,
    "module": "utf_baselib_io",
    "name": "Io_TcpBlockTransferChunkFailurePropagationTests",
    "namespaces": []
@@ -20284,6 +20284,46 @@
   },
   {
    "conditional_only": false,
+   "file": "include/utests/baselib/DispatchingBackendTestUtils.h",
+   "guards": [],
+   "label": "template",
+   "line": 47,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "37ad62b5783b7e1b53915ebd70648e19"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/DispatchingBackendTestUtils.h",
+   "guards": [],
+   "label": "/*",
+   "line": 64,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "00d9b98742fbb9c12bf6298f11eb2832"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/DispatchingBackendTestUtils.h",
+   "guards": [],
+   "label": "class LocalBackendProcessing :",
+   "line": 76,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "e535e5c73a0684ab861459e95e3e70c6"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/DispatchingBackendTestUtils.h",
+   "guards": [],
+   "label": "typedef bl::om::ObjectImpl< LocalBackendProcessing > LocalBa",
+   "line": 234,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "f8b8b619e8e7a084f877c5d37f3a50d7"
+  },
+  {
+   "conditional_only": false,
    "file": "include/utests/baselib/FailureTestUtils.h",
    "guards": [],
    "label": "/**",
@@ -26585,7 +26625,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "using namespace bl;",
-   "line": 69,
+   "line": 70,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "60758837de3ef9611f6ee56668cfa2ee"
@@ -26595,7 +26635,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "typedef bl::tasks::TcpBlockTransferClientConnectionImpl< bl:",
-   "line": 71,
+   "line": 72,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "feddeeb3a95ac767b4df31e7ff3d314b"
@@ -26604,18 +26644,8 @@
    "conditional_only": false,
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
-   "label": "template",
-   "line": 75,
-   "module": "utf_baselib_io",
-   "ns": "<anonymous>",
-   "sha": "6829a3e874ec21a099ce9e931af13e7b"
-  },
-  {
-   "conditional_only": false,
-   "file": "utf_baselib_io/TestIO.h",
-   "guards": [],
    "label": "/*",
-   "line": 92,
+   "line": 76,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "3d2786ae3688adf60f1361466718190e"
@@ -26625,7 +26655,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "class PayloadProbe : public bl::tasks::TcpBlockTransferClien",
-   "line": 102,
+   "line": 86,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "086b4b2317a380e0eecbb7a09f34c0d0"
@@ -26635,7 +26665,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< PayloadProbe > PayloadProbeImpl;",
-   "line": 139,
+   "line": 123,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "874d20b9d15047784b251ca40a2fba25"
@@ -26645,7 +26675,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "/*",
-   "line": 141,
+   "line": 125,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "9e3ac79de230d396b6b3f03dce374c0a"
@@ -26655,7 +26685,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 152,
+   "line": 136,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "2c8ed827a0f2a63f58b316fc11eb5970"
@@ -26665,7 +26695,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 166,
+   "line": 150,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "dd4a6cbb4ec800e5d0b3320f09ef8ecb"
@@ -26675,7 +26705,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 181,
+   "line": 165,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "76fc70aa41cbfaa15dfdf11059386c8b"
@@ -26685,7 +26715,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 234,
+   "line": 218,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "0c4a507aeb4c061697e3c237a9c0c480"
@@ -26695,7 +26725,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 1342,
+   "line": 1326,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "7bf8fb3f379189ed4df2707a27d5ba3c"
@@ -26705,7 +26735,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 1582,
+   "line": 1566,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "b8ab1d3e08c150068d415c9ddec05c5e"
@@ -26715,7 +26745,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 1666,
+   "line": 1650,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "63b55c44cfdd2a1bf41ae55c4030e65d"
@@ -26725,27 +26755,17 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "namespace",
-   "line": 1719,
+   "line": 1703,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
-   "sha": "4446e8d92330026ec6a4d20d8fdae413"
-  },
-  {
-   "conditional_only": false,
-   "file": "utf_baselib_io/TestIO.h",
-   "guards": [],
-   "label": "template",
-   "line": 2159,
-   "module": "utf_baselib_io",
-   "ns": "<anonymous>",
-   "sha": "aaff57c94ab9e339b25abf0a4b51ceb7"
+   "sha": "b6013490d0021f8b19734fffec9538ea"
   },
   {
    "conditional_only": false,
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "/**",
-   "line": 3496,
+   "line": 2058,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "04a805427409ccf0a39cf8e10f1a43b5"
@@ -26755,7 +26775,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 3500,
+   "line": 2062,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "57b95788243b911f431fafff04035188"
@@ -26765,7 +26785,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< HeartbeatCountingQueueT<> > Hear",
-   "line": 3544,
+   "line": 2106,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "3d3803b357dcd07a3e4f17bd5da7e96f"
@@ -26775,7 +26795,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "/**",
-   "line": 3744,
+   "line": 2306,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "9aa7dd5edc6a2a0fd1650fbf22a14bb3"
@@ -26785,7 +26805,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "template",
-   "line": 3749,
+   "line": 2311,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "f188d50318f312e3edc333b653c771cb"
@@ -26795,7 +26815,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< ReentrantHeartbeatQueueT<> > Ree",
-   "line": 3794,
+   "line": 2356,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "d059b3ecb0f9e68f18bda38425ae2f14"
@@ -26805,7 +26825,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "/**",
-   "line": 5285,
+   "line": 3847,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "9171baa86947e3fd6f8747b72b151342"
@@ -26815,7 +26835,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "class RemoveFailsStorage : public utest::BackendImplTestT<>",
-   "line": 5289,
+   "line": 3851,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "7fbc8b153a6f67d8984a44f570ecb212"
@@ -26825,7 +26845,7 @@
    "file": "utf_baselib_io/TestIO.h",
    "guards": [],
    "label": "typedef bl::om::ObjectImpl< RemoveFailsStorage >            ",
-   "line": 5315,
+   "line": 3877,
    "module": "utf_baselib_io",
    "ns": "<anonymous>",
    "sha": "0c9365a2dbb17a29e483c60e3f65dc34"
@@ -26879,6 +26899,96 @@
    "module": "utf_baselib_io2",
    "ns": "<anonymous>",
    "sha": "ba266977553f20bdeaada00fd077c0a8"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "using namespace bl;",
+   "line": 67,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "60758837de3ef9611f6ee56668cfa2ee"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "typedef bl::tasks::TcpConnectionEstablisherConnectorImpl< bl",
+   "line": 69,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "9b5334a7fb01048f190f304110c80be8"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "/**",
+   "line": 71,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "92fb0dffbe7f96ce7fd2d84be66fde09"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "struct BlockCallbackState",
+   "line": 79,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "71d0198e7b13234d8f7060448dfa024c"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "inline void recordBlockCallback(",
+   "line": 101,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "af7477dce58051a2f097adb0a36738f0"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "/**",
+   "line": 152,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "6a7cceeb9fee727a08895e2fde61ae24"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "class OneShotRejectingBackend : public messaging::BackendPro",
+   "line": 163,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "575d5d7736878ed0e9089e1691502231"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "typedef om::ObjectImpl< OneShotRejectingBackend > OneShotRej",
+   "line": 247,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "8286114aac9314795d277daaf2c1bcf9"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "guards": [],
+   "label": "template",
+   "line": 249,
+   "module": "utf_baselib_io2",
+   "ns": "<anonymous>",
+   "sha": "aaff57c94ab9e339b25abf0a4b51ceb7"
   },
   {
    "conditional_only": false,
@@ -35293,6 +35403,7 @@
       "<baselib/core/Random.h>",
       "<baselib/core/BaseIncludes.h>",
       "<baselib/core/EndpointSelectorImpl.h>",
+      "<utests/baselib/DispatchingBackendTestUtils.h>",
       "<utests/baselib/LoggerUtils.h>",
       "<utests/baselib/MachineGlobalTestLock.h>",
       "<utests/baselib/TestTaskUtils.h>",
@@ -35322,12 +35433,10 @@
     "IO_PerfStartServer",
     "IO_SimpleAcceptorStartStopMessageDispatcherTests",
     "IO_SimpleAcceptorStartStopTests",
-    "IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests",
     "IO_SimpleConnectAndTransmitDataMessageDispatcherTests",
     "IO_SimpleConnectAndTransmitDataTests",
     "IO_SimplePerfMessageDispatcherTests",
-    "IO_SimplePerfTests",
-    "IO_SslSimpleConnectAndTransmitDataMessageDispatcherOutgoingTests"
+    "IO_SimplePerfTests"
    ],
    "notes_index": false
   },
@@ -35382,8 +35491,47 @@
     },
     {
      "includes": [
+      "<baselib/messaging/BackendProcessing.h>",
+      "<baselib/messaging/BackendProcessingBase.h>",
+      "<baselib/messaging/BrokerDispatchingBackendProcessing.h>",
+      "<baselib/messaging/BrokerErrorCodes.h>",
+      "<baselib/messaging/TcpBlockServerMessageDispatcher.h>",
+      "<baselib/messaging/TcpBlockTransferServer.h>",
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/SimpleTaskControlToken.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TaskBase.h>",
+      "<baselib/tasks/TasksUtils.h>",
+      "<baselib/tasks/TcpBaseTasks.h>",
+      "<baselib/tasks/TcpSslBaseTasks.h>",
+      "<baselib/data/DataBlock.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/Uuid.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<atomic>",
+      "<cstddef>",
+      "<cstring>",
+      "<memory>",
+      "<string>",
+      "<unordered_map>",
+      "<utests/baselib/DispatchingBackendTestUtils.h>",
+      "<utests/baselib/MachineGlobalTestLock.h>",
+      "<utests/baselib/TestTaskUtils.h>",
+      "<utests/baselib/UtfArgsParser.h>",
+      "<utests/baselib/UtfCrypto.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_io2/TestOutgoingConnection.h"
+    },
+    {
+     "includes": [
       "<utests/baselib/UtfMain.h>",
-      "\"TestIO2.h\""
+      "\"TestIO2.h\"",
+      "\"TestOutgoingConnection.h\""
      ],
      "path": "utf_baselib_io2/UtfBaselibIo2Main.cpp"
     }
@@ -35391,7 +35539,9 @@
    "notes_cases": [
     "IO_MessagingBackendProcessingHelpers",
     "IO_MessagingClientBlockDispatchLocalTests",
-    "IO_MessagingClientTests"
+    "IO_MessagingClientTests",
+    "IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests",
+    "IO_SslSimpleConnectAndTransmitDataMessageDispatcherOutgoingTests"
    ],
    "notes_index": false
   },
@@ -37426,6 +37576,13 @@
    "sha": "a49b15b759d12543db00986f80600856"
   },
   {
+   "file": "include/utests/baselib/DispatchingBackendTestUtils.h",
+   "line": 45,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "67c8ea6a7ccbb7101b5bc3b13a5b5961"
+  },
+  {
    "file": "include/utests/baselib/FailureTestUtils.h",
    "line": 34,
    "module": "<shared>",
@@ -39170,28 +39327,28 @@
   },
   {
    "file": "utf_baselib_io/TestIO.h",
-   "line": 67,
+   "line": 68,
    "module": "utf_baselib_io",
    "name": "<anonymous>",
-   "sha": "65a458af48f0f24146789ef969cfc603"
+   "sha": "7415b70387c3ae6c247e5e0c7137a849"
   },
   {
    "file": "utf_baselib_io/TestIO.h",
-   "line": 3494,
+   "line": 2056,
    "module": "utf_baselib_io",
    "name": "<anonymous>",
    "sha": "ef306ac37578033d96d17094ab347799"
   },
   {
    "file": "utf_baselib_io/TestIO.h",
-   "line": 3742,
+   "line": 2304,
    "module": "utf_baselib_io",
    "name": "<anonymous>",
    "sha": "e79675ca458aa9ff2b40c5cc14ccceca"
   },
   {
    "file": "utf_baselib_io/TestIO.h",
-   "line": 5283,
+   "line": 3845,
    "module": "utf_baselib_io",
    "name": "<anonymous>",
    "sha": "5318e644c842eb5e56e93a604f9932bd"
@@ -39209,6 +39366,13 @@
    "module": "utf_baselib_io2",
    "name": "<anonymous>",
    "sha": "741878a5f999cfea146f3ff4d07f3ed9"
+  },
+  {
+   "file": "utf_baselib_io2/TestOutgoingConnection.h",
+   "line": 65,
+   "module": "utf_baselib_io2",
+   "name": "<anonymous>",
+   "sha": "f9b6268dd85b185fb03043e01d6adca1"
   },
   {
    "file": "utf_baselib_jni/TestJni.h",
@@ -39856,6 +40020,26 @@
      "<utests/baselib/FailureTestUtils.h>"
     ],
     "path": "include/utests/baselib/DeadlineTestUtils.h"
+   },
+   {
+    "includes": [
+     "<baselib/messaging/AcceptorNotify.h>",
+     "<baselib/messaging/BackendProcessing.h>",
+     "<baselib/messaging/BackendProcessingBase.h>",
+     "<baselib/tasks/Task.h>",
+     "<baselib/tasks/TaskBase.h>",
+     "<baselib/data/DataBlock.h>",
+     "<baselib/core/ErrorHandling.h>",
+     "<baselib/core/ObjModel.h>",
+     "<baselib/core/Uuid.h>",
+     "<baselib/core/BaseIncludes.h>",
+     "<atomic>",
+     "<cstddef>",
+     "<cstring>",
+     "<string>",
+     "<utests/baselib/Utf.h>"
+    ],
+    "path": "include/utests/baselib/DispatchingBackendTestUtils.h"
    },
    {
     "includes": [

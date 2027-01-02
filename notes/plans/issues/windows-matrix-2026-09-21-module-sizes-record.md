@@ -5,6 +5,15 @@
 tests). **Status:** analysis only, nothing implemented. The recommendation below is a proposal and
 its predicted numbers are NOT measured - see "What this cannot tell you".
 
+*Since 2027-01-02 (CS-60 of `../http2-branch-review-implementation-plan.md`)* two cases of `utf_baselib_io` are in
+`utf_baselib_io2`. The module had grown by 1.9 % at a64 clang debug, which is 75.7 MB on `win-x86-ccl16-debug` in
+proportion, and so over the ceiling. Now it comes to 72.5 there, and `utf_baselib_io2` to 66.8. This is not the split
+which is argued against below: no module was added, so no second copy of the shared stack was paid for. But it gives
+2.4 MB to the one and takes 6.7 from the other, so it can hardly be done again. The next step is the first one of "What
+to do instead". None of the other modules over 60 MB in the table below is near the ceiling. Measured the same way, the
+largest come to 70.8 (`utf_baselib_messaging3`, on `win-x86-vc143-debug`), and to 70.2 and 70.0 (`utf_baselib_messaging`
+and `utf_baselib_tasks`, on `win-x86-ccl16-debug`). The sizes on Windows are still to be measured.
+
 ## The verdict
 
 **No module violates the ceiling on either enforcing combination.** Nothing has to be split to make

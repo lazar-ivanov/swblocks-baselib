@@ -17,4 +17,10 @@
 #define UTF_TEST_MODULE utf_baselib_io
 #include <utests/baselib/UtfMain.h>
 
+/*
+ * This module takes no further case. It has 53.7 MB at clang debug (a64), which is about 72.5 MB on
+ * win-x86-ccl16-debug, where an object over 75 MB fails the build. It has been the largest one of the suite there - see
+ * notes/plans/issues/windows-matrix-2026-09-21-module-sizes-record.md
+ */
+
 #include "TestIO.h"

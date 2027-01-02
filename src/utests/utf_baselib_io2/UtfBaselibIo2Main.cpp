@@ -30,6 +30,12 @@
  * Note both halves remain well above the 40MB target. About 30MB of TCP and messaging machinery is
  * instantiated in full by either side, so the split buys compliance with the 75MB ceiling rather
  * than a proportionate reduction - see notes/plans/issues/test-instantiation-weight-deferral.md
+ *
+ * The two cases of TestOutgoingConnection.h came with CS-60 of notes/plans/http2-branch-review-implementation-plan.md,
+ * since utf_baselib_io, by its size at clang debug (a64), had grown to the ceiling on win-x86-ccl16-debug. At clang
+ * debug they take 2.4 MB from it and add 6.7 MB here, where this module has 52.2 MB with them. Nearly all of that is
+ * the block transfer over plain TCP, since the other cases here use TLS
  */
 
 #include "TestIO2.h"
+#include "TestOutgoingConnection.h"

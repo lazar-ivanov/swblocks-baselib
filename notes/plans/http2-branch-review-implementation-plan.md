@@ -45,6 +45,9 @@ CS-51. It has corrected five failures of the network that looked like defects. T
 asks for the others of this kind in the whole code base. They have a change-set of their own, CS-59, right behind that
 merge.
 
+**One more change-set,** CS-60, was added on 2027-01-02, also by the maintainer's word. The measuring for the closing
+sweep had shown that a test module would probably not build on Windows any more.
+
 **Input:**
 - `issues/http2-branch-review-2026-12-31-record.md`, "the record" below: 28 points, the decisions D1 to D3, and the
   list of older code in its §3.
@@ -55,12 +58,12 @@ merge.
 `2ccd3cf`, which the record cites. The first change-sets will move the lines, so each comes with the name of what
 stands there.
 
-**What it is.** One work order for each change-set: CS-46 to CS-59, of which CS-54 is two. CS-58 came last but one and
-is done first, and CS-59 came last and is done behind CS-51. The numbers go on from
-`http2-full-review-implementation-plan.md`, "the last plan" below. Each work order says which files it owns, what to
-read first, what the code does today, what to change and in what order, what goes wrong easily, which tests prove it,
-and which existing tests and documents change with it. The design decisions are taken. An implementer who finds that one
-does not hold stops and asks.
+**What it is.** One work order for each change-set: CS-46 to CS-60, of which CS-54 is two. CS-58, CS-59 and CS-60 came
+later than the others. The first of them is done first, the second behind CS-51, and the third ahead of CS-57. The
+numbers go on from `http2-full-review-implementation-plan.md`, "the last plan" below. Each work order says which files
+it owns, what to read first, what the code does today, what to change and in what order, what goes wrong easily, which
+tests prove it, and which existing tests and documents change with it. The design decisions are taken. An implementer
+who finds that one does not hold stops and asks.
 
 **The documents which the work orders name,** all under `notes/plans/`:
 
@@ -234,8 +237,8 @@ takes a new case. If one grows by more than 5 MB, start a sibling: the next free
 A module which includes the new client needs the empty file `devenv7_only` in its directory. All of the above which
 need it have it.
 
-Cases move between modules twice, in CS-47 and in CS-54b. That they still do the same work is shown by comparing a run
-before the move with one behind it, over all modules which take part:
+Cases move between modules three times, in CS-47, in CS-54b and in CS-60. That they still do the same work is shown by
+comparing a run before the move with one behind it, over all modules which take part:
 
 ```bash
 .venv/bin/python scripts/utests/utf_runlog.py --run --bld <tree> --only <modules> --capture before.json
@@ -289,6 +292,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | done 2027-01-02 |
 | CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | done 2027-01-02 |
 | CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | done 2027-01-02 |
+| CS-60 | Room in `utf_baselib_io` | found while CS-57 was prepared | S | 2 modules | – | done 2027-01-02 |
 | CS-57 | The closing sweep | the statuses of everything above | S | – | all | |
 
 Bold: what weighs most, which is the finding behind CS-58, the two points which the record rates Medium, and the three
@@ -2819,6 +2823,50 @@ error went to standard output too. Where that is gone, an error and a warning go
 does, since a result can be a key (`logLine( )` there, which `BaselibToolApp.h` installs).
 
 **Windows:** nothing beyond the matrix. Tier 3 reports other counts for the two cases.
+
+### CS-60 — room in `utf_baselib_io`
+
+**Items:** none of the lists. It was found while CS-57 was prepared. **Size:** S. **Gate:** `utf_baselib_io` and
+`utf_baselib_io2`, both whole. **Depends on:** nothing. The maintainer said yes to it on 2027-01-02, as a commit of its
+own.
+
+**Owns:** `src/utests/utf_baselib_io/` and `src/utests/utf_baselib_io2/`, and a new header for both,
+`utests/baselib/DispatchingBackendTestUtils.h`.
+
+**Read first:** `src/utests/AGENTS.md`; `issues/windows-matrix-2026-09-21-module-sizes-record.md`.
+
+**Today.** On `win-x86-*-debug` the build fails on an object over 75 MB. `utf_baselib_io` had 74.34 MB there when it was
+measured last, on 2026-09-21, and 57,686,584 bytes at clang debug (a64). It has 58,776,880 here now, of which this plan
+has brought 707,040. In the same proportion that is 75.7 MB there, so the module would probably not build.
+
+**The change**
+
+1. `IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests` and
+   `IO_SslSimpleConnectAndTransmitDataMessageDispatcherOutgoingTests` move to `utf_baselib_io2`, with the function which
+   does their work and with what only that needs: a new header there, `TestOutgoingConnection.h`.
+2. What other cases of `utf_baselib_io` need as well goes to the header for both: `chkTaskCompletedOkOrRunning( )` and
+   the backend `LocalBackendProcessing`.
+3. Their two lines in `notes.txt` go along.
+
+Nothing else changes: no check, no name, and no line of what moves but for the `bl::` which the shared header needs.
+
+| At clang debug (a64), in MB | Before | After | After, on `win-x86-ccl16-debug`, in proportion |
+|---|---|---|---|
+| `utf_baselib_io` | 56.05 | 53.68 | 72.5 |
+| `utf_baselib_io2` | 45.46 | 52.20 | 66.8 |
+
+**What was not taken**
+- *A third module.* It would begin with about 52 MB before its first case, by the record of the sizes.
+- *To move less.* Without the case over TLS alone it would be 73.8 MB there, and without
+  `IO_BlockTransferRemoveIgnoreIfNotFoundTests` alone 74.9. The case over TLS alone would add only 1.7 MB to
+  `utf_baselib_io2`, which has most of what it needs. The one over TCP adds the other 5.
+- *To build what both modules share once,* in a source file of its own, as the record of the sizes recommends. It is the
+  only way to make them smaller together, and it is more work. `utf_baselib_io2` has 8 MB left until it is needed.
+
+**Tests:** none is new. `utf_runlog.py` compares both modules before and behind the move: the same cases, each with the
+same number of checks. And a script compares the lines of the old file with those of the new ones: none is lost.
+
+**Windows:** the sizes of both modules on both x86 debug flavors. Both cases run there as before.
 
 ### CS-57 — the closing sweep
 
