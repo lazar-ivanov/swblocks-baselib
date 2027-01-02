@@ -604,10 +604,11 @@ UTF_AUTO_TEST_CASE( HttpClient_BodyIsWrittenByteForByteTests )
     }
 
     /*
-     * A standard output which cannot be written fails the command, as a --out which cannot be written does. The
-     * stream is put back before anything is checked, since Boost.Test writes to it too
+     * A standard output which cannot be written fails the command, as a --out which cannot be written does, also where
+     * the report alone goes there. The stream is put back before anything is checked, since Boost.Test writes to it too
      */
 
+    for( const bool isForTheReport : { false, true } )
     {
         ScriptedPeer peer( answering( std::string( response ) ) );
 
@@ -626,6 +627,11 @@ UTF_AUTO_TEST_CASE( HttpClient_BodyIsWrittenByteForByteTests )
                     "--path", "/binary"
                 }
                 );
+
+            if( isForTheReport )
+            {
+                commandLine.insert( commandLine.end(), { "--report", "--out", out.string() } );
+            }
 
             const auto command = root.parseCommandLine( commandLine );
 
@@ -647,7 +653,11 @@ UTF_AUTO_TEST_CASE( HttpClient_BodyIsWrittenByteForByteTests )
 
         UTF_REQUIRE( peer.waitForRecords( 1U ) );
 
-        UTF_REQUIRE( std::string::npos != failure.find( "The body could not be written to standard output" ) );
+        UTF_REQUIRE_EQUAL(
+            failure,
+            std::string( isForTheReport ? "The fidelity report" : "The body" ) +
+                " could not be written to standard output"
+            );
     }
 }
 

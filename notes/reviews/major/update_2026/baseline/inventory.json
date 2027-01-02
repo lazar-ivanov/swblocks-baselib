@@ -2977,7 +2977,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 99,
+   "line": 195,
    "module": "utf_baselib_apps",
    "name": "BlTool_CmdLineTreeTests",
    "namespaces": []
@@ -2989,7 +2989,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 397,
+   "line": 493,
    "module": "utf_baselib_apps",
    "name": "BlTool_CryptoRsaKeyExportRoundTripTests",
    "namespaces": []
@@ -3001,19 +3001,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 259,
+   "line": 355,
    "module": "utf_baselib_apps",
    "name": "BlTool_CryptoRsaKeyProtectionTests",
    "namespaces": []
   },
   {
-   "body_sha": "2a1046153065be13e72789679d93e2da",
+   "body_sha": "b032767e3975084f537e5a837ea693ba",
    "doc_sha": null,
    "file": "utf_baselib_apps/TestBlTool.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 571,
+   "line": 667,
    "module": "utf_baselib_apps",
    "name": "BlTool_GenerateBase64ResourceTests",
    "namespaces": []
@@ -3025,19 +3025,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 178,
+   "line": 274,
    "module": "utf_baselib_apps",
    "name": "BlTool_HelpSwitchSuppressesExecutionTests",
    "namespaces": []
   },
   {
-   "body_sha": "e91a4f1358ac99a045249282a5162d1c",
+   "body_sha": "8a0c9391e1572b1249e253701dead96a",
    "doc_sha": null,
    "file": "utf_baselib_apps/TestBlTool.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 772,
+   "line": 934,
    "module": "utf_baselib_apps",
    "name": "BlTool_HttpRequestSaveResponseTests",
    "namespaces": []
@@ -3049,7 +3049,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 512,
+   "line": 608,
    "module": "utf_baselib_apps",
    "name": "BlTool_PathRemoveTests",
    "namespaces": []
@@ -10593,7 +10593,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "41f592e2fdb9489b435bfacc0adb9daf",
+   "body_sha": "ec0d01ca225020e3b21828b67ada0433",
    "doc_sha": "d76c60e1554edcbaf8189e85df22704c",
    "file": "utf_baselib_apps4/TestHttpClientCommandTcp.h",
    "fixture": null,
@@ -10647,7 +10647,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 765,
+   "line": 775,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_FailureCauseRuleTests",
    "namespaces": []
@@ -10659,7 +10659,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 723,
+   "line": 733,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_FailureCauseTests",
    "namespaces": []
@@ -10695,7 +10695,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 660,
+   "line": 670,
    "module": "utf_baselib_apps4",
    "name": "HttpClient_RootCaFileRefusalsTests",
    "namespaces": []
@@ -23372,6 +23372,66 @@
    "line": 50,
    "module": "utf_baselib_apps",
    "ns": "<anonymous>",
+   "sha": "909a2305e4b6419b4b2950e9725b1db2"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps/TestBlTool.h",
+   "guards": [],
+   "label": "class OtherBuffer",
+   "line": 55,
+   "module": "utf_baselib_apps",
+   "ns": "<anonymous>",
+   "sha": "3c86590ae95bad243987de31720db479"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps/TestBlTool.h",
+   "guards": [],
+   "label": "/**",
+   "line": 86,
+   "module": "utf_baselib_apps",
+   "ns": "<anonymous>",
+   "sha": "4d17f6ae25458b49fe948cc3d37f0d2b"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps/TestBlTool.h",
+   "guards": [],
+   "label": "class FullDiskBuffer : public std::streambuf",
+   "line": 90,
+   "module": "utf_baselib_apps",
+   "ns": "<anonymous>",
+   "sha": "5a195c01a46342882c649f70fe144e24"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps/TestBlTool.h",
+   "guards": [],
+   "label": "/**",
+   "line": 110,
+   "module": "utf_baselib_apps",
+   "ns": "<anonymous>",
+   "sha": "c83241c595cb812fcf05ac61eac43f05"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps/TestBlTool.h",
+   "guards": [],
+   "label": "std::vector< std::string > messagesWithoutStandardOutput( SA",
+   "line": 114,
+   "module": "utf_baselib_apps",
+   "ns": "<anonymous>",
+   "sha": "01e177177dacf69e2fdde17e37b87535"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_apps/TestBlTool.h",
+   "guards": [],
+   "label": "/**",
+   "line": 146,
+   "module": "utf_baselib_apps",
+   "ns": "<anonymous>",
    "sha": "b5941ae1319960394a615fc7c627c8d4"
   },
   {
@@ -23379,7 +23439,7 @@
    "file": "utf_baselib_apps/TestBlTool.h",
    "guards": [],
    "label": "bl::cmdline::Result runBlToolArgs( SAA_in const std::vector<",
-   "line": 59,
+   "line": 155,
    "module": "utf_baselib_apps",
    "ns": "<anonymous>",
    "sha": "4aa38d50395f3589fd1f498369a5a34a"
@@ -23389,7 +23449,7 @@
    "file": "utf_baselib_apps/TestBlTool.h",
    "guards": [],
    "label": "/**",
-   "line": 72,
+   "line": 168,
    "module": "utf_baselib_apps",
    "ns": "<anonymous>",
    "sha": "fb1a70579079abbb1644d277c0720114"
@@ -23399,7 +23459,7 @@
    "file": "utf_baselib_apps/TestBlTool.h",
    "guards": [],
    "label": "std::string readFileBytes( SAA_in const bl::fs::path& path )",
-   "line": 79,
+   "line": 175,
    "module": "utf_baselib_apps",
    "ns": "<anonymous>",
    "sha": "fbe22492dd9f4f7c2551babed254cd42"
@@ -37923,7 +37983,7 @@
    "line": 28,
    "module": "utf_baselib_apps",
    "name": "<anonymous>",
-   "sha": "1d0fa1b80d25f1aff8a4930b89eef42b"
+   "sha": "a15ab5d9cbbc95781d150a8e3c2ee3fd"
   },
   {
    "file": "utf_baselib_apps/TestBlToolProcessFiles.h",

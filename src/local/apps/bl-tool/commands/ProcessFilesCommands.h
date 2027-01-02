@@ -20,6 +20,7 @@
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <apps/bl-tool/commands/ProcessFilesUtils.h>
+#include <apps/bl-tool/commands/StandardOutput.h>
 
 #include <baselib/cmdline/CommandBase.h>
 
@@ -169,6 +170,8 @@ namespace bltool
                             << fs::normalizePathParameterForPrint( info.filePath )
                         );
                 }
+
+                chkStandardOutput( "The list of the files" );
 
                 return 0;
             }

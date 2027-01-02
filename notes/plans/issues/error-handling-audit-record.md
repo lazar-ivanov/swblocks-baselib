@@ -316,7 +316,8 @@ cleanup which only warns, and no error code which is not looked at.
 
 **A failure which nobody looks at:** whether standard output took the result of `bl-tool http request`
 (`src/local/apps/bl-tool/commands/HttpRequest.h:261`) and of `bl-tool generate base64resource`
-(`GenerateBase64Resource.h:266` there). **Defect.** CS-56.
+(`GenerateBase64Resource.h:266` there). **Defect.** CS-56, done 2027-01-02, with five commands more whose result goes
+there by the log, and the report of `bl-tool httpclient request`.
 
 ## 4. The tests
 

@@ -18,6 +18,7 @@
 #define __BL_APPS_BL_TOOL_COMMANDS_HTTPCLIENT_H_
 
 #include <apps/bl-tool/commands/HttpCommandHelpers.h>
+#include <apps/bl-tool/commands/StandardOutput.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/httpclient/impersonation/BrowserProfiles.h>
@@ -943,17 +944,14 @@ namespace bltool
                 {
                     writeBody( body, std::cout );
 
-                    BL_CHK_USER(
-                        false,
-                        ! std::cout.fail(),
-                        BL_MSG()
-                            << "The body could not be written to standard output"
-                        );
+                    chkStandardOutput( "The body" );
                 }
 
                 if( m_report.hasValue() )
                 {
                     logReport( response );
+
+                    chkStandardOutput( "The fidelity report" );
                 }
 
                 BL_CHK_USER(

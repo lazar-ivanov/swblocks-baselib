@@ -18,6 +18,7 @@
 #define __BL_APPS_BL_TOOL_COMMANDS_HTTPREQUEST_H_
 
 #include <apps/bl-tool/commands/HttpCommandHelpers.h>
+#include <apps/bl-tool/commands/StandardOutput.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/cmdline/CommandBase.h>
@@ -193,6 +194,13 @@ namespace bltool
                 return response;
             }
 
+            /**
+             * @brief Writes the response line by line, with a line break behind each, also behind a last one which had
+             * none. That stays (P34 of notes/plans/http2-branch-review-implementation-plan.md): this command is for
+             * texts, and whoever reads its output may count on it. 'httpclient request' is the one which writes a body
+             * exactly as it came
+             */
+
             static void saveResponse(
                 SAA_in              const std::string&                  response,
                 SAA_inout           std::ostream&                       os
@@ -214,6 +222,13 @@ namespace bltool
                 {
                     os << line << std::endl;
                 }
+            }
+
+            static void saveResponseToStandardOutput( SAA_in const std::string& response )
+            {
+                saveResponse( response, std::cout );
+
+                chkStandardOutput( "The response" );
             }
 
             virtual bl::cmdline::Result execute() OVERRIDE
@@ -258,7 +273,7 @@ namespace bltool
                 }
                 else
                 {
-                    saveResponse( response, std::cout );
+                    saveResponseToStandardOutput( response );
                 }
 
                 return 0;

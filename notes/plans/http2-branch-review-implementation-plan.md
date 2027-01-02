@@ -288,7 +288,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | done 2027-01-02 |
 | CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | done 2027-01-02 |
 | CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | done 2027-01-02 |
-| CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | |
+| CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | done 2027-01-02 |
 | CS-57 | The closing sweep | the statuses of everything above | S | – | all | |
 
 Bold: what weighs most, which is the finding behind CS-58, the two points which the record rates Medium, and the three
@@ -2809,7 +2809,16 @@ Once by hand as well, on Linux: `bl-tool generate base64resource … > /dev/full
 
 **Documents:** the release notes, one line: the exit code of the two commands.
 
-**Windows:** nothing beyond the matrix.
+**What the implementation adds** (2027-01-02): five commands more write their result to standard output, by the log,
+which goes there: `generate uuids`, `crypto rsakeygenerate` and `crypto rsakeyexport` without a path, `path spaceused`
+and `processfiles printfilesbysize`. They returned 0 as well, also with half of a new private key in the file. So the
+check is one function, `chkStandardOutput( )` in `commands/StandardOutput.h`, and all seven call it, as does
+`httpclient request`. That had a check of its own for the body, and none for the report of `--report`. So the gate has
+`utf_baselib_apps3` and `utf_baselib_apps4` as well. And nobody could read why such a command had failed, since its
+error went to standard output too. Where that is gone, an error and a warning go to standard error now. No other line
+does, since a result can be a key (`logLine( )` there, which `BaselibToolApp.h` installs).
+
+**Windows:** nothing beyond the matrix. Tier 3 reports other counts for the two cases.
 
 ### CS-57 — the closing sweep
 

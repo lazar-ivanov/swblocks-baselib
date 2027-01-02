@@ -17,6 +17,7 @@
 #ifndef __BL_APPS_BL_TOOL_COMMANDS_GENERATEUUIDS_H_
 #define __BL_APPS_BL_TOOL_COMMANDS_GENERATEUUIDS_H_
 
+#include <apps/bl-tool/commands/StandardOutput.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/cmdline/CommandBase.h>
@@ -80,6 +81,8 @@ namespace bltool
                             << bl::uuids::generateUuidDef( bl::uuids::create() )
                         );
                 }
+
+                chkStandardOutput( "The UUID definitions" );
 
                 return 0;
             }

@@ -19,6 +19,7 @@
 
 #include <baselib/security/JsonSecuritySerialization.h>
 
+#include <apps/bl-tool/commands/StandardOutput.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/cmdline/CommandBase.h>
@@ -94,6 +95,8 @@ namespace bltool
                         Logging::notify(),
                         keyAsText
                         );
+
+                    chkStandardOutput( "The RSA key" );
                 }
             }
 

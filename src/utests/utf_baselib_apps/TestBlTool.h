@@ -48,6 +48,102 @@ namespace
     }
 
     /**
+     * @brief Another buffer for standard output, or for standard error, for the life of the object. The log of the
+     * module goes to standard output as well, so that is to be short
+     */
+
+    class OtherBuffer
+    {
+        BL_NO_COPY_OR_MOVE( OtherBuffer )
+
+    private:
+
+        std::ostream&                                                           m_stream;
+        std::streambuf* const                                                   m_previous;
+
+    public:
+
+        OtherBuffer(
+            SAA_inout       std::ostream&                                       stream,
+            SAA_in          std::streambuf&                                     buffer
+            )
+            :
+            m_stream( stream ),
+            m_previous( stream.rdbuf( &buffer ) )
+        {
+        }
+
+        ~OtherBuffer() NOEXCEPT
+        {
+            /*
+             * This clears the state as well
+             */
+
+            m_stream.rdbuf( m_previous );
+        }
+    };
+
+    /**
+     * @brief Takes everything and cannot hand it on, as a buffer in front of a full disk
+     */
+
+    class FullDiskBuffer : public std::streambuf
+    {
+    protected:
+
+        virtual int_type overflow( SAA_in int_type ch ) OVERRIDE
+        {
+            return traits_type::not_eof( ch );
+        }
+
+        virtual std::streamsize xsputn( SAA_in const char* /* text */, SAA_in std::streamsize count ) OVERRIDE
+        {
+            return count;
+        }
+
+        virtual int sync() OVERRIDE
+        {
+            return -1;
+        }
+    };
+
+    /**
+     * @brief What this says where standard output takes nothing, and where it takes everything and cannot hand it on
+     */
+
+    std::vector< std::string > messagesWithoutStandardOutput( SAA_in const bl::cpp::void_callback_t& callback )
+    {
+        std::vector< std::string > result;
+
+        for( const auto isTakingNothing : { true, false } )
+        {
+            std::string message( "nothing was said" );
+
+            try
+            {
+                FullDiskBuffer buffer;
+
+                const OtherBuffer standardOutput( std::cout, buffer );
+
+                if( isTakingNothing )
+                {
+                    std::cout.setstate( std::ios::badbit );
+                }
+
+                callback();
+            }
+            catch( bl::UserMessageException& e )
+            {
+                message = e.what();
+            }
+
+            result.push_back( message );
+        }
+
+        return result;
+    }
+
+    /**
      * @brief Parse and execute an already tokenized bl-tool command line
      *
      * bl::cmdline::CmdLineBase::parseCommandLine( const std::string& ) tokenizes with
@@ -766,6 +862,72 @@ UTF_AUTO_TEST_CASE( BlTool_GenerateBase64ResourceTests )
             );
 
         UTF_REQUIRE( ! bl::fs::path_exists( notWritten ) );
+
+        /*
+         * And where it cannot be written there the command fails
+         */
+
+        const auto messages = messagesWithoutStandardOutput(
+            [ &in ]() -> void
+            {
+                ( void ) runBlTool( "generate base64resource --inputfile " + in.string() + " --classname TestRes" );
+            }
+            );
+
+        for( const auto& message : messages )
+        {
+            UTF_CHECK_EQUAL( message, "The resource could not be written to standard output" );
+        }
+    }
+
+    /*
+     * The same for the commands whose result goes there by the log
+     */
+
+    const std::pair< std::string, std::string > others[] =
+    {
+        { "generate uuids", "The UUID definitions" },
+        { "crypto rsakeygenerate", "The RSA key" },
+        { "path spaceused --path " + dir.path().string(), "The sizes of the directories" },
+        { "processfiles printfilesbysize --path " + dir.path().string(), "The list of the files" },
+    };
+
+    for( const auto& other : others )
+    {
+        const auto messages =
+            messagesWithoutStandardOutput( [ &other ]() -> void { ( void ) runBlTool( other.first ); } );
+
+        for( const auto& message : messages )
+        {
+            UTF_CHECK_EQUAL( message, other.second + " could not be written to standard output" );
+        }
+    }
+
+    /*
+     * What has failed is said at standard error then, and nothing else is: a result can be a private key
+     */
+
+    for( const auto isFailing : { false, true } )
+    {
+        std::stringbuf standardError;
+
+        {
+            std::stringbuf working;
+            FullDiskBuffer failing;
+
+            const OtherBuffer pushError( std::cerr, standardError );
+            const OtherBuffer pushOutput(
+                std::cout,
+                isFailing ? static_cast< std::streambuf& >( failing ) : static_cast< std::streambuf& >( working )
+                );
+
+            using bl::Logging;
+
+            bltool::commands::logLine( "", "the key", false /* enableTimestamp */, Logging::LL_NOTIFY );
+            bltool::commands::logLine( "ERROR: ", "the failure", false /* enableTimestamp */, Logging::LL_ERROR );
+        }
+
+        UTF_CHECK_EQUAL( standardError.str(), std::string( isFailing ? "ERROR: the failure\n" : "" ) );
     }
 }
 
@@ -811,5 +973,38 @@ UTF_AUTO_TEST_CASE( BlTool_HttpRequestSaveResponseTests )
         httpRequest -> saveResponse( "line1\nline2", oss );
 
         UTF_REQUIRE_EQUAL( oss.str(), std::string( "line1\nline2\n" ) );
+    }
+
+    for( const std::string response : { "", "line1\nline2\n" } )
+    {
+        /*
+         * To standard output, which works
+         */
+
+        std::stringbuf buffer;
+
+        {
+            const OtherBuffer standardOutput( std::cout, buffer );
+
+            httpRequest -> saveResponseToStandardOutput( response );
+        }
+
+        UTF_REQUIRE_EQUAL( buffer.str(), response );
+
+        /*
+         * And one which does not. An empty response fails as well
+         */
+
+        const auto messages = messagesWithoutStandardOutput(
+            [ & ]() -> void
+            {
+                httpRequest -> saveResponseToStandardOutput( response );
+            }
+            );
+
+        for( const auto& message : messages )
+        {
+            UTF_CHECK_EQUAL( message, "The response could not be written to standard output" );
+        }
     }
 }

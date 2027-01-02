@@ -1778,3 +1778,8 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
 - **AW3. Tier 3** reports another count for two cases of `utf_baselib`, each of which shows now what its thread has
   failed with: `BaseLib_NamedMutexRobustnessTests` makes 8 checks where the passes have 7, and
   `BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests` 5 where they have 4.
+
+### CS-56, 2027-01-02 — `bl-tool` and its standard output
+
+- **AX1. Tier 3** reports another count for two cases of `utf_baselib_apps`: `BlTool_GenerateBase64ResourceTests` makes
+  47 checks where the passes have 25, and `BlTool_HttpRequestSaveResponseTests` 11 where they have 5.

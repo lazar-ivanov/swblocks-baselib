@@ -625,7 +625,9 @@ From Astra's review, checked at the source, and not in ISSUE-3's list yet either
   (`core/DateTimeValidationUtils.h:75`). *Done 2027-01-02, CS-53.*
 - **`bl-tool http request`** does not notice when its response cannot be written to the standard output
   (`src/local/apps/bl-tool/commands/HttpRequest.h:261`), and adds a line break to a last line which had none. For a
-  file it does notice (*confirmed*), other than Astra has it.
+  file it does notice (*confirmed*), other than Astra has it. *Done 2027-01-02, CS-56:* it fails then, and so do
+  `generate base64resource` and five commands whose result goes there by the log, which had the same defect. The line
+  break stays (P34).
 
 ## 4. The decisions
 

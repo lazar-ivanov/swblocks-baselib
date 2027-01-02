@@ -19,6 +19,7 @@
 
 #include <apps/bl-tool/CmdLine.h>
 #include <apps/bl-tool/commands/HttpClientAttach.h>
+#include <apps/bl-tool/commands/StandardOutput.h>
 
 #include <baselib/cmdline/CmdLineAppBase.h>
 
@@ -27,6 +28,7 @@
 #include <baselib/http/Globals.h>
 
 #include <baselib/core/AppInitDone.h>
+#include <baselib/core/Logging.h>
 #include <baselib/core/BaseIncludes.h>
 
 namespace bltool
@@ -102,6 +104,8 @@ namespace bltool
             SAA_in_ecount( argc )           const char* const*          argv
             )
         {
+            const bl::Logging::LineLoggerPusher pushLogger( &commands::logLine );
+
             bl::crypto::initGlobalTrustedRootsCallback( &bl::crypto::detail::TrustedRoots::initAllGlobalTrustedRoots );
 
             BaselibToolAppImpl app;

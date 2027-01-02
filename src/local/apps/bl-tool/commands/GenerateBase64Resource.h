@@ -17,6 +17,7 @@
 #ifndef __APPS_BLTOOL_COMMANDS_GENERATEBASE64RESOURCE_H_
 #define __APPS_BLTOOL_COMMANDS_GENERATEBASE64RESOURCE_H_
 
+#include <apps/bl-tool/commands/StandardOutput.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/cmdline/CommandBase.h>
@@ -264,6 +265,8 @@ namespace bltool
                 else
                 {
                     std::cout << outputData;
+
+                    chkStandardOutput( "The resource" );
                 }
 
                 return 0;

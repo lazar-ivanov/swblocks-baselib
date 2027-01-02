@@ -1220,3 +1220,17 @@ the first 2 KB of its content and of the response, but for one in secure mode.
   were asked for now;
 - a program which compares the exception of an observer with that of its observable. They say the same, and are two;
 - whoever includes `httpclient/OwnFailure.h`. The class is `bl::OwnFailure` in `core/OwnFailure.h` now.
+
+---
+
+## 31. `bl-tool` says when it could not write its output (2027-01-02)
+
+**Presents as:** an exit code other than 0 from a script which had passed.
+
+Seven commands write their result to standard output: `http request`, `generate base64resource`,
+`crypto rsakeygenerate` and `crypto rsakeyexport` when no file is named, and `generate uuids`, `path spaceused` and
+`processfiles printfilesbysize` always. Where that cannot be written, as with a full disk, they fail now, and say so at
+standard error. They returned 0 before. `httpclient request` failed already where its body could not be written there.
+Now it also fails where the report of `--report` could not.
+
+**Who is affected:** a script which relied on that.

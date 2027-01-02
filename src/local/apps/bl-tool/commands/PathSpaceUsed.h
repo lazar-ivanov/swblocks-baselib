@@ -17,6 +17,7 @@
 #ifndef __APPS_BLTOOL_COMMANDS_PATHSPACEUSED_H_
 #define __APPS_BLTOOL_COMMANDS_PATHSPACEUSED_H_
 
+#include <apps/bl-tool/commands/StandardOutput.h>
 #include <apps/bl-tool/GlobalOptions.h>
 
 #include <baselib/cmdline/CommandBase.h>
@@ -383,6 +384,8 @@ namespace bltool
                         << "\nTotal space used by the directory is "
                         << str::dataRateFormatter( totalSpaceUsed )
                     );
+
+                chkStandardOutput( "The sizes of the directories" );
 
                 return 0;
             }
