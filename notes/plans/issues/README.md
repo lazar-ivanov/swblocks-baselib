@@ -7,9 +7,9 @@ rules, each item has a section with its details.
 
 | Item | Type | Title | Planned for |
 |---|---|---|---|
-| [ISSUE-2](#issue-2) | Improvement | The browser profile's fidelity report fills the debug log, and a program cannot turn it off | Now: CS-52 of [the plan for the branch review](../http2-branch-review-implementation-plan.md) |
-| [ISSUE-3](#issue-3) | Bug | Error handling that hides a failure, or gives a wrong reason for it: to be found and fixed in the whole code base, the HTTP/2 code first | Now: CS-47 to CS-58 of [the same plan](../http2-branch-review-implementation-plan.md) |
-| [ISSUE-4](#issue-4) | Bug | Failures with the wrong exception type, such as one of the network which looks like a defect: to be found and fixed in the whole code base, the HTTP/2 code first | Now: CS-59 of [the same plan](../http2-branch-review-implementation-plan.md) |
+| [ISSUE-2](#issue-2) | Improvement | The browser profile's fidelity report fills the debug log, and a program cannot turn it off | Done by CS-52 of [the plan for the branch review](../http2-branch-review-implementation-plan.md), `2dae10b`. To be closed by the maintainer |
+| [ISSUE-3](#issue-3) | Bug | Error handling that hides a failure, or gives a wrong reason for it: to be found and fixed in the whole code base, the HTTP/2 code first | Done by CS-47 to CS-58 of [the same plan](../http2-branch-review-implementation-plan.md). To be closed by the maintainer |
+| [ISSUE-4](#issue-4) | Bug | Failures with the wrong exception type, such as one of the network which looks like a defect: to be found and fixed in the whole code base, the HTTP/2 code first | Done by CS-59 and CS-61 of [the same plan](../http2-branch-review-implementation-plan.md), `4e8a5c1` and `de0e96d`. To be closed by the maintainer |
 
 ## Closed issues
 
@@ -132,8 +132,9 @@ program can turn it off and choose its level, tests cover the default and both s
 browser profile. The maintainer added the item on the same day.
 
 **State.** *2027-01-02:* done on the branch `http2`, by CS-52 of [the plan for the branch
-review](../http2-branch-review-implementation-plan.md). The setting is one for the process (P28 there). The item is open
-until the maintainer closes it.
+review](../http2-branch-review-implementation-plan.md), in `2dae10b`. The setting is one for the process (P28 there).
+What "Done when" asks for is there: the report is logged at trace level, once, a program sets another level or none, and
+cases in `utf_baselib_h2profiles5` cover all three. The item is open until the maintainer closes it.
 
 ## ISSUE-3
 
@@ -178,7 +179,7 @@ the full HTTP/2 review](../http2-full-review-implementation-plan.md) which chang
 `Http2ConnectionTask.h` also has nine broad handlers which undo something and rethrow. They hide nothing, and a scope
 guard would say the same with less code.
 
-**Found so far in the rest of the library.** Not judged yet, except where it says so:
+**Found so far in the rest of the library:**
 
 - `throw e;` in [JsonSpiritImpl.h](../../../src/include/baselib/core/detail/JsonSpiritImpl.h#L1083) throws a copy as
   `std::runtime_error`, so a more specific exception loses its type and its details. This one is a defect.
@@ -227,7 +228,7 @@ guard would say the same with less code.
 
 The last three were found by the review of the branch `http2` on 2026-12-31 and its analysis. [The record of that
 review](http2-branch-review-2026-12-31-record.md) has what concerns the branch itself. Its section 3 has more places in older
-code, which are not in this list yet.
+code. Those, and all which were found later, are in [the audit](error-handling-audit-record.md).
 
 **What is wanted.** The error handling of the whole code base is read against the rules in "Error Handling" of the root
 `AGENTS.md`, the HTTP/2 code first (`http2/`, `httpclient/` and what they use of `http/` and `tasks/`), then the rest of
@@ -253,6 +254,21 @@ the library, the programs and the tests:
 
 **Done when** every broad handler in `src` is judged and the list with the judgements is in this folder, the defects are
 fixed or the maintainer has decided otherwise, and the changes are committed.
+
+**State.** *2027-01-02:* done on the branch `http2`, by [the plan for the branch
+review](../http2-branch-review-implementation-plan.md). What "Done when" asks for is there:
+
+- *The judgements* are in [the audit](error-handling-audit-record.md): every broad handler of the library, the programs
+  and the tests, and what the other searches gave. Its section 6 has the handlers which came in with the corrections.
+- *The defects are fixed.* The commits are `8cc43ab` (CS-58), `1bb09f5` (CS-47), `dc10235` (CS-50), `dac9983` (CS-51),
+  `7dd8f4e` (CS-53), `294556c` (CS-54a), `8fa03ca` (CS-54b), `66a957a` (CS-55) and `3be6823` (CS-56). Those of the plan
+  before it stand at the places above.
+- *What stays by the maintainer's decision* is in section 4 of the plan: a JSON text which cannot be parsed goes to the
+  log at trace level (D9), a failure of the broker's own reaches the client as a refused authorization (D10), and the
+  older JSON backend goes by the text of an exception (D12).
+
+On Windows none of it has run yet ([what is owed there](windows-matrix-handoff.md)). The item is open until the
+maintainer closes it.
 
 **Where it comes from.** The maintainer found the handler in the HTTP/2 driver on 2026-12-29, while reading the change of
 CS-24, and added the item on the same day.
@@ -282,9 +298,9 @@ nothing, or look at the text, which the rules in "Error Handling" of the root `A
 (`messaging/ForwardingBackendProcessingFactory.h`), and a `ping` which fails (`tasks/utils/Pinger.h`). Both throw an
 `UnexpectedException`. `ServerNoConnectionException` and `ExternalCommandException` are there for such failures.
 
-*Done on the branch `http2`, 2027-01-02, by CS-59,* all of them, and by CS-61 one more: a client which made an
-exception of HTTP/2 again, of which a server had told it, got an `UnexpectedException`. The commits are in the git
-history. What stays is in §5 of [the audit](error-handling-audit-record.md), with the reasons.
+*Done on the branch `http2`, 2027-01-02, by CS-59,* all of them, in `4e8a5c1`. And by CS-61, in `de0e96d`, one more: a
+client which made an exception of HTTP/2 again, of which a server had told it, got an `UnexpectedException`. What stays
+is in §5 of [the audit](error-handling-audit-record.md), with the reasons.
 
 **What is wanted.**
 
@@ -306,6 +322,11 @@ history. What stays is in §5 of [the audit](error-handling-audit-record.md), wi
 
 **Done when** every place has been looked at, the judgements are in [the audit](error-handling-audit-record.md), the wrong types
 are fixed or the maintainer has decided otherwise, and the changes are committed.
+
+**State.** *2027-01-02:* done on the branch `http2`, by CS-59 and CS-61 of [the plan for the branch
+review](../http2-branch-review-implementation-plan.md), in `4e8a5c1` and `de0e96d`. What "Done when" asks for is there.
+A script listed 1230 places, and section 5 of the audit says which had the wrong type and what stays, with the reason.
+The item is open until the maintainer closes it.
 
 **Where it comes from.** The fbl project met a server which drops its connections, and could not tell that failure from a defect.
 The branch `hotfixes` corrected what it had found. The maintainer added this item on 2027-01-02, for the places like it.

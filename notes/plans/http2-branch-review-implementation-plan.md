@@ -1,7 +1,9 @@
 # The review of the branch `http2` and the open issues: implementation plan
 
-**Status:** PLAN, 2026-12-31, revised five times on 2027-01-01, and once on 2027-01-02. The maintainer gave the word to
-start on the same day, for all of it (§5, question 1). The status column of §3 says what has landed.
+**Status:** DONE. Every change-set landed on 2027-01-01 or 2027-01-02, on the branch `http2`. Open are the runs on
+Windows (§7), and ISSUE-2, ISSUE-3 and ISSUE-4, which only the maintainer closes. Written on 2026-12-31, revised five
+times on 2027-01-01, and once on 2027-01-02. The maintainer gave the word to start on 2027-01-01, for all of it (§5,
+question 1).
 
 **The first revision.** Fable reviewed the plan beside the code, without a build, and had 24 findings. Each was checked
 at the source and is worked in. The maintainer took five decisions on them, D4 to D8 in §4, and then answered the two
@@ -295,7 +297,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | done 2027-01-02 |
 | CS-60 | Room in `utf_baselib_io` | found while CS-57 was prepared | S | 2 modules | – | done 2027-01-02 |
 | CS-61 | A failure of HTTP/2 keeps its type on its way to a client | **ISSUE-4**, found by the review of CS-57 | S | library | CS-59 | done 2027-01-02 |
-| CS-57 | The closing sweep | the statuses of everything above | S | – | all | |
+| CS-57 | The closing sweep | the statuses of everything above | S | – | all | done 2027-01-02 |
 
 Bold: what weighs most, which is the finding behind CS-58, the two points which the record rates Medium, and the three
 open issues. *Size:* S touches one or two places, M a few files with up to ten tests, L more than that.
@@ -1578,10 +1580,8 @@ order, and the code around those in the table of ISSUE-4.
    words. The maintainer has approved them on 2027-01-02:
 
    > **The type says whose failure it is.** A failure of the network, or of a server or program which is not ours, is
-   never
-   > an `UnexpectedException`, and never a type which stands for bad input of the caller's. An `UnexpectedException` is
-   for
-   > misuse, a broken invariant and what nobody expects.
+   > never an `UnexpectedException`, and never a type which stands for bad input of the caller's. An
+   > `UnexpectedException` is for misuse, a broken invariant and what nobody expects.
 
 **Traps**
 - *Steps 2 and 6.* `SimpleHttpTask`, the backend and the pinger have been public for long. Each change has its line in
@@ -2901,7 +2901,7 @@ connection. All other types of that client's failures come back as they were (*t
 
 **Documents:** the release notes, a row. The audit, its §5. The deferral is closed.
 
-**Windows:** nothing beyond the matrix. Tier 3 reports another count for the case.
+**Windows:** the size of `utf_baselib_messaging3`, which has grown by 0.5 MB. Tier 3 reports another count for the case.
 
 ### CS-57 — the closing sweep
 
@@ -2933,11 +2933,24 @@ No code changes. What the sweep finds in the code goes back to the change-set it
    and no work for another agent.
 8. **This plan:** its status, the column in §3, and a paragraph "What the implementation adds" in each work order which
    has something.
-9. A search of `notes/plans/` for the identifiers of the record, D1 to D13, ISSUE-2 to ISSUE-4, CS-46 to CS-56, CS-58
-   and CS-59. Every statement about the present says what landed, or is dated history. And a search of `src` for D1 to
-   D13: each has its comment in the code, but for D6, which only takes functions away, and D7, which is a rule.
+9. A search of `notes/plans/` for the identifiers of the record, D1 to D13, ISSUE-2 to ISSUE-4, CS-46 to CS-56, and
+   CS-58 to CS-61. Every statement about the present says what landed, or is dated history. And a search of `src` for D1
+   to D13: each has its comment in the code, but for D6, which only takes functions away, and D7, which is a rule.
 
 **Tests:** none. Read each changed paragraph beside the code which it describes.
+
+**What the implementation adds** (2027-01-02):
+- CS-61, which its review found.
+- The audit has a section 6, with the numbers of today and a judgement of each handler which is new since `7443a33`.
+- A sentence in `src/utests/AGENTS.md`, by the maintainer's yes of the same day: a helper which looks for something in a
+  failure and does not find it writes the whole failure to the log of the test.
+- *Left as it is:* a request which waits for a connection can be told that it "became unusable", and not why. The pool
+  looks before the connection's task has ended, so it does not know the failure yet. The debug log has it. To tell it,
+  the pool would need a way to ask a connection which has not ended. Design §5.7 says so now.
+- Three cases of `utf_baselib2` were missing in the Windows list (AT4, AU3).
+- The release notes have the 500 which an HTTP server answers where its backend's request ran out of time (section 26).
+- A comment of `executeCommand( )` (`messaging/ProxyDataChunkStorageImpl.h:539`) said that a failure to fill the cache
+  is ignored. It is logged, and ends the server, as the comment at its handler says and as it has always been.
 
 ## 7. What this plan owes Windows
 
@@ -2953,9 +2966,11 @@ be run together.
 | CS-51 | the one thing which Linux cannot show: a cancel which fails. Look for its line, at level `error`, in the logs of every module which has sockets. Where it is a server's acceptor, the server has to end all the same. Such a line in the log of a driver whose connection hangs reverses P27, and such lines at all decide whether D5 stays |
 | CS-53 | `OSImplWindows.h` compiles; `utf_baselib_setprio`; the case of `utf_baselib_utils` which runs itself as a child, where the child ends by itself and opens no dialog; and `FsUtils_TestSafeRemove` (`utf_baselib`), whose new row is red there without step 12, and `FsUtils_TestSafeRemoveAll` beside it, whose junctions are removed another way now |
 | CS-54a | a chunk file which is just being deleted while another client loads or removes it: the server goes on (`utf_baselib_io` and the blob transfer modules). And `utf_baselib_tasks5`, for the cancel of a TLS handshake. And the copies which the messages get of the failure of a connection, each of which rethrows the original there |
-| CS-54b | the pinger (`utf_baselib_tasks6`), and `utf_baselib_jni` |
+| CS-54b | the pinger (`utf_baselib_tasks6`), `utf_baselib_jni`, and `os::terminateProcess( )` for a process which has ended by itself, also from inside a job |
 | CS-55 | the thirteen cancels of its step 8 (`utf_baselib_h2core`, `utf_baselib_http`, `utf_baselib_http2`, `utf_baselib_h2client`, `utf_baselib_h2client13`, `utf_baselib_tasks2`). And the peer's `shutdownSend( )`, which is there for Windows: `utf_baselib_h2client6`, `utf_baselib_h2client16`, `utf_baselib_h2client17`, `utf_baselib_h2client19` |
 | CS-47, CS-50, CS-54b | the object sizes of the new modules `utf_baselib_rest3`, `utf_baselib_tasks5` and `utf_baselib_tasks6` (`make utests-sizes`), where the ceiling is enforced |
+| CS-58, CS-51, CS-61 | the sizes of `utf_baselib_messaging2`, `utf_baselib_http4` and `utf_baselib_messaging3`, which have grown |
+| CS-60 | the sizes of `utf_baselib_io` and `utf_baselib_io2`. Without this change-set the first one would probably not build on `win-x86-ccl16-debug` |
 
 Tier 3 reports the new cases of the modules which the committed passes cover as added, until those are captured again.
 List them in the handoff, as the last plan did (AL1 there).
@@ -3069,8 +3084,16 @@ List them in the handoff, as the last plan did (AL1 there).
 | Two loops in the tests which have no bound (`TestRestBridgeRequests.h:219`, `TestConversationTask.h:407`) | CS-55, steps 7 and 5 |
 | `pump( )` of the small HTTP/2 peer of the tests, which answers the same "no" to every code | CS-55, step 3 |
 | Thirteen cancels in the tests which hold a bound, and whose failure nobody sees | CS-55, step 8 |
+| The terminate handler, which says nothing of the exception that ends the process, and last words which are cut short while another thread writes | CS-53, step 1 |
+| One exception for all the messages which wait for a connection that ends. It could end a broker | CS-54a |
+| A `RetryableWrapperTask`, which does not repeat a failed request of the facade | CS-54b, step 9 |
+| On Windows, `os::terminateProcess( )`, which fails for a process that has ended by itself | CS-54b, step 6 |
+| A cancel of the ICMP pinger, which never reaches it | CS-51 |
+| Five more commands of `bl-tool` whose result goes to standard output, and the report of `httpclient request` | CS-56 |
+| `utf_baselib_io`, over the ceiling for its size on one platform | CS-60 |
+| The two types of HTTP/2, which a client could not make again when a server told it of such a failure | CS-61 |
 
-*ISSUE-2:* CS-52, step 5. *ISSUE-4:* CS-59.
+*ISSUE-2:* CS-52, step 5. *ISSUE-4:* CS-59 and CS-61.
 
 ## Appendix B. The evidence of the review, as set-ups for the cases
 
@@ -3127,9 +3150,9 @@ it was tried in a copy of the headers. It is a help, and no finished code.
 
 ## Appendix C. How the lists of the audit were made
 
-Four scripts, each of which is given the root of the repository first. Run them again in CS-57 and compare the
-numbers. Those below are of `7443a33`. No script shows that the lists are complete: what a handler keeps can be lost
-later, and that was found by reading.
+Four scripts, each of which is given the root of the repository first. CS-57 has run them again, and §6 of the audit
+compares the numbers. Those below are of `7443a33`. No script shows that the lists are complete: what a handler keeps
+can be lost later, and that was found by reading.
 
 | Script, in `~/dev/github/http2-l0-state/logs/` | What it prints | What it found |
 |---|---|---|

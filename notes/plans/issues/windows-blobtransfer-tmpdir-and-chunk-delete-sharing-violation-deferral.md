@@ -187,6 +187,10 @@ The catch tolerates exactly one race — another client deleted the chunk first 
 violation leaves the file **present**, so `path_exists` is true and the exception is rethrown
 unchanged.
 
+*Since CS-54a of `../http2-branch-review-implementation-plan.md` (2027-01-02)* the handler catches
+`eh::system_error` alone and goes by its code. For a sharing violation that comes to the same: Boost takes
+it for `permission_denied`, as it does "access denied", so the file is looked for once more, and it is there.
+
 `chk4ServerErrors` (`TcpBlockTransferServer.h:255`) then classifies it:
 
 - `ServerErrorException` → non-fatal, reported to the client

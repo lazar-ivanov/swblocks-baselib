@@ -536,9 +536,8 @@ namespace bl
                          * After the save operation is completed only then we acquire the cache
                          * lock again to update it
                          *
-                         * Note also that any exceptions that occur during the chunk save
-                         * operation will be logged and ignored, so they don't interfere with
-                         * the request if for some reason the persistent cache stops working
+                         * Note also that any exception that occurs during the chunk save
+                         * operation is logged and rethrown (see the handler below)
                          */
 
                         BL_MUTEX_GUARD( m_chunkCacheWriteLock );

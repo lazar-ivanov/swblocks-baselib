@@ -1,9 +1,10 @@
 # Review of the branch `http2`, 2026-12-31: record
 
 **Date:** 2026-12-31. **Status:** RECORD, revision 5, which takes in the reviews of Carbon and of Astra, and the answer
-of each to this record. Two decisions on older code were added to §3 on 2027-01-01. Since then the points are being
-corrected, by `../http2-branch-review-implementation-plan.md`. Each which is done says so, with the day and the
-change-set.
+of each to this record. Two decisions on older code were added to §3 on 2027-01-01. **Closed 2027-01-02:** each point,
+and each place of §3, was corrected by `../http2-branch-review-implementation-plan.md`, CS-46 to CS-56, or stays by a
+decision which stands there. Each says so, with the day and the change-set. Open are only the runs on Windows
+(`windows-matrix-handoff.md`).
 
 **What was reviewed.** `2ccd3cf`, the tip of `http2`, against `4c7aea0`: 28 commits, with CS-23 to CS-45 of
 `../http2-full-review-implementation-plan.md`.
@@ -566,7 +567,7 @@ places, the zero which a caller gives for a `POST` or `PUT` without a body was l
 ## 3. Older code, for ISSUE-3
 
 This code is not in the branch's changes. The first three places were added to ISSUE-3's list, in the `README.md` of
-this folder on the branch `lazari2`, where that list is not committed yet.
+this folder, which is committed since `7443a33`. The others are in the audit, `error-handling-audit-record.md`.
 
 - **A failed cancel is logged at debug level and dropped** in `TaskBase::requestCancelInternal( )` and
   `requestCancelOrReissueInternal( )` (`tasks/TaskBase.h:1050`, `:1097`). Beside Fable's point: also in
@@ -579,7 +580,7 @@ this folder on the branch `lazari2`, where that list is not committed yet.
   (`tasks/TcpSslBaseTasks.h:159`), and those of the HTTP server's read and write. Only
   `httpclient/ClientConnectionTaskBase.h` has a way to give a reason. *Done 2027-01-01, CS-50.*
 
-From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
+From Carbon's review, checked at the source:
 
 - **Causes which are cut off.** `parseAndProcessProtocolData( )` (`messaging/BrokerBackendProcessing.h:217`, `:273`)
   makes a new exception in place of the parser's, and takes every exception for a bad UUID. A comment there explains
@@ -601,7 +602,7 @@ From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
   (`messaging/asyncrpc/ConversationProcessingBaseImpl.h:329`). It does not arise there: what is written leaves out the
   sender's identity, which has the token, and the payload (`messaging/MessagingUtils.h:1287-1345`).
 
-From Astra's review, checked at the source, and not in ISSUE-3's list yet either:
+From Astra's review, checked at the source:
 
 - **An internal failure of the broker reads as a refused authorization.** A failure which has no code of its own gets
   `AuthorizationFailed` (`messaging/BrokerBackendProcessing.h:526`,
@@ -721,11 +722,11 @@ handler has to find it.
 
 ## 5. How this may fall into change-sets
 
-For the plan to decide. The client's side is points 2, 3, 4, 6, 9, 11, 14, 15, 21, 25 to 28, 31 and 41, with the timers
-of point 1 and the comments of D3. The server's side is points 5, 7, 10, 13, 16, 17, 32 and 36 to 38, with the three
-functions of `core/` (D2). Points 8 and 12, which are about tests, go with either. Both sides change headers outside
-`http2/` and `httpclient/`, so each needs the gate of the whole library. Of the points from 15 on only 26 and 32 are
-more than a few lines and a case.
+*Written for the plan, which has decided it: its §3 and its Appendix A.* The client's side is points 2, 3, 4, 6, 9, 11,
+14, 15, 21, 25 to 28, 31 and 41, with the timers of point 1 and the comments of D3. The server's side is points 5, 7,
+10, 13, 16, 17, 32 and 36 to 38, with the three functions of `core/` (D2). Points 8 and 12, which are about tests, go
+with either. Both sides change headers outside `http2/` and `httpclient/`, so each needs the gate of the whole library.
+Of the points from 15 on only 26 and 32 are more than a few lines and a case.
 
 ## 6. What this round did not look at
 
@@ -768,7 +769,7 @@ The numbers are Carbon's. *No effect* means that the code is as described, and n
 | 4.2.3, 4.2.4 Causes which are cut off | Medium, Low | §3 |
 | 5.1 Tests which poll | Medium | Point 12 |
 | 5.2 `isTimeoutException( )` and its like | Low | Known in ISSUE-3 |
-| 5.3 Nits | Nit | The earlier record can name CS-44's commit now, `c809f23`. That it does not name CS-45 is right, since that closed none of its items |
+| 5.3 Nits | Nit | The earlier record can name CS-44's commit now, `c809f23`. *Done 2027-01-02, CS-57.* That it does not name CS-45 is right, since that closed none of its items |
 
 **What its references are worth.** Three of the rules which it quotes do not stand in `AGENTS.md` or
 `src/utests/AGENTS.md` in these words. On `try…` functions the file says that they are the way to ask. It names the

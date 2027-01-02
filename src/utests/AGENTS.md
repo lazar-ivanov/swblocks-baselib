@@ -319,6 +319,9 @@ fails when the bound is reached. A state which the case or its harness owns is s
 time pass only where time is what it tests: a deadline which has to go by, a span which it measures, or one in which
 something must not happen. It says which.
 
+**A helper which looks for something in a failure and does not find it writes the whole failure to the
+log of the test,** with `utest::logFailure( )`.
+
 ---
 
 ## Reducing a module that is already too large

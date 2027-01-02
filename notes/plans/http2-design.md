@@ -190,6 +190,7 @@ pushes the rest outward, and the author accepted the result:
 | `core/Uri.h` | `bl::net` | URI parsing, resolution, normalization |
 | `core/HostSpelling.h` | `bl::net` | whether a host is made of numbers alone, and so an IPv4 address in its usual spelling or in another *(since CS-29, 2026-12-30)* |
 | `core/PeerText.h` | `bl` | a text which a server wrote, made fit to be shown (5.7) *(since CS-33, 2026-12-30)* |
+| `core/OwnFailure.h` | `bl` | a failure of which several are told, as an exception of its own for each, and as one for the log (5.7) *(since CS-33, 2026-12-30; in `httpclient/` until CS-54b, 2027-01-02)* |
 | `core/detail/BeastBoostImports.h` | `bl::beast` | the only file which includes Boost.Beast (5.5) |
 | `core/ErrorHandling.h` | `bl::eh` | new `errinfo_*` typedefs and exception declarations (additive) |
 | `tasks/TaskBase.h` | `bl::tasks` | the multi-operation handler macro (3.2) |
@@ -1610,13 +1611,14 @@ What explains the code is chained to it as `errinfo_nested_exception_ptr`. The d
   request which its caller gave up, and one which timed out, have their own exception and no cause.
 
 Three failures have no code, since no stream ended with one, and are an `HttpException` as well: that of a request which
-waited for a connection that was lost without a failure of its own, that of one whose connection closed after the pool
-had handed it out and before the request was given to it, and that of one whose stream ended in good order without a
-response, which neither driver lets happen. The second one has the failure of the connection's own task chained to it,
-where there is one. A request which waited for a connection that failed with an error of its own gets that error as it
-is, such as a `SystemException` for a refused connect or an `Http2ProtocolException` for a server which broke the
-protocol. So a caller can tell every failure of the network from an `UnexpectedException`, which is left for a cancel,
-for misuse and for what nobody expects.
+waited for a connection that was lost without a failure of its own, or whose task had not yet ended with one when the
+pool gave it up, that of one whose connection closed after the pool had handed it out and before the request was given
+to it, and that of one whose stream ended in good order without a response, which neither driver lets happen. Of the
+first one only the debug log has the reason, where there is one. The second one has the failure of the connection's own
+task chained to it, where there is one. A request which waited for a connection that failed with an error of its own
+gets that error as it is, such as a `SystemException` for a refused connect or an `Http2ProtocolException` for a server
+which broke the protocol. So a caller can tell every failure of the network from an `UnexpectedException`, which is left
+for a cancel, for misuse and for what nobody expects.
 
 **A caller knows its own cancel by the code `operation_aborted`,** and since CS-59 (2027-01-02) no request on a
 connection ends with it for what the connection or the server does. One which the connection leaves behind when it

@@ -23,7 +23,7 @@ third, with W18 fixed, every module exited clean and one case of `utf_baselib_ta
 reproduced. Every result is in `astra-remediation-owed-work.md`'s rows W10 to W20, which is where to
 read them; sections A to D below are kept as the instructions they were.
 
-**OPEN, as of 2026-12-31:** every section from "L7-D, 2026-09-30" to the end of this file. None has a result yet.
+**OPEN, as of 2027-01-02:** every section from "L7-D, 2026-09-30" to the end of this file. None has a result yet.
 
 Everything here was found on Linux and **cannot be settled there**. Two of the items are things a
 Linux run *provably* cannot reach — not "has not yet", but cannot. The rest are measurements this
@@ -1655,8 +1655,12 @@ It ends no connection in a new way, so nothing is owed beyond the matrix, but fo
 ## The review of the branch `http2`, 2026-12-31 — what its change-sets owe Windows
 
 **Run only from a tip the maintainer has pushed** that contains the change-set in question, and record the tip in the
-result. The change-sets are those of `../http2-branch-review-implementation-plan.md`, CS-46 to CS-58, and CS-58 is the
-first of them. A part is added here as each one lands. Where a part and that plan's §7 differ, the part counts.
+result. The change-sets are those of `../http2-branch-review-implementation-plan.md`, CS-46 to CS-61, and CS-58 is the
+first of them. Where a part and that plan's §7 differ, the part counts. CS-46, CS-48, CS-52 and CS-59 have none: they
+owe nothing beyond the matrix. But CS-59 and CS-54a took care of one thing which shows on Windows alone. There each
+`std::current_exception( )` is a copy, which may write into the original. On Linux the whole suite was run with that
+imitated (`http2-l0-state/logs/tools/like-windows-suite.sh`, at CS-55). Three cases had red rows, in
+`utf_baselib_http4`, `utf_baselib_tasks5` and `utf_baselib_tasks6`, and each of these rows is left out on Windows.
 
 ### CS-58, 2027-01-01 — a failure is not told as a success
 
@@ -1730,7 +1734,9 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   the library's terminate handler which speaks. It asks `std::current_exception( )`, and whether the runtime there has
   the exception for it is not known. If it has none, the case is red on the details.
 - **AT4. Tier 3** reports other counts of checks for the cases of `utf_baselib`, `utf_baselib_cmdline` and
-  `utf_baselib_data` which the work order names, and the cases of `utf_baselib_utils` as added.
+  `utf_baselib_data` which the work order names, and the cases of `utf_baselib_utils` as added. In `utf_baselib2`
+  `DateTimeValidation_ValidateTime` makes 14 checks where the passes have 11, and `NetUtils_RemoteEndpointIdTests` 8
+  where they have 4.
 
 ### CS-54a, 2027-01-02 — error handling in `messaging/`
 
@@ -1741,7 +1747,8 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   broker may not take that for an outage.
 - **AU3. Tier 3** reports other counts of checks for the cases which got rows: `BackendTests` (`utf_baselib_messaging`),
   `IO_MessagingBackendProcessingHelpers` (`utf_baselib_io2`), `TestDataChunkStorageFilesystemMultiFiles`
-  (`utf_baselib_data`), and those of `utf_baselib_security3` on the cache and on the service.
+  (`utf_baselib_data`), and those of `utf_baselib_security3` on the cache and on the service. And it reports
+  `NetUtils_ABareCancelTests` (`utf_baselib2`) as added.
 - **AU4. One failure for the messages of several senders.** When the connection of a recipient ends, each message which
   waits for it gets a copy of its failure, by the helper of AF2. There it matters at every level of the log, since
   `net::isBareCancel( )` rethrows each link of the chain. `Tasks_NothingWaitsForTheHeartbeatTests`

@@ -1072,7 +1072,9 @@ the type in front of them in the log.
 The new HTTP client has changed as well: an `HttpException` for a server which sends what it may not, and for a proxy's
 answer to `CONNECT` which cannot be read, a `ServerErrorException` for that of a SOCKS5 proxy, and an
 `ArgumentException` for an HTTP/2 profile or an ALPN list which cannot be used. And a request ends with the code
-`operation_aborted` only where somebody has cancelled it, or has disposed of the session.
+`operation_aborted` only where somebody has cancelled it, or has disposed of the session. One which waits for a
+connection that runs out of its own time ends with a `TimeoutException`. So an HTTP server of this library whose backend
+passes that on answers a 500, where it answered a 504.
 
 **Who is affected:** a program which catches `UnexpectedException` for one of these. And one which takes each
 `HttpException` of `SimpleHttpTask` for one with a status: `httpStatusCode( )` can return null.

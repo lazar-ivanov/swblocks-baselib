@@ -82,7 +82,7 @@ three. Each point was checked at the source before it was taken in.
 | 4 | Medium | A complete HTTP/2 response is lost when the connection ends during the upload | Confirmed | CS-24 `a6b3f10` |
 | 5 | Medium | One waiting HTTP/1.1 request opens every connection its host may have | Confirmed | CS-25 `1d58de4` |
 | 6 | Medium | The total timeout starts when the task is created, not when it runs | Confirmed | CS-31 `ffd0569` |
-| 7 | Medium | `Content-Length` is written through the global C++ locale | Confirmed | CS-30 `81f9c04`, CS-37 `0d779bb`, CS-38 `9913c87`, CS-39 `264700e`, CS-41 `e0ed707`, CS-42a `eb1219e`, CS-44 |
+| 7 | Medium | `Content-Length` is written through the global C++ locale | Confirmed | CS-30 `81f9c04`, CS-37 `0d779bb`, CS-38 `9913c87`, CS-39 `264700e`, CS-41 `e0ed707`, CS-42a `eb1219e`, CS-44 `c809f23` |
 | 23 | Medium | The HTTP server lets a backend's content type add headers | Confirmed | CS-39 `264700e`, CS-40 `43d16f2` |
 | 24 | Medium | A caller's repeated header field is cut to its first value | Confirmed | CS-30 `81f9c04` |
 | 31 | Medium | A profile built in code skips the checks the JSON loader makes | Confirmed (credentials), read (the rest) | CS-34 `96bad92` |
@@ -121,8 +121,8 @@ three. Each point was checked at the source before it was taken in.
 | 45 | Low | Cancelling on the HTTP/1.1 driver alone leaves the connection open | Confirmed | CS-32 `c87189a` |
 | 46 | Low | The HTTP server refuses any header field which is sent twice | Confirmed | CS-39 `264700e` |
 
-The commits are those of the branch `http2`. CS-44 has none here, since its own commit writes this. The nits in §3 name
-their change-sets as well, and two of these closed nits alone: CS-23 `361f709`, and CS-42b and c `e6a0d8e`.
+The commits are those of the branch `http2`. The nits in §3 name their change-sets as well, and two of these closed
+nits alone: CS-23 `361f709`, and CS-42b and c `e6a0d8e`.
 
 ## 2. High and Medium
 

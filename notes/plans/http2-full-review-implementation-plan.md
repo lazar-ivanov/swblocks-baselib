@@ -5,8 +5,8 @@
 (Appendix C.5 and C.6). The maintainer gave the word to start on 2026-12-29, for all of it (§5). **All of it has landed,
 from 2026-12-29 to 31;** §3's status column has the days, and the record's §1 the commits. What is open is the Windows
 matrix. Its list is in `issues/windows-matrix-handoff.md`, "The full review of 2026-12-27", and has more than §7
-foresaw. The finished branch has been reviewed since then. What was found, and what is open there, is in
-`issues/http2-branch-review-2026-12-31-record.md`.
+foresaw. The finished branch has been reviewed since then. What was found is in
+`issues/http2-branch-review-2026-12-31-record.md`, which is closed since 2027-01-02.
 **Input:** `issues/http2-full-review-2026-12-27-record.md`, "the record" below: 46 findings, 34 nits and four decisions;
 and Astra's reviews of this plan, `http2-full-review-implementation-plan-review-by-astra-2026-12-28.md`,
 `http2-full-review-implementation-plan-second-review-by-astra-2026-12-28.md`, which has a follow-up as well, and

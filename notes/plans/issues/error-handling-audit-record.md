@@ -1,9 +1,9 @@
 # Error handling in the code base: audit for ISSUE-3
 
 **Date:** 2026-12-31, revised four times on 2027-01-01. **Status:** AUDIT of `7443a33`, made for
-[ISSUE-3](README.md#issue-3) and for [the implementation plan](../http2-branch-review-implementation-plan.md), which
-corrects what it found. The plan has a change-set for each defect. A place which is corrected says so, with the day and
-the change-set.
+[ISSUE-3](README.md#issue-3) and for [the implementation plan](../http2-branch-review-implementation-plan.md). **Since
+2027-01-02 every defect which it names is corrected,** and each says by which change-set. Its lines are those of
+`7443a33`. What the plan has brought in is judged in §6.
 
 **What was judged.** The rules are those of "Error Handling" in the root `AGENTS.md`. A handler is broad when it
 catches `std::exception`, `eh::exception` or `...`.
@@ -62,7 +62,7 @@ A place which is corrected gets the change-set and the day in its row.
 | `core/ThreadPoolImpl.h:289` | `~ThreadPoolImplT( )` | **defect:** drops a failure without a word, if a setting says so. CS-53, step 3, done 2027-01-02 |
 | `core/Transaction.h:77` | `run( )` | right: undoes and rethrows |
 | `core/Utils.h:205` | `tryRetryOnAllErrors( )` | **defect:** every failure is an answer, and the last one is logged only when the caller asks. Nobody calls it, and it goes. CS-53, step 4, done 2027-01-02 |
-| `core/Utils.h:258` | `tryRetryOnAllErrors( )` | **defect:** as the one above |
+| `core/Utils.h:258` | `tryRetryOnAllErrors( )` | **defect:** as the one above. CS-53, step 4, done 2027-01-02 |
 | `core/detail/OSImplPlatformCommon.h:661` | `terminateHandler( )` | **defect:** the end of the line for an exception which nobody handles, or which leaves a function that may not throw, and it says nothing of it. CS-53, done 2027-01-02. *Found by its review* |
 | `core/detail/OSImplWindows.h:3172` | `setAbstractPriority( )` | **defect:** empty: the old priority could not be restored. CS-53, step 5, done 2027-01-02 |
 | `data/eh/ServerErrorHelpers.h:169` | `createServerErrorResultObject( )` | right: looks into a held one |
@@ -96,7 +96,7 @@ A place which is corrected gets the change-set and the day in its row.
 | `messaging/BackendProcessingBase.h:276` | `chkToRemapToServerError( )` | right: looks into a held one |
 | `messaging/BrokerErrorCodes.h:124` | `isExpectedException( )` | right: looks into a held one |
 | `messaging/DataChunkStorageFilesystem.h:257` | `load( )` | **defect:** catches more than the call throws. CS-54a, step 3, done 2027-01-02 |
-| `messaging/DataChunkStorageFilesystem.h:309` | `remove( )` | **defect:** as the one above |
+| `messaging/DataChunkStorageFilesystem.h:309` | `remove( )` | **defect:** as the one above. CS-54a, step 3, done 2027-01-02 |
 | `messaging/MessagingClientImpl.h:283` | `checkIfReconnected( )` | right: looks into a held one |
 | `messaging/MessagingUtils.h:118` | `isRetryableMessagingBrokerError( )` | right: looks into a held one |
 | `messaging/TcpBlockTransferServer.h:331` | `chk4ServerErrors( )` | right: undoes and rethrows |
@@ -105,10 +105,10 @@ A place which is corrected gets the change-set and the day in its row.
 | `reactive/InputConnector.h:175` | `copyForTarget( )` | **defect:** the failure of a copy becomes "the input is complete". CS-54b, step 2, done 2027-01-02 |
 | `reactive/InputConnector.h:180` | `copyForTarget( )` | **defect:** a failure which cannot be copied becomes the same. CS-54b, step 2, done 2027-01-02 |
 | `reactive/InputConnector.h:184` | `copyForTarget( )` | right: looks into a held one |
-| `reactive/InputConnector.h:218` | `copyForTarget( )` | **defect:** as the first of these three |
+| `reactive/InputConnector.h:218` | `copyForTarget( )` | **defect:** as the first of these three. CS-54b, step 2, done 2027-01-02 |
 | `reactive/InputConnector.h:229` | `copyForTarget( )` | right: keeps it |
 | `reactive/InputConnector.h:299` | `onCompleted( )` | **defect:** keeps it, and gives the same exception to the target and to its own caller, which end on different threads. Each writes into it. CS-54b, step 2, done 2027-01-02 |
-| `reactive/InputConnector.h:338` | `onNext( )` | **defect:** as the one above |
+| `reactive/InputConnector.h:338` | `onNext( )` | **defect:** as the one above. CS-54b, step 2, done 2027-01-02 |
 | `reactive/ObservableBase.h:528` | `checkSubscribersQueues( )` | **defect:** keeps the first of several observers which have failed. The others go away with their tasks, and leave no trace. CS-54b, step 5, done 2027-01-02 |
 | `reactive/ObservableBase.h:1035` | `chk2WaitAllEvents2Flush( )` | **defect:** keeps it, and drops it where the observable has a failure already. CS-54b, step 4, done 2027-01-02 |
 | `reactive/ObservableBase.h:1141` | `run( )` | right: keeps it |
@@ -194,7 +194,7 @@ they caught:
 
 | Place | Judgement |
 |---|---|
-| `core/detail/BoostJsonImpl.h:367`, `:449`, `core/detail/OSImplUNIX.h:1518` | **defect,** as above |
+| `core/detail/BoostJsonImpl.h:367`, `:449`, `core/detail/OSImplUNIX.h:1518` | **defect,** as above. CS-53, step 6, done 2027-01-02 |
 | `core/detail/JsonSpiritImpl.h:685` | right: what the parser throws is no `std::exception` and cannot be chained. Its line, column and reason are in the error infos. That these are wrong for a stream is in the table above |
 | `httpclient/OwnFailure.h:123` | right: this one cannot be copied, so its whole text goes on |
 | `httpclient/SimpleHttp2Task.h:690` | right: it is made again without the server's text, which secure mode keeps out. Its code and its other infos go along |
@@ -557,3 +557,77 @@ The lines are those of `dac9983`. The branch `hotfixes` had corrected five place
 - *Checks whose text speaks of the network, and which it never reaches:* the other calls of `chkPartialDataTransfer( )`
   (`messaging/TcpBlockTransferCommon.h:340`), and `ensureChannelIsOpen( )` (`tasks/TcpBaseTasks.h:696`,
   `TcpSslBaseTasks.h:235`), which is about a socket that this side has closed.
+
+## 6. After the plan
+
+*Added 2027-01-02 with CS-57.* The scripts were run again on `71bcb70`, behind CS-60. The lines here are those of that
+commit. CS-61, which came later, adds no handler.
+
+| Code | Handlers | Broad | Broad at `7443a33` |
+|---|---|---|---|
+| The library | 177 | 88 | 85 |
+| The programs | 13 | 3 | 3 |
+| The tests | 350 | 119 | 130 |
+
+**The library.** 13 of the broad handlers are gone, and 16 are new. The others are the ones of §1, a few of them in
+another file. All of the new ones are right:
+
+| Place | Function | Judgement |
+|---|---|---|
+| `core/ErrorHandling.h:595` | `nestedExceptionFromExceptionPtr( )` | looks into a held one |
+| `core/detail/DiagnosticInformation.h:113`, `:155` | `writeNestedExceptions( )`, `diagnostic_information( )` | look into a held one, which is no `std::exception`, and say so |
+| `core/detail/DiagnosticInformation.h:177`, `:198` | `unrecoverableErrorText( )`, both | the end of the line. The process ends, its first line is written already, and the details cannot be had, for want of memory as a rule |
+| `httpclient/ClientSession.h:2621` | `scheduleNothrow( )` | keeps it |
+| `httpclient/SimpleHttp2Task.h:1129` | `continuationTask( )` | keeps it |
+| `jni/JavaBridge.h:339` | `javaCallback( )` | the end of the line. Java gets it as an exception |
+| `messaging/BrokerBackendProcessing.h:603` | `checkSender( )` | logs it where the authorization cache itself has failed, and rethrows it |
+| `messaging/BrokerBackendProcessing.h:700`, `:731`, `:755` | `isOutageOfTheService( )`, `isTimeoutBehind( )`, `chkToLogOutageOfTheService( )` | look into a held one |
+| `messaging/BrokerBackendProcessing.h:794` | `continueWithTheNextTask( )` | keeps it |
+| `messaging/ProxyDataChunkStorageImpl.h:566`, `messaging/asyncrpc/ConversationProcessingBaseImpl.h:779` | `executeCommand( )`, `onProcessing( )` | log it and rethrow it. They were calls of `tryCatchLog( )` |
+| `security/AuthorizationCacheImpl.h:267` | `tryGetRefreshedPrincipal( )` | looks into a held one, and logs it whole |
+
+**The other searches in the library**
+
+| Search | `7443a33` | Now | What is new |
+|---|---|---|---|
+| Handlers of one type which neither rethrow nor keep what they caught | 41 | 41 | seven are gone and seven new, all right. `core/FsUtils.h:395` and `:479` name "no such file" and hand every other code on. `tasks/TaskBase.h:565` takes a cancel which the system refuses, and logs it at `error` (D5). `reactive/ObservableBase.h:518` logs the whole failure of an observer which has gone. The three of the broker (`messaging/BrokerBackendProcessing.h:682`, `:686`, `:727`) look into a held one |
+| Handlers which throw an exception of their own without the cause | 9 | 6 | none. The script also counts `tasks/TaskBase.h:565`, which throws nothing |
+| Handlers which answer and say nothing | 7 | 7 | the two of `unrecoverableErrorText( )`, and the three of the broker |
+| `throw <name>;` | 1 | 0 | |
+| Calls of `tryCatchLog( )` | 16 | 9 | none |
+| Cleanup which only warns | 13 | 14 | `core/detail/OSImplWindows.h:3181`, for the old priority which cannot be restored. It was an empty handler |
+| Variables for an error code which the rest of their block does not read | 16 of 43 | 16 of 44 | two are gone and two new, both right. `core/FsUtils.h:382` asks for the type of a path, and what it may not see comes out of the call behind it. `tasks/TcpBaseTasks.h:1371` closes an acceptor whose cancel was refused, and the handle is gone whatever the code says (P27 of the plan) |
+| Functions which are given a code and do not look at it | 3 of 96 | 3 of 99 | none |
+| Queues which keep no task | 15 | 15 | none |
+
+**Which type a failure has.** The script of §5 was run again too, on the commit of CS-59, `4e8a5c1`, and on `71bcb70`
+(`logs/reviewer/cs57/out/throws-*.txt`). Seven of the places which make an exception are new since then, and each has
+the type which P41 of the plan asks for: a `SystemException` (`core/detail/OSImplWindows.h:1279`,
+`messaging/DataChunkStorageFilesystem.h:222`), an `ArgumentException`
+(`httpclient/impersonation/FidelityReport.h:1811`), a `ServerErrorException` with a code
+(`messaging/BrokerBackendProcessing.h:351`, `:564`), an `ExternalCommandException` (`tasks/utils/Pinger.h:331`) and a
+`UserMessageException` (`src/local/apps/bl-tool/commands/StandardOutput.h:43`).
+
+**The programs.** Nothing new. The handler of `runRequest( )` makes another type of exception than before, with the
+cause as before.
+
+**The tests.** 19 of the broad handlers are gone, and eight are new. All are right:
+
+| Place | Function or case | Judgement |
+|---|---|---|
+| `DeadlineTestUtils.h:55` | `deadlineTextOf( )` | looks into a held one. What it does not know goes to the log of the test, whole |
+| `FailureTestUtils.h:71` | `isFailureOf( )` | the same |
+| `utf_baselib_cmdline/TestCmdLineEhUtils.h:347` | `CmdLineEhUtils_ProcessExceptionWritesPrivateDumpFile` | the end of the line: it is given to the function under test |
+| `utf_baselib_h2client15/TestSimpleHttp2RefusedHost.h:138` | `urlInTheFailure( )` | looks into a held one |
+| `utf_baselib_httpclient16/TestHttp1DriverFailureCauses.h:101` | `chkIsNoDefect( )` | looks into a held one |
+| `utf_baselib_messaging2/TestBlockServerFailures.h:193` | `answerOf( )` | the text is what the case compares |
+| `utf_baselib_rest2/TestRestBridgeFailures.h:111` | `failureOf( )` | the text is what the case compares |
+| `utf_baselib_tasks5/TestBrokerOwnFailures.h:295` | `toldOf( )` | looks into a held one |
+
+Of 207 variables for an error code 61 are not read by the rest of their block, where it was 71 of 216. Those of the
+cancels which hold a bound are gone, and one is new, a member which the case reads. Of 22 functions which are given a
+code one does not look at it, the same as before. The other searches gave nothing new: six handlers throw an exception
+of their own without the cause, and each only checks what it has caught. Seven answer and say nothing. Six of these look
+for something in a failure which the function writes to the log of the test when it finds nothing, and the seventh names
+the one type which a conversion throws. One case throws a number, to have an exception of which nothing can be asked
+(`utf_baselib/TestBaselibDefault3.h:645`).
