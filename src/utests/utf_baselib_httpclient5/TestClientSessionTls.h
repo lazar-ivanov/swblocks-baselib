@@ -141,7 +141,7 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_GetOverHttp2Tests )
 
             h2driver::requireStreamClosedAtPeer( peer -> recorder(), 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -253,7 +253,7 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_StreamingUploadTakesAnHttp2OnlyConnectionTe
 
             UTF_REQUIRE_EQUAL( peer -> recorder().bodyOf( 1U ), upload );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }

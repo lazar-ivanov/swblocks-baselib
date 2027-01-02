@@ -656,7 +656,7 @@ namespace utest
                 }
                 catch( std::exception& e )
                 {
-                    recordFailure( std::string( e.what() ) );
+                    recordFailure( bl::eh::diagnostic_information( e ) );
                 }
 
                 BL_MUTEX_GUARD( m_lock );

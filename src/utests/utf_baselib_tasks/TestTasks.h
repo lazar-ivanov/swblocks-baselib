@@ -3105,7 +3105,6 @@ namespace
 
                 std::size_t countAtDispose = 0U;
                 std::size_t countAfterDispose = 0U;
-                bool secondDisposeThrew = false;
 
                 if( DisconnectObserver == test || DisconnectObservable == test )
                 {
@@ -3131,19 +3130,12 @@ namespace
 
                         countAfterDispose = observerImpl -> nextCount();
 
-                        try
-                        {
-                            /*
-                             * ObserverDisposerT::dispose() resets its weak reference to the
-                             * observable, so disposing a second time must be a no-op
-                             */
+                        /*
+                         * ObserverDisposerT::dispose() resets its weak reference to the
+                         * observable, so disposing a second time must be a no-op
+                         */
 
-                            subscription -> dispose();
-                        }
-                        catch( std::exception& )
-                        {
-                            secondDisposeThrew = true;
-                        }
+                        subscription -> dispose();
                     }
                     else if( DisconnectObservable == test )
                     {
@@ -3173,7 +3165,6 @@ namespace
                     UTF_REQUIRE( countAtDispose > 0U );
                     UTF_REQUIRE_EQUAL( nextCountAfterWait, countAfterDispose );
                     UTF_REQUIRE_EQUAL( completedCountAfterWait, 0U );
-                    UTF_REQUIRE( ! secondDisposeThrew );
                 }
                 else
                 {

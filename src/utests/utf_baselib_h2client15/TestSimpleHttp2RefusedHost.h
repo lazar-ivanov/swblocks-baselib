@@ -28,6 +28,7 @@
 
 #include <string>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/SimpleHttp2TestUtils.h>
 #include <utests/baselib/Utf.h>
 
@@ -138,8 +139,13 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_ARefusedHostStaysOutTests )
         {
             const auto* const url = eh::get_error_info< eh::errinfo_http_url >( e );
 
-            return url ? *url : std::string();
+            if( url )
+            {
+                return *url;
+            }
         }
+
+        utest::logFailure( task -> exception() );
 
         return std::string();
     };

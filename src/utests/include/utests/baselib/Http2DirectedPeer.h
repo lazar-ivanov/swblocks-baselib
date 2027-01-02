@@ -927,7 +927,10 @@ namespace utest
 
                 m_socket.shutdown( bl::asio::ip::tcp::socket::shutdown_send, ec );
 
-                if( bl::asio::error::not_connected == ec )
+                if(
+                    ec &&
+                    bl::tasks::TcpSocketCommonBase::isExpectedSocketException( true /* isCancelExpected */, &ec )
+                    )
                 {
                     /*
                      * The client has ended the connection already

@@ -25,6 +25,7 @@
 
 #include <baselib/core/BaseIncludes.h>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/HttpServerHelpers.h>
 #include <utests/baselib/UtfCrypto.h>
 #include <utests/baselib/Utf.h>
@@ -658,9 +659,7 @@ UTF_AUTO_TEST_CASE( TlsHandshake_SniOmittedForAddressLiterals )
                             {
                                 if( asio::error::operation_aborted != ec )
                                 {
-                                    eh::error_code cancelEc;
-
-                                    acceptor.cancel( cancelEc );
+                                    utest::cancelOrClose( acceptor );
                                 }
                             }
                             );
@@ -711,9 +710,7 @@ UTF_AUTO_TEST_CASE( TlsHandshake_SniOmittedForAddressLiterals )
                             {
                                 if( asio::error::operation_aborted != ec )
                                 {
-                                    eh::error_code cancelEc;
-
-                                    socket.cancel( cancelEc );
+                                    utest::cancelOrClose( socket );
                                 }
                             }
                             );

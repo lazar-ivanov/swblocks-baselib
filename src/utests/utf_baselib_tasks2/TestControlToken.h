@@ -27,9 +27,8 @@
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
-#include <atomic>
-
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * THE TOKEN WHICH CANCELS SEVERAL TASKS, and its lock. What it does on one thread is in
@@ -104,7 +103,7 @@ UTF_AUTO_TEST_CASE( Tasks_ControlTokenCancelsWithoutItsLockTests )
 
     const auto token = SimpleTaskControlTokenImpl::createInstance< TaskControlTokenRW >();
 
-    std::atomic< bool > isUnregistered( false );
+    utest::TestSignal isUnregistered;
 
     bool wasTokenFree = false;
 
@@ -120,19 +119,12 @@ UTF_AUTO_TEST_CASE( Tasks_ControlTokenCancelsWithoutItsLockTests )
 
                     token -> unregisterCancelableTask( om::ObjPtrCopyable< Task >( another ) );
 
-                    isUnregistered = true;
+                    isUnregistered.signal();
                 }
                 )
                 .swap( unregistering );
 
-            const auto deadline = os::chrono::steady_clock::now() + os::chrono::seconds( 10 );
-
-            while( ! isUnregistered && os::chrono::steady_clock::now() < deadline )
-            {
-                os::sleep( time::milliseconds( 1 ) );
-            }
-
-            wasTokenFree = isUnregistered;
+            wasTokenFree = isUnregistered.wait();
         }
         );
 

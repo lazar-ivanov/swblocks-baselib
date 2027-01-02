@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <string>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /*
@@ -270,11 +271,9 @@ namespace utest
                     {
                         if( bl::asio::error::operation_aborted != ec )
                         {
-                            bl::eh::error_code cancelEc;
-
-                            m_acceptor.cancel( cancelEc );
-                            m_client.cancel( cancelEc );
-                            m_server.cancel( cancelEc );
+                            utest::cancelOrClose( m_acceptor );
+                            utest::cancelOrClose( m_client );
+                            utest::cancelOrClose( m_server );
                         }
                     }
                     );

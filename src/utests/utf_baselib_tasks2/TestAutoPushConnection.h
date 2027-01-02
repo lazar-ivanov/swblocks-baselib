@@ -32,12 +32,12 @@
 #include <baselib/core/Uuid.h>
 #include <baselib/core/BaseIncludes.h>
 
-#include <atomic>
 #include <exception>
 #include <memory>
 #include <vector>
 
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * THE CONNECTION WHICH PUSHES MESSAGES, of a messaging client to its broker and of a broker to its clients, while it
@@ -156,32 +156,26 @@ UTF_AUTO_TEST_CASE( Tasks_NothingWaitsForTheHeartbeatTests )
 
     const auto connection = utest::autopush::IdleConnection::createInstance( time::seconds( 120 ) );
 
-    std::atomic< bool > isReady( false );
+    std::shared_ptr< utest::TestSignal > isReady;
 
     const auto start = [ & ]() -> void
     {
-        isReady = false;
+        const auto signal = std::make_shared< utest::TestSignal >();
+
+        isReady = signal;
 
         connection -> scheduleNothrow(
             eq,
-            [ & ]() NOEXCEPT -> void
+            [ signal ]() NOEXCEPT -> void
             {
-                isReady = true;
+                signal -> signal();
             }
             );
     };
 
     const auto endsWithin = [ & ]( SAA_in const time::time_duration& duration ) -> bool
     {
-        const auto deadline =
-            os::chrono::steady_clock::now() + os::chrono::milliseconds( duration.total_milliseconds() );
-
-        while( ! isReady && os::chrono::steady_clock::now() < deadline )
-        {
-            os::sleep( time::milliseconds( 1 ) );
-        }
-
-        return isReady;
+        return isReady -> wait( static_cast< std::size_t >( duration.total_milliseconds() ) );
     };
 
     const auto push = [ & ]() -> void

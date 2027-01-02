@@ -118,6 +118,8 @@ namespace utest
              * interval the loop asked to sleep let the window grow under load, which a caller asking
              * whether a task SURVIVED a bound pays for with a false red; the state is read before
              * the clock, so a completion counts only when the clock read after it still says inside
+             *
+             * It is a loop, since ExecutionQueue::wait( ) has no bound
              */
 
             const auto deadline =

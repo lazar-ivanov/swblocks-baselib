@@ -23,6 +23,8 @@
 #include <exception>
 #include <string>
 
+#include <utests/baselib/FailureTestUtils.h>
+
 namespace utest
 {
     /**
@@ -58,6 +60,8 @@ namespace utest
                 }
             }
         }
+
+        logFailure( failure );
 
         return failure ? "( a failure, and no deadline behind it )" : "( no failure )";
     }

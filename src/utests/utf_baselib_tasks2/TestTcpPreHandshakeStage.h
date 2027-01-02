@@ -33,6 +33,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /*
@@ -179,9 +180,7 @@ namespace utest
                     {
                         if( bl::asio::error::operation_aborted != ec )
                         {
-                            bl::eh::error_code cancelEc;
-
-                            cancelable.cancel( cancelEc );
+                            utest::cancelOrClose( cancelable );
                         }
                     }
                     );
@@ -605,6 +604,8 @@ namespace utest
             }
             catch( std::exception& )
             {
+                utest::logFailure( task -> exception() );
+
                 UTF_FAIL( "The task must have failed with a system error" );
             }
 

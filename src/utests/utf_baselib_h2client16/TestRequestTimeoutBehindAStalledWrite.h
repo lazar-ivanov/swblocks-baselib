@@ -115,6 +115,10 @@ namespace utest
             const bl::om::ObjPtr< pool_impl_t >&                                m_pool;
         };
 
+        /**
+         * @brief Waits, BOUNDED, for a number of the pool, for which it has no event
+         */
+
         inline bool waitForDispatched(
             SAA_in          const bl::om::ObjPtr< pool_impl_t >&                pool,
             SAA_in          const std::size_t                                   expected

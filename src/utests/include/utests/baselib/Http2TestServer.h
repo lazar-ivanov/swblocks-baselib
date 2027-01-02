@@ -1328,7 +1328,7 @@ namespace utest
                 }
                 catch( std::exception& e )
                 {
-                    m_recorder -> recordFailure( std::string( e.what() ) );
+                    m_recorder -> recordFailure( bl::eh::diagnostic_information( e ) );
 
                     return Http2ResponseScript().headers( 500U, bl::http2::HpackFieldList(), true );
                 }

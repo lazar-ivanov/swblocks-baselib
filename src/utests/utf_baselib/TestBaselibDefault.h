@@ -5912,47 +5912,43 @@ UTF_AUTO_TEST_CASE( FsUtils_TestCopyErrorCodeOverload )
 
     bl::fs::permissions( restrictedDir, bl::fs::perms::no_perms );
 
+    /*
+     * The temporary directory can only be cleaned up when it has its permissions back, whatever happens before
+     */
+
+    auto restorePermissions = BL_SCOPE_GUARD(
+        {
+            bl::fs::permissions( restrictedDir, bl::fs::perms::owner_all );
+        }
+        );
+
     bool statusQueryThrows = false;
 
     try
     {
         ( void ) bl::fs::is_directory( sourcePath );
     }
-    catch( std::exception& )
+    catch( bl::eh::system_error& )
     {
         statusQueryThrows = true;
     }
 
     bl::eh::error_code ec;
-    bool copyWithErrorCodeThrows = false;
-
-    if( statusQueryThrows )
-    {
-        try
-        {
-            bl::fs::copy( sourcePath, targetPath, ec );
-        }
-        catch( std::exception& )
-        {
-            copyWithErrorCodeThrows = true;
-        }
-    }
-
-    /*
-     * Restore the permissions before checking the results, so the temporary directory
-     * can always be cleaned up
-     */
-
-    bl::fs::permissions( restrictedDir, bl::fs::perms::owner_all );
 
     if( statusQueryThrows )
     {
         /*
-         * The platform enforces the restriction, so the error code overload must have
-         * reported the failure via 'ec' instead of throwing
+         * The platform enforces the restriction, so the error code overload must
+         * report the failure via 'ec' instead of throwing
          */
 
-        UTF_REQUIRE( ! copyWithErrorCodeThrows );
+        bl::fs::copy( sourcePath, targetPath, ec );
+    }
+
+    restorePermissions.runNow();
+
+    if( statusQueryThrows )
+    {
         UTF_REQUIRE( ec );
         UTF_REQUIRE( ! bl::fs::path_exists( targetPath ) );
     }

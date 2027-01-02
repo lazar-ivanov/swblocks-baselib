@@ -269,27 +269,22 @@ UTF_AUTO_TEST_CASE( BaseLib_OSUserLookupTests )
      */
 
     bool userLookupThrew = false;
-    bool userLookupIsBaselibException = false;
 
     try
     {
         bl::os::createProcess( unknownUser, "true" );
     }
-    catch( std::exception& e )
+    catch( bl::BaseException& )
     {
-        userLookupThrew = true;
-
         /*
          * bl::BaseException is the common base but it has no what( ... ) of its own, so it
-         * cannot be named in UTF_REQUIRE_THROW - the identity is checked here instead,
-         * which is also a stronger statement than "some std::exception was thrown"
+         * cannot be named in UTF_REQUIRE_THROW
          */
 
-        userLookupIsBaselibException = ( nullptr != dynamic_cast< const bl::BaseException* >( &e ) );
+        userLookupThrew = true;
     }
 
     UTF_REQUIRE( userLookupThrew );
-    UTF_REQUIRE( userLookupIsBaselibException );
 
     if( ! bl::os::isUserAdministrator() )
     {

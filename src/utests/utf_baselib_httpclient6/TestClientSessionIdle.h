@@ -215,7 +215,7 @@ namespace utest
                 }
                 catch( std::exception& e )
                 {
-                    m_recorder -> recordFailure( std::string( e.what() ) );
+                    m_recorder -> recordFailure( bl::eh::diagnostic_information( e ) );
                 }
 
                 socket.close( ec );
@@ -371,7 +371,7 @@ UTF_AUTO_TEST_CASE( ClientSession_IdleTimeoutReachesTheHttp11DriverTests )
     UTF_REQUIRE_EQUAL( records.size(), 2U );
     UTF_REQUIRE_EQUAL( records[ 1 ], std::string( "the client closed the connection" ) );
 
-    UTF_REQUIRE( peer.recorder().failure().empty() );
+    UTF_REQUIRE_EQUAL( peer.recorder().failure(), std::string() );
 }
 
 #endif /* __UTEST_TESTCLIENTSESSIONIDLE_H_ */

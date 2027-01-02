@@ -774,7 +774,7 @@ namespace utest
                 {
                     BL_MUTEX_GUARD( m_lock );
 
-                    m_failure = e.what();
+                    m_failure = bl::eh::diagnostic_information( e );
 
                     m_cv.notify_all();
                 }

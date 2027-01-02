@@ -21,6 +21,7 @@
 
 #include <baselib/core/AsioSSL.h>
 #include <baselib/core/OS.h>
+#include <baselib/core/Utils.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <cstddef>
@@ -522,7 +523,7 @@ namespace utest
                 }
                 catch( std::exception& e )
                 {
-                    record( std::string( "failure:" ) + e.what() );
+                    record( "failure:" + bl::eh::diagnostic_information( e ) );
                 }
 
                 record( "script-ended" );

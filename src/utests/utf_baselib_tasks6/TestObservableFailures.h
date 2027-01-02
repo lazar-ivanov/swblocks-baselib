@@ -31,6 +31,7 @@
 
 #include <utests/baselib/LogCollector.h>
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * What an observable does with a failure: with its own one, with that of its last flush, and with those of its
@@ -170,7 +171,8 @@ namespace utest
                 m_isSent = true;
 
                 /*
-                 * The next turn looks at the observers, and has to find all of them
+                 * The next turn looks at the observers, and has to find all of them. That they have failed is a state
+                 * of their queues, which are the library's own and have no wait with a bound, so this is a loop
                  */
 
                 for( std::size_t i = 0U; i < 10000U && ! haveAllFailed(); ++i )
@@ -202,6 +204,7 @@ namespace utest
         protected:
 
             std::size_t                                                         m_flushes;
+            utest::TestSignal                                                   m_isWaiting;
 
             FailingFlushObservableT()
                 :
@@ -241,10 +244,21 @@ namespace utest
 
             virtual bool isWaitingExternalInput() NOEXCEPT OVERRIDE
             {
+                m_isWaiting.signal();
+
                 return true;
             }
 
         public:
+
+            /**
+             * @brief Waits, with a bound, until the observable runs and has nothing to do
+             */
+
+            bool waitUntilItWaits()
+            {
+                return m_isWaiting.wait();
+            }
 
             /**
              * @brief To be asked when the observable has ended
@@ -374,7 +388,7 @@ UTF_AUTO_TEST_CASE( Reactive_AFailureOfTheLastFlushEndsTheObservableTests )
 
             eq -> push_back( task );
 
-            os::sleep( time::milliseconds( 50 ) );
+            UTF_REQUIRE( observable -> waitUntilItWaits() );
 
             task -> requestCancel();
 

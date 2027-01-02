@@ -34,6 +34,7 @@
 #include <memory>
 #include <string>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Http2DriverTlsProbe.h>
 #include <utests/baselib/TlsEndingPeer.h>
 #include <utests/baselib/TlsTeardownTestUtils.h>
@@ -290,10 +291,15 @@ namespace utest
                 }
                 catch( ... )
                 {
+                    /*
+                     * No std::exception, so without a cause. The caller still has it
+                     */
                 }
 
                 current = nested;
             }
+
+            utest::logFailure( eptr );
 
             return false;
         }

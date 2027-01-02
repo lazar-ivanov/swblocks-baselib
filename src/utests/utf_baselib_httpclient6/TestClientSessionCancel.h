@@ -21,6 +21,7 @@
 
 #include <baselib/tasks/TcpStrandedStreams.h>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Http2DriverTestUtils.h>
 #include <utests/baselib/Http2TestServer.h>
 #include <utests/baselib/Utf.h>
@@ -290,29 +291,31 @@ namespace utest
         {
             using namespace bl;
 
-            if( ! eptr )
+            if( eptr )
             {
-                return false;
+                try
+                {
+                    cpp::safeRethrowException( eptr );
+                }
+                catch( eh::exception& e )
+                {
+                    const auto* const code = eh::get_error_info< eh::errinfo_error_code >( e );
+                    const auto* const expected = eh::get_error_info< eh::errinfo_is_expected >( e );
+
+                    if( code && asio::error::operation_aborted == *code && expected && *expected )
+                    {
+                        return true;
+                    }
+                }
+                catch( std::exception& )
+                {
+                    /*
+                     * One without either, which the caller still has
+                     */
+                }
             }
 
-            try
-            {
-                cpp::safeRethrowException( eptr );
-            }
-            catch( eh::exception& e )
-            {
-                const auto* const code = eh::get_error_info< eh::errinfo_error_code >( e );
-                const auto* const expected = eh::get_error_info< eh::errinfo_is_expected >( e );
-
-                return
-                    nullptr != code &&
-                    asio::error::operation_aborted == *code &&
-                    nullptr != expected &&
-                    *expected;
-            }
-            catch( std::exception& )
-            {
-            }
+            utest::logFailure( eptr );
 
             return false;
         }
@@ -440,7 +443,7 @@ UTF_AUTO_TEST_CASE( ClientSession_CancelBetweenHopsIsReportedAsCancelledTests )
             UTF_REQUIRE_EQUAL( probe -> cancelsIssued(), 1U );
             UTF_REQUIRE_EQUAL( finalRequests.load(), 0U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -510,7 +513,7 @@ UTF_AUTO_TEST_CASE( ClientSession_CancelAfterTheFinalHopIsANoOpTests )
 
             UTF_REQUIRE_EQUAL( finalRequests.load(), 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }

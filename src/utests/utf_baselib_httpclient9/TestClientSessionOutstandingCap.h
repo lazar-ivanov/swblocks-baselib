@@ -32,6 +32,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Http1DriverTestUtils.h>
 #include <utests/baselib/Utf.h>
 
@@ -55,24 +56,7 @@ namespace utest
     {
         inline bool isBufferTooSmall( SAA_in const std::exception_ptr& eptr )
         {
-            if( ! eptr )
-            {
-                return false;
-            }
-
-            try
-            {
-                std::rethrow_exception( eptr );
-            }
-            catch( bl::BufferTooSmallException& )
-            {
-                return true;
-            }
-            catch( std::exception& )
-            {
-            }
-
-            return false;
+            return utest::isFailureOf< bl::BufferTooSmallException >( eptr );
         }
 
         /**

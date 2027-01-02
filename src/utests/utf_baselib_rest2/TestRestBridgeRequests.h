@@ -44,7 +44,9 @@
 #include <utility>
 
 #include <utests/baselib/LocaleTestUtils.h>
+#include <utests/baselib/RestBridgeTestUtils.h>
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * WHAT THE GATEWAY SENDS TO A BACKEND, without a broker - findings 20 and 46 of
@@ -57,8 +59,8 @@ namespace utest
     namespace restbridge
     {
         /**
-         * @brief A messaging backend which counts the messages it was asked to send, keeps the last one, and answers
-         * nothing
+         * @brief A messaging backend which says when it was asked to send a second message, keeps the last one, and
+         * answers nothing
          */
 
         class RecordingBackend : public bl::messaging::BackendProcessingBase
@@ -68,6 +70,7 @@ namespace utest
             mutable bl::os::mutex                                               m_recordLock;
             std::string                                                         m_message;
             std::size_t                                                         m_count;
+            utest::TestSignal                                                   m_hasTwo;
 
             RecordingBackend()
                 :
@@ -77,11 +80,13 @@ namespace utest
 
         public:
 
-            std::size_t count() const
-            {
-                BL_MUTEX_GUARD( m_recordLock );
+            /**
+             * @brief Waits, BOUNDED, until it was given two messages
+             */
 
-                return m_count;
+            bool waitForTwo()
+            {
+                return m_hasTwo.wait();
             }
 
             std::string message() const
@@ -118,6 +123,11 @@ namespace utest
 
                         m_message.assign( block -> begin(), block -> begin() + block -> size() );
                         ++m_count;
+
+                        if( 2U == m_count )
+                        {
+                            m_hasTwo.signal();
+                        }
                     }
                     );
             }
@@ -209,15 +219,20 @@ namespace utest
                     eq -> push_back( task );
 
                     /*
-                     * A request which was sent waits for an answer, which nobody gives
+                     * A request which was sent waits for an answer, which nobody gives. One which was refused has
+                     * failed. There is no event for the two together, so this is a loop
                      */
 
-                    while( ! task -> isFailed() && outcome.message.empty() )
-                    {
-                        outcome.message = stub -> message();
+                    UTF_CHECK(
+                        waitUntil(
+                            [ & ]() -> bool
+                            {
+                                outcome.message = stub -> message();
 
-                        os::sleep( time::milliseconds( 5 ) );
-                    }
+                                return ! outcome.message.empty() || task -> isFailed();
+                            }
+                            )
+                        );
 
                     task -> requestCancel();
 
@@ -375,10 +390,11 @@ UTF_AUTO_TEST_CASE( RestBridge_EachCancelledRequestHasItsOwnFailureTests )
                 eq -> push_back( first );
                 eq -> push_back( second );
 
-                while( stub -> count() < 2U && ! first -> isFailed() && ! second -> isFailed() )
-                {
-                    os::sleep( time::milliseconds( 5 ) );
-                }
+                /*
+                 * One which fails before it was sent is told by what it ends with
+                 */
+
+                ( void ) stub -> waitForTwo();
 
                 os::sleep( time::milliseconds( pauseInMilliseconds ) );
 

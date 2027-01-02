@@ -248,7 +248,8 @@ the library, the programs and the tests:
   its requests, where one request failed before. Where that is not clearly right, the maintainer decides.
 - **In the tests**, a helper that answers `false` to every exception it does not know lets a case fail without saying
   which exception it was. `isTimeoutException( )` in
-  [TestConnectionPool.h](../../../src/utests/utf_baselib_h2client4/TestConnectionPool.h#L1150) is one.
+  [TestConnectionPool.h](../../../src/utests/utf_baselib_h2client4/TestConnectionPool.h#L1150) is one. *Done on the
+  branch `http2`, 2027-01-02, by CS-55:* each of them writes the failure to the log of the test.
 
 **Done when** every broad handler in `src` is judged and the list with the judgements is in this folder, the defects are
 fixed or the maintainer has decided otherwise, and the changes are committed.

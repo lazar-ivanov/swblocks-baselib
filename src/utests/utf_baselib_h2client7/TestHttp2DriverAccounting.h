@@ -371,8 +371,12 @@ UTF_AUTO_TEST_CASE( H2Driver_AnInitiatorWhichThrowsLeavesNoPhantomOperationTests
                             om::qi< httpclient::ClientStreamEventSink >( second )
                             );
                     }
-                    catch( std::exception& )
+                    catch( UnexpectedException& )
                     {
+                        /*
+                         * What postToStrand( ) of this case throws
+                         */
+
                         submitThrew = true;
                     }
 
@@ -419,7 +423,7 @@ UTF_AUTO_TEST_CASE( H2Driver_AnInitiatorWhichThrowsLeavesNoPhantomOperationTests
 
             UTF_REQUIRE( ConnectionState::Closed == connection -> state() );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }

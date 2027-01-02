@@ -518,7 +518,8 @@ namespace utest
         typedef bl::om::ObjectImpl< HoldingPoolT<> >                            HoldingPool;
 
         /**
-         * @brief Waits until the pool has given up one establishment, bounded
+         * @brief Waits, BOUNDED, until the pool has given up one establishment. That is a number of the pool, for which
+         * it has no event. The case asks for it afterwards
          */
 
         inline void waitForEstablishmentTimeout( SAA_in const pool_impl_t& pool )
@@ -901,7 +902,7 @@ UTF_AUTO_TEST_CASE( H2Pool_ACancelledWaiterLeavesTheQueueTests )
 
     UTF_REQUIRE_EQUAL( records[ 0U ].index, 1U );
     UTF_REQUIRE( nullptr == records[ 0U ].connection );
-    UTF_CHECK_EQUAL( errorCodeOf( records[ 0U ].exception ), asio::error::operation_aborted );
+    chkCodeOf( records[ 0U ].exception, asio::error::operation_aborted );
 
     /*
      * The thread which made the call can hold the callback a little longer
@@ -1049,7 +1050,7 @@ UTF_AUTO_TEST_CASE( H2Pool_ACancelWhichMeetsTheDispatchTests )
         }
         else
         {
-            UTF_REQUIRE_EQUAL( errorCodeOf( record.exception ), asio::error::operation_aborted );
+            chkCodeOf( record.exception, asio::error::operation_aborted );
         }
 
         UTF_REQUIRE_EQUAL( pool -> slotsInUse( connectionAt( factory, 0U ) ), 0U );
@@ -1318,6 +1319,10 @@ UTF_AUTO_TEST_CASE( H2Pool_AFactoryWhichReturnsLateTests )
         {
             *beforeItReturns = []() -> void
             {
+                /*
+                 * The deadline of the establishment goes by
+                 */
+
                 os::sleep( time::milliseconds( 100 ) );
             };
 

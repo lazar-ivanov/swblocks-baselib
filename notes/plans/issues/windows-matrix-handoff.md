@@ -1766,3 +1766,15 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   a job of somebody else's calls it, since its children have no job of their own. `ping` gets the same limit as the
   pinger's wait for it, so it can end just then, and the pinger's guard would end the program. It has to compile, and
   a child which has ended has to be terminated without a failure, also from inside a job.
+
+### CS-55, 2027-01-02 — the tests
+
+- **AW1. A cancel which a test needs, and which is refused.** `utf_baselib_h2core`, `utf_baselib_http`,
+  `utf_baselib_http2`, `utf_baselib_h2client`, `utf_baselib_h2client13` and `utf_baselib_tasks2`: look in the logs for
+  "A cancel was refused, and the socket is closed". A case which has that line has to end all the same.
+- **AW2. The end of a peer's half of a connection.** `utf_baselib_h2client6`, `utf_baselib_h2client16`,
+  `utf_baselib_h2client17` and `utf_baselib_h2client19`. A connection which the client has reset gives other codes
+  there. "The directed peer could not end the connection" is the defect.
+- **AW3. Tier 3** reports another count for two cases of `utf_baselib`, each of which shows now what its thread has
+  failed with: `BaseLib_NamedMutexRobustnessTests` makes 8 checks where the passes have 7, and
+  `BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests` 5 where they have 4.

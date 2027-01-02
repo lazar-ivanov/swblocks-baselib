@@ -380,8 +380,8 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_CallerHostIsDroppedOnACrossOriginHopOverHtt
                     UTF_REQUIRE( valuesOf( items[ 0 ].fields, "host" ).empty() );
                     UTF_REQUIRE( valuesOf( items[ 1 ].fields, "host" ).empty() );
 
-                    UTF_REQUIRE( origin -> recorder().failure().empty() );
-                    UTF_REQUIRE( target -> recorder().failure().empty() );
+                    UTF_REQUIRE_EQUAL( origin -> recorder().failure(), std::string() );
+                    UTF_REQUIRE_EQUAL( target -> recorder().failure(), std::string() );
                 }
                 );
         }

@@ -51,6 +51,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Http1DriverTestUtils.h>
 #include <utests/baselib/TlsTeardownTestUtils.h>
 #include <utests/baselib/TlsWirePeer.h>
@@ -832,9 +833,7 @@ namespace utest
                     {
                         if( bl::asio::error::operation_aborted != ec )
                         {
-                            bl::eh::error_code cancelEc;
-
-                            cancelable.cancel( cancelEc );
+                            utest::cancelOrClose( cancelable );
                         }
                     }
                     );

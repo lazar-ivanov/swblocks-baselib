@@ -21,6 +21,7 @@
 
 #include <baselib/tasks/TcpStrandedStreams.h>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Http2DriverTestUtils.h>
 #include <utests/baselib/HttpClientSessionTestUtils.h>
 #include <utests/baselib/HttpServerHelpers.h>
@@ -186,24 +187,7 @@ namespace utest
 
         inline bool isTimeoutException( SAA_in const std::exception_ptr& eptr )
         {
-            if( ! eptr )
-            {
-                return false;
-            }
-
-            try
-            {
-                std::rethrow_exception( eptr );
-            }
-            catch( bl::TimeoutException& )
-            {
-                return true;
-            }
-            catch( std::exception& )
-            {
-            }
-
-            return false;
+            return utest::isFailureOf< bl::TimeoutException >( eptr );
         }
 
         /**
@@ -480,7 +464,7 @@ UTF_AUTO_TEST_CASE( ClientSession_GetOverHttp2Tests )
 
             h2driver::requireStreamClosedAtPeer( peer -> recorder(), 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -537,7 +521,7 @@ UTF_AUTO_TEST_CASE( ClientSession_ConnectionIsReusedAcrossRequestsTests )
 
             h2driver::requireStreamClosedAtPeer( peer -> recorder(), 3U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -608,7 +592,7 @@ UTF_AUTO_TEST_CASE( ClientSession_PostWithBodyOverHttp2Tests )
 
             UTF_REQUIRE_EQUAL( peer -> recorder().bodyOf( 1U ), upload );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -675,7 +659,7 @@ UTF_AUTO_TEST_CASE( ClientSession_GoAwayRetiresTheConnectionTests )
 
             UTF_REQUIRE( stats.connectionsRetired.value() >= 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -743,7 +727,7 @@ UTF_AUTO_TEST_CASE( ClientSession_DrainingReserveReachesTheDriverTests )
 
             UTF_REQUIRE( stats.connectionsRetired.value() >= 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -799,7 +783,7 @@ UTF_AUTO_TEST_CASE( ClientSession_IdleTimeoutReachesTheDriverTests )
                 std::string( "the client closed the connection" )
                 );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -1091,8 +1075,8 @@ UTF_AUTO_TEST_CASE( ClientSession_CrossSchemeRedirectIsRefusedTests )
                             .empty()
                         );
 
-                    UTF_REQUIRE( origin -> recorder().failure().empty() );
-                    UTF_REQUIRE( target -> recorder().failure().empty() );
+                    UTF_REQUIRE_EQUAL( origin -> recorder().failure(), std::string() );
+                    UTF_REQUIRE_EQUAL( target -> recorder().failure(), std::string() );
                 }
                 );
         }
@@ -1185,7 +1169,7 @@ UTF_AUTO_TEST_CASE( ClientSession_RedirectIsFollowedWhenEnabledTests )
             UTF_REQUIRE_EQUAL( stats.dispatched.value(), 3U );
             UTF_REQUIRE_EQUAL( stats.released.value(), 3U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -1291,7 +1275,7 @@ UTF_AUTO_TEST_CASE( ClientSession_RequestBudgetIsChainedAcrossHopsTests )
             UTF_REQUIRE( requestTask -> request().totalTimeout() > time::milliseconds( 0 ) );
             UTF_REQUIRE( requestTask -> request().totalTimeout() < time::milliseconds( BUDGET_IN_MILLISECONDS ) );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -1409,8 +1393,8 @@ UTF_AUTO_TEST_CASE( ClientSession_CrossOriginRedirectDropsCredentialsTests )
 
                     UTF_REQUIRE_EQUAL( statsOf( session ).connectionsCreated.value(), 2U );
 
-                    UTF_REQUIRE( origin -> recorder().failure().empty() );
-                    UTF_REQUIRE( target -> recorder().failure().empty() );
+                    UTF_REQUIRE_EQUAL( origin -> recorder().failure(), std::string() );
+                    UTF_REQUIRE_EQUAL( target -> recorder().failure(), std::string() );
                 }
                 );
         }
@@ -1530,7 +1514,7 @@ UTF_AUTO_TEST_CASE( ClientSession_CookiesAreStoredMergedAndSentOnceTests )
             UTF_REQUIRE_EQUAL( countLinesStartingWith( mergedFields, "cookie:" ), 1U );
             UTF_REQUIRE( hasLine( mergedFields, "cookie: sid=fromcaller; theme=dark" ) );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -1775,7 +1759,7 @@ UTF_AUTO_TEST_CASE( ClientSession_AcceptEncodingAndStrictDecodeTests )
                     );
             }
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -1886,7 +1870,7 @@ UTF_AUTO_TEST_CASE( ClientSession_ProfileHeaderSetIsByRequestKindTests )
                 0U
                 );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }

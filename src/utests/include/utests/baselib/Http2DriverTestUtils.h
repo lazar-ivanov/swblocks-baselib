@@ -120,7 +120,7 @@ namespace utest
         protected:
 
             mutable bl::os::mutex                                               m_lock;
-            mutable bl::os::condition_variable                                  m_cvClosed;
+            mutable bl::os::condition_variable                                  m_cvChanged;
 
             std::vector< std::string >                                          m_records;
             std::string                                                         m_body;
@@ -179,6 +179,41 @@ namespace utest
                 BL_MUTEX_GUARD( m_lock );
 
                 m_records.push_back( BL_PARAM_FWD( what ) );
+            }
+
+            /**
+             * @brief Blocks until this is so, or the bound expires, and then fails the case with what was recorded
+             */
+
+            template
+            <
+                typename PREDICATE
+            >
+            void waitFor(
+                SAA_in          const PREDICATE&                                isSo,
+                SAA_in          const std::string&                              message,
+                SAA_in          const std::size_t                               timeoutInMilliseconds
+                ) const
+            {
+                bl::os::mutex_unique_lock guard( m_lock );
+
+                if( ! m_cvChanged.wait_for( guard, bl::os::chrono::milliseconds( timeoutInMilliseconds ), isSo ) )
+                {
+                    std::string what;
+
+                    for( std::size_t i = 0U; i < m_records.size(); ++i )
+                    {
+                        what += "\n    ";
+                        what += m_records[ i ];
+                    }
+
+                    UTF_FAIL(
+                        BL_MSG()
+                            << message
+                            << "; the sink recorded:"
+                            << what
+                        );
+                }
             }
 
         public:
@@ -282,6 +317,8 @@ namespace utest
                     m_status = status;
                     m_headers = BL_PARAM_FWD( headers );
                 }
+
+                m_cvChanged.notify_all();
             }
 
             virtual void onData(
@@ -299,6 +336,8 @@ namespace utest
                     m_records.push_back(
                         "data " + bl::utils::lexical_cast< std::string >( size )
                         );
+
+                    m_cvChanged.notify_all();
                 }
 
                 /*
@@ -386,7 +425,7 @@ namespace utest
                     m_stateOnClosed = m_connection -> state();
                 }
 
-                m_cvClosed.notify_all();
+                m_cvChanged.notify_all();
 
                 BL_NOEXCEPT_END()
             }
@@ -403,33 +442,46 @@ namespace utest
                                         DEFAULT_WAIT_IN_MILLISECONDS
                 ) const
             {
-                bl::os::mutex_unique_lock guard( m_lock );
-
-                const auto closed = m_cvClosed.wait_for(
-                    guard,
-                    bl::os::chrono::milliseconds( timeoutInMilliseconds ),
+                waitFor(
                     [ this ]() -> bool
                     {
                         return m_isClosed;
-                    }
+                    },
+                    "The HTTP/2 stream was never closed out",
+                    timeoutInMilliseconds
                     );
+            }
 
-                if( ! closed )
-                {
-                    std::string what;
-
-                    for( std::size_t i = 0U; i < m_records.size(); ++i )
+            void waitForBody(
+                SAA_in          const std::string&                              text,
+                SAA_in_opt      const std::size_t                               timeoutInMilliseconds =
+                                    DEFAULT_WAIT_IN_MILLISECONDS
+                ) const
+            {
+                waitFor(
+                    [ this, &text ]() -> bool
                     {
-                        what += "\n    ";
-                        what += m_records[ i ];
-                    }
+                        return text == m_body;
+                    },
+                    "The body of the response never was '" + text + "'",
+                    timeoutInMilliseconds
+                    );
+            }
 
-                    UTF_FAIL(
-                        BL_MSG()
-                            << "The HTTP/2 stream was never closed out; the sink recorded:"
-                            << what
-                        );
-                }
+            void waitForStatus(
+                SAA_in          const unsigned                                  status,
+                SAA_in_opt      const std::size_t                               timeoutInMilliseconds =
+                                    DEFAULT_WAIT_IN_MILLISECONDS
+                ) const
+            {
+                waitFor(
+                    [ this, status ]() -> bool
+                    {
+                        return status == m_status;
+                    },
+                    "The status of the response never was " + bl::utils::lexical_cast< std::string >( status ),
+                    timeoutInMilliseconds
+                    );
             }
 
             auto records() const -> std::vector< std::string >

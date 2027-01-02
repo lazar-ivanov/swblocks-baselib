@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/HttpServerHelpers.h>
 #include <utests/baselib/LoggerUtils.h>
 
@@ -1911,9 +1912,7 @@ namespace
                     {
                         if( bl::asio::error::operation_aborted != ec )
                         {
-                            bl::eh::error_code cancelEc;
-
-                            m_socket.cancel( cancelEc );
+                            utest::cancelOrClose( m_socket );
                         }
                     }
                     );

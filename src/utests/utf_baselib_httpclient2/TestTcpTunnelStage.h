@@ -1652,7 +1652,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_HttpConnectTunnelTests )
 
     waitForRecordsOf( proxy, 2U );
 
-    UTF_REQUIRE( proxy.failure().empty() );
+    UTF_REQUIRE_EQUAL( proxy.failure(), std::string() );
 
     const auto records = proxy.records();
 
@@ -1732,7 +1732,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_Socks5TunnelTests )
 
     waitForRecordsOf( proxy, 4U );
 
-    UTF_REQUIRE( proxy.failure().empty() );
+    UTF_REQUIRE_EQUAL( proxy.failure(), std::string() );
 
     const auto records = proxy.records();
 
@@ -2083,7 +2083,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_StageRunsOncePerAttemptTests )
 
     waitForRecordsOf( proxy, 2U );
 
-    UTF_REQUIRE( proxy.failure().empty() );
+    UTF_REQUIRE_EQUAL( proxy.failure(), std::string() );
 
     const auto records = proxy.records();
 

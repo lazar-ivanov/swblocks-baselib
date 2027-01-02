@@ -28,6 +28,7 @@
 #include <utests/baselib/LogCollector.h>
 #include <utests/baselib/RestBridgeTestUtils.h>
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * WHAT THE GATEWAY MAKES OF A REPLY, AND THE TABLE OF ITS REQUESTS - findings 23 and 37 and N23 of
@@ -255,9 +256,9 @@ UTF_AUTO_TEST_CASE( RestBridge_TheTableHasOneLimitTests )
     using namespace bl;
     using namespace utest::restbridge;
 
-    Gateway gateway;
+    utest::TestSignal isSettled;
 
-    std::atomic< bool > isSettled( false );
+    Gateway gateway;
 
     gateway.backend().onSend(
         [ & ]( SAA_in const block_t& message ) -> void
@@ -268,7 +269,7 @@ UTF_AUTO_TEST_CASE( RestBridge_TheTableHasOneLimitTests )
              * No send ends before the other request was sent as well, or refused
              */
 
-            ( void ) waitUntil( [ & ]() -> bool { return isSettled; } );
+            ( void ) isSettled.wait( 30U * 1000U );
         }
         );
 
@@ -290,7 +291,7 @@ UTF_AUTO_TEST_CASE( RestBridge_TheTableHasOneLimitTests )
             )
         );
 
-    isSettled = true;
+    isSettled.signal();
 
     const auto firstEnd = Gateway::endOf( first );
     const auto secondEnd = Gateway::endOf( second );

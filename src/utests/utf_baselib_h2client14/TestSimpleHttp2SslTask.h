@@ -31,6 +31,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Http2DriverTestUtils.h>
 #include <utests/baselib/Http2TlsTestServer.h>
 #include <utests/baselib/SimpleHttp2TestUtils.h>
@@ -430,6 +431,7 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslStatusTests )
 
             const auto movedBody = fnRun( "/moved-body", false );
 
+            UTF_REQUIRE( om::qi< Task >( movedBody ) -> isFailed() );
             UTF_REQUIRE_EQUAL( movedBody -> getHttpStatus(), 301U );
 
             const auto fnRedirectOf = []( SAA_in const om::ObjPtr< SimpleHttp2SslGetTaskImpl >& taskImpl ) -> std::string
@@ -442,13 +444,21 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslStatusTests )
                 {
                     const auto* redirect = eh::get_error_info< eh::errinfo_http_redirect_url >( e );
 
-                    return redirect ? *redirect : std::string( "none" );
+                    if( redirect )
+                    {
+                        return *redirect;
+                    }
                 }
                 catch( std::exception& )
                 {
+                    /*
+                     * Another one, which the task still has
+                     */
                 }
 
-                return std::string( "not an HttpException" );
+                utest::logFailure( om::qi< Task >( taskImpl ) -> exception() );
+
+                return std::string( "no redirect" );
             };
 
             UTF_REQUIRE_EQUAL( fnRedirectOf( moved ), std::string( "https://localhost:" ) + portText( port ) + "/target" );
@@ -702,20 +712,16 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslCancelTests )
         }
         );
 
-    const auto fnErrorCodeOf = []( SAA_in const om::ObjPtr< Task >& task ) -> eh::error_code
+    const auto fnEndedByACancel = []( SAA_in const om::ObjPtr< Task >& task ) -> bool
     {
-        try
+        if( asio::error::operation_aborted == eh::errorCodeFromExceptionPtr( task -> exception() ) )
         {
-            cpp::safeRethrowException( task -> exception() );
-        }
-        catch( eh::exception& e )
-        {
-            const auto* ec = eh::get_error_info< eh::errinfo_error_code >( e );
-
-            return ec ? *ec : eh::error_code();
+            return true;
         }
 
-        return eh::error_code();
+        utest::logFailure( task -> exception() );
+
+        return false;
     };
 
     const auto fnRequireRefusedAgain = []( SAA_in const om::ObjPtr< Task >& task ) -> void
@@ -748,7 +754,7 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslCancelTests )
                 runTask( task );
 
                 UTF_REQUIRE( task -> isFailed() );
-                UTF_REQUIRE( asio::error::operation_aborted == fnErrorCodeOf( task ) );
+                UTF_REQUIRE( fnEndedByACancel( task ) );
 
                 fnRequireRefusedAgain( task );
             }
@@ -775,7 +781,7 @@ UTF_AUTO_TEST_CASE( SimpleHttp2_SslCancelTests )
                     );
 
                 UTF_REQUIRE( task -> isFailed() );
-                UTF_REQUIRE( asio::error::operation_aborted == fnErrorCodeOf( task ) );
+                UTF_REQUIRE( fnEndedByACancel( task ) );
 
                 UTF_REQUIRE_THROW( cpp::safeRethrowException( task -> exception() ), UnexpectedException );
 

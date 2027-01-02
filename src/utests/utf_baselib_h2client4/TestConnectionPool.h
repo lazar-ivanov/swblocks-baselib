@@ -40,6 +40,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /************************************************************************
@@ -1209,52 +1210,27 @@ namespace utest
         }
 
         /**
-         * @brief The error code an exception carries, or a default constructed one
+         * @brief Wants the failure to have this code. It can also be null, where a request was answered with nothing
          */
 
-        inline auto errorCodeOf( SAA_in const std::exception_ptr& eptr ) -> bl::eh::error_code
+        inline void chkCodeOf(
+            SAA_in_opt      const std::exception_ptr&                           eptr,
+            SAA_in          const bl::eh::error_code&                           expected
+            )
         {
-            try
-            {
-                std::rethrow_exception( eptr );
-            }
-            catch( bl::eh::exception& e )
-            {
-                const auto* const code = bl::eh::get_error_info< bl::eh::errinfo_error_code >( e );
+            const auto code = eptr ? bl::eh::errorCodeFromExceptionPtr( eptr ) : bl::eh::error_code();
 
-                if( code )
-                {
-                    return *code;
-                }
-            }
-            catch( std::exception& )
+            if( expected != code )
             {
-                /*
-                 * Another one, which carries no code, and which the caller still has
-                 */
+                utest::logFailure( eptr );
             }
 
-            return bl::eh::error_code();
+            UTF_REQUIRE_EQUAL( code, expected );
         }
 
         inline bool isTimeoutException( SAA_in const std::exception_ptr& eptr )
         {
-            try
-            {
-                std::rethrow_exception( eptr );
-            }
-            catch( bl::TimeoutException& )
-            {
-                return true;
-            }
-            catch( std::exception& )
-            {
-                /*
-                 * Another one, which the caller still has
-                 */
-            }
-
-            return false;
+            return utest::isFailureOf< bl::TimeoutException >( eptr );
         }
 
     } // connpool
@@ -2003,7 +1979,7 @@ UTF_AUTO_TEST_CASE( H2Pool_DisposalTests )
         UTF_REQUIRE( nullptr != record.exception );
         UTF_REQUIRE( nullptr == record.connection );
 
-        UTF_REQUIRE( eh::error_code( asio::error::operation_aborted ) == errorCodeOf( record.exception ) );
+        chkCodeOf( record.exception, asio::error::operation_aborted );
     }
 
     UTF_REQUIRE( factory -> controlAt( 0U ) -> waitForCancel() );

@@ -17,6 +17,7 @@
 #ifndef __UTEST_TESTHTTP2TESTPEER_H_
 #define __UTEST_TESTHTTP2TESTPEER_H_
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Http2TestServer.h>
 #include <utests/baselib/RawFrameScriptPeer.h>
 
@@ -27,6 +28,7 @@
 #include <baselib/tasks/TasksUtils.h>
 
 #include <baselib/core/BaseIncludes.h>
+#include <baselib/core/NetUtils.h>
 #include <baselib/core/ObjModel.h>
 #include <baselib/core/TimeUtils.h>
 
@@ -228,9 +230,7 @@ namespace utest
                         {
                             isTimedOut = true;
 
-                            eh::error_code ignored;
-
-                            m_socket.cancel( ignored );
+                            utest::cancelOrClose( m_socket );
                         }
                     }
                     );
@@ -255,8 +255,15 @@ namespace utest
 
                 m_ioService.run();
 
-                if( isTimedOut || readEc )
+                if( isTimedOut || net::isPeerClosedErrorCode( readEc ) )
                 {
+                    return false;
+                }
+
+                if( readEc )
+                {
+                    UTF_MESSAGE( "The test client could not read: " + eh::errorCodeToString( readEc ) );
+
                     return false;
                 }
 
@@ -539,7 +546,7 @@ namespace utest
         {
             h2peer::waitForRecordsOf( recorder, expected.size() );
 
-            UTF_REQUIRE( recorder.failure().empty() );
+            UTF_REQUIRE_EQUAL( recorder.failure(), std::string() );
 
             const auto records = recorder.records();
 
@@ -990,7 +997,7 @@ UTF_AUTO_TEST_CASE( Http2TestPeer_RawFrameScriptTests )
 
     h2peer::waitForRecordsOf( peer.recorder(), 6U );
 
-    UTF_REQUIRE( peer.recorder().failure().empty() );
+    UTF_REQUIRE_EQUAL( peer.recorder().failure(), std::string() );
 
     const auto records = peer.recorder().records();
 

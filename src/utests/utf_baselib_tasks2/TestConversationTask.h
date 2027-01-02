@@ -44,6 +44,7 @@
 
 #include <utests/baselib/HeldIoThreads.h>
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * THE TASK OF A CONVERSATION, which takes turns between processing a message, sending one and waiting for the next one
@@ -287,7 +288,7 @@ namespace utest
                     ),
                 m_impl( ConversationTask::createInstance( bl::om::copy( m_conversation ) ) ),
                 m_task( bl::om::qi< bl::tasks::Task >( m_impl ) ),
-                m_isReady( std::make_shared< std::atomic< bool > >( false ) )
+                m_isReady( std::make_shared< utest::TestSignal >() )
             {
             }
 
@@ -336,31 +337,22 @@ namespace utest
 
             void start()
             {
-                const auto isReady = m_isReady;
+                const auto isReady = std::make_shared< utest::TestSignal >();
 
-                *isReady = false;
+                m_isReady = isReady;
 
                 m_task -> scheduleNothrow(
                     m_eq,
                     [ isReady ]() NOEXCEPT -> void
                     {
-                        *isReady = true;
+                        isReady -> signal();
                     }
                     );
             }
 
             bool endsWithin( SAA_in const bl::time::time_duration& duration ) const
             {
-                const auto deadline =
-                    bl::os::chrono::steady_clock::now() +
-                    bl::os::chrono::milliseconds( duration.total_milliseconds() );
-
-                while( ! *m_isReady && bl::os::chrono::steady_clock::now() < deadline )
-                {
-                    bl::os::sleep( bl::time::milliseconds( 1 ) );
-                }
-
-                return *m_isReady;
+                return m_isReady -> wait( static_cast< std::size_t >( duration.total_milliseconds() ) );
             }
 
             /**
@@ -420,11 +412,13 @@ namespace utest
 
             void goToTheTimer()
             {
-                while( ! m_impl -> isTimerNext() )
+                for( std::size_t i = 0U; i < 20U && ! m_impl -> isTimerNext(); ++i )
                 {
                     run();
                     choose();
                 }
+
+                UTF_REQUIRE( m_impl -> isTimerNext() );
             }
 
             /**
@@ -478,7 +472,7 @@ namespace utest
             const bl::om::ObjPtr< CountingConversation >                        m_conversation;
             const bl::om::ObjPtr< ConversationTask >                            m_impl;
             const bl::om::ObjPtr< bl::tasks::Task >                             m_task;
-            const std::shared_ptr< std::atomic< bool > >                        m_isReady;
+            std::shared_ptr< utest::TestSignal >                                m_isReady;
         };
 
     } // conversation

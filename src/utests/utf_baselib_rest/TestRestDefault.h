@@ -1880,21 +1880,9 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayInboundFilterTests )
          * assertion above could pass with the default formatter still in effect
          */
 
-        bool loadedAsSimpleJson = false;
+        const auto errorJson = dm::DataModelUtils::loadFromJsonText< dm::ServerErrorJson >( response );
 
-        try
-        {
-            const auto errorJson =
-                dm::DataModelUtils::loadFromJsonText< dm::ServerErrorJson >( response );
-
-            loadedAsSimpleJson = ( nullptr != errorJson -> result() );
-        }
-        catch( std::exception& )
-        {
-            loadedAsSimpleJson = false;
-        }
-
-        UTF_REQUIRE( ! loadedAsSimpleJson );
+        UTF_REQUIRE( ! errorJson -> result() );
     }
 
     /*
@@ -2112,21 +2100,10 @@ UTF_AUTO_TEST_CASE( RestServiceSslGatewayGraphQLErrorRenderingTests )
                          * no error information at all
                          */
 
-                        bool loadedAsSimpleJson = false;
+                        const auto errorJson =
+                            dm::DataModelUtils::loadFromJsonText< dm::ServerErrorJson >( response );
 
-                        try
-                        {
-                            const auto errorJson =
-                                dm::DataModelUtils::loadFromJsonText< dm::ServerErrorJson >( response );
-
-                            loadedAsSimpleJson = ( nullptr != errorJson -> result() );
-                        }
-                        catch( std::exception& )
-                        {
-                            loadedAsSimpleJson = false;
-                        }
-
-                        UTF_REQUIRE( ! loadedAsSimpleJson );
+                        UTF_REQUIRE( ! errorJson -> result() );
                     }
 
                     /*

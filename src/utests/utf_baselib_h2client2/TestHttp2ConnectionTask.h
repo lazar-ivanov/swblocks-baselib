@@ -367,7 +367,7 @@ UTF_AUTO_TEST_CASE( H2Driver_RequestAndResponseTests )
 
             requireStreamClosedAtPeer( peer -> recorder(), 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }
@@ -618,7 +618,7 @@ UTF_AUTO_TEST_CASE( H2Driver_FullDuplexUploadAndDownloadTests )
 
             requireStreamClosedAtPeer( peer -> recorder(), 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
             UTF_REQUIRE_EQUAL(
                 peer -> recorder().bodyOf( 1U ).size(),
@@ -745,7 +745,7 @@ UTF_AUTO_TEST_CASE( H2Driver_UploadIsPulledFromTheSinkTests )
 
             requireStreamClosedAtPeer( peer -> recorder(), 1U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
             UTF_REQUIRE_EQUAL( peer -> recorder().bodyOf( 1U ).size(), upload.size() );
             UTF_REQUIRE_EQUAL( peer -> recorder().bodyOf( 1U ), upload );
@@ -1658,7 +1658,7 @@ UTF_AUTO_TEST_CASE( H2Driver_DrainingReserveIsPublishedToThePoolTests )
                 ! hasRecord( peer -> recorder().records(), "request GET /refused on stream 3" )
                 );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }

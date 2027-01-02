@@ -37,6 +37,7 @@
 #include <utests/baselib/Http1DriverTlsTestUtils.h>
 #include <utests/baselib/TlsWirePeer.h>
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * How a request ends over HTTP/1.1, and what becomes of its connection - finding 45 and nits N5 and N19 of
@@ -274,10 +275,14 @@ UTF_AUTO_TEST_CASE( Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests )
     using namespace utest::http1endings;
     using utest::http1drivertls::TlsPeer;
 
+    utest::TestSignal isRecorded;
+
     TlsPeer peer(
-        []( SAA_inout TlsPeer& self, SAA_inout TlsPeer::sslstream_t& stream ) -> void
+        [ &isRecorded ]( SAA_inout TlsPeer& self, SAA_inout TlsPeer::sslstream_t& stream ) -> void
         {
             self.record( self.readRequestHead( stream ) );
+
+            isRecorded.signal();
 
             ( void ) self.observeStreamEnd( stream );
         }
@@ -289,23 +294,9 @@ UTF_AUTO_TEST_CASE( Http1DriverTls_ACancelAfterTheStartSendsNoCloseNotifyTests )
             return utest::http1drivertls::establishTlsDriver< TlsDriverImpl >( eq, peer.port() );
         },
         utest::http1drivertls::makeTlsRequest( peer.port(), "/cancelled" ),
-        [ &peer ]( SAA_in const sink_ptr_t& ) -> bool
+        [ &isRecorded ]( SAA_in const sink_ptr_t& ) -> bool
         {
-            /*
-             * There is no wait for a record here, and the script sends nothing which would say so
-             */
-
-            for( std::size_t i = 0U; i < END_IN_MILLISECONDS; ++i )
-            {
-                if( ! peer.records().empty() )
-                {
-                    return true;
-                }
-
-                os::sleep( time::milliseconds( 1 ) );
-            }
-
-            return false;
+            return isRecorded.wait( END_IN_MILLISECONDS );
         }
         );
 

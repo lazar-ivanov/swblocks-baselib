@@ -313,6 +313,12 @@ a flake waiting: a wait for "two records" was satisfied by the peer's own *conne
 case asserted on a frame before it existed. Never poll or sleep before an assertion — a poll loop
 before an assertion is a missing rendezvous, and the fix belongs in the harness, not the case.
 
+Where the state is the library's own, and the library has no event for it which a case can wait for with a bound, a
+case may wait for it in a loop, if the loop asks for exactly what the case then asserts, has a bound, and the case
+fails when the bound is reached. A state which the case or its harness owns is still met by a rendezvous. A case lets
+time pass only where time is what it tests: a deadline which has to go by, a span which it measures, or one in which
+something must not happen. It says which.
+
 ---
 
 ## Reducing a module that is already too large

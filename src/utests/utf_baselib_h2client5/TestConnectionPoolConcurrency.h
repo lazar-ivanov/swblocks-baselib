@@ -687,7 +687,7 @@ UTF_AUTO_TEST_CASE( H2Pool_RequestsInFlightTogetherOnOneConnectionTests )
             h2driver::requireStreamClosedAtPeer( peer -> recorder(), 5U );
             h2driver::requireStreamClosedAtPeer( peer -> recorder(), 7U );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
             /*
              * THE ORDER AT THE PEER, which is the same two statements read from the other end of

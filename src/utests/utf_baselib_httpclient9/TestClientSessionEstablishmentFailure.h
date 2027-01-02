@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <string>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /************************************************************************
@@ -140,24 +141,14 @@ namespace utest
 
         inline auto nestedCauseOf( SAA_in const std::exception_ptr& eptr ) -> std::exception_ptr
         {
-            try
-            {
-                std::rethrow_exception( eptr );
-            }
-            catch( bl::eh::exception& e )
-            {
-                const auto* const nested = bl::eh::get_error_info< bl::eh::errinfo_nested_exception_ptr >( e );
+            auto cause = bl::eh::nestedExceptionFromExceptionPtr( eptr );
 
-                if( nested )
-                {
-                    return *nested;
-                }
-            }
-            catch( std::exception& )
+            if( ! cause )
             {
+                utest::logFailure( eptr );
             }
 
-            return std::exception_ptr();
+            return cause;
         }
 
         /**
@@ -191,10 +182,15 @@ namespace utest
                 }
                 catch( std::exception& )
                 {
+                    /*
+                     * Another one, which the caller still has
+                     */
                 }
 
-                current = nestedCauseOf( current );
+                current = bl::eh::nestedExceptionFromExceptionPtr( current );
             }
+
+            utest::logFailure( eptr );
 
             return false;
         }
@@ -225,10 +221,15 @@ namespace utest
                 }
                 catch( std::exception& )
                 {
+                    /*
+                     * Another one, which the caller still has
+                     */
                 }
 
-                current = nestedCauseOf( current );
+                current = bl::eh::nestedExceptionFromExceptionPtr( current );
             }
+
+            utest::logFailure( eptr );
 
             return false;
         }

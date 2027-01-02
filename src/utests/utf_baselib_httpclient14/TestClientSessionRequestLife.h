@@ -234,6 +234,10 @@ UTF_AUTO_TEST_CASE( ClientSession_TheBudgetStartsWithTheRunTests )
 
     const auto requestTask = session -> createRequestTask( request );
 
+    /*
+     * Longer than the budget, which must not have begun yet
+     */
+
     os::sleep( time::milliseconds( 2200 ) );
 
     const auto failure = runOnce( requestTask );
@@ -278,6 +282,10 @@ UTF_AUTO_TEST_CASE( ClientSession_AQueuedHopKeepsTheDeadlineTests )
             const auto other = eq -> push_back(
                 []() -> void
                 {
+                    /*
+                     * The budget goes by while the next hop is queued
+                     */
+
                     os::sleep( time::milliseconds( 1500 ) );
                 }
                 );

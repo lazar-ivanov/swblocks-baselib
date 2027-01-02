@@ -195,8 +195,8 @@ namespace utest
 
                             result = seen -> items();
 
-                            UTF_REQUIRE( originA -> recorder().failure().empty() );
-                            UTF_REQUIRE( originB -> recorder().failure().empty() );
+                            UTF_REQUIRE_EQUAL( originA -> recorder().failure(), std::string() );
+                            UTF_REQUIRE_EQUAL( originB -> recorder().failure(), std::string() );
                         }
                         );
                 }

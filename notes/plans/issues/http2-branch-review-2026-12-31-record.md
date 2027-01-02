@@ -252,6 +252,8 @@ teardown asks after the same call and which knows the codes of Windows.
 no code of the transport. Asio gives it only when the `close_notify` has come, and "stream truncated" otherwise, on
 every platform. That is exactly what the case has to see.
 
+*Done 2027-01-02, CS-55.*
+
 ### 9. Two threads write the flag of a forced shutdown without a common lock
 
 *Confirmed* with ThreadSanitizer: one to three reports in each of four runs. `initiateClose( )` of both drivers sets
@@ -316,6 +318,10 @@ the library for a state which has no event, the plan decides whether it is worth
 having seen anything. And five of the test peers keep only `e.what( )` of what went wrong in them, where the rules on
 errors want the failure whole: `Http1DriverTestUtils.h:773`, `Http1DriverTlsTestUtils.h:473`, `Http2TestServer.h:1329`,
 `TlsWirePeer.h:657` and `TlsEndingPeer.h:523`, all in `src/utests/include/utests/baselib/`.
+
+*Done 2027-01-02, CS-55.* Eleven loops ask for something of the case's own, and wait for a signal now. Those which ask
+for a state of the library stay, and `src/utests/AGENTS.md` says when one may (D7). The 50 ms are gone: the case asks
+the driver whether the request waits. The peers keep their failure whole.
 
 ### 13. `throw;` stands outside a handler in a file which CS-45 changed
 

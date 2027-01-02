@@ -148,7 +148,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsGetOverHttp2Tests )
             );
     }
 
-    UTF_REQUIRE( peer -> recorder().failure().empty() );
+    UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
     const auto entries = seen -> entries();
 
@@ -200,7 +200,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsHttp11Tests )
     }
 
     UTF_REQUIRE( peer.waitForScriptEnd() );
-    UTF_REQUIRE( peer.failure().empty() );
+    UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
 
     const auto records = peer.records();
 
@@ -262,7 +262,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsAlpnH2OnlyTests )
             );
     }
 
-    UTF_REQUIRE( peer -> recorder().failure().empty() );
+    UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
     UTF_REQUIRE( log.has( "HTTP status 200 over HTTP/2, ALPN h2" ) );
 
@@ -328,7 +328,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsPostTests )
             );
     }
 
-    UTF_REQUIRE( peer -> recorder().failure().empty() );
+    UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
     const auto entries = seen -> entries();
 
@@ -380,7 +380,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsRequestFieldsTests )
     }
 
     UTF_REQUIRE( peer.waitForScriptEnd() );
-    UTF_REQUIRE( peer.failure().empty() );
+    UTF_REQUIRE_EQUAL( peer.failure(), std::string() );
 
     const auto records = peer.records();
 
@@ -461,7 +461,7 @@ UTF_AUTO_TEST_CASE( HttpClient_TlsProfileReportTests )
             );
     }
 
-    UTF_REQUIRE( peer -> recorder().failure().empty() );
+    UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
     const auto entries = seen -> entries();
 

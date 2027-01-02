@@ -543,7 +543,7 @@ namespace utest
                     }
                     catch( std::exception& e )
                     {
-                        recordFailure( e.what() );
+                        recordFailure( bl::eh::diagnostic_information( e ) );
                     }
 
                     {

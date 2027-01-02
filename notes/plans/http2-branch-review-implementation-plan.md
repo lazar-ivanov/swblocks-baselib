@@ -287,7 +287,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | done 2027-01-02 |
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | done 2027-01-02 |
 | CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | done 2027-01-02 |
-| CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | |
+| CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | done 2027-01-02 |
 | CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | |
 | CS-57 | The closing sweep | the statuses of everything above | S | – | all | |
 
@@ -2743,6 +2743,21 @@ module by hand, and keep the output. Run each touched module 50 times.
 
 **Documents:** `src/utests/AGENTS.md` (step 7), the audit, ISSUE-3's last paragraph on the tests, point 12 of the
 record.
+
+**What the implementation adds** (2027-01-02): `chkCodeOf( )` in `TestConnectionPool.h`, which the three callers of
+`errorCodeOf( )` share, and one wait of `RecordingSinkT` from which its three bounded ones are made. And the other half
+of step 2: 44 checks asked only whether the failure of a peer is empty, so a case which failed there did not show it at
+all. They compare it with an empty text, and the log then has the whole failure. `logFailure( )` is simpler than step 3
+has it, since the formatter deals with something which is no `std::exception` itself since CS-53. The cases which CS-54b
+has added to `utf_baselib_tasks6` are gone through as well: two pauses and a loop on the case's own flag became a
+rendezvous, one pause became a loop which asks the queue, and a loop which stays says why. Two functions of step 3 are
+the library's own: `nextCauseOf( )` is `eh::nestedExceptionFromExceptionPtr( )`, which came with CS-54a, and
+`errorCodeOf( )` is `eh::errorCodeFromExceptionPtr( )`. And five helpers more are of the kind of step 3, and say now
+what the failure was: `deadlineTextOf( )` (`DeadlineTestUtils.h`, since CS-50), `exceptionCodeOf( )` in
+`utf_baselib_h2client/TestTcpStrandedStreams.h` and in `utf_baselib_tasks2/TestTcpPreHandshakeStage.h`, and one each
+in `utf_baselib_h2client14/TestSimpleHttp2SslTask.h` and `utf_baselib_h2client15/TestSimpleHttp2RefusedHost.h`. The
+two places of step 4 in `TestRestDefault.h` get no type: nothing is thrown there, since the body of the one envelope
+loads as the other one, without a `result`. So the handlers go, as do the flags.
 
 **Windows:** steps 1 and 8 are for Windows, the only platform on which a cancel can be refused. Run for step 1
 `utf_baselib_h2client6`, `utf_baselib_h2client16`, `utf_baselib_h2client17` and `utf_baselib_h2client19` there, and for

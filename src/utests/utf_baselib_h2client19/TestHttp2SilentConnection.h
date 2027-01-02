@@ -29,9 +29,11 @@
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -40,6 +42,7 @@
 #include <utests/baselib/Http2DirectedPeer.h>
 #include <utests/baselib/Http2DriverTestUtils.h>
 #include <utests/baselib/Utf.h>
+#include <utests/baselib/UtfConcurrent.h>
 
 /************************************************************************
  * A connection on which a request timed out while the server said nothing - findings 2 and 29 of
@@ -82,6 +85,23 @@ namespace utest
 
         protected:
 
+            /**
+             * @brief How many requests wait in the driver, as the strand has found it
+             */
+
+            struct Waiting
+            {
+                utest::TestSignal                                               isCounted;
+                std::atomic< std::size_t >                                      count;
+
+                Waiting()
+                    :
+                    count( 0U )
+                {
+                }
+            };
+
+            mutable bl::os::condition_variable                                  m_cvLateExpiries;
             bl::cpp::ScalarTypeIniter< std::size_t >                            m_lateExpiries;
             bl::cpp::ScalarTypeIniter< bool >                                   m_isEndSeenFirst;
 
@@ -178,7 +198,20 @@ namespace utest
 
                 ++m_lateExpiries.lvalue();
 
+                m_cvLateExpiries.notify_all();
+
                 BL_NOEXCEPT_END()
+            }
+
+            void onCountWaiting( SAA_in const std::shared_ptr< Waiting >& waiting ) NOEXCEPT
+            {
+                BL_TASKS_HANDLER_BEGIN()
+
+                waiting -> count = base_type::m_waiting.size();
+
+                waiting -> isCounted.signal();
+
+                BL_TASKS_HANDLER_END_MULTIOP()
             }
 
         public:
@@ -222,11 +255,42 @@ namespace utest
                 return base_type::m_keepAliveArming.current();
             }
 
-            std::size_t lateExpiries() const
-            {
-                BL_MUTEX_GUARD( base_type::m_lock );
+            /**
+             * @brief Waits, BOUNDED, until so many of the late expiries below were handled
+             */
 
-                return m_lateExpiries;
+            bool waitForLateExpiries( SAA_in const std::size_t count ) const
+            {
+                bl::os::mutex_unique_lock guard( base_type::m_lock );
+
+                return m_cvLateExpiries.wait_for(
+                    guard,
+                    bl::os::chrono::milliseconds( static_cast< std::size_t >( DEFAULT_WAIT_IN_MILLISECONDS ) ),
+                    [ this, count ]() -> bool
+                    {
+                        return count == m_lateExpiries;
+                    }
+                    );
+            }
+
+            /**
+             * @brief How many requests wait in the driver. It is asked on the strand, and so behind all which was
+             * posted to that before: a request which was submitted has been looked at by then
+             */
+
+            std::size_t requestsWaiting()
+            {
+                const auto waiting = std::make_shared< Waiting >();
+
+                base_type::beginOperation();
+
+                base_type::postToStrand(
+                    bl::cpp::bind( &this_type::onCountWaiting, self_ref_t::acquireRef( this ), waiting )
+                    );
+
+                UTF_REQUIRE( waiting -> isCounted.wait() );
+
+                return waiting -> count;
             }
 
             /**
@@ -694,11 +758,10 @@ UTF_AUTO_TEST_CASE( H2Driver_AnAnswerEndsTheCheckTests )
                 ( void ) submitTo( connection, requestTo( "/waiting" ), waiting );
 
                 /*
-                 * Long enough for it to come if it were sent, and far from the deadline
+                 * The driver has looked at it, and keeps it
                  */
 
-                os::sleep( time::milliseconds( 50 ) );
-
+                UTF_CHECK_EQUAL( driver -> requestsWaiting(), 1U );
                 UTF_CHECK_EQUAL( peer.seen().streamOf( "/waiting" ), 0U );
 
                 peer.send( answer.second );
@@ -889,7 +952,7 @@ UTF_AUTO_TEST_CASE( H2Driver_AResponseWhichStopsHalfwayIsCheckedTests )
                 DirectedPeer::dataFrame( streamId, "half", false /* isLast */ )
                 );
 
-            UTF_REQUIRE( waitUntil( [ &sink ]() -> bool { return "half" == sink -> body(); } ) );
+            sink -> waitForBody( "half" );
 
             timeOut( connection, handle, sink );
 
@@ -944,7 +1007,7 @@ UTF_AUTO_TEST_CASE( H2Driver_ASecondTimeoutMovesNoDeadlineTests )
                 {
                     driver -> expireKeepAlive( driver -> keepAlive() );
 
-                    UTF_REQUIRE( waitUntil( [ &driver ]() -> bool { return 1U == driver -> lateExpiries(); } ) );
+                    UTF_REQUIRE( driver -> waitForLateExpiries( 1U ) );
                 }
                 else
                 {
@@ -1143,7 +1206,7 @@ UTF_AUTO_TEST_CASE( H2Driver_ALateDeadlineIsIgnoredTests )
                     driver -> expirePingDeadline( deadline );
                 }
 
-                UTF_REQUIRE( waitUntil( [ &driver ]() -> bool { return 1U == driver -> lateExpiries(); } ) );
+                UTF_REQUIRE( driver -> waitForLateExpiries( 1U ) );
 
                 UTF_CHECK( ! driver -> isPingOutstanding() );
                 UTF_CHECK( ! driver -> isCanceled() );
@@ -1232,7 +1295,7 @@ UTF_AUTO_TEST_CASE( H2Driver_NoPingGoesOutBehindOurGoAwayTests )
                 DirectedPeer::okHeaders( streamId, false /* isLast */ )
                 );
 
-            UTF_REQUIRE( waitUntil( [ &last ]() -> bool { return 200U == last -> status(); } ) );
+            last -> waitForStatus( 200U );
 
             timeOut( connection, handle, last );
 
@@ -1425,7 +1488,7 @@ UTF_AUTO_TEST_CASE( H2Driver_WhatWaitsBehindAStuckWriteGoesBackTests )
 
             peer.send( DirectedPeer::okHeaders( 1U, false /* isLast */ ) );
 
-            UTF_REQUIRE( waitUntil( [ &upload ]() -> bool { return 200U == upload -> status(); } ) );
+            upload -> waitForStatus( 200U );
 
             ( void ) submitTo( connection, requestTo( "/waiting" ), waiting );
 

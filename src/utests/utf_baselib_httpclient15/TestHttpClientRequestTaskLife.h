@@ -179,6 +179,10 @@ namespace utest
 
         private:
 
+            /**
+             * @brief Waits, BOUNDED, for a state of the task, for which it has no event
+             */
+
             template
             <
                 typename CALLABLE
@@ -304,6 +308,10 @@ namespace utest
                 [ & ]() -> void
                 {
                     const auto pushedAt = time::microsec_clock::universal_time();
+
+                    /*
+                     * The limit goes by, or the case measures what is left of it
+                     */
 
                     os::sleep( wait );
 
@@ -532,6 +540,10 @@ UTF_AUTO_TEST_CASE( HttpClientRequestTask_ALateAcquisitionIsNotSubmittedTests )
             UTF_REQUIRE( held.isHeld() );
 
             pool -> answerHere();
+
+            /*
+             * The limit goes by
+             */
 
             os::sleep( time::milliseconds( 1100 ) );
         }

@@ -193,7 +193,7 @@ UTF_AUTO_TEST_CASE( ClientSessionTls_StreamingUploadAloneIsOfferedHttp2OnlyTests
 
             UTF_REQUIRE_EQUAL( peer -> recorder().bodyOf( 1U ), upload );
 
-            UTF_REQUIRE( peer -> recorder().failure().empty() );
+            UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
         }
         );
 }

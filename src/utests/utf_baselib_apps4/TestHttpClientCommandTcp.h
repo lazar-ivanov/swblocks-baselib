@@ -272,7 +272,7 @@ UTF_AUTO_TEST_CASE( HttpClient_CleartextH2cTests )
             );
     }
 
-    UTF_REQUIRE( peer -> recorder().failure().empty() );
+    UTF_REQUIRE_EQUAL( peer -> recorder().failure(), std::string() );
 
     const auto entries = seen -> entries();
 

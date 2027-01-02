@@ -808,7 +808,7 @@ UTF_AUTO_TEST_CASE( ObjModel_LoaderResetTests )
             {
                 bl::om::unregisterClass( clsids::MyObjectImpl() );
             }
-            catch( std::exception& )
+            catch( bl::UnexpectedException& )
             {
                 /*
                  * Already gone - which is the expected state after reset()

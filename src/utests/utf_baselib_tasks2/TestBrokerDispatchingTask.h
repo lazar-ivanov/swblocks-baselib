@@ -118,6 +118,10 @@ UTF_AUTO_TEST_CASE( Tasks_TheBrokersTaskCanBeAskedAtAnyTimeTests )
             ( void ) task -> getState();
         }
 
+        /*
+         * To ask for the state from another thread is what the case is about
+         */
+
         const auto deadline = os::chrono::steady_clock::now() + os::chrono::seconds( 30 );
 
         while( Task::Completed != task -> getState() && os::chrono::steady_clock::now() < deadline )

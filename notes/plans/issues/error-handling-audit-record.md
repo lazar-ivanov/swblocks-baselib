@@ -324,13 +324,13 @@ Paths are relative to `src/utests/`, and those without a directory are in `src/u
 
 | Place | Function or case | Judgement |
 |---|---|---|
-| `Http1DriverTestUtils.h:773` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2 |
+| `Http1DriverTestUtils.h:773` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2, done 2027-01-02 |
 | `Http1DriverTestUtils.h:1113` | `taskFailureText( )` | right: looks into a held one |
-| `Http1DriverTlsTestUtils.h:473` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2 |
+| `Http1DriverTlsTestUtils.h:473` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2, done 2027-01-02 |
 | `Http2BlockedWriteTestUtils.h:352` | `run( )` | right: the end of the line, recorded whole |
 | `Http2DirectedPeer.h:563` | `run( )` | right: the end of the line, recorded whole |
 | `Http2DriverTestUtils.h:908` | `exceptionMessageOf( )` | right: looks into a held one |
-| `Http2TestServer.h:1329` | `responseFor( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2 |
+| `Http2TestServer.h:1329` | `responseFor( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2, done 2027-01-02 |
 | `HttpClientRequestTaskTestUtils.h:869` | `messageOf( )` | right: looks into a held one |
 | `MachineGlobalTestLock.h:200` | `acquireWithWatchdog( )` | right: keeps it |
 | `RawFrameScriptPeer.h:569` | `run( )` | right: the end of the line, recorded whole |
@@ -338,22 +338,22 @@ Paths are relative to `src/utests/`, and those without a directory are in `src/u
 | `TestAuthorizationCacheImplUtils.h:446` | `fullTests( )` | right: the text is what the case checks |
 | `TestBlobTransferUtils.h:839` | `executeTheFilesPackagerAndTransmitterPipelineInternal( )` | right: keeps it |
 | `TestBlobTransferUtils.h:1317` | `executeTheFilesPackagerAndTransmitterPipelineInternal( )` | right: undoes and rethrows |
-| `TlsEndingPeer.h:523` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2 |
-| `TlsWirePeer.h:657` | `serveConnection( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2 |
+| `TlsEndingPeer.h:523` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2, done 2027-01-02 |
+| `TlsWirePeer.h:657` | `serveConnection( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2, done 2027-01-02 |
 | `UtfMain.h:528` | `~DefaultUtfConfigT` | right: the end of the line, recorded whole |
 | `utf_baselib/TestBaselibDefault.h:771` | `BaseLib_TestErrorCodeFromExceptionPtr` | right: keeps it |
 | `utf_baselib/TestBaselibDefault.h:784` | `BaseLib_TestErrorCodeFromExceptionPtr` | right: keeps it |
 | `utf_baselib/TestBaselibDefault.h:796` | `BaseLib_TestErrorCodeFromExceptionPtr` | right: keeps it |
-| `utf_baselib/TestBaselibDefault.h:5921` | `FsUtils_TestCopyErrorCodeOverload` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
-| `utf_baselib/TestBaselibDefault.h:5935` | `FsUtils_TestCopyErrorCodeOverload` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
+| `utf_baselib/TestBaselibDefault.h:5921` | `FsUtils_TestCopyErrorCodeOverload` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
+| `utf_baselib/TestBaselibDefault.h:5935` | `FsUtils_TestCopyErrorCodeOverload` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
 | `utf_baselib/TestBaselibDefault3.h:464` | `BaseLib_TestUserFriendlyExceptionMacros` | right: looks into a held one |
 | `utf_baselib/TestBaselibDefault3.h:493` | `BaseLib_TestNestedExceptionDiagnostics` | right: keeps it |
 | `utf_baselib/TestBaselibDefault3.h:510` | `BaseLib_TestNestedExceptionDiagnostics` | right: keeps it |
-| `utf_baselib/TestBaselibDefault5.h:533` | `BaseLib_NamedMutexRobustnessTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
-| `utf_baselib/TestBaselibDefault5.h:702` | `BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
-| `utf_baselib/TestBaselibDefault5.h:2337` | `BaseLib_OSChildStdinEpipeTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
-| `utf_baselib/TestBaselibDefault9.h:268` | `BaseLib_OSUserLookupTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
-| `utf_baselib/TestObjModel.h:811` | `ObjModel_LoaderResetTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
+| `utf_baselib/TestBaselibDefault5.h:533` | `BaseLib_NamedMutexRobustnessTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
+| `utf_baselib/TestBaselibDefault5.h:702` | `BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
+| `utf_baselib/TestBaselibDefault5.h:2337` | `BaseLib_OSChildStdinEpipeTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
+| `utf_baselib/TestBaselibDefault9.h:268` | `BaseLib_OSUserLookupTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
+| `utf_baselib/TestObjModel.h:811` | `ObjModel_LoaderResetTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
 | `utf_baselib_async/TestAsyncCB.h:419` | `executePerfTests( )` | right: looks into a held one |
 | `utf_baselib_async/TestAsyncCB.h:471` | `executePerfTests( )` | right: undoes and rethrows |
 | `utf_baselib_async/TestAsyncCB.h:497` | `executePerfTests( )` | right: undoes and rethrows |
@@ -374,47 +374,47 @@ Paths are relative to `src/utests/`, and those without a directory are in `src/u
 | `utf_baselib_h2client/TestClientConnectionTaskBase.h:732` | `chkTaskSucceeded( )` | right: looks into a held one |
 | `utf_baselib_h2client/TestClientConnectionTaskBase.h:752` | `exceptionMessageOf( )` | right: looks into a held one |
 | `utf_baselib_h2client/TestClientConnectionTaskBase.h:803` | `chainNamesTheConnectDeadline( )` | right: looks into a held one |
-| `utf_baselib_h2client/TestClientConnectionTaskBase.h:809` | `chainNamesTheConnectDeadline( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
+| `utf_baselib_h2client/TestClientConnectionTaskBase.h:809` | `chainNamesTheConnectDeadline( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
 | `utf_baselib_h2client/TestTcpStrandedStreams.h:947` | `chkTaskSucceeded( )` | right: looks into a held one |
-| `utf_baselib_h2client/TestTcpStrandedStreams.h:975` | `exceptionCodeOf( )` | right: looks into a held one |
+| `utf_baselib_h2client/TestTcpStrandedStreams.h:975` | `exceptionCodeOf( )` | right: looks into a held one. Since CS-55 it says what the failure is, where that is another one |
 | `utf_baselib_h2client10/TestHttpClientLostCancel.h:274` | `chainHasMessage( )` | right: looks into a held one |
-| `utf_baselib_h2client10/TestHttpClientLostCancel.h:291` | `chainHasMessage( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
-| `utf_baselib_h2client14/TestSimpleHttp2SslTask.h:447` | `SimpleHttp2_SslStatusTests` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
-| `utf_baselib_h2client14/TestSimpleHttp2SslTask.h:709` | `SimpleHttp2_SslCancelTests` | right: looks into a held one |
+| `utf_baselib_h2client10/TestHttpClientLostCancel.h:291` | `chainHasMessage( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
+| `utf_baselib_h2client14/TestSimpleHttp2SslTask.h:447` | `SimpleHttp2_SslStatusTests` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
+| `utf_baselib_h2client14/TestSimpleHttp2SslTask.h:709` | `SimpleHttp2_SslCancelTests` | right: looks into a held one. Since CS-55 it says what the failure is, where that is another one |
 | `utf_baselib_h2client15/TestSimpleHttp2Task.h:438` | `SimpleHttp2_TruncatedBodyTests` | right: looks into a held one |
 | `utf_baselib_h2client19/TestHttp2FailureCauses.h:117` | `textOf( )` | right: looks into a held one |
 | `utf_baselib_h2client19/TestHttp2FailureCauses.h:150` | `chkApart( )` | right: looks into a held one |
 | `utf_baselib_h2client4/TestConnectionPool.h:1204` | `errorCodeOf( )` | right: looks into a held one |
-| `utf_baselib_h2client4/TestConnectionPool.h:1213` | `errorCodeOf( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
-| `utf_baselib_h2client4/TestConnectionPool.h:1233` | `isTimeoutException( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
+| `utf_baselib_h2client4/TestConnectionPool.h:1213` | `errorCodeOf( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
+| `utf_baselib_h2client4/TestConnectionPool.h:1233` | `isTimeoutException( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
 | `utf_baselib_h2client4/TestConnectionPoolRequestTask.h:129` | `submit( )` | right: undoes and rethrows |
 | `utf_baselib_h2client4/TestConnectionPoolRequestTask.h:241` | `failureOf( )` | right: looks into a held one |
 | `utf_baselib_h2client4/TestConnectionPoolRetiredEntry.h:485` | `H2Pool_ANeverUsableEntryRetiredByAnUnusableReleaseIsChargedTests` | right: looks into a held one |
-| `utf_baselib_h2client6/TestHttp2DriverWritePeerClose.h:544` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2 |
-| `utf_baselib_h2client7/TestHttp2DriverAccounting.h:374` | `H2Driver_AnInitiatorWhichThrowsLeavesNoPhantomOperationTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
+| `utf_baselib_h2client6/TestHttp2DriverWritePeerClose.h:544` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2, done 2027-01-02 |
+| `utf_baselib_h2client7/TestHttp2DriverAccounting.h:374` | `H2Driver_AnInitiatorWhichThrowsLeavesNoPhantomOperationTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
 | `utf_baselib_http/TestClientHttpTasks.h:309` | `Client_SimpleHttpTests` | right: looks into a held one |
 | `utf_baselib_http/TestClientHttpTasks.h:939` | `Client_SimpleHttpContentLengthValidationTests` | right: looks into a held one |
 | `utf_baselib_http/TestClientHttpTasks.h:1790` | `Client_SimpleHttpSecureModeRedactionTests` | right: looks into a held one |
 | `utf_baselib_http/TestTlsHandshakeVerification.h:263` | `attemptConnection( )` | right: looks into a held one |
 | `utf_baselib_http2/TestTlsHandshakeRetryClassifier.h:139` | `handshakeFailure( )` | right: keeps it |
 | `utf_baselib_http3/TestSimpleHttpHandshakeDeadline.h:664` | `runToTheEnd( )` | right: looks into a held one |
-| `utf_baselib_httpclient/TestHttpClientRequestTaskOutstandingCap.h:82` | `isBufferTooSmall( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
+| `utf_baselib_httpclient/TestHttpClientRequestTaskOutstandingCap.h:82` | `isBufferTooSmall( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
 | `utf_baselib_httpclient11/TestRequestFields.h:307` | `submitAndRecord( )` | right: the text is what the case compares |
 | `utf_baselib_httpclient15/TestOwnFailure.h:41` | `nestedOf( )` | right: looks into a held one |
 | `utf_baselib_httpclient2/TestTcpTunnelStage.h:326` | `run( )` | right: the end of the line, recorded whole |
 | `utf_baselib_httpclient2/TestTcpTunnelStage.h:753` | `exceptionMessageOf( )` | right: looks into a held one |
 | `utf_baselib_httpclient2/TestTcpTunnelStage.h:777` | `messageOfThrown( )` | right: the text is what the case compares |
-| `utf_baselib_httpclient4/TestClientSession.h:202` | `isTimeoutException( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
+| `utf_baselib_httpclient4/TestClientSession.h:202` | `isTimeoutException( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
 | `utf_baselib_httpclient6/TestClientSessionCancel.h:272` | `messageOf( )` | right: looks into a held one |
 | `utf_baselib_httpclient6/TestClientSessionCancel.h:302` | `isExpectedOperationAborted( )` | right: looks into a held one |
-| `utf_baselib_httpclient6/TestClientSessionCancel.h:313` | `isExpectedOperationAborted( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
-| `utf_baselib_httpclient6/TestClientSessionIdle.h:216` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2 |
+| `utf_baselib_httpclient6/TestClientSessionCancel.h:313` | `isExpectedOperationAborted( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
+| `utf_baselib_httpclient6/TestClientSessionIdle.h:216` | `run( )` | **defect:** keeps `e.what( )` alone. CS-55, step 2, done 2027-01-02 |
 | `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:147` | `nestedCauseOf( )` | right: looks into a held one |
-| `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:156` | `nestedCauseOf( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
+| `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:156` | `nestedCauseOf( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
 | `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:183` | `chainNamesThePort( )` | right: looks into a held one |
-| `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:192` | `chainNamesThePort( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
-| `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:226` | `chainNamesTheEstablishmentTimeout( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
-| `utf_baselib_httpclient9/TestClientSessionOutstandingCap.h:71` | `isBufferTooSmall( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3 |
+| `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:192` | `chainNamesThePort( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
+| `utf_baselib_httpclient9/TestClientSessionEstablishmentFailure.h:226` | `chainNamesTheEstablishmentTimeout( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
+| `utf_baselib_httpclient9/TestClientSessionOutstandingCap.h:71` | `isBufferTooSmall( )` | **defect:** answers "no" to everything it does not know, without a word. CS-55, step 3, done 2027-01-02 |
 | `utf_baselib_io/TestIO.h:1315` | `simpleConnectAndTransmitDataTest( )` | right: undoes and rethrows |
 | `utf_baselib_io/TestIO.h:1557` | `runClientPerfTest( )` | right: undoes and rethrows |
 | `utf_baselib_io/TestIO.h:1775` | `recordBlockCallback( )` | right: looks into a held one |
@@ -427,13 +427,13 @@ Paths are relative to `src/utests/`, and those without a directory are in `src/u
 | `utf_baselib_messaging/TestMessagingDefault.h:3583` | `ForwardingBackendConnectFailureTests` | right: looks into a held one |
 | `utf_baselib_messaging2/TestServerMonitoring.h:116` | `asyncDataChunkStorageTest( )` | right: hands it to a callback of the case |
 | `utf_baselib_rest/TestRestDefault.h:52` | `RestUtils_HttpStatusMappingTests` | right: looks into a held one |
-| `utf_baselib_rest/TestRestDefault.h:1905` | `RestServiceSslGatewayInboundFilterTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
-| `utf_baselib_rest/TestRestDefault.h:2137` | `RestServiceSslGatewayGraphQLErrorRenderingTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
+| `utf_baselib_rest/TestRestDefault.h:1905` | `RestServiceSslGatewayInboundFilterTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
+| `utf_baselib_rest/TestRestDefault.h:2137` | `RestServiceSslGatewayGraphQLErrorRenderingTests` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
 | `utf_baselib_rest/TestRestDefault2.h:1003` | `RestServiceGatewayShutsDownWhenBackendDisconnectedTests` | right: keeps it |
 | `utf_baselib_rest2/TestRestServerReplies.h:525`, in `utf_baselib_rest3` since CS-47 | `RestServer_TheStatusSaysWhoseFaultItIsTests` | right: keeps it |
 | `utf_baselib_tasks/TestTasks.h:724` | `completeNext( )` | right: keeps it |
 | `utf_baselib_tasks/TestTasks.h:878` | `onEvent( )` | right: keeps it |
-| `utf_baselib_tasks/TestTasks.h:3143` | `runReactiveTest( )` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4 |
+| `utf_baselib_tasks/TestTasks.h:3143` | `runReactiveTest( )` | **defect:** takes any exception for the one which is expected, or does not say which came. CS-55, step 4, done 2027-01-02 |
 | `utf_baselib_tasks/TestTasks.h:5382` | `pingerAutoTests( )` | right: looks into a held one |
 | `utf_baselib_tasks/TestTasks2.h:172` | `Tasks_ReactiveFanoutFailBeforeFirstIterationTests` | right: keeps it |
 | `utf_baselib_tasks/TestTasks3.h:65` | `makeOperationAbortedExceptionPtr( )` | right: keeps it |
@@ -453,7 +453,7 @@ Paths are relative to `src/utests/`, and those without a directory are in `src/u
 | `utf_baselib_tasks/TestTasks5.h:1848` | `Tasks_ReactiveInputConnectorTests` | right: keeps it |
 | `utf_baselib_tasks/TestTasks5.h:1877` | `Tasks_ReactiveInputConnectorTests` | right: looks into a held one |
 | `utf_baselib_tasks2/TestTcpPreHandshakeStage.h:577` | `exceptionMessageOf( )` | right: looks into a held one |
-| `utf_baselib_tasks2/TestTcpPreHandshakeStage.h:606` | `exceptionCodeOf( )` | right: looks into a held one |
+| `utf_baselib_tasks2/TestTcpPreHandshakeStage.h:606` | `exceptionCodeOf( )` | right: looks into a held one. Since CS-55 it says what the failure is, where that is another one |
 
 **The narrower handlers.** 194 of them neither rethrow nor keep what they caught, and were not read one by one. Such a
 handler names the type which its case expects, and any other failure fails the case by itself.
@@ -461,22 +461,22 @@ handler names the type which its case expects, and any other failure fails the c
 **The other searches,** whose hits were read:
 - No handler makes an exception of its own out of another one. The seven which the script shows only check what they
   caught.
-- Nine answer and log nothing. Eight are in the helpers which CS-55, step 3, changes. The ninth,
+- Nine answer and log nothing. Eight are in the helpers which CS-55, step 3, has changed (2027-01-02). The ninth,
   `utf_baselib_utils/TestSimpleHttpResponseRules.h:119`, names the one type which the conversion there throws.
 - Of the nine calls of `tryCatchLog( )`, eight are in the case on that function. Behind the ninth,
   `TestAuthorizationCacheImplUtils.h:396`, the case asks for the type and the text of the same failure.
 - 81 cleanups only warn. Nearly all of them end a session or a peer. A warning fails the test case, so none is lost.
 - Of 216 variables for an error code 71 are not read by the rest of their block. 13 are members. 42 belong to a close,
   a shutdown or a cancel with which a peer or a probe ends. Eleven are for the thirteen cancels which hold a bound, and
-  only they end a wait. **Defect.** CS-55, step 8, which names them. This record had three of them first, and took the
-  ten others for a teardown, until Astra's third review of the plan found them. The five others are right: three writes
-  of a peer, which fail where the client has gone, and the case looks at what the client got
+  only they end a wait. **Defect.** CS-55, step 8, which names them, done 2027-01-02. This record had three of them
+  first, and took the ten others for a teardown, until Astra's third review of the plan found them. The five others are
+  right: three writes of a peer, which fail where the client has gone, and the case looks at what the client got
   (`Http1DriverTestUtils.h:656`, `Http1DriverTlsTestUtils.h:319`, `TlsWirePeer.h:561`); a read whose count is checked
   (`utf_baselib_httpclient6/TestClientSessionIdle.h:146`); and an option which is put back
   (`utf_baselib_http/TestHttpServer.h:1990`). Of 20 functions which are given a code one does not look at it, and the
   case does not ask for it (`utf_baselib_tasks3/TestTlsShutdownEndings.h:912`).
 - `pump( )` of the small HTTP/2 peer (`utf_baselib_h2core/TestHttp2TestPeer.h:214`) reads the code, and answers the
-  same "no" to every one. **Defect.** CS-55, step 3.
+  same "no" to every one. **Defect.** CS-55, step 3, done 2027-01-02.
 
 ## 5. Which type a failure has
 

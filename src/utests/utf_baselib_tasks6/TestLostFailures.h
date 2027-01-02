@@ -96,6 +96,54 @@ namespace utest
         }
 
         /**
+         * @brief Fails once it is cancelled
+         */
+
+        template
+        <
+            typename E = void
+        >
+        class FailsWhenCanceledT : public bl::tasks::SimpleTaskBase
+        {
+            BL_DECLARE_OBJECT_IMPL( FailsWhenCanceledT )
+
+        protected:
+
+            typedef bl::tasks::SimpleTaskBase                                   base_type;
+
+            const std::exception_ptr                                            m_failure;
+            utest::TestSignal                                                   m_isCancelRequested;
+
+            FailsWhenCanceledT( SAA_in const std::exception_ptr& failure )
+                :
+                m_failure( failure )
+            {
+            }
+
+            virtual void onExecute() NOEXCEPT OVERRIDE
+            {
+                BL_TASKS_HANDLER_BEGIN()
+
+                UTF_CHECK( m_isCancelRequested.wait() );
+
+                std::rethrow_exception( m_failure );
+
+                BL_TASKS_HANDLER_END()
+            }
+
+        public:
+
+            virtual void requestCancel() NOEXCEPT OVERRIDE
+            {
+                base_type::requestCancel();
+
+                m_isCancelRequested.signal();
+            }
+        };
+
+        typedef bl::om::ObjectImpl< FailsWhenCanceledT<> > FailsWhenCanceled;
+
+        /**
          * @brief Runs this, and wants the log to have that failure whole and once, or not at all
          */
 
@@ -385,25 +433,15 @@ UTF_AUTO_TEST_CASE( Tasks_NoFailureIsLostTests )
     {
         const auto eq = om::lockDisposable( queueOf( ExecutionQueue::OptionKeepAll ) );
 
-        std::atomic< bool > isLetGo( false );
-
         const auto first = failing( "the first" );
 
-        const auto second = SimpleTaskImpl::createInstance< Task >(
-            [ & ]() -> void
-            {
-                /*
-                 * The late one fails once the first one was taken from the queue, and so while the rest is cancelled
-                 */
+        /*
+         * The late one fails once the first one was taken from the queue, and the rest is cancelled
+         */
 
-                for( std::size_t i = 0U; isSecondLate && ! isLetGo && i < 10000U; ++i )
-                {
-                    os::sleep( time::milliseconds( 1 ) );
-                }
-
-                std::rethrow_exception( failureOf( "the second" ) );
-            }
-            );
+        const auto second = isSecondLate ?
+            FailsWhenCanceled::createInstance< Task >( failureOf( "the second" ) ) :
+            failing( "the second" );
 
         /*
          * The one which is ready first is the one whose failure goes on
@@ -425,18 +463,7 @@ UTF_AUTO_TEST_CASE( Tasks_NoFailureIsLostTests )
             waitUntilDone( second );
         }
 
-        os::thread letGo(
-            [ & ]() -> void
-            {
-                os::sleep( time::milliseconds( isSecondLate ? 100 : 0 ) );
-
-                isLetGo = true;
-            }
-            );
-
         failsWith( [ & ]() -> void { executeQueueAndCancelOnFailure( eq ); } );
-
-        letGo.join();
     };
 
     chk( "two tasks of one queue, both ready", "the second", true, [ & ]() -> void { cancelOnFailure( false ); } );
@@ -608,7 +635,24 @@ UTF_AUTO_TEST_CASE( Tasks_NoFailureIsLostTests )
 
             UTF_CHECK( task -> isFailed() );
 
-            os::thread letGo( [ &isLetGo ]() -> void { os::sleep( time::milliseconds( 50 ) ); isLetGo.signal(); } );
+            /*
+             * It is let go once the queue has thrown the waiting one away. That is a state of the queue, for which it
+             * has no event, so this is a loop
+             */
+
+            os::thread letGo(
+                [ & ]() -> void
+                {
+                    for( std::size_t i = 0U; i < 5000U && eq -> hasPending(); ++i )
+                    {
+                        os::sleep( time::milliseconds( 1 ) );
+                    }
+
+                    UTF_CHECK( ! eq -> hasPending() );
+
+                    isLetGo.signal();
+                }
+                );
 
             eq -> flush( true /* discardPending */ );
 

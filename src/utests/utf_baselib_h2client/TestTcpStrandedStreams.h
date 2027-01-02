@@ -37,6 +37,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/FailureTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /************************************************************************
@@ -144,9 +145,7 @@ namespace utest
                     {
                         if( bl::asio::error::operation_aborted != ec )
                         {
-                            bl::eh::error_code cancelEc;
-
-                            cancelable.cancel( cancelEc );
+                            utest::cancelOrClose( cancelable );
                         }
                     }
                     );
@@ -770,9 +769,16 @@ namespace utest
                 BL_NOEXCEPT_END()
             }
 
+            /**
+             * @brief Under the lock of the task, since cancelTask( ) looks at the socket on whichever thread asks, and
+             * the close below changes it. The strand keeps this apart from the handlers, which take no lock
+             */
+
             void cancelOperationsOnStrand() NOEXCEPT
             {
                 BL_NOEXCEPT_BEGIN()
+
+                BL_MUTEX_GUARD( base_type::m_lock );
 
                 if( m_timer )
                 {
@@ -781,11 +787,16 @@ namespace utest
                     m_timer -> cancel( ec );
                 }
 
-                if( base_type::isChannelOpen() )
+                if( base_type::isChannelOpen() && ! base_type::tryCancel( base_type::getSocket() ) )
                 {
+                    /*
+                     * The line of tryCancel( ) fails the case, and this lets it end. The handle is gone whatever the
+                     * close says
+                     */
+
                     bl::eh::error_code ec;
 
-                    base_type::getSocket().cancel( ec );
+                    base_type::getSocket().close( ec );
                 }
 
                 BL_NOEXCEPT_END()
@@ -978,6 +989,8 @@ namespace utest
             }
             catch( std::exception& )
             {
+                utest::logFailure( task -> exception() );
+
                 UTF_FAIL( "The task exception is not an eh::system_error" );
             }
 

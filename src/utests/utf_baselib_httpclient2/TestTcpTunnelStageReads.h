@@ -177,7 +177,7 @@ UTF_AUTO_TEST_CASE( TcpTunnelStage_ReadsNoOctetOfTheOriginTests )
 
     waitForRecordsOf( proxy, 1U );
 
-    UTF_CHECK( proxy.failure().empty() );
+    UTF_CHECK_EQUAL( proxy.failure(), std::string() );
     UTF_CHECK_EQUAL( proxy.records().at( 0U ), "closed" );
 }
 

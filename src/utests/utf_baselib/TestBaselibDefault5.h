@@ -490,11 +490,13 @@ UTF_AUTO_TEST_CASE( BaseLib_NamedMutexRobustnessTests )
     bl::os::RobustNamedMutex mutex( name );
 
     /*
-     * The worker thread only touches atomics
+     * The worker thread only touches atomics, and the text of its failure, which is read behind its end only
      */
 
     std::atomic< bool > acquired( false );
     std::atomic< bool > failed( false );
+
+    std::string failure;
 
     bl::os::thread worker;
 
@@ -506,6 +508,8 @@ UTF_AUTO_TEST_CASE( BaseLib_NamedMutexRobustnessTests )
     BL_SCOPE_EXIT(
         {
             bl::os::safeThreadJoin( worker );
+
+            UTF_CHECK_EQUAL( failure, std::string() );
         }
         );
 
@@ -515,7 +519,7 @@ UTF_AUTO_TEST_CASE( BaseLib_NamedMutexRobustnessTests )
         UTF_REQUIRE( guard.owns() );
 
         worker = bl::os::thread(
-            [ &acquired, &failed, &name ]() -> void
+            [ &acquired, &failed, &failure, &name ]() -> void
             {
                 try
                 {
@@ -530,8 +534,13 @@ UTF_AUTO_TEST_CASE( BaseLib_NamedMutexRobustnessTests )
 
                     acquired = true;
                 }
-                catch( std::exception& )
+                catch( std::exception& e )
                 {
+                    /*
+                     * The entry of a thread, which no exception may leave
+                     */
+
+                    failure = bl::eh::diagnostic_information( e );
                     failed = true;
                 }
             }
@@ -672,6 +681,12 @@ UTF_AUTO_TEST_CASE( BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests
 
     std::atomic< bool > failed( false );
 
+    /*
+     * What the worker has failed with, to be read behind its end only
+     */
+
+    std::string failure;
+
     bl::os::thread worker;
 
     /*
@@ -682,6 +697,8 @@ UTF_AUTO_TEST_CASE( BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests
     BL_SCOPE_EXIT(
         {
             bl::os::safeThreadJoin( worker );
+
+            UTF_CHECK_EQUAL( failure, std::string() );
         }
         );
 
@@ -689,7 +706,7 @@ UTF_AUTO_TEST_CASE( BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests
         test::MachineGlobalTestLock lock( name );
 
         worker = bl::os::thread(
-            [ &acquired, &failed, &name ]() -> void
+            [ &acquired, &failed, &failure, &name ]() -> void
             {
                 try
                 {
@@ -699,8 +716,13 @@ UTF_AUTO_TEST_CASE( BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests
 
                     acquired.signal();
                 }
-                catch( std::exception& )
+                catch( std::exception& e )
                 {
+                    /*
+                     * The entry of a thread, which no exception may leave
+                     */
+
+                    failure = bl::eh::diagnostic_information( e );
                     failed = true;
                 }
             }
@@ -2319,9 +2341,9 @@ UTF_AUTO_TEST_CASE( BaseLib_OSChildStdinEpipeTests )
              * 1 MiB is comfortably above the usual 64 KiB capacity of a Linux pipe, so
              * at least one write really reaches a pipe with no reader
              *
-             * The write either succeeds or reports an ordinary stream failure; note that
-             * there is no catch( ... ) here on purpose - anything which is not an
-             * std::exception escapes and fails the case
+             * The write either succeeds or fails with the library's own SystemException, which its sink for a
+             * pipe throws, and which the stream hands on as it is, since badbit is in its mask. It says that
+             * nobody reads any more. Anything else fails the case
              */
 
             const std::string payload( 1024U * 1024U, 'x' );
@@ -2334,8 +2356,13 @@ UTF_AUTO_TEST_CASE( BaseLib_OSChildStdinEpipeTests )
 
                 writeReportedFailure = in -> fail();
             }
-            catch( std::exception& e )
+            catch( bl::eh::system_error& e )
             {
+                if( bl::eh::errc::broken_pipe != e.code() )
+                {
+                    throw;
+                }
+
                 BL_LOG(
                     bl::Logging::debug(),
                     BL_MSG()
