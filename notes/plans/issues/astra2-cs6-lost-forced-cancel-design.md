@@ -698,6 +698,9 @@ stage's proxy connect (`TcpTunnelStage.h:1610`) — through one protected helper
     the library decides anything on that cause's content: its only reader, `chainCancelReason( )`, asks only
     whether the failure already carries one (tip `ClientConnectionTaskBase.h:714`), and CS-4's reason is
     chained either way. **It goes to the maintainer only if a caller that decides on that cause is found.**
+    *2027-01-01: CS-54a of `../http2-branch-review-implementation-plan.md` brings two. `net::isBareCancel( )` decides
+    whether a failure gets a line at debug level, and the broker asks whether a `TimeoutException` stands behind the
+    cancel. Neither depends on which code of a socket stands there, so there is nothing to put to the maintainer.*
 - **Not touched:** D-L3-1's (c), which lives in the policies' `cancelTask( )`, and `cancelTask( )` itself.
 
 **Tests:**
