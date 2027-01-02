@@ -174,8 +174,8 @@ namespace bl
          *
          *  - Headers               streamId, fields, status, endStream, isInformational, isTrailers
          *  - Data                  streamId, data, endStream
-         *  - StreamClosed          streamId, errorCode, isRetryable, isMessageComplete, and the reason
-         *                          where the stream did not end well
+         *  - StreamClosed          streamId, errorCode, isRetryable, isMessageComplete, and where the stream
+         *                          did not end well the reason, and the engine's exception where there was one
          *  - SettingsReceived      settings, in the order the peer sent them
          *  - SettingsAcknowledged  settings - ours, the ones that have just taken effect
          *  - PingAcknowledged      pingData, the eight opaque octets echoed back
@@ -184,6 +184,9 @@ namespace bl
          *
          * 'debugData' is arbitrary peer-controlled bytes and 'reason' is a string this library
          * wrote; the first is never logged unescaped and the second always may be
+         *
+         * A connection error gives its one exception to the events of all its streams and to its own, so
+         * whoever hands it on to another thread hands on a copy
          */
 
         struct SessionEvent
@@ -383,6 +386,7 @@ namespace bl
 
                 std::string                                     pendingBody;
                 std::string                                     closeReason;
+                std::exception_ptr                              closeException;
 
                 cpp::ScalarTypeIniter< bool >                   pendingBodyEndStream;
                 cpp::ScalarTypeIniter< bool >                   localEndStreamQueued;
@@ -931,7 +935,8 @@ namespace bl
                             answerStreamError(
                                 *streamId,
                                 errorCodeOf( e, Globals::ERROR_CODE_PROTOCOL_ERROR ),
-                                e.what()
+                                e.what(),
+                                std::current_exception()
                                 );
                         }
 
@@ -1794,7 +1799,7 @@ namespace bl
 
                 m_headerBlockQueue.clear();
 
-                closeEveryStream( errorCode, "the connection failed: " + reason );
+                closeEveryStream( errorCode, "the connection failed: " + reason, exception );
 
                 SessionEvent event;
 
@@ -1815,7 +1820,8 @@ namespace bl
             void answerStreamError(
                 SAA_in          const std::uint32_t                  streamId,
                 SAA_in          const std::uint32_t                  errorCode,
-                SAA_in          const std::string&                   reason
+                SAA_in          const std::string&                   reason,
+                SAA_in_opt      const std::exception_ptr&            exception = nullptr
                 )
             {
                 const auto* const machine = m_registry.findStream( streamId );
@@ -1834,7 +1840,7 @@ namespace bl
                     return;
                 }
 
-                rejectStream( streamId, errorCode, reason );
+                rejectStream( streamId, errorCode, reason, exception );
             }
 
             void sendRstStream(
@@ -3773,7 +3779,8 @@ namespace bl
             void rejectStream(
                 SAA_in          const std::uint32_t                  streamId,
                 SAA_in          const std::uint32_t                  errorCode,
-                SAA_in          const std::string&                   reason
+                SAA_in          const std::string&                   reason,
+                SAA_in_opt      const std::exception_ptr&            exception = nullptr
                 )
             {
                 const auto it = m_streams.find( streamId );
@@ -3791,6 +3798,7 @@ namespace bl
 
                     it -> second.closeErrorCode = errorCode;
                     it -> second.closeReason = reason;
+                    it -> second.closeException = exception;
                 }
 
                 sendRstStream( streamId, errorCode );
@@ -3852,6 +3860,7 @@ namespace bl
                 event.status = context.status;
                 event.isRetryable = isRetryable( streamId, context );
                 event.reason = context.closeReason;
+                event.exception = context.closeException;
 
                 m_events.push_back( event );
             }
@@ -3918,7 +3927,8 @@ namespace bl
 
             void closeEveryStream(
                 SAA_in          const std::uint32_t                  errorCode,
-                SAA_in          const std::string&                   reason
+                SAA_in          const std::string&                   reason,
+                SAA_in_opt      const std::exception_ptr&            exception
                 )
             {
                 std::vector< std::uint32_t > doomed;
@@ -3933,6 +3943,7 @@ namespace bl
                     if( it -> second.closeReason.empty() )
                     {
                         it -> second.closeReason = reason;
+                        it -> second.closeException = exception;
                     }
 
                     doomed.push_back( it -> first );

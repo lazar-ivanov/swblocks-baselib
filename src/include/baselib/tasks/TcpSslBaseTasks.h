@@ -165,7 +165,11 @@ namespace bl
 
                 BL_MUTEX_GUARD( base_type::m_lock );
 
-                if( asio::error::operation_aborted == ec || ! m_protocolTimerArming.isCurrent( number ) )
+                /*
+                 * Another code ends the process, on purpose - see isTimerExpired( )
+                 */
+
+                if( ! isTimerExpired( ec ) || ! m_protocolTimerArming.isCurrent( number ) )
                 {
                     /*
                      * The timer was cancelled or armed again, before it expired or after
@@ -174,24 +178,17 @@ namespace bl
                     return;
                 }
 
-                BL_CHK_EC( ec, BL_MSG() << "The timer of a TLS handshake or shutdown failed" );
-
                 if( Task::Running == base_type::m_state )
                 {
-                    BL_LOG(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "Cancelling a TLS connection which did not complete its handshake "
-                            << "or its shutdown within "
-                            << m_protocolTimeout
+                    base_type::cancelOnDeadlineInternal(
+                        resolveMessage(
+                            BL_MSG()
+                                << "A TLS connection did not complete its "
+                                << ( m_scheduledForShutdown ? "shutdown" : "handshake" )
+                                << " within "
+                                << m_protocolTimeout
+                            )
                         );
-
-                    /*
-                     * Or, on a task cancelled already, the cancel again: one which landed between
-                     * two steps of the handshake or of the shutdown reaped nothing
-                     */
-
-                    base_type::requestCancelOrReissueInternal();
                 }
 
                 BL_NOEXCEPT_END()

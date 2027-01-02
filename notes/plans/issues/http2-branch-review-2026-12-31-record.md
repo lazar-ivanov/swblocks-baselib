@@ -102,6 +102,8 @@ decided. It is now (D3).
 shared function in `tasks/` takes the place of the HTTP/2 driver's `isExpired( )`, and every handler of the HTTP code
 asks it. So there is one place for the comment which D3 asks for.
 
+*Done 2027-01-01, CS-50:* `tasks::isTimerExpired( )`, and its note names D3.
+
 ### 2. One driver handles a refusal which cannot happen, the other refuses late and without a reason
 
 **Over HTTP/1.1** nothing which the serializer checks can fail. `submit( )` asks the method with the same predicate,
@@ -181,6 +183,8 @@ All three deadlines call it, each with a `TimeoutException` that has the text of
 
 The TLS handshake's deadline and the HTTP server's two do the same, in older code (§3).
 
+*Done 2027-01-01, CS-50,* for all six deadlines, and further down: in the base class of every task with a socket.
+
 ### 5. Refusals of the HTTP server write numbers through the global locale
 
 *Confirmed.* The global locale is the one which a program sets for itself with `std::locale::global( )`. Neither the
@@ -216,6 +220,8 @@ It holds. It cannot go wrong today: the engine throws every such error with a te
 a success, and the requests would be told nothing.
 
 **The fix.** A flag which `onConnectionErrorEvent( )` sets, and which the three places ask.
+
+*Done 2027-01-01, CS-50.*
 
 ### 7. The cause of a 500 is logged only at debug level
 
@@ -455,6 +461,8 @@ to be chained. Little is missing, since the code and the text say what was wrong
 
 **The fix.** The event of such a stream carries the exception as well, and the driver chains a copy of it.
 
+*Done 2027-01-01, CS-50,* and for a stream which the engine ends by an exception of its own as well.
+
 ### 31. A host which was refused stands in the error info, also in secure mode
 
 *Confirmed.* When the facade gets `user:password@example.com` as its host, it refuses it with a text which leaves the
@@ -545,7 +553,7 @@ this folder on the branch `lazari2`, where that list is not committed yet.
   of the HTTP server use it.
 - **Three more deadlines cancel without a reason** (beside Fable's point 4): the one of the TLS handshake and shutdown
   (`tasks/TcpSslBaseTasks.h:159`), and those of the HTTP server's read and write. Only
-  `httpclient/ClientConnectionTaskBase.h` has a way to give a reason.
+  `httpclient/ClientConnectionTaskBase.h` has a way to give a reason. *Done 2027-01-01, CS-50.*
 
 From Carbon's review, checked at the source, and not in ISSUE-3's list yet:
 
@@ -678,6 +686,8 @@ handler has to find it.
   - *`BL_RT_ASSERT` in place of the throw:* it would end the process in the two drivers' handlers as well, where only a
     connection ends.
 - *Reverse:* the principle that the library never ends a process over a single connection, whatever is wrong.
+- *Done 2027-01-01, CS-50.* The note of `isTimerExpired( )` in `tasks/TimerArming.h` names this decision, and each of
+  the seven handlers which are `BL_NOEXCEPT` blocks points to it.
 
 ## 5. How this may fall into change-sets
 

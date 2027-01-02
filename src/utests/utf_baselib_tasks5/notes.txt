@@ -1,0 +1,4 @@
+# each slice appends the recipes for the cases it lands here
+
+# CS-50 of notes/plans/http2-branch-review-implementation-plan.md - why a task with a socket was cancelled
+--log_level=test_suite --run_test=TcpSocketCommonBase_ADeadlineGivesItsReasonTests

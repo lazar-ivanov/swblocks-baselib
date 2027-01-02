@@ -1690,3 +1690,13 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   `BaseLib_JsonNumbersAreWrittenPlainlyTests` in `utf_baselib2`, and `Http2Globals_SettingsAndErrorCodesTests` in
   `utf_baselib_h2core`. The standard library is another one there.
 - **AQ2. Tier 3** reports the four cases of `utf_baselib2` as added.
+
+### CS-50, 2027-01-01 — why a connection ended
+
+- **AR1. The reason behind the failure.** Run `utf_baselib_http4`, `utf_baselib_http2` and `utf_baselib_h2client19`. A
+  forced shutdown ends what runs on the socket with another code there, and the reason has to stand behind it all the
+  same. The cases on the HTTP server and on TLS also want `operation_aborted` as the code of the failure itself.
+- **AR2. The size** of `utf_baselib_tasks5`, which is new, on both x86 debug flavors. It is 22.0 MB at a64 clang debug.
+- **AR3. Tier 3** has only `utf_baselib_http2` of these modules. It reports `TimerArming_AnotherCodeIsThrownTests` as
+  added. `TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests` goes through its steps twice now, but the
+  committed passes do not have it either, so it stays one of the added ones (AL1).

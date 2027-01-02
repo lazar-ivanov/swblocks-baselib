@@ -17,6 +17,7 @@
 #ifndef __BL_TASKS_TIMERARMING_H_
 #define __BL_TASKS_TIMERARMING_H_
 
+#include <baselib/core/NetUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
 #include <cstdint>
@@ -91,6 +92,28 @@ namespace bl
         };
 
         typedef TimerArmingT<> TimerArming;
+
+        /**
+         * @brief Whether the wait of a timer has ended by its expiry
+         *
+         * It has two results only: success, when the time is over, and operation_aborted, when the timer was
+         * cancelled or armed again. Boost.Asio documents these two, and has no other. Any other one would be a
+         * defect, and is thrown: a handler with the task macros fails its task by it, and one which is a BL_NOEXCEPT
+         * block ends the process, as it does for any other exception. That is on purpose, decided by the maintainer on
+         * 2026-12-31 (D3 of notes/plans/issues/http2-branch-review-2026-12-31-record.md)
+         */
+
+        inline bool isTimerExpired( SAA_in const eh::error_code& ec )
+        {
+            if( asio::error::operation_aborted == ec )
+            {
+                return false;
+            }
+
+            BL_CHK_EC( ec, BL_MSG() << "The wait of a timer has failed" );
+
+            return true;
+        }
 
     } // tasks
 

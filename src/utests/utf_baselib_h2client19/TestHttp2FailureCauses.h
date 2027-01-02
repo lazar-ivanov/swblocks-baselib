@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include <utests/baselib/DeadlineTestUtils.h>
 #include <utests/baselib/Http2DirectedPeer.h>
 #include <utests/baselib/Http2DriverTestUtils.h>
 #include <utests/baselib/Utf.h>
@@ -161,13 +162,14 @@ namespace utest
         inline auto streamText(
             SAA_in          const std::string&                                  code,
             SAA_in          const std::uint32_t                                 streamId,
-            SAA_in          const std::string&                                  reason
+            SAA_in          const std::string&                                  reason,
+            SAA_in_opt      const bool                                          isThrownByTheEngine = false
             )
             -> std::string
         {
             return
                 "stream: The HTTP/2 stream was closed with " + code + ": " + reason + "|code=" + code +
-                "|stream=" + std::to_string( streamId );
+                "|stream=" + std::to_string( streamId ) + ( isThrownByTheEngine ? "|chained" : "" );
         }
 
         inline auto goAwayText(
@@ -606,7 +608,39 @@ UTF_AUTO_TEST_CASE( H2Driver_ARefusedResponseIsExplainedTests )
         );
 
     /*
-     * A PING of a wrong size. The waiting requests have no stream, so their cause is the connection's
+     * The engine finds the two above by itself. Where it has thrown an exception, that is behind the cause
+     */
+
+    chkTexts(
+        causesAfter(
+            1U /* open */,
+            0U /* waiting */,
+            []( SAA_inout Setting& setting ) -> void
+            {
+                setting.peer.send(
+                    utest::h2peer::frameOctets(
+                        Globals::FRAME_TYPE_WINDOW_UPDATE,
+                        0U,
+                        3U /* streamId */,
+                        utest::h2peer::uint32Octets( 0U )
+                        )
+                    );
+            }
+            ),
+        {
+            streamText(
+                "PROTOCOL_ERROR",
+                3U,
+                "HTTP/2 stream error PROTOCOL_ERROR - a WINDOW_UPDATE for the flow-control window of stream 3 carries "
+                "an increment of zero",
+                true /* isThrownByTheEngine */
+                )
+        }
+        );
+
+    /*
+     * A PING of a wrong size. Two streams are open, and each has a copy of the engine's exception behind its cause
+     * ( chkApart( ) ). The waiting requests have no stream, so their cause is the connection's
      */
 
     const std::string sizeError =
@@ -631,7 +665,7 @@ UTF_AUTO_TEST_CASE( H2Driver_ARefusedResponseIsExplainedTests )
 
         chkTexts(
             causesAfter(
-                1U /* open */,
+                2U /* open */,
                 2U /* waiting */,
                 [ &badPing ]( SAA_inout Setting& setting ) -> void
                 {
@@ -642,7 +676,18 @@ UTF_AUTO_TEST_CASE( H2Driver_ARefusedResponseIsExplainedTests )
                 isEndSeenFirst
                 ),
             {
-                streamText( "FRAME_SIZE_ERROR", 3U, "the connection failed: " + sizeError ),
+                streamText(
+                    "FRAME_SIZE_ERROR",
+                    3U,
+                    "the connection failed: " + sizeError,
+                    true /* isThrownByTheEngine */
+                    ),
+                streamText(
+                    "FRAME_SIZE_ERROR",
+                    5U,
+                    "the connection failed: " + sizeError,
+                    true /* isThrownByTheEngine */
+                    ),
                 ofTheConnection,
                 ofTheConnection,
             }
@@ -722,7 +767,7 @@ UTF_AUTO_TEST_CASE( H2Driver_ARefusedResponseIsExplainedTests )
 
     UTF_CHECK_EQUAL(
         textOf( upload -> cause() ),
-        streamText( "FRAME_SIZE_ERROR", 1U, "the connection failed: " + sizeError )
+        streamText( "FRAME_SIZE_ERROR", 1U, "the connection failed: " + sizeError, true /* isThrownByTheEngine */ )
         );
     UTF_CHECK_EQUAL( textOf( task -> exception() ), ofTheConnection );
 }
@@ -780,6 +825,79 @@ UTF_AUTO_TEST_CASE( H2Driver_AnEndWithoutAWordIsExplainedTests )
             h2config
             ),
         { unanswered, unanswered }
+        );
+}
+
+/**
+ * @brief Where a deadline ends the connection, the failure of its own task says which one. The requests on it have
+ * their causes above
+ */
+
+UTF_AUTO_TEST_CASE( H2Driver_ADeadlineNamesItselfTests )
+{
+    using namespace bl;
+    using namespace utest::h2causes;
+
+    const auto failureAfter = [](
+        SAA_in          const Http2ConnectionConfig&                            h2config,
+        SAA_in          const std::function< void (
+                            SAA_in          const om::ObjPtr< LivenessProbe >&  driver,
+                            SAA_inout       DirectedPeer&                       peer
+                            ) >&                                                what
+        )
+        -> std::string
+    {
+        DirectedPeer peer;
+
+        const auto driver = makeDriver< LivenessProbe >( peer.port(), h2config );
+        const auto task = om::qi< bl::tasks::Task >( driver );
+
+        runAgainst(
+            driver,
+            peer,
+            [ & ]( SAA_in const om::ObjPtr< ClientConnection >& connection ) -> void
+            {
+                serve( connection, peer, "/first" );
+
+                what( driver, peer );
+
+                UTF_CHECK(
+                    waitUntil( [ &task ]() -> bool { return bl::tasks::Task::Completed == task -> getState(); } )
+                    );
+            }
+            );
+
+        UTF_CHECK( task -> isFailed() );
+
+        return utest::deadlineTextOf( task -> exception() );
+    };
+
+    UTF_CHECK_EQUAL(
+        failureAfter(
+            checkingConfig( 50L ),
+            []( SAA_in const om::ObjPtr< LivenessProbe >& driver, SAA_inout DirectedPeer& peer ) -> void
+            {
+                const auto sink = RecordingSink::createInstance();
+
+                peer.answerPings( false );
+
+                const auto connection = om::qi< ClientConnection >( driver );
+
+                timeOut( connection, sendTo( connection, peer, "/silent", sink ), sink );
+            }
+            ),
+        std::string( "An HTTP/2 connection to '127.0.0.1' did not answer a PING within 00:00:00.050000" )
+        );
+
+    UTF_CHECK_EQUAL(
+        failureAfter(
+            Http2ConnectionConfig(),
+            []( SAA_in const om::ObjPtr< LivenessProbe >& driver, SAA_inout DirectedPeer& ) -> void
+            {
+                driver -> closeAndExpireTheDrain();
+            }
+            ),
+        std::string( "An HTTP/2 connection to '127.0.0.1' did not drain within 00:00:10" )
         );
 }
 

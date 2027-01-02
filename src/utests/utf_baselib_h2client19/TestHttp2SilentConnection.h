@@ -131,6 +131,21 @@ namespace utest
                 countLateExpiry();
             }
 
+            void onDrainDeadlineOfAClose() NOEXCEPT
+            {
+                BL_NOEXCEPT_BEGIN()
+
+                {
+                    BL_MUTEX_GUARD( base_type::m_lock );
+
+                    base_type::closeGracefully();
+                }
+
+                base_type::onDrainDeadline( bl::eh::error_code() );
+
+                BL_NOEXCEPT_END()
+            }
+
             void onLateKeepAlive( SAA_in const number_t number ) NOEXCEPT
             {
                 base_type::onKeepAlive( number, bl::eh::error_code() );
@@ -238,6 +253,19 @@ namespace utest
 
                 base_type::postToStrand(
                     bl::cpp::bind( &this_type::onLatePingDeadlineOfAClose, self_ref_t::acquireRef( this ), number )
+                    );
+            }
+
+            /**
+             * @brief The connection says GOAWAY, and that has not gone out when the deadline for it comes
+             */
+
+            void closeAndExpireTheDrain()
+            {
+                base_type::beginOperation();
+
+                base_type::postToStrand(
+                    bl::cpp::bind( &this_type::onDrainDeadlineOfAClose, self_ref_t::acquireRef( this ) )
                     );
             }
 

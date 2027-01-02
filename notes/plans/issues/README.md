@@ -168,7 +168,7 @@ the full HTTP/2 review](../http2-full-review-implementation-plan.md) which chang
 | [`runDeferred( )`](../../../src/include/baselib/httpclient/HttpClientRequestTask.h#L760) in `HttpClientRequestTask.h` | Keeps the first failure. Later ones leave no trace | Done on the branch `http2`, in `1d58de4`: each later one goes to the log in full | CS-25 |
 | [`logOnce( )`](../../../src/include/baselib/httpclient/impersonation/FidelityReport.h#L1749) in `FidelityReport.h` | Any failure to write the report is logged with `e.what( )` only, and the response goes on | Done on the branch `http2`, in `aaef4ac`: the failure is logged in full. That the response goes on is the report's design. [ISSUE-2](#issue-2) changes the same function | CS-26 |
 | [`verifyCertificate( )`](../../../src/include/baselib/tasks/AsioSslStreamWrapper.h#L279) in `AsioSslStreamWrapper.h` | An OpenSSL callback, which no exception may leave. The handshake fails, as it should, but only `e.what( )` is kept | Keep the full details | None |
-| [`mapResponse( )`](../../../src/include/baselib/httpclient/SimpleHttp2Task.h#L805) in `SimpleHttp2Task.h` and [`chainCancelReason( )`](../../../src/include/baselib/httpclient/ClientConnectionTaskBase.h#L864) in `ClientConnectionTaskBase.h` | Empty handlers. Both look into an exception which is still held, so nothing is lost, but nothing says so | Say it in a comment. Done on the branch `http2`: `mapResponse( )` in `ffd0569`, `chainCancelReason( )` in `e963af2` | CS-31 for `mapResponse( )`, CS-27 for the other |
+| [`mapResponse( )`](../../../src/include/baselib/httpclient/SimpleHttp2Task.h#L805) in `SimpleHttp2Task.h` and [`chainCancelReason( )`](../../../src/include/baselib/httpclient/ClientConnectionTaskBase.h#L864) in `ClientConnectionTaskBase.h` | Empty handlers. Both look into an exception which is still held, so nothing is lost, but nothing says so | Say it in a comment. Done on the branch `http2`: `mapResponse( )` in `ffd0569`, `chainCancelReason( )` in `e963af2`. Since 2027-01-01, CS-50 of the plan for the branch review, the second one is `chainCancelReasonInternal( )` in `tasks/TcpBaseTasks.h` | CS-31 for `mapResponse( )`, CS-27 for the other |
 
 `Http2ConnectionTask.h` also has nine broad handlers which undo something and rethrow. They hide nothing, and a scope
 guard would say the same with less code.
@@ -210,6 +210,7 @@ guard would say the same with less code.
 - Three deadlines cancel their task and do not say so. It fails with "Operation canceled" and nothing more:
   `onProtocolTimer( )` in [TcpSslBaseTasks.h](../../../src/include/baselib/tasks/TcpSslBaseTasks.h#L151), for a TLS handshake
   or shutdown, and the two `onTimer( )` in [HttpServer.h](../../../src/include/baselib/httpserver/HttpServer.h#L119).
+  *Done on the branch `http2`, 2027-01-01, by CS-50.*
 
 The last three were found by the review of the branch `http2` on 2026-12-31 and its analysis. [The record of that
 review](http2-branch-review-2026-12-31-record.md) has what concerns the branch itself. Its section 3 has more places in older

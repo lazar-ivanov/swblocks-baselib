@@ -1149,7 +1149,9 @@ timer, those of `HttpServer.h`.
 - One commit and one gate, the whole library, as for every change-set since the work started.
 - By the rules on error handling (§1), the handlers of the three timers, and that of the server's send timer beside
   them, name `operation_aborted` as the end they expect and throw on any other code, as the pool's timer does. They
-  took every code for a cancel before.
+  took every code for a cancel before. *Since CS-50 of the plan for the branch review (2027-01-01)* one function does it
+  for all, `tasks::isTimerExpired( )`. In these handlers, which are `BL_NOEXCEPT` blocks, such a code ends the process.
+  That is on purpose (D3 of `issues/http2-branch-review-2026-12-31-record.md`).
 - `chainCancelReason( )` says why its last handler is empty. The exception which its comment makes, a cancel during the
   TLS shutdown of a task which failed by itself, is gone for the connect deadline with step 3. The pool's bound can
   still come there.

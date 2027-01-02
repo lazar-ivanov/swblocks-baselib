@@ -26,6 +26,7 @@
 #include <baselib/tasks/Task.h>
 #include <baselib/tasks/TaskControlToken.h>
 #include <baselib/tasks/TasksIncludes.h>
+#include <baselib/tasks/TimerArming.h>
 
 #include <baselib/core/ThreadPool.h>
 #include <baselib/core/ObjModel.h>
@@ -2543,7 +2544,11 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
-                if( asio::error::operation_aborted == ec )
+                /*
+                 * Another code ends the process, on purpose - see isTimerExpired( )
+                 */
+
+                if( ! tasks::isTimerExpired( ec ) )
                 {
                     /*
                      * Cancelled, which is what dispose( ) does to it. The flag stays true and
@@ -2552,8 +2557,6 @@ namespace bl
 
                     return;
                 }
-
-                BL_CHK_EC( ec, BL_MSG() << "The maintenance timer of a connection pool failed" );
 
                 Actions actions;
 

@@ -467,15 +467,6 @@ namespace bl
             cpp::SafeUniquePtr< asio::deadline_timer >                          m_connectTimer;
             TimerArming                                                         m_connectTimerArming;
 
-            /*
-             * The reason for a cancel which is about to be made - the pool's, when it gives one
-             * ( cancelReason( ) ), or the connect deadline's ( onConnectDeadline( ) ); the first one
-             * given is kept. Under the task lock: written by those two, read by
-             * onTaskStoppedNothrow( ), which TaskBase runs holding that lock
-             */
-
-            std::exception_ptr                                                  m_cancelReason;
-
             ClientConnectionTaskBaseT(
                 SAA_in              httpclient::ConnectionKey                   key,
                 SAA_in              factory_ptr_t                               driverFactory,
@@ -614,7 +605,11 @@ namespace bl
 
                 BL_MUTEX_GUARD( TaskBase::m_lock );
 
-                if( asio::error::operation_aborted == ec || ! m_connectTimerArming.isCurrent( number ) )
+                /*
+                 * Another code ends the process, on purpose - see isTimerExpired( )
+                 */
+
+                if( ! isTimerExpired( ec ) || ! m_connectTimerArming.isCurrent( number ) )
                 {
                     /*
                      * The deadline was disarmed, before it expired or after: the connection is up, or
@@ -624,60 +619,23 @@ namespace bl
                     return;
                 }
 
-                BL_CHK_EC( ec, BL_MSG() << "The connect timer of a client connection failed" );
-
                 if( Task::Running == TaskBase::m_state )
                 {
-                    BL_LOG(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "Cancelling a client connection to '"
-                            << m_key.host
-                            << ":"
-                            << m_key.port.value()
-                            << "' which did not establish within "
-                            << m_config.connectTimeout
+                    /*
+                     * A reason which the pool gave first is kept ( cancelReason( ) )
+                     */
+
+                    base_type::cancelOnDeadlineInternal(
+                        resolveMessage(
+                            BL_MSG()
+                                << "A connection to '"
+                                << m_key.host
+                                << ":"
+                                << m_key.port.value()
+                                << "' did not establish within "
+                                << m_config.connectTimeout
+                            )
                         );
-
-                    /*
-                     * WHETHER THIS DEADLINE IS WHAT CANCELS, read before the cancel is requested and
-                     * under the task lock, which a requestCancel( ) takes too. A deadline which fires
-                     * on a task someone else has already cancelled does not claim that cancel: it
-                     * gives no reason below, and only issues it again - cancelTask( ) once more.
-                     * That is another cancel still on its way, whose attempt has not ended yet, where a
-                     * second cancelTask( ) is harmless; or one which was requested and then lost between
-                     * two steps of the handshake, CS-6's D-L3-1, which only the second one ends
-                     */
-
-                    const bool isDeadlineCancel = ! TaskBase::isCanceled();
-
-                    TaskBase::requestCancelOrReissueInternal();
-
-                    /*
-                     * AND ITS REASON, as the pool's establishment bound gives one ( cancelReason( ) ):
-                     * the cancel's own failure is operation_aborted, which says nothing about this
-                     * deadline, and onTaskStoppedNothrow( ) chains the reason onto it. Set after the
-                     * cancel is requested, which is safe - the cancel is posted to the strand, and
-                     * the terminal needs this lock. A reason the pool gave first is kept
-                     */
-
-                    if( isDeadlineCancel && ! m_cancelReason )
-                    {
-                        m_cancelReason = std::make_exception_ptr(
-                            BL_EXCEPTION(
-                                TimeoutException(),
-                                resolveMessage(
-                                    BL_MSG()
-                                        << "A connection to '"
-                                        << m_key.host
-                                        << ":"
-                                        << m_key.port.value()
-                                        << "' did not establish within "
-                                        << m_config.connectTimeout
-                                    )
-                                )
-                            );
-                    }
                 }
 
                 BL_NOEXCEPT_END()
@@ -846,57 +804,6 @@ namespace bl
             }
 
             /**
-             * @brief Chains a cancel's reason - the pool's bound or the connect deadline - onto the
-             * failure the cancel produced, owed-list row I6
-             *
-             * ONLY FOR A CANCELLED TASK WHICH FAILED AND WAS GIVEN A REASON. The failure is the
-             * connector's own - the operation_aborted of the cancel, naming the endpoint - and it is
-             * kept: the reason goes on it as its nested cause, in place, before TaskBase records it.
-             * So the request which rode the connection, which reads this task's exception( ) when
-             * it is answered, is told both. A failure which already carries a nested cause keeps
-             * that one; a task which ended by itself before the cancel came was never cancelled
-             *
-             * WITH ONE EXCEPTION: a task which failed by itself after its TLS handshake still shuts its
-             * TLS session down. The pool's bound can come during that shutdown: it gives its reason and
-             * cancels, and the reason then goes onto the task's own failure, where it reads as context
-             * and not as the cause. The connect deadline cannot, since it ends before the shutdown begins
-             *
-             * IN PLACE IS WHAT REACHES THE RECORDED EXCEPTION, on every platform: where
-             * std::rethrow_exception( ) hands the catch a copy ( MSVC ), the copy shares
-             * boost::exception's error-info container with the original by reference count, so the
-             * cause added here is what the recorded failure carries - the property
-             * InputConnector.h's copyForTarget( ) relies on. It needs a container to share, and a
-             * failure which reaches here already carries error info
-             */
-
-            void chainCancelReason( SAA_in_opt const std::exception_ptr& eptr ) NOEXCEPT
-            {
-                if( ! eptr || ! m_cancelReason || ! base_type::isCanceled() )
-                {
-                    return;
-                }
-
-                try
-                {
-                    std::rethrow_exception( eptr );
-                }
-                catch( eh::exception& e )
-                {
-                    if( ! eh::get_error_info< eh::errinfo_nested_exception_ptr >( e ) )
-                    {
-                        e << eh::errinfo_nested_exception_ptr( m_cancelReason );
-                    }
-                }
-                catch( std::exception& )
-                {
-                    /*
-                     * A failure which carries no error info, so there is nothing to chain the reason to.
-                     * The task still holds the failure and records it as it is
-                     */
-                }
-            }
-
-            /**
              * @brief The end of an attempt, or of the task: the connect deadline ends with it
              *
              * An attempt whose handshake failed may be started over from the resolve, and that attempt
@@ -926,8 +833,6 @@ namespace bl
                  */
 
                 cancelConnectDeadline();
-
-                chainCancelReason( eptrIn );
 
                 BL_NOEXCEPT_END()
 
@@ -968,11 +873,12 @@ namespace bl
              * @brief The reason for a cancel which is about to follow, for the failure it produces
              * to carry - httpclient::ConnectionAttempt::cancelReason, owed-list row I6
              *
-             * The pool gives one when it abandons the connection for its establishment bound, and
-             * onTaskStoppedNothrow( ) chains it onto the cancel's failure. Additive: a cancel with no
-             * reason, and a task which ends before the cancel arrives, are what they were. The first
-             * reason given is kept - the pool's bound's or the connect deadline's, whichever gives
-             * one first
+             * The pool gives one when it abandons the connection for its establishment bound, and the
+             * end of the task chains it onto the cancel's failure ( chainCancelReasonInternal( ) of
+             * TcpBaseTasks.h ). So the request which rode the connection, which reads this task's
+             * exception( ) when it is answered, is told both. Additive: a cancel with no reason, and a
+             * task which ends before the cancel arrives, are what they were. The first reason given is
+             * kept - the pool's bound's or a deadline's, whichever gives one first
              */
 
             void cancelReason( SAA_in const std::exception_ptr& reason ) NOEXCEPT
@@ -981,10 +887,7 @@ namespace bl
 
                 BL_MUTEX_GUARD( base_type::m_lock );
 
-                if( ! m_cancelReason )
-                {
-                    m_cancelReason = reason;
-                }
+                base_type::giveCancelReasonInternal( reason );
 
                 BL_NOEXCEPT_END()
             }

@@ -129,7 +129,11 @@ namespace bl
 
                 BL_MUTEX_GUARD( tasks::TaskBase::m_lock );
 
-                if( asio::error::operation_aborted == ec || ! m_timerArming.isCurrent( number ) )
+                /*
+                 * Another code ends the process, on purpose - see isTimerExpired( )
+                 */
+
+                if( ! tasks::isTimerExpired( ec ) || ! m_timerArming.isCurrent( number ) )
                 {
                     /*
                      * The timer was cancelled or armed again, before it expired or after
@@ -138,23 +142,15 @@ namespace bl
                     return;
                 }
 
-                BL_CHK_EC( ec, BL_MSG() << "The timer of an HTTP server's read failed" );
-
                 if( tasks::Task::Running == tasks::TaskBase::m_state )
                 {
-                    BL_LOG(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "Cancelling an HTTP connection which was idle for longer than "
-                            << m_timeout
+                    base_type::cancelOnDeadlineInternal(
+                        resolveMessage(
+                            BL_MSG()
+                                << "An HTTP connection was idle for longer than "
+                                << m_timeout
+                            )
                         );
-
-                    /*
-                     * Or, on a task cancelled already, the cancel again: one which landed between
-                     * two steps of an operation reaped nothing
-                     */
-
-                    tasks::TaskBase::requestCancelOrReissueInternal();
                 }
 
                 BL_NOEXCEPT_END()
@@ -401,7 +397,11 @@ namespace bl
 
                 BL_MUTEX_GUARD( tasks::TaskBase::m_lock );
 
-                if( asio::error::operation_aborted == ec || ! m_timerArming.isCurrent( number ) )
+                /*
+                 * Another code ends the process, on purpose - see isTimerExpired( )
+                 */
+
+                if( ! tasks::isTimerExpired( ec ) || ! m_timerArming.isCurrent( number ) )
                 {
                     /*
                      * The write is over, and the timer was cancelled, before it expired or after
@@ -410,23 +410,15 @@ namespace bl
                     return;
                 }
 
-                BL_CHK_EC( ec, BL_MSG() << "The timer of an HTTP server's write failed" );
-
                 if( tasks::Task::Running == tasks::TaskBase::m_state )
                 {
-                    BL_LOG(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "Cancelling an HTTP connection which did not accept the response within "
-                            << m_timeout
+                    base_type::cancelOnDeadlineInternal(
+                        resolveMessage(
+                            BL_MSG()
+                                << "An HTTP connection did not accept the response within "
+                                << m_timeout
+                            )
                         );
-
-                    /*
-                     * Or, on a task cancelled already, the cancel again: one which landed between
-                     * two steps of an operation reaped nothing
-                     */
-
-                    tasks::TaskBase::requestCancelOrReissueInternal();
                 }
 
                 BL_NOEXCEPT_END()

@@ -19,6 +19,7 @@
 
 #include <baselib/tasks/TaskBase.h>
 #include <baselib/tasks/TcpBaseTasks.h>
+#include <baselib/tasks/TimerArming.h>
 
 #include <baselib/http/SimpleHttpResponseRules.h>
 #include <baselib/http/HeaderList.h>
@@ -289,6 +290,13 @@ namespace bl
 
                 if( TaskBase::isCanceled() && m_timedOut )
                 {
+                    /*
+                     * The base does not get to it on this way out. The deadline of TLS may have given a reason of its
+                     * own, and a later run of this task would begin with it
+                     */
+
+                    base_type::m_cancelReason = nullptr;
+
                     if( eptrIn )
                     {
                         return std::make_exception_ptr(
@@ -396,12 +404,16 @@ namespace bl
 
             void onTimer( SAA_in const eh::error_code& ec ) NOEXCEPT
             {
-                if( asio::error::operation_aborted == ec )
+                BL_NOEXCEPT_BEGIN()
+
+                /*
+                 * Another code ends the process, on purpose - see isTimerExpired( )
+                 */
+
+                if( ! isTimerExpired( ec ) )
                 {
                     return;
                 }
-
-                BL_NOEXCEPT_BEGIN()
 
                 BL_MUTEX_GUARD( TaskBase::m_lock );
 
@@ -409,8 +421,6 @@ namespace bl
                     Logging::debug(),
                     BL_MSG()
                         << "HTTP task timeout timer kicked in"
-                        << "; error code is "
-                        << eh::errorCodeToString( ec )
                         << "; m_timedOut is "
                         << m_timedOut.value()
                         << "; task state is "
@@ -425,7 +435,7 @@ namespace bl
                  * resolver - so that it stays one deadline until the task stops
                  */
 
-                if( ! ec && TaskBase::Running == TaskBase::m_state )
+                if( TaskBase::Running == TaskBase::m_state )
                 {
                     m_timedOut = true;
 

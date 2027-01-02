@@ -1008,3 +1008,19 @@ reads them.
 **Who is affected:** a program with such a locale which reads the library's log or messages by a machine, or which makes
 texts for its own users with `BL_MSG( )`: the numbers in them are no longer written as its locale has them. Without such
 a locale nothing changes.
+
+---
+
+## 24. A connection which ran out of time says so in its failure (2027-01-01)
+
+**Presents as:** more in an exception, and in the log a line with other words.
+
+`tasks/TcpBaseTasks.h`, `tasks/TcpSslBaseTasks.h`, `httpserver/HttpServer.h`
+
+- A TLS handshake or shutdown, and a read or a write of the HTTP server, which take too long end their connection with
+  "Operation canceled", as before. Behind that there is a `TimeoutException` now, as the nested cause, which names the
+  deadline and its length. The type and the code of the failure itself stay.
+- The line which each of them writes at debug level has the same words. It began with "Cancelling" before.
+- A task of a program's own which derives from `TcpSocketCommonBase` can do the same by `cancelOnDeadlineInternal( )`.
+
+**Who is affected:** whoever looks for the old lines in a log.

@@ -273,7 +273,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-47 | The HTTP server, the gateway and the REST server | **17**, 7 (D1), 16, 32, 36, 37, 38, D4 | M | library | – | done 2027-01-01 |
 | CS-48 | What a request may say | 2, 27, 31 | M | library | – | done 2027-01-01 |
 | CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | done 2027-01-01 |
-| CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | |
+| CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | done 2027-01-01 |
 | CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | |
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | |
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | |

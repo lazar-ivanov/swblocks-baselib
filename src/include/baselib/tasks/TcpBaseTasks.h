@@ -68,6 +68,110 @@ namespace bl
             cpp::ScalarTypeIniter< bool >                                               m_isCloseStreamOnTaskFinish;
             cpp::ScalarTypeIniter< bool >                                               m_wasSocketShutdownForcefully;
 
+            /*
+             * Why the task was cancelled, where whoever cancelled it has said so, for the failure of the task to
+             * carry. Under the task lock, wherever it is used
+             */
+
+            std::exception_ptr                                                          m_cancelReason;
+
+            /**
+             * @brief What a deadline does with its task: it cancels it, as requestCancelOrReissueInternal( ) does, and
+             * the failure of the task has a TimeoutException with this text as its nested cause, unless it has a cause
+             * already
+             *
+             * A deadline which comes on a task which somebody has cancelled before gives no reason, since that cancel
+             * is not its own: it only issues it again. That does no harm where that cancel is still on its way, and
+             * ends the task where it has landed between two steps of an operation and reaped nothing
+             *
+             * Called with the task lock held. So the reason can be set behind the cancel: the end of the task needs
+             * the lock too
+             */
+
+            void cancelOnDeadlineInternal( SAA_in const std::string& message )
+            {
+                BL_LOG(
+                    Logging::debug(),
+                    BL_MSG()
+                        << message
+                    );
+
+                const bool isOwnCancel = ! base_type::isCanceled();
+
+                base_type::requestCancelOrReissueInternal();
+
+                if( isOwnCancel )
+                {
+                    giveCancelReasonInternal(
+                        std::make_exception_ptr( BL_EXCEPTION( TimeoutException(), message ) )
+                        );
+                }
+            }
+
+            /**
+             * @brief Keeps the reason for a cancel, unless there is one already: the first one counts
+             *
+             * Called with the task lock held
+             */
+
+            void giveCancelReasonInternal( SAA_in const std::exception_ptr& reason ) NOEXCEPT
+            {
+                if( ! m_cancelReason )
+                {
+                    m_cancelReason = reason;
+                }
+            }
+
+            /**
+             * @brief Chains the reason for a cancel onto the failure which the cancel has produced
+             *
+             * ONLY FOR A CANCELLED TASK WHICH FAILED AND WAS GIVEN A REASON. The failure is the task's own, such as
+             * the operation_aborted of the cancel with the endpoint in it, and it is kept: the reason goes on it as its
+             * nested cause, in place, before TaskBase records it. So whoever reads exception( ) of the task is told
+             * both. A failure which has a nested cause already keeps that one. A task which ended by itself before the
+             * cancel came was never cancelled
+             *
+             * WITH ONE EXCEPTION: a task which failed by itself after its TLS handshake still shuts its TLS session
+             * down, and a deadline or the pool's bound can come during that. The reason then goes onto the task's own
+             * failure, where it reads as what happened on the way and not as the cause. The one of the deadline names
+             * the shutdown
+             *
+             * IN PLACE IS WHAT REACHES THE RECORDED EXCEPTION, on every platform: where std::rethrow_exception( )
+             * hands the catch a copy ( MSVC ), the copy shares boost::exception's error-info container with the
+             * original by reference count, so the cause added here is what the recorded failure carries - the property
+             * InputConnector.h's copyForTarget( ) relies on. It needs a container to share, and a failure which
+             * reaches here already carries error info. And it is safe here only, where nobody has the failure yet
+             *
+             * Called with the task lock held
+             */
+
+            void chainCancelReasonInternal( SAA_in_opt const std::exception_ptr& eptr ) NOEXCEPT
+            {
+                if( ! eptr || ! m_cancelReason || ! base_type::isCanceled() )
+                {
+                    return;
+                }
+
+                try
+                {
+                    std::rethrow_exception( eptr );
+                }
+                catch( eh::exception& e )
+                {
+                    if( ! eh::get_error_info< eh::errinfo_nested_exception_ptr >( e ) )
+                    {
+                        e << eh::errinfo_nested_exception_ptr( m_cancelReason );
+                    }
+                }
+                catch( std::exception& )
+                {
+                    /*
+                     * A failure which carries no error info, so there is nothing to chain the reason to.
+                     * The task still holds the failure and records it as it is
+                     */
+                }
+            }
+
             std::size_t untilCanceledImpl(
                 SAA_in                  completion_t                                    completionDefault,
                 SAA_in                  const eh::error_code&                           ec,
@@ -118,6 +222,8 @@ namespace bl
 
                 BL_NOEXCEPT_BEGIN()
 
+                chainCancelReasonInternal( eptrIn );
+
                 eptr = base_type::onTaskStoppedNothrow( eptrIn, isExpectedException );
 
                 if( base_type::isCanceled() && m_wasSocketShutdownForcefully )
@@ -132,6 +238,11 @@ namespace bl
                         exception
                             << eh::errinfo_nested_exception_ptr( eptr );
                     }
+                    else if( m_cancelReason )
+                    {
+                        exception
+                            << eh::errinfo_nested_exception_ptr( m_cancelReason );
+                    }
 
                     eptr  = std::make_exception_ptr( exception );
 
@@ -141,6 +252,12 @@ namespace bl
                         *isExpectedException = this -> isExpectedException( eptr, exception, &ec );
                     }
                 }
+
+                /*
+                 * The reason is of this run. A task which runs again begins without one
+                 */
+
+                m_cancelReason = nullptr;
 
                 BL_NOEXCEPT_END()
 

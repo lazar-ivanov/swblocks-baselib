@@ -24,6 +24,7 @@
 #include <baselib/tasks/MultiOperationTask.h>
 #include <baselib/tasks/TcpBaseTasks.h>
 #include <baselib/tasks/TaskBase.h>
+#include <baselib/tasks/TimerArming.h>
 #include <baselib/tasks/TasksIncludes.h>
 
 #include <baselib/http/RequestFields.h>
@@ -2205,7 +2206,8 @@ namespace bl
              * The guard is re-checked because a request may have been submitted while this
              * handler was already queued, and a cancelled timer arrives here too - neither is an
              * error, so the deadline is not checked with BL_TASKS_HANDLER_CHK_EC( ) and an
-             * expiry which finds the connection busy simply accounts for its own operation
+             * expiry which finds the connection busy simply accounts for its own operation. Any
+             * other code would fail the connection ( isTimerExpired( ) )
              */
 
             void onIdleDeadline( SAA_in const eh::error_code& ec ) NOEXCEPT
@@ -2213,7 +2215,7 @@ namespace bl
                 BL_TASKS_HANDLER_BEGIN()
 
                 if(
-                    ! ec &&
+                    isTimerExpired( ec ) &&
                     ! base_type::isClosing() &&
                     httpclient::ClientConnection::INVALID_STREAM_HANDLE == activeHandle()
                     )

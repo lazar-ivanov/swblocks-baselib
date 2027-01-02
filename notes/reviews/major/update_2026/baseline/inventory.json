@@ -7093,7 +7093,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1013,
+   "line": 1041,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ACheckWhichEndedCanBeginAgainTests",
    "namespaces": []
@@ -7117,7 +7117,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 791,
+   "line": 909,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ACompleteResponseHasNoCauseTests",
    "namespaces": []
@@ -7147,13 +7147,25 @@
    "namespaces": []
   },
   {
+   "body_sha": "53416c3d003f67dfd96da9d115d97b2d",
+   "doc_sha": "ad6e948915c960ec636c0c6efceb3bd9",
+   "file": "utf_baselib_h2client19/TestHttp2FailureCauses.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 836,
+   "module": "utf_baselib_h2client19",
+   "name": "H2Driver_ADeadlineNamesItselfTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "e252797bd00e9e9aa4c3b92794389c6c",
    "doc_sha": "a208977b03b840f6d1bf40d2ae59f570",
    "file": "utf_baselib_h2client19/TestHttp2FailureCauses.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 405,
+   "line": 407,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AGoAwayIsNamedTests",
    "namespaces": []
@@ -7177,7 +7189,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1066,
+   "line": 1094,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ALateDeadlineIsIgnoredTests",
    "namespaces": []
@@ -7189,7 +7201,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1136,
+   "line": 1164,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ALateDeadlineSparesAGracefulCloseTests",
    "namespaces": []
@@ -7207,13 +7219,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "bf188c5dd686c1779057686d7f9663d0",
+   "body_sha": "04efb7bc05937bcb57a698e486143d2d",
    "doc_sha": "255e4beb6690394e46690a3486a94e5d",
    "file": "utf_baselib_h2client19/TestHttp2FailureCauses.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 576,
+   "line": 578,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ARefusedResponseIsExplainedTests",
    "namespaces": []
@@ -7237,7 +7249,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 532,
+   "line": 534,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AResetIsNamedTests",
    "namespaces": []
@@ -7249,7 +7261,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 837,
+   "line": 865,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AResponseWhichStopsHalfwayIsCheckedTests",
    "namespaces": []
@@ -7261,7 +7273,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 879,
+   "line": 907,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ASecondTimeoutMovesNoDeadlineTests",
    "namespaces": []
@@ -7273,7 +7285,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 561,
+   "line": 589,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ATimeoutOnASilentConnectionIsCheckedTests",
    "namespaces": []
@@ -7285,7 +7297,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 949,
+   "line": 977,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_ATimeoutTurnsAKeepaliveIntoACheckTests",
    "namespaces": []
@@ -7321,7 +7333,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 625,
+   "line": 653,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AnAnswerEndsTheCheckTests",
    "namespaces": []
@@ -7333,7 +7345,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 734,
+   "line": 779,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_AnEndWithoutAWordIsExplainedTests",
    "namespaces": []
@@ -7527,7 +7539,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 708,
+   "line": 736,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_NoCheckWhenTheConnectionSpokeTests",
    "namespaces": []
@@ -7539,7 +7551,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1175,
+   "line": 1203,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_NoPingGoesOutBehindOurGoAwayTests",
    "namespaces": []
@@ -7697,7 +7709,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1230,
+   "line": 1258,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_TheCheckFollowsTheProfileTests",
    "namespaces": []
@@ -7781,7 +7793,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1362,
+   "line": 1390,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_WhatWaitsBehindAStuckWriteGoesBackTests",
    "namespaces": []
@@ -7793,7 +7805,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1295,
+   "line": 1323,
    "module": "utf_baselib_h2client19",
    "name": "H2Driver_WithoutAPingTheConnectionIsGivenUpTests",
    "namespaces": []
@@ -10829,7 +10841,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 243,
+   "line": 244,
    "module": "utf_baselib_http4",
    "name": "HttpServer_ALateReceiveExpiryIsIgnoredTests",
    "namespaces": []
@@ -10871,15 +10883,39 @@
    "namespaces": []
   },
   {
+   "body_sha": "3aeb8dcf144aacd43ca4d4dcfe63d833",
+   "doc_sha": "6e96ba1adf6036163f3eed6cfa3a81d7",
+   "file": "utf_baselib_http4/TestHttpServerReceiveTimer.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 287,
+   "module": "utf_baselib_http4",
+   "name": "HttpServer_TheReadsDeadlineSaysSoTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "63da5a1cb90c5fa580b0d126c324956f",
    "doc_sha": "ef224fc4f254d6ac0d9651d20e197856",
    "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 232,
+   "line": 248,
    "module": "utf_baselib_http4",
    "name": "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "f2bfaf5a355c89a4e2675e3f05b170a1",
+   "doc_sha": "15d62636d493ce0ba143e6daee78a18a",
+   "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 314,
+   "module": "utf_baselib_http4",
+   "name": "HttpServer_TheWritesDeadlineSaysSoTests",
    "namespaces": []
   },
   {
@@ -17041,6 +17077,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "58b13547e0e64a3ce19d68984c53d498",
+   "doc_sha": "34f852dfd000cb8ab00cc20eec8340e0",
+   "file": "utf_baselib_tasks5/TestTcpCancelReason.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 151,
+   "module": "utf_baselib_tasks5",
+   "name": "TcpSocketCommonBase_ADeadlineGivesItsReasonTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "68a756b425b7ab7c8ca066f8053056f9",
    "doc_sha": null,
    "file": "utf_baselib_h2client/TestTcpSslStrandedStreams.h",
@@ -17065,13 +17113,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "f164c34b543e35b4382f06a574324aca",
-   "doc_sha": "dfcf80eb6451110fa6cd5084ff8a81d0",
+   "body_sha": "65e87d4579db6f2fe0776bb270eecf68",
+   "doc_sha": "6e5b4984ab4ad2e267bb48af511b5229",
    "file": "utf_baselib_http2/TestTimerArming.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 184,
+   "line": 217,
    "module": "utf_baselib_http2",
    "name": "TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests",
    "namespaces": []
@@ -18027,13 +18075,25 @@
    "namespaces": []
   },
   {
+   "body_sha": "382ac46fca0c73a508ce1218f3e6b2e4",
+   "doc_sha": "e1d25a06611f8439301dda476ce8593a",
+   "file": "utf_baselib_http2/TestTimerArming.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 199,
+   "module": "utf_baselib_http2",
+   "name": "TimerArming_AnotherCodeIsThrownTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "7f073228e1da2dc96580ce49034107a8",
    "doc_sha": "d53b5a6764757d5109b736c7c90126a2",
    "file": "utf_baselib_http2/TestTimerArming.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 150,
+   "line": 165,
    "module": "utf_baselib_http2",
    "name": "TimerArming_OnlyTheLastOneCountsTests",
    "namespaces": []
@@ -19831,6 +19891,26 @@
    "module": "<shared>",
    "ns": "utest",
    "sha": "944b638c057013a119c09215806f29fa"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/DeadlineTestUtils.h",
+   "guards": [],
+   "label": "/**",
+   "line": 28,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "a76da56191d359941dba992c95c91f58"
+  },
+  {
+   "conditional_only": false,
+   "file": "include/utests/baselib/DeadlineTestUtils.h",
+   "guards": [],
+   "label": "inline auto deadlineTextOf( SAA_in_opt const std::exception_",
+   "line": 33,
+   "module": "<shared>",
+   "ns": "utest",
+   "sha": "e8856705f7fed529de269056af5ddfd0"
   },
   {
    "conditional_only": false,
@@ -24269,10 +24349,10 @@
    "file": "utf_baselib_h2client19/TestHttp2FailureCauses.h",
    "guards": [],
    "label": "namespace h2causes",
-   "line": 50,
+   "line": 51,
    "module": "utf_baselib_h2client19",
    "ns": "utest",
-   "sha": "c9e9645d2a1ade03395cdabbffe3b252"
+   "sha": "5cd73cdd1bafde440292113a824c537a"
   },
   {
    "conditional_only": false,
@@ -24282,7 +24362,7 @@
    "line": 57,
    "module": "utf_baselib_h2client19",
    "ns": "utest",
-   "sha": "ad06eefeab8c54b2aee0354aa29c0d83"
+   "sha": "7dd9c18bec2633e1726cb44a8436d327"
   },
   {
    "conditional_only": false,
@@ -25221,10 +25301,10 @@
    "file": "utf_baselib_http2/TestTimerArming.h",
    "guards": [],
    "label": "namespace timerarming",
-   "line": 46,
+   "line": 50,
    "module": "utf_baselib_http2",
    "ns": "utest",
-   "sha": "b5cbf6bff8252530a35ea6a2a77f44d8"
+   "sha": "dee03715c31022137757d887bf713e82"
   },
   {
    "conditional_only": false,
@@ -25335,7 +25415,7 @@
    "file": "utf_baselib_http4/TestHttpServerReceiveTimer.h",
    "guards": [],
    "label": "namespace httpreceivetimer",
-   "line": 53,
+   "line": 54,
    "module": "utf_baselib_http4",
    "ns": "utest",
    "sha": "d96391c458e2031cbb689c4994883c77"
@@ -25345,10 +25425,10 @@
    "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
    "guards": [],
    "label": "namespace httpsendtimer",
-   "line": 57,
+   "line": 61,
    "module": "utf_baselib_http4",
    "ns": "utest",
-   "sha": "ecd1d41a9f68cdcfbe16b7b41d76b208"
+   "sha": "4cbab12f05e58e84191242f4cbe54b72"
   },
   {
    "conditional_only": false,
@@ -28674,6 +28754,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib_tasks5/TestTcpCancelReason.h",
+   "guards": [],
+   "label": "namespace cancelreason",
+   "line": 46,
+   "module": "utf_baselib_tasks5",
+   "ns": "utest",
+   "sha": "dc004ca12e7725bbfab2489e03c7a823"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
    "guards": [],
    "label": "namespace loggingthreads",
@@ -30566,6 +30656,7 @@
       "<functional>",
       "<string>",
       "<vector>",
+      "<utests/baselib/DeadlineTestUtils.h>",
       "<utests/baselib/Http2DirectedPeer.h>",
       "<utests/baselib/Http2DriverTestUtils.h>",
       "<utests/baselib/Utf.h>",
@@ -30611,6 +30702,7 @@
    "notes_cases": [
     "H2Driver_ACheckWhichEndedCanBeginAgainTests",
     "H2Driver_ACompleteResponseHasNoCauseTests",
+    "H2Driver_ADeadlineNamesItselfTests",
     "H2Driver_AGoAwayIsNamedTests",
     "H2Driver_ALateDeadlineIsIgnoredTests",
     "H2Driver_ALateDeadlineSparesAGracefulCloseTests",
@@ -32500,10 +32592,14 @@
       "<baselib/tasks/TaskBase.h>",
       "<baselib/tasks/TcpSslBaseTasks.h>",
       "<baselib/tasks/TimerArming.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/NetUtils.h>",
       "<baselib/core/ObjModel.h>",
       "<baselib/core/ThreadPool.h>",
       "<baselib/core/BaseIncludes.h>",
       "<memory>",
+      "<string>",
+      "<utests/baselib/DeadlineTestUtils.h>",
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_http2/TestTimerArming.h"
@@ -32613,6 +32709,7 @@
     "TcpPreHandshakeStageTls_TodaysHandshakeOrderTests",
     "TcpSslTask_ALateHandshakeExpiryLeavesTheShutdownAloneTests",
     "TcpSslTask_WhichServerNameIsSentTests",
+    "TimerArming_AnotherCodeIsThrownTests",
     "TimerArming_OnlyTheLastOneCountsTests",
     "TlsHandshakeRetryClassifier_RetryableErrorSetTests",
     "TlsHandshakeRetryClassifier_TruncationAgreementTests",
@@ -32782,6 +32879,7 @@
       "<memory>",
       "<string>",
       "<utility>",
+      "<utests/baselib/DeadlineTestUtils.h>",
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_http4/TestHttpServerReceiveTimer.h"
@@ -32803,11 +32901,14 @@
       "<baselib/core/ThreadPool.h>",
       "<baselib/core/TimeUtils.h>",
       "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
       "<memory>",
       "<string>",
       "<utility>",
+      "<utests/baselib/DeadlineTestUtils.h>",
       "<utests/baselib/UtfCrypto.h>",
-      "<utests/baselib/Utf.h>"
+      "<utests/baselib/Utf.h>",
+      "\"TestHttpServerReceiveTimer.h\""
      ],
      "path": "utf_baselib_http4/TestHttpServerSendTimer.h"
     },
@@ -32839,7 +32940,9 @@
     "HttpServer_AThrowingBackendIsAnsweredTests",
     "HttpServer_HeadIsAnsweredWithoutABodyTests",
     "HttpServer_TheLevelSaysWhoseFailureItIsTests",
-    "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests"
+    "HttpServer_TheReadsDeadlineSaysSoTests",
+    "HttpServer_TheResponsesDeadlineEndsWithTheWriteTests",
+    "HttpServer_TheWritesDeadlineSaysSoTests"
    ],
    "notes_index": true
   },
@@ -36237,6 +36340,44 @@
    ],
    "notes_index": true
   },
+  "utf_baselib_tasks5": {
+   "data_files": {},
+   "data_literals": [],
+   "data_refs": [],
+   "files": [
+    {
+     "includes": [
+      "<baselib/tasks/Algorithms.h>",
+      "<baselib/tasks/ExecutionQueue.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/tasks/TcpBaseTasks.h>",
+      "<baselib/core/ErrorHandling.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<exception>",
+      "<functional>",
+      "<memory>",
+      "<string>",
+      "<utests/baselib/DeadlineTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_tasks5/TestTcpCancelReason.h"
+    },
+    {
+     "includes": [
+      "<utests/baselib/UtfMain.h>",
+      "\"TestTcpCancelReason.h\""
+     ],
+     "path": "utf_baselib_tasks5/UtfBaselibTasks5Main.cpp"
+    }
+   ],
+   "notes_cases": [
+    "TcpSocketCommonBase_ADeadlineGivesItsReasonTests"
+   ],
+   "notes_index": true
+  },
   "utf_baselib_utils": {
    "data_files": {},
    "data_literals": [
@@ -36373,6 +36514,13 @@
    "module": "<shared>",
    "name": "utest",
    "sha": "62304521db73d651bb7abae9a13f179f"
+  },
+  {
+   "file": "include/utests/baselib/DeadlineTestUtils.h",
+   "line": 26,
+   "module": "<shared>",
+   "name": "utest",
+   "sha": "6500f70913b465eb59aa27689dc27799"
   },
   {
    "file": "include/utests/baselib/HeldIoThreads.h",
@@ -37223,17 +37371,17 @@
   },
   {
    "file": "utf_baselib_h2client19/TestHttp2FailureCauses.h",
-   "line": 48,
+   "line": 49,
    "module": "utf_baselib_h2client19",
    "name": "utest",
-   "sha": "2a80db45648cb93a7027ce819ac905f9"
+   "sha": "8b2a43a9feb3924e34e034dcf3a28b73"
   },
   {
    "file": "utf_baselib_h2client19/TestHttp2SilentConnection.h",
    "line": 55,
    "module": "utf_baselib_h2client19",
    "name": "utest",
-   "sha": "de800f8cc6fb16c6670e0ce46629cd5a"
+   "sha": "0eca8ae5506c1c0587785c20cdaaa209"
   },
   {
    "file": "utf_baselib_h2client2/TestHttp2ConnectionTask.h",
@@ -37643,10 +37791,10 @@
   },
   {
    "file": "utf_baselib_http2/TestTimerArming.h",
-   "line": 44,
+   "line": 48,
    "module": "utf_baselib_http2",
    "name": "utest",
-   "sha": "100afd25043208e1a03e5ecb419b01ac"
+   "sha": "6ed0271561be74909788d41e2e0e88a9"
   },
   {
    "file": "utf_baselib_http2/TestTlsHandshakeRetryClassifier.h",
@@ -37720,17 +37868,17 @@
   },
   {
    "file": "utf_baselib_http4/TestHttpServerReceiveTimer.h",
-   "line": 51,
+   "line": 52,
    "module": "utf_baselib_http4",
    "name": "utest",
    "sha": "44db064737058e6b82e7b84680f6399b"
   },
   {
    "file": "utf_baselib_http4/TestHttpServerSendTimer.h",
-   "line": 55,
+   "line": 59,
    "module": "utf_baselib_http4",
    "name": "utest",
-   "sha": "355dd6b2698de5bbd33cc2abd3c38193"
+   "sha": "e599f16cf4e45049b8b3cafd015b29fe"
   },
   {
    "file": "utf_baselib_http5/SimpleHttpTestUtils.h",
@@ -38629,6 +38777,13 @@
    "sha": "342ae93f6be0be45e932f0cdc44c1ca6"
   },
   {
+   "file": "utf_baselib_tasks5/TestTcpCancelReason.h",
+   "line": 44,
+   "module": "utf_baselib_tasks5",
+   "name": "utest",
+   "sha": "1a005fa376ca33550f3ec1b425606ba8"
+  },
+  {
    "file": "utf_baselib_utils/TestLoggingOtherThreads.h",
    "line": 43,
    "module": "utf_baselib_utils",
@@ -38683,6 +38838,15 @@
      "<utests/baselib/UtfArgsParser.h>"
     ],
     "path": "include/utests/baselib/DataModelTestUtils.h"
+   },
+   {
+    "includes": [
+     "<baselib/core/ErrorHandling.h>",
+     "<baselib/core/BaseIncludes.h>",
+     "<exception>",
+     "<string>"
+    ],
+    "path": "include/utests/baselib/DeadlineTestUtils.h"
    },
    {
     "includes": [

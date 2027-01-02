@@ -2508,12 +2508,14 @@ namespace bl
             {
                 BL_NOEXCEPT_BEGIN()
 
-                if( asio::error::operation_aborted == ec )
+                /*
+                 * Another code ends the process, on purpose - see isTimerExpired( )
+                 */
+
+                if( ! tasks::isTimerExpired( ec ) )
                 {
                     return;
                 }
-
-                BL_CHK_EC( ec, BL_MSG() << "A timer of an HTTP client request failed" );
 
                 Event event;
 

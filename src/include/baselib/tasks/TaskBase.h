@@ -1059,15 +1059,14 @@ namespace bl
             }
 
             /**
-             * @brief For a deadline which its own cancel leaves armed: requests the cancel as
-             * requestCancelInternal( ) does, and on a task which was cancelled already and is
-             * still running calls cancelTask( ) again
+             * @brief For a deadline: requests the cancel as requestCancelInternal( ) does, and on a
+             * task which was cancelled already and is still running calls cancelTask( ) again
              *
              * requestCancelInternal( ) calls cancelTask( ) at most once per run. A forced cancel
              * which lands between two steps of an asynchronous operation reaps nothing, though -
              * nothing of the operation is registered at that instant - and the step which follows
              * then waits for the peer, so a deadline which fires on a task still running after its
-             * cancel is what is left to end it. Only such a deadline uses this: a second
+             * cancel is what is left to end it. Only deadlines use this: a second
              * requestCancel( ) is no evidence of a lost cancel. The cancelTask( ) of the tasks
              * whose deadlines call it shuts its socket down and cancels again, which is harmless
              * after a cancel which worked and whose aborted completions have not run yet

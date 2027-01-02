@@ -608,7 +608,8 @@ namespace bl
             };
 
             /**
-             * @brief An end of the connection which no exception of its task tells of
+             * @brief An end of the connection of which its requests learn only from this: behind a close of the
+             * server's the task has not failed, and at a PING without an answer they are answered before it fails
              */
 
             enum class ConnectionEnd : std::uint8_t
@@ -699,10 +700,12 @@ namespace bl
             cpp::ScalarTypeIniter< std::uint64_t >                              m_pingCounter;
 
             /*
-             * What the requests which fail with the connection are told - see connectionCause( ). The reason of the
-             * engine's connection error is empty where there was none
+             * What the requests which fail with the connection are told - see connectionCause( ). First whether
+             * the engine has ended the connection by an error, which alone says so, and then what the event of it
+             * told: the code, the text, and the exception where the engine threw one
              */
 
+            cpp::ScalarTypeIniter< bool >                                       m_hasConnectionError;
             cpp::ScalarTypeIniter< std::uint32_t >                              m_connectionErrorCode;
             std::string                                                         m_connectionErrorReason;
             std::exception_ptr                                                  m_connectionErrorException;
@@ -1581,21 +1584,34 @@ namespace bl
              */
 
             /**
-             * @brief The engine closed one stream: a reset, or a response which breaks the rules
+             * @brief The engine closed one stream: a reset, or a response which breaks the rules. Where the engine has
+             * thrown an exception for it, that is behind this one
              */
 
             static auto makeStreamCause(
                 SAA_in              const std::uint32_t                         errorCode,
                 SAA_in              const std::uint32_t                         streamId,
-                SAA_in              const std::string&                          reason
+                SAA_in              const std::string&                          reason,
+                SAA_in_opt          const std::exception_ptr&                   exceptionOfTheEngine
                 )
                 -> std::exception_ptr
             {
+                Http2StreamException exception;
+
+                exception
+                    << eh::errinfo_http2_error_code( errorCode )
+                    << eh::errinfo_http2_stream_id( streamId );
+
+                if( exceptionOfTheEngine )
+                {
+                    exception << eh::errinfo_nested_exception_ptr(
+                        httpclient::OwnFailure::copyOf( exceptionOfTheEngine )
+                        );
+                }
+
                 return std::make_exception_ptr(
                     BL_EXCEPTION(
-                        Http2StreamException()
-                            << eh::errinfo_http2_error_code( errorCode )
-                            << eh::errinfo_http2_stream_id( streamId ),
+                        exception,
                         resolveMessage(
                             BL_MSG()
                                 << "The HTTP/2 stream was closed with "
@@ -1674,7 +1690,7 @@ namespace bl
 
             auto connectionCause( SAA_in const bool isAnswered ) const -> std::exception_ptr
             {
-                if( ! m_connectionErrorReason.empty() )
+                if( m_hasConnectionError )
                 {
                     return makeConnectionErrorCause();
                 }
@@ -2144,7 +2160,8 @@ namespace bl
                     errorCode && ! m_streams.find( handle ) -> second.isCancelled ?
                         (
                             m_goAway.isReceived && event.streamId > m_goAway.lastStreamId ?
-                                makeGoAwayCause() : makeStreamCause( event.errorCode, event.streamId, event.reason )
+                                makeGoAwayCause() :
+                                makeStreamCause( event.errorCode, event.streamId, event.reason, event.exception )
                         ) :
                         nullptr
                     );
@@ -2239,6 +2256,7 @@ namespace bl
                 publishState( ConnectionState::Draining );
 
                 m_isCloseWhenDrained = true;
+                m_hasConnectionError = true;
                 m_connectionErrorCode = event.errorCode;
                 m_connectionErrorReason = event.reason;
                 m_connectionErrorException = event.exception;
@@ -2855,23 +2873,6 @@ namespace bl
              */
 
             /**
-             * @brief Whether a timer has expired. The other end of a wait is its cancel, and any other
-             * code is a failure of the connection
-             */
-
-            static bool isExpired( SAA_in const eh::error_code& ec )
-            {
-                if( asio::error::operation_aborted == ec )
-                {
-                    return false;
-                }
-
-                BL_CHK_EC( ec, BL_MSG() << "A timer of an HTTP/2 connection failed" );
-
-                return true;
-            }
-
-            /**
              * @brief Arms the SETTINGS acknowledgement deadline while a frame of ours is unacked
              *
              * NOT a periodic tick. Session::onTimer( ) measures the deadline from the OLDEST
@@ -2967,7 +2968,7 @@ namespace bl
 
                 m_isSettingsTimerArmed = false;
 
-                if( isExpired( ec ) && m_session && ! base_type::isClosing() )
+                if( isTimerExpired( ec ) && m_session && ! base_type::isClosing() )
                 {
                     /*
                      * The engine decides, not this timer: onTimer( ) raises SETTINGS_TIMEOUT only
@@ -3043,7 +3044,7 @@ namespace bl
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( isExpired( ec ) && m_keepAliveArming.isCurrent( number ) && m_session )
+                if( isTimerExpired( ec ) && m_keepAliveArming.isCurrent( number ) && m_session )
                 {
                     sendPing();
 
@@ -3209,17 +3210,8 @@ namespace bl
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( isExpired( ec ) && m_pingArming.isCurrent( number ) && ! base_type::isClosing() )
+                if( isTimerExpired( ec ) && m_pingArming.isCurrent( number ) && ! base_type::isClosing() )
                 {
-                    BL_LOG(
-                        Logging::debug(),
-                        BL_MSG()
-                            << "An HTTP/2 connection to '"
-                            << base_type::key().host
-                            << "' did not answer a PING within "
-                            << m_h2config.keepAlivePingReplyTimeout
-                        );
-
                     /*
                      * A peer which does not answer a PING is not a peer we close gracefully with:
                      * the GOAWAY would go into the same silence. Every live stream is answered and
@@ -3244,7 +3236,15 @@ namespace bl
 
                     closeSubmissions();
 
-                    TaskBase::requestCancelInternal();
+                    base_type::cancelOnDeadlineInternal(
+                        resolveMessage(
+                            BL_MSG()
+                                << "An HTTP/2 connection to '"
+                                << base_type::key().host
+                                << "' did not answer a PING within "
+                                << m_h2config.keepAlivePingReplyTimeout
+                            )
+                        );
                 }
 
                 BL_TASKS_HANDLER_END_MULTIOP()
@@ -3355,7 +3355,7 @@ namespace bl
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( isExpired( ec ) && m_streams.empty() && ! base_type::isClosing() )
+                if( isTimerExpired( ec ) && m_streams.empty() && ! base_type::isClosing() )
                 {
                     BL_LOG(
                         Logging::trace(),
@@ -3508,10 +3508,9 @@ namespace bl
             {
                 BL_TASKS_HANDLER_BEGIN()
 
-                if( isExpired( ec ) && ! base_type::isClosing() )
+                if( isTimerExpired( ec ) && ! base_type::isClosing() )
                 {
-                    BL_LOG(
-                        Logging::debug(),
+                    const auto message = resolveMessage(
                         BL_MSG()
                             << "An HTTP/2 connection to '"
                             << base_type::key().host
@@ -3535,15 +3534,25 @@ namespace bl
 
                     closeSubmissions();
 
-                    if( ! m_connectionErrorReason.empty() )
+                    if( m_hasConnectionError )
                     {
+                        /*
+                         * Nothing is cancelled here, so nothing else tells of this deadline
+                         */
+
+                        BL_LOG(
+                            Logging::debug(),
+                            BL_MSG()
+                                << message
+                            );
+
                         closeNow();
                     }
                     else
                     {
                         publishState( ConnectionState::Closed );
 
-                        TaskBase::requestCancelInternal();
+                        base_type::cancelOnDeadlineInternal( message );
                     }
                 }
 
@@ -3621,7 +3630,7 @@ namespace bl
 
                 base_type::beginClose();
 
-                if( ! m_connectionErrorReason.empty() )
+                if( m_hasConnectionError )
                 {
                     /*
                      * beginClose( ) first and the throw second, on purpose. The deliberate close

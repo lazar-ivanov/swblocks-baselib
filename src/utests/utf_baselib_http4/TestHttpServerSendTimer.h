@@ -37,12 +37,16 @@
 #include <baselib/core/TimeUtils.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include <utests/baselib/DeadlineTestUtils.h>
 #include <utests/baselib/UtfCrypto.h>
 #include <utests/baselib/Utf.h>
+
+#include "TestHttpServerReceiveTimer.h"
 
 /************************************************************************
  * The deadline of the HTTP server's response ends with the write - CS-27 of
@@ -65,6 +69,15 @@ namespace utest
              */
 
             SEND_TIMEOUT_IN_SECONDS             = 60L,
+        };
+
+        enum : std::size_t
+        {
+            /**
+             * @brief More than the two ends of a connection keep for a peer which does not read
+             */
+
+            MORE_THAN_A_SOCKET_TAKES            = 64U * 1024U * 1024U,
         };
 
         /**
@@ -162,21 +175,21 @@ namespace utest
         };
 
         /**
-         * @brief The server's send task over TLS, with the number of its deadline, and with its timer
-         * handler for the case to call
+         * @brief The server's send task, with the number of its deadline, and with its timer handler for the
+         * case to call
          */
 
         template
         <
-            typename E = void
+            typename STREAM
         >
-        class SendTimerProbeT : public bl::httpserver::HttpServerSendResponseTask< tls_policy_t >
+        class SendTimerProbeT : public bl::httpserver::HttpServerSendResponseTask< STREAM >
         {
             BL_DECLARE_OBJECT_IMPL( SendTimerProbeT )
 
         public:
 
-            typedef bl::httpserver::HttpServerSendResponseTask< tls_policy_t >  base_type;
+            typedef bl::httpserver::HttpServerSendResponseTask< STREAM >        base_type;
             typedef bl::tasks::TimerArming::number_t                            number_t;
 
         protected:
@@ -184,7 +197,7 @@ namespace utest
             bl::cpp::ScalarTypeIniter< number_t >                               m_deadline;
 
             SendTimerProbeT(
-                SAA_in          tls_policy_t::stream_ref&&                      connectedStream,
+                SAA_in          typename STREAM::stream_ref&&                   connectedStream,
                 SAA_in          bl::om::ObjPtr< bl::httpserver::Response >&&    response
                 )
                 :
@@ -218,7 +231,10 @@ namespace utest
             }
         };
 
-        typedef bl::om::ObjectImpl< SendTimerProbeT<> >                         SendTimerProbe;
+        typedef bl::om::ObjectImpl< SendTimerProbeT< tls_policy_t > >           SendTimerProbe;
+
+        typedef bl::om::ObjectImpl< SendTimerProbeT< bl::tasks::TcpSocketAsyncBase > >
+                                                                                PlainSendTimerProbe;
 
     } // httpsendtimer
 
@@ -288,6 +304,58 @@ UTF_AUTO_TEST_CASE( HttpServer_TheResponsesDeadlineEndsWithTheWriteTests )
             UTF_CHECK( ! task -> isFailed() );
             UTF_CHECK( probe -> hasShutdownCompletedSuccessfully() );
         }
+        );
+}
+
+/**
+ * @brief A client which does not take the response: the failure of the task says so
+ */
+
+UTF_AUTO_TEST_CASE( HttpServer_TheWritesDeadlineSaysSoTests )
+{
+    using namespace bl;
+    using namespace bl::tasks;
+    using namespace utest::httpsendtimer;
+
+    utest::httpreceivetimer::LoopbackClient client;
+
+    const auto probe = PlainSendTimerProbe::createInstance(
+        client.takeServerStream(),
+        httpserver::Response::createInstance(
+            http::Parameters::HTTP_SUCCESS_OK,
+            std::string( static_cast< std::size_t >( MORE_THAN_A_SOCKET_TAKES ), 'x' )
+            )
+        );
+
+    const auto task = om::qi< Task >( probe );
+
+    scheduleAndExecuteInParallel(
+        [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
+        {
+            eq -> setOptions( ExecutionQueue::OptionKeepAll );
+
+            eq -> push_back( task );
+
+            probe -> expire( probe -> deadline() );
+
+            eq -> wait( task );
+        }
+        );
+
+    UTF_REQUIRE( task -> isFailed() );
+
+    /*
+     * Whoever asks for the code sees the cancel, as before
+     */
+
+    UTF_CHECK_EQUAL(
+        eh::errorCodeFromExceptionPtr( task -> exception() ),
+        eh::error_code( asio::error::operation_aborted )
+        );
+
+    UTF_CHECK_EQUAL(
+        utest::deadlineTextOf( task -> exception() ),
+        std::string( "An HTTP connection did not accept the response within 00:01:00" )
         );
 }
 

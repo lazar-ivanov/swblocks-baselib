@@ -37,6 +37,7 @@
 #include <string>
 #include <utility>
 
+#include <utests/baselib/DeadlineTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /************************************************************************
@@ -277,6 +278,51 @@ UTF_AUTO_TEST_CASE( HttpServer_ALateReceiveExpiryIsIgnoredTests )
 
     UTF_CHECK_EQUAL( probe -> request() -> method(), std::string( "GET" ) );
     UTF_CHECK_EQUAL( probe -> request() -> uri(), std::string( "/late" ) );
+}
+
+/**
+ * @brief A connection which the server gives up since nothing comes says so in the failure of its task
+ */
+
+UTF_AUTO_TEST_CASE( HttpServer_TheReadsDeadlineSaysSoTests )
+{
+    using namespace bl;
+    using namespace bl::tasks;
+    using namespace utest::httpreceivetimer;
+
+    LoopbackClient client;
+
+    const auto probe = ReceiveTimerProbe::createInstance( client.takeServerStream() );
+    const auto task = om::qi< Task >( probe );
+
+    scheduleAndExecuteInParallel(
+        [ & ]( SAA_in const om::ObjPtr< ExecutionQueue >& eq ) -> void
+        {
+            eq -> setOptions( ExecutionQueue::OptionKeepAll );
+
+            eq -> push_back( task );
+
+            probe -> expire( probe -> firstRead() );
+
+            eq -> wait( task );
+        }
+        );
+
+    UTF_REQUIRE( task -> isFailed() );
+
+    /*
+     * Whoever asks for the code sees the cancel, as before
+     */
+
+    UTF_CHECK_EQUAL(
+        eh::errorCodeFromExceptionPtr( task -> exception() ),
+        eh::error_code( asio::error::operation_aborted )
+        );
+
+    UTF_CHECK_EQUAL(
+        utest::deadlineTextOf( task -> exception() ),
+        std::string( "An HTTP connection was idle for longer than 00:01:00" )
+        );
 }
 
 #endif /* __UTEST_TESTHTTPSERVERRECEIVETIMER_H_ */

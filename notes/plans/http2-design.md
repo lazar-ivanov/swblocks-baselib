@@ -1474,6 +1474,12 @@ which is the first moment the preface really is away, so "through preface" is tr
 ends with its attempt, and an expiry which was queued before the deadline was disarmed does nothing, as
 with the TLS row's timer (`tasks/TimerArming.h`; CS-27, 2026-12-30).
 
+*Since CS-50 (2027-01-01)* each deadline which cancels its connection says so in the failure of the connection's task:
+connect, TLS, `PING` and drain, and the two of the HTTP server. The failure is the one of the cancel, and has a
+`TimeoutException` with the name of the deadline and its length as its nested cause. So it is for the pool's
+establishment bound, which gives its reason from outside. A request which ended with its connection is told that by
+what the driver or the pool makes of it, as before.
+
 The front end is this row's. The deadline is armed inside the TCP connect completion handler, so
 the resolve and the connector's connect loop are outside it and the row may not claim them. What
 bounds them is the operating system, which is neither 60 s nor one number: the resolver query is
@@ -1594,7 +1600,8 @@ What explains the code is chained to it as `errinfo_nested_exception_ptr`. The d
 `ClientStreamEventSink::onFailure()`, right before `onClosed()`:
 
 - *The stream was closed:* an `Http2StreamException` with the code, the stream's number and the engine's reason, for a
-  reset, for a response which breaks the rules and for a connection error of ours.
+  reset, for a response which breaks the rules and for a connection error of ours. *Since CS-50 (2027-01-01)* the
+  exception of the engine stands behind it, where the engine threw one.
 - *The server sent a `GOAWAY`:* an `Http2ProtocolException` with its code, its last stream id and its text. Every
   request which ends behind it gets this one, but for a stream which was reset by itself.
 - *The server closed without a word, or answered no `PING`:* an exception which says so. Over HTTP/1.1 it is an

@@ -66,8 +66,8 @@ A place which is corrected gets the change-set and the day in its row.
 | `core/detail/OSImplWindows.h:3172` | `setAbstractPriority( )` | **defect:** empty: the old priority could not be restored. CS-53, step 5 |
 | `data/eh/ServerErrorHelpers.h:169` | `createServerErrorResultObject( )` | right: looks into a held one |
 | `http2/Http2ConnectionTask.h:968` | `applyCommands( )` | right: undoes and rethrows |
-| `httpclient/ClientConnectionTaskBase.h:883` | `chainCancelReason( )` | right: looks into a held one |
-| `httpclient/ClientConnectionTaskBase.h:890` | `chainCancelReason( )` | right: looks into a held one |
+| `httpclient/ClientConnectionTaskBase.h:883` | `chainCancelReason( )`, `chainCancelReasonInternal( )` in `tasks/TcpBaseTasks.h` since CS-50 | right: looks into a held one |
+| `httpclient/ClientConnectionTaskBase.h:890` | `chainCancelReason( )`, `chainCancelReasonInternal( )` in `tasks/TcpBaseTasks.h` since CS-50 | right: looks into a held one |
 | `httpclient/ConnectionPool.h:2380` | `startConnection( )` | right: keeps it |
 | `httpclient/Http1ConnectionTask.h:803` | `onStartRequest( )` | right: keeps it |
 | `httpclient/Http1ConnectionTask.h:876` | `onStartRequest( )` | right: keeps it |
@@ -259,7 +259,7 @@ which means the same whatever it says, came from reading.
 | Place | Judgement |
 |---|---|
 | The cancel of a socket, in `tasks/TaskBase.h:1050`, `:1097`, `tasks/TcpBaseTasks.h:372`, `httpclient/Http1ConnectionTask.h:2339` and `http2/Http2ConnectionTask.h:3976` | **defect:** a cancel which fails is hardly seen, and the task may wait for good. CS-51 |
-| `onIdleDeadline( )` of `httpclient/Http1ConnectionTask.h:2260`, `onTimer( )` of `http/SimpleHttpTask.h:397` | **defect:** a code which a timer does not have is taken for a cancel, or for an expiry. CS-50 |
+| `onIdleDeadline( )` of `httpclient/Http1ConnectionTask.h:2260`, `onTimer( )` of `http/SimpleHttpTask.h:397` | **defect:** a code which a timer does not have is taken for a cancel, or for an expiry. CS-50, done 2027-01-01 |
 | `messaging/DataChunkStorageFilesystem.h:233` | **defect:** every code means "the chunk does not exist". CS-54a, step 3. Ahead of it the first look at `:198` has no code at all: it throws, and ends the server on Windows over a chunk which is just being deleted. **Defect.** The same step |
 | `core/NetUtils.h:167` | **defect:** every code means "unknown". CS-53, step 9 |
 | The cancel of a timer, nine times | right: it cannot fail in Boost 1.90, and nothing depends on it |
