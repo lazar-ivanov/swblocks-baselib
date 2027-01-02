@@ -402,6 +402,14 @@ namespace bl
                 {
                     return exceptionFromProperties( exceptionProperties, errorCategory, HttpServerException() );
                 }
+                else if( exceptionType == "bl::Http2ProtocolException" )
+                {
+                    return exceptionFromProperties( exceptionProperties, errorCategory, Http2ProtocolException() );
+                }
+                else if( exceptionType == "bl::Http2StreamException" )
+                {
+                    return exceptionFromProperties( exceptionProperties, errorCategory, Http2StreamException() );
+                }
                 else if( exceptionType == "bl::TimeoutException" )
                 {
                     return exceptionFromProperties( exceptionProperties, errorCategory, TimeoutException() );

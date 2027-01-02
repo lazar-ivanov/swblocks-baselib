@@ -1,7 +1,15 @@
-# The two HTTP/2 exceptions are not in createExceptionFromObject(), deliberately
+# The two HTTP/2 exceptions were not in createExceptionFromObject(), deliberately
 
-**Decision:** 2026-09-18, while implementing plan slice S1.3. **Status:** DEFERRED - a seam, not an
-omission. Nothing in the HTTP/2 work waits on it.
+**Decision:** 2026-09-18, while implementing plan slice S1.3. **Status:** CLOSED. Both are there since 2027-01-02, by
+CS-61 of `../http2-branch-review-implementation-plan.md`. What follows is the decision as it was.
+
+*Why it was taken back.* "That cannot happen yet", below, did not hold any more. The server need not speak HTTP/2
+itself. It is enough that its own work uses the client, and passes on what that has failed with. A request which waited
+for a connection can fail with an `Http2ProtocolException` (`../http2-design.md`, §5.7).
+
+*What still does not come back.* "All of its `errinfo_*` properties", below, does not hold for those of HTTP/2. The
+document has no property for them, so the client gets the type and the text, and no `errinfo_http2_error_code`. The
+text names the code. What would change that is a program which has to go by it.
 
 ## What was not done, and why the question arises
 

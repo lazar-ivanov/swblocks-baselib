@@ -511,6 +511,13 @@ failure. A fourth place passed such a code on: a request which waits in the pool
 was, also where a deadline had cancelled that one. It gets a `TimeoutException` now, with that failure behind it
 (`httpclient/ConnectionPool.h`, `taskFailure( )`).
 
+The script does not show a place which gets the type as an argument, or has it as a variable. There are 37
+(`logs/reviewer/cs61/out/types-as-arguments-71bcb70.txt`), and one was wrong: the last branch of
+`createExceptionFromObject( )` (`data/eh/ServerErrorHelpers.h:550`), by which a client makes the exception again of
+which its server has told it. The two types of HTTP/2 came out as an `UnexpectedException`. *Found by the review of
+CS-57. Done 2027-01-02, CS-61.* Every type which `core/ErrorHandling.h` declares has its branch there now. No test shows
+one which is declared without a branch: the case on these types counts its own rows, and was green without the two.
+
 The lines are those of `dac9983`. The branch `hotfixes` had corrected five places of the first kind before: three in
 `httpclient/ConnectionPool.h` and two in `httpclient/HttpClientRequestTask.h`.
 

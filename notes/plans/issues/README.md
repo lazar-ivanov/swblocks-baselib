@@ -282,8 +282,9 @@ nothing, or look at the text, which the rules in "Error Handling" of the root `A
 (`messaging/ForwardingBackendProcessingFactory.h`), and a `ping` which fails (`tasks/utils/Pinger.h`). Both throw an
 `UnexpectedException`. `ServerNoConnectionException` and `ExternalCommandException` are there for such failures.
 
-*Done on the branch `http2`, 2027-01-02, by CS-59,* all of them. The commit is in the git history. What stays is in §5
-of [the audit](error-handling-audit-record.md), with the reasons.
+*Done on the branch `http2`, 2027-01-02, by CS-59,* all of them, and by CS-61 one more: a client which made an
+exception of HTTP/2 again, of which a server had told it, got an `UnexpectedException`. The commits are in the git
+history. What stays is in §5 of [the audit](error-handling-audit-record.md), with the reasons.
 
 **What is wanted.**
 

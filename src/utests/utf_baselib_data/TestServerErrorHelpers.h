@@ -473,7 +473,7 @@ UTF_AUTO_TEST_CASE( ErrorToJsonExceptionTypeMappingTests )
 
     /*
      * createServerErrorResultObject() writes e.fullTypeName() into the exceptionType string and
-     * createExceptionFromObject() reads it back through a chain of 24 bl:: arms plus the
+     * createExceptionFromObject() reads it back through a chain of 26 bl:: arms plus the
      * "std::exception" one. The name written on the way out and the type constructed on the way
      * in are coupled only by two hand maintained string literals sitting ~180 lines apart, and
      * before this case only four of those arms were ever executed
@@ -556,6 +556,8 @@ UTF_AUTO_TEST_CASE( ErrorToJsonExceptionTypeMappingTests )
     UTEST_ROUNDTRIP_EXCEPTION_TYPE( ExternalCommandException )
     UTEST_ROUNDTRIP_EXCEPTION_TYPE( HttpException )
     UTEST_ROUNDTRIP_EXCEPTION_TYPE( HttpServerException )
+    UTEST_ROUNDTRIP_EXCEPTION_TYPE( Http2ProtocolException )
+    UTEST_ROUNDTRIP_EXCEPTION_TYPE( Http2StreamException )
     UTEST_ROUNDTRIP_EXCEPTION_TYPE( TimeoutException )
     UTEST_ROUNDTRIP_EXCEPTION_TYPE( JavaException )
     UTEST_ROUNDTRIP_EXCEPTION_TYPE( JsonException )
@@ -575,11 +577,9 @@ UTF_AUTO_TEST_CASE( ErrorToJsonExceptionTypeMappingTests )
 
     /*
      * The declared types which have NO arm in createExceptionFromObject() and therefore take the
-     * fall-through to UnexpectedException. The table is empty now that the five types which used
-     * to take it - BufferTooSmallException, NotFoundException, UserAuthenticationException,
-     * NumberCoerceException and PrintableWrapperException - have arms of their own; the machinery
-     * is kept because a newly declared type still lands here until someone adds its arm, and the
-     * count assertions at the end are what makes that visible
+     * fall-through to UnexpectedException. There is none. The machinery is kept because a newly
+     * declared type lands here until someone adds its arm. Nothing in this case shows that, see the
+     * note at the counts below
      */
 
     /*
@@ -657,23 +657,25 @@ UTF_AUTO_TEST_CASE( ErrorToJsonExceptionTypeMappingTests )
     }
 
     /*
-     * The guard which forces a newly declared exception to be added to one of the two tables
+     * The counts, which are kept by hand
      *
-     * core/ErrorHandling.h declares 24 bl:: exception types: 22 through BL_DECLARE_EXCEPTION* at
-     * :750-771, plus UserMessageException (:716) and SystemException (:779). 23 are round
+     * core/ErrorHandling.h declares 26 bl:: exception types: 24 through BL_DECLARE_EXCEPTION* at
+     * :748-771, plus UserMessageException (:714) and SystemException (:779). 25 are round
      * tripped above and SystemException is covered by ErrorToJsonTests, so every declared type
-     * now has an arm and the single fall-through case above uses an undeclared name. C++ has no
-     * way to count the declarations, so the 24 below is the hand maintained half of the coupling
-     * - it is what the maintenance note at ErrorHandling.h:745 asks a reader to keep in step,
-     * and a newly declared type must be added to the table above together with it
+     * has an arm and the single fall-through case above uses an undeclared name
+     *
+     * They show that a row of the table was lost. They do NOT show a type which is declared and has
+     * no arm: C++ has no way to count the declarations, so this case stays green then. Whoever
+     * declares one has to follow the maintenance note at ErrorHandling.h:745, and adds a row here
+     * with it
      */
 
-    UTF_REQUIRE_EQUAL( roundTrippedTypes, 23U );
+    UTF_REQUIRE_EQUAL( roundTrippedTypes, 25U );
     UTF_REQUIRE_EQUAL( fallThroughTypes, 1U );
 
     UTF_REQUIRE_EQUAL(
         roundTrippedTypes + 1U /* SystemException, see ErrorToJsonTests */,
-        24U
+        26U
         );
 }
 
@@ -992,9 +994,11 @@ UTF_AUTO_TEST_CASE( ErrorToJsonUnmappedErrorInfoTests )
      *
      * This case pins their round trip end to end - through the JSON text and back into a live
      * exception - so a mapping removed from either half of the pair fails loudly here. The only
-     * errinfos still deliberately without a property of their own are the two structural ones:
-     * errinfo_full_type_name, which travels as the exceptionType field, and
-     * errinfo_nested_exception_ptr, which is a process local pointer
+     * errinfos without a property of their own are the two structural ones, errinfo_full_type_name,
+     * which travels as the exceptionType field, and errinfo_nested_exception_ptr, which is a process
+     * local pointer; the eight of HTTP/2, ALPN and TLS, which are in the full dump alone; and four
+     * which nothing in the library sets: errinfo_api_function, errinfo_at_line,
+     * errinfo_file_handle and errinfo_type_info_name
      *
      * A reviewer who adds a new errinfo is expected to update this case deliberately rather than
      * have the behaviour change silently. ErrorToJsonTests enumerates the mapped ones, which

@@ -1067,6 +1067,7 @@ the type in front of them in the log.
 | The same tasks: the response is larger than `setMaxResponseSize( )` allows | `UnexpectedException` | `BufferTooSmallException` |
 | `ForwardingBackendProcessingFactory::create( )` reaches no broker | `UnexpectedException` | `ServerNoConnectionException` |
 | A `ping` which fails (`ProcessPingerTask`) | `UnexpectedException` | `ExternalCommandException` |
+| `ServerErrorHelpers::createExceptionFromObject( )`, by which a client makes the exception again of which a server of this library has told it, for an `Http2ProtocolException` or an `Http2StreamException` | `UnexpectedException` | the type which the server had. The text names the HTTP/2 error code, and `errinfo_http2_error_code` is not there |
 
 The new HTTP client has changed as well: an `HttpException` for a server which sends what it may not, and for a proxy's
 answer to `CONNECT` which cannot be read, a `ServerErrorException` for that of a SOCKS5 proxy, and an

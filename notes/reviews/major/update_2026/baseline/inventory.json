@@ -6333,13 +6333,13 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1699,
+   "line": 1703,
    "module": "utf_baselib_data",
    "name": "ErrorToGraphQLTests",
    "namespaces": []
   },
   {
-   "body_sha": "4721172c7faac9138e0a4b94cab08089",
+   "body_sha": "60961b9dbf807d8a6208506848d639f8",
    "doc_sha": null,
    "file": "utf_baselib_data/TestServerErrorHelpers.h",
    "fixture": null,
@@ -6357,7 +6357,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 680,
+   "line": 682,
    "module": "utf_baselib_data",
    "name": "ErrorToJsonSystemCodeDerivationTests",
    "namespaces": []
@@ -6375,13 +6375,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "f97afe5d278727ece3b018de0ac18b42",
+   "body_sha": "229e11b66d8722ab25d1bf9c61044975",
    "doc_sha": null,
    "file": "utf_baselib_data/TestServerErrorHelpers.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 968,
+   "line": 970,
    "module": "utf_baselib_data",
    "name": "ErrorToJsonUnmappedErrorInfoTests",
    "namespaces": []
@@ -14321,7 +14321,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1567,
+   "line": 1571,
    "module": "utf_baselib_data",
    "name": "ServerErrorHelpersExceptionCallbackTests",
    "namespaces": []
@@ -14333,7 +14333,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1365,
+   "line": 1369,
    "module": "utf_baselib_data",
    "name": "ServerErrorHelpersRedactionTests",
    "namespaces": []
@@ -14345,7 +14345,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1187,
+   "line": 1191,
    "module": "utf_baselib_data",
    "name": "ServerErrorHelpersTests",
    "namespaces": []

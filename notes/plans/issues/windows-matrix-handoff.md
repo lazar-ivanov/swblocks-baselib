@@ -1794,3 +1794,10 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
 - **AY2. Two cases have moved** from the first module to the second:
   `IO_SimpleConnectAndTransmitDataMessageDispatcherOutgoingTests` and the same over TLS. Tier 3 compares them as before,
   since it matches the cases of all modules together.
+
+### CS-61, 2027-01-02 — a failure of HTTP/2 keeps its type on its way to a client
+
+- **AZ1. Tier 3** reports another count for `ErrorToJsonExceptionTypeMappingTests` (`utf_baselib_data`): 106 checks,
+  where the passes have 98.
+- **AZ2. The size** of `utf_baselib_messaging3` on both x86 debug flavors. It has grown by 0.5 MB at a64 clang debug, to
+  54.7. In the proportion of 2026-09-21 that is 71.5 MB with vc143 and 69.4 with ccl16, and the ceiling is 75.

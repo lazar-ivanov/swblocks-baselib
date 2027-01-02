@@ -45,8 +45,9 @@ CS-51. It has corrected five failures of the network that looked like defects. T
 asks for the others of this kind in the whole code base. They have a change-set of their own, CS-59, right behind that
 merge.
 
-**One more change-set,** CS-60, was added on 2027-01-02, also by the maintainer's word. The measuring for the closing
-sweep had shown that a test module would probably not build on Windows any more.
+**Two more change-sets** were added on 2027-01-02. CS-60 came by the maintainer's word: the measuring for the closing
+sweep had shown that a test module would probably not build on Windows any more. CS-61 corrects what the review of the
+closing sweep found: one more place of ISSUE-4.
 
 **Input:**
 - `issues/http2-branch-review-2026-12-31-record.md`, "the record" below: 28 points, the decisions D1 to D3, and the
@@ -58,8 +59,8 @@ sweep had shown that a test module would probably not build on Windows any more.
 `2ccd3cf`, which the record cites. The first change-sets will move the lines, so each comes with the name of what
 stands there.
 
-**What it is.** One work order for each change-set: CS-46 to CS-60, of which CS-54 is two. CS-58, CS-59 and CS-60 came
-later than the others. The first of them is done first, the second behind CS-51, and the third ahead of CS-57. The
+**What it is.** One work order for each change-set: CS-46 to CS-61, of which CS-54 is two. CS-58 to CS-61 came later
+than the others. The first of them is done first, the second behind CS-51, and the two others ahead of CS-57. The
 numbers go on from `http2-full-review-implementation-plan.md`, "the last plan" below. Each work order says which files
 it owns, what to read first, what the code does today, what to change and in what order, what goes wrong easily, which
 tests prove it, and which existing tests and documents change with it. The design decisions are taken. An implementer
@@ -293,6 +294,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-55 | The tests | 8, 12, **ISSUE-3**, D7 | M | the modules touched | all above | done 2027-01-02 |
 | CS-56 | `bl-tool` and its standard output | §3 (Astra's 54) | S | 1 module and the program | – | done 2027-01-02 |
 | CS-60 | Room in `utf_baselib_io` | found while CS-57 was prepared | S | 2 modules | – | done 2027-01-02 |
+| CS-61 | A failure of HTTP/2 keeps its type on its way to a client | **ISSUE-4**, found by the review of CS-57 | S | library | CS-59 | done 2027-01-02 |
 | CS-57 | The closing sweep | the statuses of everything above | S | – | all | |
 
 Bold: what weighs most, which is the finding behind CS-58, the two points which the record rates Medium, and the three
@@ -2867,6 +2869,39 @@ Nothing else changes: no check, no name, and no line of what moves but for the `
 same number of checks. And a script compares the lines of the old file with those of the new ones: none is lost.
 
 **Windows:** the sizes of both modules on both x86 debug flavors. Both cases run there as before.
+
+### CS-61 — a failure of HTTP/2 keeps its type on its way to a client
+
+**Items:** ISSUE-4, one more place, found by the review of CS-57. **Size:** S. **Gate:** library. **Depends on:** CS-59,
+whose rule it follows (P41).
+
+**Owns:** `createExceptionFromObject( )` in `data/eh/ServerErrorHelpers.h`. Tests: rows in `utf_baselib_data`.
+
+**Read first:** `issues/http2-exceptions-server-error-mapping-deferral.md`.
+
+**Today.** A server of this library tells its client of a failure by a document, which has the name of the exception's
+type. The client makes the exception again from that, by a list of names. `Http2ProtocolException` and
+`Http2StreamException` are not in the list, so both come back as an `UnexpectedException`. That was left so on purpose
+on 2026-09-18, since no server could send them. By now one can: it is enough that its own work uses the new HTTP client
+and passes on what that has failed with. Design §5.7 names an `Http2ProtocolException` for a request which waited for a
+connection. All other types of that client's failures come back as they were (*tried*,
+`logs/reviewer/cs57/out/probe_types.txt`).
+
+**The change.** Two branches more, beside the one of `HttpServerException`.
+
+**Traps:** none. An older client goes on making an `UnexpectedException` of both.
+
+**Browser profiles:** not concerned.
+
+**Tests**
+
+| Case (module) | Set-up | Red today because |
+|---|---|---|
+| `ErrorToJsonExceptionTypeMappingTests` (data), two rows | both types, out and back | each comes back as an `UnexpectedException` |
+
+**Documents:** the release notes, a row. The audit, its §5. The deferral is closed.
+
+**Windows:** nothing beyond the matrix. Tier 3 reports another count for the case.
 
 ### CS-57 — the closing sweep
 
