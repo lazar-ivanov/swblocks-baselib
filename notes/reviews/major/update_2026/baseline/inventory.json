@@ -7751,6 +7751,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "92793000b16122ff0d64dcfebd94160a",
+   "doc_sha": "2f31dfd4c1873776b3fd8d420cfab5c9",
+   "file": "utf_baselib_h2client4/TestConnectionPoolFailureType.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 75,
+   "module": "utf_baselib_h2client4",
+   "name": "H2Pool_ADroppedConnectionIsAnHttpFailureTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "b48b37de5fcaa81487537e555ea70cf4",
    "doc_sha": "d17ce6090567d25de7159c97a0aa96f7",
    "file": "utf_baselib_h2client4/TestConnectionPoolWaiters.h",
@@ -9863,6 +9875,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "75c04f5ac4832914298acfa59f05b2f0",
+   "doc_sha": "d8df1e4b00b543839da0109c1d3a9187",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskNoResponse.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 97,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_ARefusedRequestIsAnHttpFailureTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "73b0b735ccf3dede0532c828c9d6eccd",
    "doc_sha": "79c621fc9093a9543d17f69762779041",
    "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskWaiting.h",
@@ -9884,6 +9908,18 @@
    "line": 555,
    "module": "utf_baselib_httpclient15",
    "name": "HttpClientRequestTask_ASecondRunIsRefusedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "35b3f40c11569f95e28f4cf36a51bb83",
+   "doc_sha": "e572e96bd93e57e67549468d06846f6b",
+   "file": "utf_baselib_httpclient15/TestHttpClientRequestTaskNoResponse.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 39,
+   "module": "utf_baselib_httpclient15",
+   "name": "HttpClientRequestTask_AStreamWithoutAResponseIsAnHttpFailureTests",
    "namespaces": []
   },
   {
@@ -19618,7 +19654,7 @@
    "line": 56,
    "module": "<shared>",
    "ns": "utest",
-   "sha": "201e5cb17093d2c3cb31cffe5ec4743e"
+   "sha": "8db5cba093deb0b3dcafbd3777e872e9"
   },
   {
    "conditional_only": false,
@@ -23961,6 +23997,16 @@
    "module": "utf_baselib_h2client4",
    "ns": "utest",
    "sha": "847d53de0dcc9e29874165c908a3b9ed"
+  },
+  {
+   "conditional_only": false,
+   "file": "utf_baselib_h2client4/TestConnectionPoolFailureType.h",
+   "guards": [],
+   "label": "namespace connpoolfailuretype",
+   "line": 34,
+   "module": "utf_baselib_h2client4",
+   "ns": "utest",
+   "sha": "a0cfb395a48662803d50e11621f97efc"
   },
   {
    "conditional_only": false,
@@ -30268,6 +30314,19 @@
     },
     {
      "includes": [
+      "<baselib/httpclient/ConnectionPool.h>",
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<memory>",
+      "<string>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_h2client4/TestConnectionPoolFailureType.h"
+    },
+    {
+     "includes": [
       "<baselib/httpclient/HttpClientRequestTask.h>",
       "<baselib/httpclient/ConnectionPool.h>",
       "<baselib/httpclient/ClientConnection.h>",
@@ -30331,7 +30390,8 @@
       "\"TestConnectionPool.h\"",
       "\"TestConnectionPoolRetiredEntry.h\"",
       "\"TestConnectionPoolRequestTask.h\"",
-      "\"TestConnectionPoolWaiters.h\""
+      "\"TestConnectionPoolWaiters.h\"",
+      "\"TestConnectionPoolFailureType.h\""
      ],
      "path": "utf_baselib_h2client4/UtfBaselibH2Client4Main.cpp"
     }
@@ -30343,6 +30403,7 @@
     "H2Pool_ADrainingAtBirthOriginIsBoundedTests",
     "H2Pool_ADriverBesideABareTaskIsAdoptedTests",
     "H2Pool_ADriverIsAdoptedOnlyOnceTheTaskPublishesClosedTests",
+    "H2Pool_ADroppedConnectionIsAnHttpFailureTests",
     "H2Pool_AFactoryWhichReturnsLateTests",
     "H2Pool_AFactoryWhichThrowsChargesNobodyWithALiveSiblingTests",
     "H2Pool_AFallbackDriverWaitsForItsRequestTests",
@@ -33167,6 +33228,19 @@
       "<baselib/tasks/Task.h>",
       "<baselib/core/ObjModel.h>",
       "<baselib/core/BaseIncludes.h>",
+      "<string>",
+      "<utests/baselib/HttpClientRequestTaskTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib_httpclient15/TestHttpClientRequestTaskNoResponse.h"
+    },
+    {
+     "includes": [
+      "<baselib/httpclient/ClientConnection.h>",
+      "<baselib/httpclient/HttpClientRequestTask.h>",
+      "<baselib/tasks/Task.h>",
+      "<baselib/core/ObjModel.h>",
+      "<baselib/core/BaseIncludes.h>",
       "<exception>",
       "<new>",
       "<string>",
@@ -33227,7 +33301,8 @@
       "\"TestHttpClientRequestTaskTimeout.h\"",
       "\"TestHttpClientRequestTaskLife.h\"",
       "\"TestHttpClientRequestTaskCause.h\"",
-      "\"TestOwnFailure.h\""
+      "\"TestOwnFailure.h\"",
+      "\"TestHttpClientRequestTaskNoResponse.h\""
      ],
      "path": "utf_baselib_httpclient15/UtfBaselibHttpClient15Main.cpp"
     }
@@ -33235,8 +33310,10 @@
    "notes_cases": [
     "HttpClientRequestTask_ACancelAheadOfTheStartTests",
     "HttpClientRequestTask_ALateAcquisitionIsNotSubmittedTests",
+    "HttpClientRequestTask_ARefusedRequestIsAnHttpFailureTests",
     "HttpClientRequestTask_ARequestWithoutATimeoutSaysSoToThePoolTests",
     "HttpClientRequestTask_ASecondRunIsRefusedTests",
+    "HttpClientRequestTask_AStreamWithoutAResponseIsAnHttpFailureTests",
     "HttpClientRequestTask_ATimeoutNamesItselfTests",
     "HttpClientRequestTask_AWaitingRequestIsWithdrawnTests",
     "HttpClientRequestTask_AnExpiryBehindTheAnswerIsIgnoredTests",
@@ -35808,7 +35885,7 @@
    "line": 54,
    "module": "<shared>",
    "name": "utest",
-   "sha": "628734457f9cbd56e5462af93af2deef"
+   "sha": "a05618545395414a9289ee99ddc4d8cd"
   },
   {
    "file": "include/utests/baselib/HttpClientRequestTaskTestUtils.h",
@@ -36600,6 +36677,13 @@
    "module": "utf_baselib_h2client4",
    "name": "utest",
    "sha": "a79b74d8c8ad7629efb9512e9689b3f0"
+  },
+  {
+   "file": "utf_baselib_h2client4/TestConnectionPoolFailureType.h",
+   "line": 32,
+   "module": "utf_baselib_h2client4",
+   "name": "utest",
+   "sha": "9d795311a27adb6d2d9f6374a5856b9f"
   },
   {
    "file": "utf_baselib_h2client4/TestConnectionPoolRequestTask.h",
@@ -38180,7 +38264,7 @@
    },
    {
     "includes": [
-     "<baselib/tasks/TcpSslBaseTasks.h>",
+     "<baselib/tasks/TcpSslStrandedStreams.h>",
      "<baselib/tasks/SimpleTaskControlToken.h>",
      "<baselib/crypto/CryptoBase.h>",
      "<baselib/core/ObjModel.h>",
