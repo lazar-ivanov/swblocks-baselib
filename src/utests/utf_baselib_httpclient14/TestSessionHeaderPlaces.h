@@ -448,4 +448,71 @@ UTF_AUTO_TEST_CASE( SessionHeaders_ChromiumsTableTakesTheCallersFieldsTests )
         );
 }
 
+/**
+ * @brief The length of a streamed body, which only the caller knows, goes with the rest of the caller's fields where
+ * the profile has no place for it. A place for the zero of an empty body is no such place, nor the other way round
+ */
+
+UTF_AUTO_TEST_CASE( SessionHeaders_ALengthWithoutAPlaceGoesWithTheRestTests )
+{
+    using namespace utest::headerplaces;
+
+    const auto kindWith = []( SAA_in const std::vector< ProfileHeaderPlace >& places ) -> HeaderProfileForKind
+    {
+        HeaderProfileForKind kind;
+
+        kind.defaultHeaders.push_back( computed( "host" ) );
+
+        for( const auto place : places )
+        {
+            kind.defaultHeaders.push_back( entry( "content-length", "", place ) );
+        }
+
+        kind.defaultHeaders.push_back( entry( "accept", "*/*" ) );
+
+        return kind;
+    };
+
+    const auto none = kindWith( std::vector< ProfileHeaderPlace >() );
+    const auto zeroAlone = kindWith( { ProfileHeaderPlace::EmptyBody } );
+    const auto lengthAlone = kindWith( { ProfileHeaderPlace::Body } );
+    const auto both = kindWith( { ProfileHeaderPlace::Body, ProfileHeaderPlace::EmptyBody } );
+
+    const std::string start( "host: a.example | " );
+
+    /*
+     * A streamed body. The session has its length from the caller
+     */
+
+    const auto streamed = withBody( requestOf( { { "Content-Length", "1234" }, { "x-own", "1" } } ), "1234" );
+
+    const std::string withTheRest( start + "accept: */* | Content-Length: 1234 | x-own: 1" );
+    const std::string inItsPlace( start + "content-length: 1234 | accept: */* | x-own: 1" );
+
+    UTF_CHECK_EQUAL( sentUnder( zeroAlone, streamed ), withTheRest );
+    UTF_CHECK_EQUAL( sentUnder( none, streamed ), withTheRest );
+    UTF_CHECK_EQUAL( sentUnder( lengthAlone, streamed ), inItsPlace );
+    UTF_CHECK_EQUAL( sentUnder( both, streamed ), inItsPlace );
+
+    /*
+     * A buffered one whose caller wrote nothing. The driver puts the length last where there is no place
+     */
+
+    const auto buffered = withBody( requestOf(), "5" );
+
+    UTF_CHECK_EQUAL( sentUnder( zeroAlone, buffered ), start + "accept: */*" );
+    UTF_CHECK_EQUAL( sentUnder( lengthAlone, buffered ), start + "content-length: 5 | accept: */*" );
+
+    /*
+     * No body, and a zero which the caller wrote: a place for the length of a body is none for it
+     */
+
+    const auto empty = withoutBody( requestOf( { { "content-length", "0" } } ) );
+
+    UTF_CHECK_EQUAL( sentUnder( zeroAlone, empty ), start + "content-length: 0 | accept: */*" );
+    UTF_CHECK_EQUAL( sentUnder( both, empty ), start + "content-length: 0 | accept: */*" );
+    UTF_CHECK_EQUAL( sentUnder( lengthAlone, empty ), start + "accept: */* | content-length: 0" );
+    UTF_CHECK_EQUAL( sentUnder( none, empty ), start + "accept: */* | content-length: 0" );
+}
+
 #endif /* __UTEST_TESTSESSIONHEADERPLACES_H_ */

@@ -41,6 +41,7 @@
 #include <openssl/ssl.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -264,19 +265,25 @@ namespace bl
                 cpp::ScalarTypeIniter< std::size_t >                            ladderSteps;
 
                 /*
-                 * What a driver places itself (the L7-F note, 3.5, its Q8): a request with a body
-                 * gets a Content-Length, and over HTTP/1.1 one with no host field gets a Host, put
-                 * first
+                 * What a driver places itself (the L7-F note, 3.5, its Q8): over HTTP/1.1 a request with
+                 * no host field gets a Host, put first
                  */
 
-                cpp::ScalarTypeIniter< bool >                                   hasBody;
                 cpp::ScalarTypeIniter< bool >                                   isHostPutByTheDriver;
 
                 /*
-                 * Whether the kind has a place for the length of a body ( ProfileHeaderPlace::Body )
+                 * Whether a content-length went out, which a streamed body may not have, and whether the kind has
+                 * the place for it: one for the length of a body, and one for the zero ( ProfileHeaderPlace )
                  */
 
+                cpp::ScalarTypeIniter< bool >                                   isLengthSent;
                 cpp::ScalarTypeIniter< bool >                                   isContentLengthPlaced;
+
+                /*
+                 * Whether a POST or a PUT without a body went out without the zero which browsers send then
+                 */
+
+                cpp::ScalarTypeIniter< bool >                                   isEmptyBodyLengthMissing;
 
                 /*
                  * Whether the sec-fetch-site sent was the one the session computes from the
@@ -1584,11 +1591,19 @@ namespace bl
                             );
                     }
 
-                    if( facts.hasBody.value() && ! facts.isContentLengthPlaced.value() )
+                    if( facts.isLengthSent.value() && ! facts.isContentLengthPlaced.value() )
                     {
                         deviations.push_back(
                             "headers: content-length goes where the driver sets it - in the caller's own field, or "
                                 "last - since the header layer does not place it (the L7-F note's Q8)"
+                            );
+                    }
+
+                    if( facts.isEmptyBodyLengthMissing.value() )
+                    {
+                        deviations.push_back(
+                            "headers: a POST or PUT without a body goes out without content-length: 0, which browsers "
+                                "send, since the header layer has no place for it"
                             );
                     }
 
@@ -1769,7 +1784,42 @@ namespace bl
                 static os::mutex                                                g_loggedLock;
                 static std::set< std::pair< std::string, std::string > >        g_logged;
 
+                static std::atomic< int >                                       g_logLevel;
+
             public:
+
+                /**
+                 * @brief At which level the first report of each profile and backend goes to the log, or LL_NONE for
+                 * not at all. LL_TRACE by default
+                 *
+                 * One setting for the process, since what was logged already is remembered for the process too. A
+                 * session with the same profile as another one could otherwise want something else (P28 of
+                 * notes/plans/http2-branch-review-implementation-plan.md)
+                 */
+
+                static Logging::Level logLevel() NOEXCEPT
+                {
+                    return static_cast< Logging::Level >( g_logLevel.load() );
+                }
+
+                /**
+                 * @throw ArgumentException for a value which is no level
+                 */
+
+                static void logLevel( SAA_in const Logging::Level level )
+                {
+                    BL_CHK_T(
+                        false,
+                        level >= Logging::LL_NONE && level < Logging::LL_LAST,
+                        ArgumentException(),
+                        BL_MSG()
+                            << "The level "
+                            << static_cast< int >( level )
+                            << " for the log of the fidelity reports is no level"
+                        );
+
+                    g_logLevel = level;
+                }
 
                 static auto create( SAA_in FidelityReportInputs inputs ) -> om::ObjPtr< FidelityReport >
                 {
@@ -1777,14 +1827,16 @@ namespace bl
                 }
 
                 /**
-                 * @brief Logs a report whole, at debug level, when no report of its profile and
-                 * backend has been logged yet
+                 * @brief Logs a report whole, at the level of logLevel( ), when no report of its
+                 * profile and backend has been logged yet
                  *
-                 * A pair is marked only when its line is written: while debug logging is off nothing
-                 * is computed or marked, so turning it on later still logs each pair once. The key is
-                 * the profile's id, so a supplied profile which reuses a built-in's id shares that
-                 * line. Two threads may compute the first report of a pair at once; only the one
-                 * which marks it writes the line
+                 * While that level is off nothing is computed or marked, so turning it on later still
+                 * logs each pair once. A pair is marked right ahead of its line. So a line which
+                 * nobody takes, because no line logger is set, counts as written. That is on purpose
+                 * (P40 of notes/plans/http2-branch-review-implementation-plan.md). The key is the
+                 * profile's id, so a supplied profile which reuses a built-in's id shares that line.
+                 * Two threads may compute the first report of a pair at once; only the one which marks
+                 * it writes the line
                  *
                  * It never throws for a report it cannot compute: the response is the caller's,
                  * whatever the log does. And it is one BL_LOG entry, not BL_LOG_MULTILINE, so that a
@@ -1796,7 +1848,16 @@ namespace bl
                     SAA_in          const om::ObjPtr< FidelityReport >&         report
                     )
                 {
-                    if( ! report || ! Logging::debug().isEnabled() )
+                    const auto level = logLevel();
+
+                    if( ! report || Logging::LL_NONE == level )
+                    {
+                        return;
+                    }
+
+                    auto& channel = Logging::levelToChannel( level );
+
+                    if( ! channel.isEnabled() )
                     {
                         return;
                     }
@@ -1830,7 +1891,7 @@ namespace bl
                          */
 
                         BL_LOG_MULTILINE(
-                            Logging::debug(),
+                            channel,
                             BL_MSG()
                                 << "The first fidelity report of a browser profile could not be computed for "
                                 << "the log:\n"
@@ -1850,7 +1911,7 @@ namespace bl
                     }
 
                     BL_LOG(
-                        Logging::debug(),
+                        channel,
                         BL_MSG()
                             << "The first fidelity report of a browser profile on this TLS backend:\n"
                             << text
@@ -1865,6 +1926,12 @@ namespace bl
                 typename E
             >
             std::set< std::pair< std::string, std::string > > FidelityReportsT< E >::g_logged;
+
+            template
+            <
+                typename E
+            >
+            std::atomic< int > FidelityReportsT< E >::g_logLevel( Logging::LL_TRACE );
 
             typedef FidelityReportsT<> FidelityReports;
 

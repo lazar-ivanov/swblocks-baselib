@@ -131,6 +131,10 @@ program can turn it off and choose its level, tests cover the default and both s
 **Where it comes from.** Found on 2026-12-29 in the fbl project, whose Yahoo Finance test module is the first there to use a
 browser profile. The maintainer added the item on the same day.
 
+**State.** *2027-01-02:* done on the branch `http2`, by CS-52 of [the plan for the branch
+review](../http2-branch-review-implementation-plan.md). The setting is one for the process (P28 there). The item is open
+until the maintainer closes it.
+
 ## ISSUE-3
 
 **What is wrong.** Some code catches every exception and then goes on, or answers with something else: `false`, a default,

@@ -1902,8 +1902,9 @@ plainly.
 
 ### 6.6 The fidelity report
 
-Available on the connection and on each response, and logged once per profile and backend at debug
-level. It states: the profile and its grade; the TLS backend and version; every knob as `Honored`,
+Available on the connection and on each response, and logged once per profile and backend at trace
+level. *(Debug level until CS-52, 2027-01-02. `FidelityReports::logLevel( )` sets another level for the process, or
+none.)* It states: the profile and its grade; the TLS backend and version; every knob as `Honored`,
 `Approximated` or `Unsupported`, with the reason; **the JA3 and JA4 computed from the ClientHello
 actually sent**; the HTTP/2 fingerprint of the frames actually sent; the `accept-encoding` actually
 sent; the deviation list.
@@ -1911,8 +1912,8 @@ sent; the deviation list.
 *Amended 2026-12-23 by the maintainer's answer to the L7-G note's Q1, (c)
 (`issues/l7-g-fidelity-report-design.md` §9).* The first sentence now reads: "Available on each
 response; the connection publishes what it sent, and the report on each response is built from it.
-Logged once per profile and backend at debug level." No caller of the session can reach a
-connection, so the connection carries what only it knows, and the report is built from that.
+Logged once per profile and backend at debug level." *(At trace level since CS-52, as above.)* No caller of the
+session can reach a connection, so the connection carries what only it knows, and the report is built from that.
 
 This report is what D3's "honest reporting" means in practice.
 

@@ -9,6 +9,10 @@ LG2-1 to LG2-5, were folded as worded, and they are. Revision 2 folded Round 1: 
 §8 has the order of the work. **Step 1, CS-16, landed 2026-12-23, in its one commit (§8, step 1's As built).**
 **Step 2, the report, landed 2026-12-24, in its one commit (§8, step 2's As built).**
 
+**Since CS-52 of `../http2-branch-review-implementation-plan.md` (2027-01-02)** the report is logged at trace level by
+default, and `FidelityReports::logLevel( )` sets another level for the process, or turns it off (ISSUE-2 in
+`README.md`). Where the text below says "debug level", it says what was so before.
+
 ## 1. The goal
 
 Design §6.6 (`http2-design.md:1674-1682`):
@@ -265,7 +269,9 @@ Each status names the source it rests on.
 - **Per request:**
   - an `accept-encoding` different from the profile's list (F17);
   - `Content-Length`, and a `Host` without a marker, at the HTTP/1.1 driver's positions (the L7-F note's §3.5 and Q8).
-    *Since CS-35 (2026-12-30)* the length only where the kind has no mark for it, and then over HTTP/2 as well;
+    *Since CS-35 (2026-12-30)* the length only where the kind has no mark for it, and then over HTTP/2 as well.
+    *Since CS-52 (2027-01-02)* also the length of a streamed body, and a zero without a body, which the caller gives;
+  - *since CS-52 (2027-01-02):* a `POST` or a `PUT` without a body which goes out without the zero that browsers send;
   - `accept-language` past the ladder's end, for a family whose rule is not Chromium's, and the ladder exact only at
     the counts its source recorded (§3.8 and Q5 there);
   - the `sec-fetch-site` rule (§3.10 there);
@@ -277,7 +283,9 @@ Each status names the source it rests on.
   CryptoBase keeps untrusted endpoints. The first report built for a pair is computed whole and logged at debug
   level, and later ones are not.
 - **A pair is marked only when its line is written.** While debug logging is off, nothing is computed or marked, so
-  turning it on later still logs each pair once.
+  turning it on later still logs each pair once. *Since CS-52 (2027-01-02)* that goes for the level which is set. And
+  the pair is marked right ahead of its line, as it always was: a line which nobody takes, because no line logger is
+  set, counts as written (P40 of `../http2-branch-review-implementation-plan.md`).
 - **The key is the profile's id.** A supplied profile which reuses a built-in's id shares that line.
 - **It grows by one entry per profile and backend a process applies,** so it is bounded by the profiles the process
   loads, not by its traffic.

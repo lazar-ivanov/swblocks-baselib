@@ -1421,7 +1421,7 @@ UTF_AUTO_TEST_CASE( BrowserProfiles_IdentityIsValidatedTests )
     }
 
     /*
-     * Deviations reach the fidelity report and its debug log, so they are printable ASCII, and
+     * Deviations reach the fidelity report and its line in the log, so they are printable ASCII, and
      * there is a bounded number of them
      */
 

@@ -105,6 +105,24 @@ namespace utest
                 "the header layer does not place it (the L7-F note's Q8)";
         }
 
+        inline auto missingZeroDeviation() -> std::string
+        {
+            return
+                "headers: a POST or PUT without a body goes out without content-length: 0, which browsers send, since "
+                "the header layer has no place for it";
+        }
+
+        /**
+         * @brief A streamed body goes over HTTP/2 alone, on a connection of its own, which offers nothing else
+         */
+
+        inline auto streamingKeyDeviation() -> std::string
+        {
+            return
+                "tls: the ALPN offer left out http/1.1, which the profile lists: the session narrows a profile's offer "
+                "to its own (the L7-F note's Q3 (B)), and to h2 alone on the key a streaming body takes (F11)";
+        }
+
         inline auto hostDeviation() -> std::string
         {
             return
@@ -625,8 +643,8 @@ namespace utest
         }
 
         /**
-         * @brief A built-in profile under an id of the case's own, so that its debug line is the
-         * case's to see: the log is once per profile id and backend, process wide
+         * @brief A built-in profile under an id of the case's own, so that its line at trace level is
+         * the case's to see: the log is once per profile id and backend, process wide
          */
 
         inline auto suppliedProfile(
@@ -1392,7 +1410,7 @@ UTF_AUTO_TEST_CASE( FidelityReport_NeverShowsTheOpeningsBytesTests )
 
     {
         const Logging::LineLoggerPusher pushLogger( log.logger() );
-        const Logging::LevelPusher pushLevel( Logging::LL_DEBUG, true /* global */ );
+        const Logging::LevelPusher pushLevel( Logging::LL_TRACE, true /* global */ );
 
         const auto session = utest::sessiontls::makeSession( config );
 
@@ -1531,12 +1549,12 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheLogIsOncePerProfileAndBackendTests )
     session -> profile( first );
 
     /*
-     * While debug logging is off nothing is written or marked, so that turning it on later still
+     * While trace logging is off nothing is written or marked, so that turning it on later still
      * logs the pair once
      */
 
     {
-        const Logging::LevelPusher pushLevel( Logging::LL_INFO, true /* global */ );
+        const Logging::LevelPusher pushLevel( Logging::LL_DEBUG, true /* global */ );
 
         request( session );
     }
@@ -1544,7 +1562,7 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheLogIsOncePerProfileAndBackendTests )
     UTF_REQUIRE_EQUAL( log.reportLinesOf( first.id ).size(), 0U );
 
     {
-        const Logging::LevelPusher pushLevel( Logging::LL_DEBUG, true /* global */ );
+        const Logging::LevelPusher pushLevel( Logging::LL_TRACE, true /* global */ );
 
         request( session );
         request( session );
@@ -1912,6 +1930,17 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
             );
     }
 
+    const auto fiveOctets = []() -> om::ObjPtr< data::DataBlock >
+    {
+        auto block = data::DataBlock::createInstance( 5U );
+
+        std::memcpy( block -> pv(), "fives", 5U );
+
+        block -> setSize( 5U );
+
+        return block;
+    };
+
     /*
      * Where Safari puts the length of a body is not known, so the driver puts it where it does without a
      * profile, over HTTP/2 as well. Chrome's place is known
@@ -1932,26 +1961,164 @@ UTF_AUTO_TEST_CASE( FidelityReport_TheRequestsRulesAreReportedTests )
 
         session -> profile( profile );
 
-        const auto block = data::DataBlock::createInstance( 5U );
-
-        std::memcpy( block -> pv(), "fives", 5U );
-
-        block -> setSize( 5U );
-
         auto post = utest::sessiontls::makeRequest( peer.port(), "/post", "POST" );
 
-        post.body( om::ObjPtrCopyable< data::DataBlock >( block ) );
+        post.body( om::ObjPtrCopyable< data::DataBlock >( fiveOctets() ) );
 
-        const auto posted = utest::sessiontls::runRequest( session, post );
-
-        auto expected = profile.deviations;
-
-        if( "safari" == family )
+        const auto chkDeviations = [ & ](
+            SAA_in      const std::string&                                      what,
+            SAA_in      const httpclient::ClientRequest&                        request,
+            SAA_in_opt  const std::string&                                      deviationOfSafari
+            )
+            -> void
         {
-            expected.push_back( contentLengthDeviation() );
+            const auto task = utest::sessiontls::runRequest( session, request );
+
+            auto expected = profile.deviations;
+
+            if( request.bodySource() )
+            {
+                expected.push_back( streamingKeyDeviation() );
+            }
+
+            if( "safari" == family && ! deviationOfSafari.empty() )
+            {
+                expected.push_back( deviationOfSafari );
+            }
+
+            UTF_REQUIRE_EQUAL(
+                family + ", " + what + ":\n" + joined( requireReportOf( task ) -> parts().deviations, "\n" ),
+                family + ", " + what + ":\n" + joined( expected, "\n" )
+                );
+        };
+
+        chkDeviations( "a body", post, contentLengthDeviation() );
+
+        /*
+         * A streamed body has a length only where the caller gives one. Each request has a source of its own, since
+         * nobody rewinds one for the next request
+         */
+
+        const auto streamed = [ &peer ]() -> httpclient::ClientRequest
+        {
+            auto request = utest::sessiontls::makeRequest( peer.port(), "/streamed", "POST" );
+
+            const auto source =
+                utest::sessiontls::StringBodySource::createInstance< httpclient::BodySource >( std::string( "fives" ) );
+
+            request.bodySource( om::ObjPtrCopyable< httpclient::BodySource >( source ) );
+
+            return request;
+        };
+
+        chkDeviations( "a streamed body without a length", streamed(), std::string() );
+
+        auto withLength = streamed();
+
+        withLength.headers().append( std::string( "content-length" ), std::string( "5" ) );
+
+        chkDeviations( "a streamed body with a length", withLength, contentLengthDeviation() );
+
+        /*
+         * Nor is it known where Safari puts the zero of an empty body, so none goes out. Without a body a GET
+         * and a PATCH have none in any browser
+         */
+
+        for( const std::string method : { "POST", "PUT" } )
+        {
+            chkDeviations(
+                "a " + method + " without a body",
+                utest::sessiontls::makeRequest( peer.port(), "/empty", cpp::copy( method ) ),
+                missingZeroDeviation()
+                );
         }
 
-        UTF_REQUIRE_EQUAL( joined( requireReportOf( posted ) -> parts().deviations, "\n" ), joined( expected, "\n" ) );
+        for( const std::string method : { "GET", "PATCH" } )
+        {
+            chkDeviations(
+                "a " + method,
+                utest::sessiontls::makeRequest( peer.port(), "/none", cpp::copy( method ) ),
+                std::string()
+                );
+        }
+
+        /*
+         * Of what a caller writes there without a body only a zero goes out. Chrome's own is in its place
+         */
+
+        for( const std::string length : { "0", "5" } )
+        {
+            auto own = utest::sessiontls::makeRequest( peer.port(), "/own", "POST" );
+
+            own.headers().append( std::string( "content-length" ), cpp::copy( length ) );
+
+            chkDeviations(
+                "a POST without a body whose caller wrote " + length,
+                own,
+                "0" == length ? contentLengthDeviation() : missingZeroDeviation()
+                );
+        }
+    }
+
+    /*
+     * A program's own profile can have one of the two places alone. The zero has its own one, also where the session
+     * sends an empty body in place of none, as for Firefox
+     */
+
+    for( const auto place : { httpclient::ProfileHeaderPlace::Body, httpclient::ProfileHeaderPlace::EmptyBody } )
+    {
+        auto profile = suppliedProfile( "firefox", "fidelity-report-one-place" );
+
+        auto& kind = profile.headers.byRequestKind[ httpclient::HttpRequestKind::Fetch ];
+
+        UTF_REQUIRE( kind.isEmptyBodySentAsData );
+
+        kind.defaultHeaders.erase(
+            std::remove_if(
+                kind.defaultHeaders.begin(),
+                kind.defaultHeaders.end(),
+                [ place ]( SAA_in const httpclient::ProfileHeader& header ) -> bool
+                {
+                    return "content-length" == header.name && place != header.place;
+                }
+                ),
+            kind.defaultHeaders.end()
+            );
+
+        const auto session = utest::sessiontls::makeSession( config );
+
+        BL_SCOPE_EXIT_WARN_ON_FAILURE(
+            {
+                session -> dispose();
+            },
+            "FidelityReport_TheRequestsRulesAreReportedTests"
+            );
+
+        session -> profile( profile );
+
+        for( const bool hasBody : { true, false } )
+        {
+            auto request = utest::sessiontls::makeRequest( peer.port(), "/one-place", "POST" );
+
+            if( hasBody )
+            {
+                request.body( om::ObjPtrCopyable< data::DataBlock >( fiveOctets() ) );
+            }
+
+            auto expected = profile.deviations;
+
+            if( hasBody != ( httpclient::ProfileHeaderPlace::Body == place ) )
+            {
+                expected.push_back( contentLengthDeviation() );
+            }
+
+            const auto task = utest::sessiontls::runRequest( session, request );
+
+            UTF_REQUIRE_EQUAL(
+                joined( requireReportOf( task ) -> parts().deviations, "\n" ),
+                joined( expected, "\n" )
+                );
+        }
     }
 
     UTF_REQUIRE_EQUAL( peer.failure(), std::string() );

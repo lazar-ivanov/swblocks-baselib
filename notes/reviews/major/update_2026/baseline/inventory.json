@@ -3689,7 +3689,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "30b79122dc22d3a193db464a17b26928",
+   "body_sha": "7b7b0d9771714a7964bbdf98ffd672f0",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestBrowserProfiles.h",
    "fixture": null,
@@ -6317,13 +6317,13 @@
    "namespaces": []
   },
   {
-   "body_sha": "fc2e8291d3e53fadc8096d47126c6876",
+   "body_sha": "f27fb1da8bcc45bea3d6a9dba6834286",
    "doc_sha": null,
    "file": "utf_baselib_h2profiles/TestFidelityReportLog.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 95,
+   "line": 105,
    "module": "utf_baselib_h2profiles",
    "name": "FidelityReport_AFailureIsLoggedWholeAndFailsNobodyTests",
    "namespaces": []
@@ -6335,7 +6335,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1965,
+   "line": 2132,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_AMissingFingerprintSaysWhyTests",
    "namespaces": []
@@ -6347,7 +6347,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1132,
+   "line": 1150,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_ARefusedOpeningReadsNotAvailableTests",
    "namespaces": []
@@ -6359,7 +6359,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1593,
+   "line": 1611,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_ASessionWithNoProfileSetsNoReportTests",
    "namespaces": []
@@ -6371,7 +6371,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 816,
+   "line": 834,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_ChromeReportsWhatWasSentTests",
    "namespaces": []
@@ -6383,7 +6383,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 821,
+   "line": 839,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_EdgeReportsWhatWasSentTests",
    "namespaces": []
@@ -6395,19 +6395,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 826,
+   "line": 844,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_FirefoxReportsWhatWasSentTests",
    "namespaces": []
   },
   {
-   "body_sha": "2d3b404d8b7ef78ebd23c0fc3f16ec0c",
+   "body_sha": "7299e55d705407c7a419705ce54f8f56",
    "doc_sha": "79e977e66658da043cda5a6f7db01417",
    "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1355,
+   "line": 1373,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_NeverShowsTheOpeningsBytesTests",
    "namespaces": []
@@ -6419,7 +6419,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 831,
+   "line": 849,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_SafariReportsWhatWasSentTests",
    "namespaces": []
@@ -6431,7 +6431,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 840,
+   "line": 858,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheAcceptEncodingIsTheOneSentTests",
    "namespaces": []
@@ -6443,19 +6443,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 960,
+   "line": 978,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheHttp11FallbackHasNoHttp2LayerTests",
    "namespaces": []
   },
   {
-   "body_sha": "c52b1285d5eedef3bfc99a2b0642ce59",
+   "body_sha": "beb49ae2bc7ad8414441f4908da1667c",
    "doc_sha": "3cc721037b574fc9b926663b25be5467",
    "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1498,
+   "line": 1516,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheLogIsOncePerProfileAndBackendTests",
    "namespaces": []
@@ -6467,19 +6467,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1245,
+   "line": 1263,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheProfileIsTheRequestsOwnTests",
    "namespaces": []
   },
   {
-   "body_sha": "f185d4f35adc28dc25cc6b5961a5647c",
+   "body_sha": "32e3a59014bb5a16446e7aa8f29e46e1",
    "doc_sha": "aa8b196f11be909ddb6a5333a9e36d54",
    "file": "utf_baselib_h2profiles5/TestFidelityReport.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1777,
+   "line": 1795,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_TheRequestsRulesAreReportedTests",
    "namespaces": []
@@ -6491,9 +6491,21 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 1624,
+   "line": 1642,
    "module": "utf_baselib_h2profiles5",
    "name": "FidelityReport_WhatTheSessionChangesIsReportedTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "65c66fa489cb7693ec5b6394dd5f3429",
+   "doc_sha": "7b71a062869061928ad092060f10626b",
+   "file": "utf_baselib_h2profiles/TestFidelityReportLog.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 168,
+   "module": "utf_baselib_h2profiles",
+   "name": "FidelityReport_WhereItsLogGoesTests",
    "namespaces": []
   },
   {
@@ -8507,7 +8519,7 @@
    "namespaces": []
   },
   {
-   "body_sha": "f4bc595da69faba7bb570f689c7d94d3",
+   "body_sha": "7500dde314af6770e2a2180a592f360d",
    "doc_sha": "a3d23f04d5cae93a139388b63b6ba8b2",
    "file": "utf_baselib_h2profiles3/TestHeaderProfileRules.h",
    "fixture": null,
@@ -8525,7 +8537,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 478,
+   "line": 501,
    "module": "utf_baselib_h2profiles3",
    "name": "HeaderProfileRules_WhatIsTheLoadersAloneTests",
    "namespaces": []
@@ -14194,6 +14206,18 @@
    "line": 1187,
    "module": "utf_baselib_data",
    "name": "ServerErrorHelpersTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "26c597ae176f6ca7e1a54975d89d6ad0",
+   "doc_sha": "8a731c69e9d43f4c597d4b070f225fb7",
+   "file": "utf_baselib_httpclient14/TestSessionHeaderPlaces.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 456,
+   "module": "utf_baselib_httpclient14",
+   "name": "SessionHeaders_ALengthWithoutAPlaceGoesWithTheRestTests",
    "namespaces": []
   },
   {
@@ -24977,10 +25001,10 @@
    "file": "utf_baselib_h2profiles/TestFidelityReportLog.h",
    "guards": [],
    "label": "namespace fidelityreportlog",
-   "line": 42,
+   "line": 44,
    "module": "utf_baselib_h2profiles",
    "ns": "utest",
-   "sha": "5b85073da8a5d3568c319c8a5b1291b6"
+   "sha": "5515357340b7f842bba26a30cb5f0f59"
   },
   {
    "conditional_only": false,
@@ -25150,7 +25174,7 @@
    "line": 77,
    "module": "utf_baselib_h2profiles5",
    "ns": "utest",
-   "sha": "30b3d9b8be228c07684f988b17f3b87b"
+   "sha": "d7ead7387bad1db2f31d205e573b0b84"
   },
   {
    "conditional_only": false,
@@ -31864,7 +31888,9 @@
       "<baselib/core/ObjModel.h>",
       "<baselib/core/ErrorHandling.h>",
       "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
       "<string>",
+      "<utests/baselib/LogCollector.h>",
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_h2profiles/TestFidelityReportLog.h"
@@ -31937,6 +31963,7 @@
     "BrowserProfiles_VersionStringsAreValidatedTests",
     "BrowserProfiles_VersionStringsComposeByteExactTests",
     "FidelityReport_AFailureIsLoggedWholeAndFailsNobodyTests",
+    "FidelityReport_WhereItsLogGoesTests",
     "HttpClientProfiles_BrowserProfileRoundTripTests",
     "HttpClientProfiles_RequiredPropertiesAreEnforcedOnLoadTests",
     "HttpClientProfiles_SettingValueSpansFullUint32RangeTests",
@@ -33924,6 +33951,7 @@
     "ClientSession_TheBudgetStartsWithTheRunTests",
     "ClientSession_TheCookiesAreThoseOfTheStartTests",
     "RedirectPolicy_ARewriteDropsTheContentFieldsTests",
+    "SessionHeaders_ALengthWithoutAPlaceGoesWithTheRestTests",
     "SessionHeaders_ChromiumsTableTakesTheCallersFieldsTests",
     "SessionHeaders_PlacesAreFilledTests",
     "SessionHeaders_TheCaseMapIgnoresTheLocaleTests"
@@ -37885,10 +37913,10 @@
   },
   {
    "file": "utf_baselib_h2profiles/TestFidelityReportLog.h",
-   "line": 40,
+   "line": 42,
    "module": "utf_baselib_h2profiles",
    "name": "utest",
-   "sha": "c170ad1c98aeca5541da6cb7cf347390"
+   "sha": "d91f96691277f270ca423b6e52f0741e"
   },
   {
    "file": "utf_baselib_h2profiles/TestHttpClientProfiles.h",
@@ -37986,7 +38014,7 @@
    "line": 75,
    "module": "utf_baselib_h2profiles5",
    "name": "utest",
-   "sha": "b97eb94293695bb26fcaabe034c44817"
+   "sha": "e2b67e29c57ea3f1a7ad84373088f16c"
   },
   {
    "file": "utf_baselib_h2profiles5/TestProfileVectors.h",

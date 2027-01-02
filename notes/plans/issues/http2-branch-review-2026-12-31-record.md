@@ -296,6 +296,8 @@ does not have the field in this table either.
 names of a `headerMap` only up to a zero octet (`httpclient/HeaderProfileRules.h:230`), which Astra found (its 44). It
 compares the whole names then.
 
+*Done 2027-01-02, CS-52,* with the names up to their end.
+
 ### 12. New tests poll where the rules for tests want a rendezvous
 
 `src/utests/AGENTS.md` says: "Never poll or sleep before an assertion — a poll loop before an assertion is a missing
@@ -334,6 +336,8 @@ there: point 41.
 
 **The fix.** The report asks whether the request has a body of either kind, and names the missing zero where one is
 due, which is what `isEmptyBodyLengthDue` says (`httpclient/ClientSession.h:1794`).
+
+*Done 2027-01-02, CS-52.*
 
 ### 15. Why an upload's source failed is lost when the connection fails at the same moment
 
@@ -547,6 +551,9 @@ places or none.
 
 **The fix.** When the profile has no place for the length of a body, the caller's field goes where the rest of its
 fields goes.
+
+*Done 2027-01-02, CS-52,* and the other way round as well, which its review found: with only the first of the two
+places, the zero which a caller gives for a `POST` or `PUT` without a body was lost in the same way.
 
 ## 3. Older code, for ISSUE-3
 

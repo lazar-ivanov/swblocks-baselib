@@ -282,7 +282,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | done 2027-01-01 |
 | CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | done 2027-01-01 |
 | CS-59 | The type says whose failure it is | **ISSUE-4** | M | library | CS-51 and the merge of `hotfixes` | done 2027-01-02 |
-| CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | |
+| CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | done 2027-01-02 |
 | CS-53 | Error handling in `core/` and `cmdline/` | **ISSUE-3**, D6, D9 | L | library | – | |
 | CS-54a | Error handling in `messaging/` | 13, **ISSUE-3**, D8, D10, D11, the broker's part of row 2.2 | M | library | CS-50, CS-53, CS-58 | |
 | CS-54b | Error handling in `reactive/`, `tasks/`, `jni/` and the rest | **ISSUE-3**, a sentence for Astra's 33 | L | library | CS-50, CS-51, CS-53, CS-54a | |
@@ -1732,20 +1732,22 @@ ISSUE-2 in `issues/README.md`; `TestHeaderProfileRules.h:279-475` (h2profiles3),
 - Test modules run at debug level. So after this change no module shows the report by itself, and a case which wants it
   raises the level to `LL_TRACE`, which shows every other trace line as well.
 - In step 3 the caller's `Content-Length: 0` of a `POST` without a body must not go with the rest:
-  `computed.bodyLength` is empty then, and the mark writes the zero.
+  `computed.bodyLength` is empty then, and the mark writes the zero. (Without that mark it does go with the rest: see
+  below.)
 - No built-in profile changes. All of them have both marks or none, and none has `accept-encoding` in its table.
 
 **Browser profiles:** nothing is sent differently by a built-in profile, and the cases which pin them must pass
 unchanged. Two kinds of profile which a program brings along, in code or as a JSON document, do change. One which has
 the place for the zero of an empty body and none for a length sends the caller's length of a streamed body now. And one
-with `accept-encoding` in a `headerMap` is refused.
+with `accept-encoding` in a `headerMap` is refused. A document which has that was refused before, with another text,
+since it can give this field no value.
 
 **Tests**
 
 | Case (module) | Set-up | Red today because |
 |---|---|---|
 | `HeaderProfileRules_MarksAndTheTableTests` (h2profiles3), rows more | a `headerMap` with `accept-encoding`, also in upper case, and one with a name which has a zero octet and equals a default up to there | both are accepted |
-| `SessionHeaders_ALengthWithoutAPlaceGoesWithTheRestTests` (httpclient14, `TestSessionHeaderPlaces.h`) | a kind with the mark for the empty body alone: a streamed body with `Content-Length: 1234`, a buffered one, and a `POST` without a body whose caller wrote a zero. And with the other mark alone, with both, and with none | the first has no length. The others are controls |
+| `SessionHeaders_ALengthWithoutAPlaceGoesWithTheRestTests` (httpclient14, `TestSessionHeaderPlaces.h`) | a kind with the mark for the empty body alone: a streamed body with `Content-Length: 1234`, a buffered one, and a `POST` without a body whose caller wrote a zero. And with the other mark alone, with both, and with none | the first has no length, and with the other mark alone the zero is lost. The others are controls |
 | `FidelityReport_TheRequestsRulesAreReportedTests` (h2profiles5), rows more | Safari and Chrome: a `POST` with a `StringBodySource` (`HttpClientSessionTlsTestUtils.h:192`) with and without a length, and a `POST` without a body | Safari's report has no word of the length, nor of the missing zero. That it has none where no length is sent is a control, and so are Chrome's rows |
 | `FidelityReport_WhereItsLogGoesTests` (h2profiles, `TestFidelityReportLog.h`) | the stub there, which gets a counter of how often it is rendered. The process's log at debug level and the default setting: no line and no rendering. At trace level: one line. Then `LL_INFO` with another id: one line, whose level the logger gets, and for a report which cannot be computed the same level. `LL_NONE`: nothing, and nothing marked, so that a later setting still logs it. And `Logging::LL_LAST`, which is no level | the first: the report is there at debug level. The rest is new |
 
@@ -1761,6 +1763,15 @@ with `accept-encoding` in a `headerMap` is refused.
 **Documents:** design §6.6, its first paragraph and the amended one (`http2-design.md:1862`, `:1870`);
 `issues/l7-g-fidelity-report-design.md:16`, §3.6 (`:274-282`) and `:495`; the class note of `HeaderProfileRules.h`.
 ISSUE-2 in `issues/README.md` gets a dated line that it is done and in which commit. To close it is the maintainer's.
+
+**What the implementation adds** (2027-01-02), all from its first review:
+- *Step 3 goes both ways.* With the mark for a length alone, the zero which a caller wrote for a `POST` or `PUT` without
+  a body was taken out and written nowhere, and a server may answer a 411 to that. What the caller gave goes with the
+  rest wherever the place which this request needs is missing. That was so before this change-set too.
+- *The report asks for that place as well,* by whether the caller gave a body. For a request whose empty body goes out
+  as data, as for Firefox, it said something untrue with the mark for the zero alone, and nothing of a zero which went
+  last with the mark for a length alone. And it names a zero which the caller wrote where the profile has no place for
+  it. The rule for a due zero is one function, `isEmptyBodyLengthDue( )`, for the builder and the report.
 
 **Windows:** nothing beyond the matrix.
 

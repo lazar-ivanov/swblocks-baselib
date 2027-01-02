@@ -24,8 +24,10 @@
 #include <baselib/core/ErrorHandling.h>
 #include <baselib/core/BaseIncludes.h>
 
+#include <cstddef>
 #include <string>
 
+#include <utests/baselib/LogCollector.h>
 #include <utests/baselib/Utf.h>
 
 /************************************************************************
@@ -57,6 +59,7 @@ namespace utest
 
             const bool                                                          m_isFailing;
             const bl::httpclient::impersonation::FidelityReportParts            m_parts;
+            mutable bl::cpp::ScalarTypeIniter< std::size_t >                    m_renderings;
 
             ReportStubT( SAA_in const bool isFailing )
                 :
@@ -71,8 +74,15 @@ namespace utest
                 return m_parts;
             }
 
+            std::size_t renderings() const NOEXCEPT
+            {
+                return m_renderings;
+            }
+
             virtual auto render() const -> std::string OVERRIDE
             {
+                ++m_renderings.lvalue();
+
                 BL_CHK_T(
                     true,
                     m_isFailing,
@@ -119,7 +129,7 @@ UTF_AUTO_TEST_CASE( FidelityReport_AFailureIsLoggedWholeAndFailsNobodyTests )
                 }
                 );
 
-            const Logging::LevelPusher pushLevel( Logging::LL_DEBUG, true /* global */ );
+            const Logging::LevelPusher pushLevel( Logging::LL_TRACE, true /* global */ );
 
             httpclient::impersonation::FidelityReports::logOnce(
                 "fidelity-report-log-failure",
@@ -148,6 +158,110 @@ UTF_AUTO_TEST_CASE( FidelityReport_AFailureIsLoggedWholeAndFailsNobodyTests )
 
     UTF_CHECK( has( logOnce( false /* isFailing */ ), "the stub's report" ) );
     UTF_CHECK( ! has( logOnce( false /* isFailing */ ), "the stub's report" ) );
+}
+
+/**
+ * @brief The level of the report's log is a setting of the process, and nothing is computed while that level is off
+ * (ISSUE-2 of notes/plans/issues/README.md)
+ */
+
+UTF_AUTO_TEST_CASE( FidelityReport_WhereItsLogGoesTests )
+{
+    using namespace bl;
+    using namespace utest::fidelityreportlog;
+    using bl::httpclient::impersonation::FidelityReport;
+    using bl::httpclient::impersonation::FidelityReports;
+
+    const std::string line( "The first fidelity report of a browser profile on this TLS backend:\nthe stub's report" );
+    const std::string failure( "could not be computed for the log" );
+
+    const auto before = FidelityReports::logLevel();
+
+    UTF_CHECK_EQUAL( before, Logging::Level( Logging::LL_TRACE ) );
+
+    BL_SCOPE_EXIT( { FidelityReports::logLevel( before ); } );
+
+    const auto good = ReportStub::createInstance( false /* isFailing */ );
+    const auto bad = ReportStub::createInstance( true /* isFailing */ );
+
+    const auto logOnce = []( SAA_in const std::string& id, SAA_in const om::ObjPtr< ReportStub >& report ) -> void
+    {
+        FidelityReports::logOnce( id, om::qi< FidelityReport >( report ) );
+    };
+
+    /*
+     * By default a log at debug level has nothing of it, and one at trace level has it once
+     */
+
+    {
+        const utest::LogCollector log( Logging::LL_DEBUG );
+
+        logOnce( "fidelity-report-log-where-a", good );
+
+        UTF_CHECK_EQUAL( log.text(), std::string() );
+        UTF_CHECK_EQUAL( good -> renderings(), 0U );
+    }
+
+    {
+        const utest::LogCollector log( Logging::LL_TRACE );
+
+        logOnce( "fidelity-report-log-where-a", good );
+        logOnce( "fidelity-report-log-where-a", good );
+
+        UTF_CHECK_EQUAL( log.levelOf( line ), Logging::Level( Logging::LL_TRACE ) );
+        UTF_CHECK_EQUAL( log.count( line ), 1U );
+        UTF_CHECK_EQUAL( good -> renderings(), 1U );
+    }
+
+    /*
+     * At another level, both lines
+     */
+
+    FidelityReports::logLevel( Logging::LL_INFO );
+
+    {
+        const utest::LogCollector log( Logging::LL_INFO );
+
+        logOnce( "fidelity-report-log-where-b", bad );
+        logOnce( "fidelity-report-log-where-b", good );
+
+        UTF_CHECK_EQUAL( log.levelOf( failure ), Logging::Level( Logging::LL_INFO ) );
+        UTF_CHECK_EQUAL( log.levelOf( line ), Logging::Level( Logging::LL_INFO ) );
+    }
+
+    /*
+     * Not at all. Nothing is marked either, so a later setting still gets it
+     */
+
+    FidelityReports::logLevel( Logging::LL_NONE );
+
+    const auto rendered = good -> renderings();
+
+    {
+        const utest::LogCollector log( Logging::LL_TRACE );
+
+        logOnce( "fidelity-report-log-where-c", good );
+
+        UTF_CHECK_EQUAL( log.text(), std::string() );
+        UTF_CHECK_EQUAL( good -> renderings(), rendered );
+    }
+
+    FidelityReports::logLevel( Logging::LL_DEBUG );
+
+    {
+        const utest::LogCollector log( Logging::LL_DEBUG );
+
+        logOnce( "fidelity-report-log-where-c", good );
+
+        UTF_CHECK_EQUAL( log.levelOf( line ), Logging::Level( Logging::LL_DEBUG ) );
+    }
+
+    /*
+     * What is no level is refused, and changes nothing
+     */
+
+    UTF_CHECK_THROW( FidelityReports::logLevel( Logging::LL_LAST ), ArgumentException );
+    UTF_CHECK_EQUAL( FidelityReports::logLevel(), Logging::Level( Logging::LL_DEBUG ) );
 }
 
 #endif /* __UTEST_TESTFIDELITYREPORTLOG_H_ */

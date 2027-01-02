@@ -42,3 +42,6 @@
 --log_level=message --run_test=BrowserProfiles_UnknownBuiltInIdIsNotFoundTests
 --log_level=message --run_test=BrowserProfiles_BuiltInProfilesLoadByIdAndByFamilyTests
 --log_level=message --run_test=FidelityReport_AFailureIsLoggedWholeAndFailsNobodyTests
+
+# CS-52 of notes/plans/http2-branch-review-implementation-plan.md - where the log of the fidelity report goes
+--log_level=test_suite --run_test=FidelityReport_WhereItsLogGoesTests

@@ -1075,3 +1075,26 @@ answer to `CONNECT` which cannot be read, a `ServerErrorException` for that of a
 
 **Who is affected:** a program which catches `UnexpectedException` for one of these. And one which takes each
 `HttpException` of `SimpleHttpTask` for one with a status: `httpStatusCode( )` can return null.
+
+---
+
+## 27. The fidelity report is logged at trace level, and two rules for profiles of a program's own (2027-01-02)
+
+**Presents as:** the report of a browser profile is gone from a log at debug level. And an `ArgumentException` for a
+header profile which was accepted before.
+
+`httpclient/impersonation/FidelityReport.h`, `httpclient/HeaderProfileRules.h`, `httpclient/ClientSession.h`
+
+- **The log of the report.** The first report of each profile and TLS backend goes to the log at trace level.
+  `httpclient::impersonation::FidelityReports::logLevel( Logging::LL_DEBUG )` brings it back where it was, and
+  `Logging::LL_NONE` turns it off. That is one setting for the process. The report on each response stays as it is.
+- **A `headerMap` with `accept-encoding`** is refused. The session computes that field, and out of Chromium's table the
+  profile's own text or the caller's would go out instead.
+- **The length of a streamed body** which the caller gives goes out also where the profile has a place for the zero of
+  an empty body and none for a length. So does the zero which a caller writes for a `POST` or a `PUT` without a body
+  where there is a place for a length alone. Both were lost there.
+- **The report** says now where the length of a streamed body goes, and that a `POST` or `PUT` without a body goes out
+  without `content-length: 0` where the profile has no place for it. For the built-in profiles that is so for Safari's.
+
+**Who is affected:** whoever reads the report in the log, and a program which makes header profiles of its own, in code
+or as a JSON document. No built-in profile sends anything else than before.

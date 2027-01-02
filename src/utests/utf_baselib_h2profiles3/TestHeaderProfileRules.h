@@ -465,6 +465,29 @@ UTF_AUTO_TEST_CASE( HeaderProfileRules_MarksAndTheTableTests )
     UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, std::vector< std::string >( 1U ) ) ), refusedOrder );
     UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, { "user-agent", "" } ) ), refusedOrder );
 
+    /*
+     * A name counts to its end, also behind a zero octet
+     */
+
+    UTF_CHECK_EQUAL( refusalOf( withTable( inOrder, { std::string( "user-agent\0x", 12U ) } ) ), refusedOrder );
+
+    UTF_CHECK_EQUAL(
+        refusalOf( withTable( inOrder, { "user-agent", std::string( "sec-ch-ua\0x", 11U ) } ) ),
+        refusedOrder
+        );
+
+    /*
+     * accept-encoding is the session's: out of the table the profile's own value would go out, or the caller's
+     */
+
+    for( const std::string name : { "accept-encoding", "Accept-Encoding" } )
+    {
+        UTF_CHECK_EQUAL(
+            refusalOf( withTable( { header( "accept-encoding", "gzip, zstd" ) }, { name } ) ),
+            "A header profile has a headerMap with accept-encoding, which the session computes" + fetch
+            );
+    }
+
     UTF_CHECK_EQUAL(
         refusalOf( withTable( std::vector< ProfileHeader >( inOrder.begin(), inOrder.begin() + 4 ), map ) ),
         refusedOrder

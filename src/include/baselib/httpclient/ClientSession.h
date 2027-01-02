@@ -521,6 +521,16 @@ namespace bl
             };
 
             /**
+             * @brief Whether a browser says of this request that it has no body, with a content-length of zero. The
+             * Fetch standard has it so for POST and PUT
+             */
+
+            static bool isEmptyBodyLengthDue( SAA_in const ClientRequest& request )
+            {
+                return ! request.hasBody() && ( "POST" == request.method() || "PUT" == request.method() );
+            }
+
+            /**
              * @brief Whether a string is a language range of RFC 4647 2.1 - "*", or 1*8ALPHA
              * followed by any number of "-" 1*8alphanum
              *
@@ -860,8 +870,9 @@ namespace bl
              * THE MARKS ( ProfileHeaderPlace ). A mark for origin or referer is where the caller's own one goes, all of
              * them if there are several, and nothing goes out without one. A mark for cookie is where the one Cookie
              * field goes, which is last without a mark. The marks for content-length take the computed length and the
-             * computed zero, and with either of them in the list the caller's own content-length goes nowhere: the
-             * session knows the length, or has taken it from there
+             * computed zero. With either of them in the list the caller's own content-length goes nowhere: the session
+             * knows the length, has taken it from there, or there is none. But where the one which this request needs
+             * is not there, the caller's goes with the rest of the caller's fields
              *
              * CHROMIUM'S TABLE ( CallerHeaderPlacement::ChromiumMap ). What the list places nowhere is mixed with the
              * defaults of the kind's headerMap, in the order which ChromiumHeaderOrder gives. The caller's value for
@@ -911,6 +922,9 @@ namespace bl
 
                 std::vector< std::string > placed;
 
+                bool hasPlaceForLength = false;
+                bool hasPlaceForZero = false;
+
                 if( kindProfile )
                 {
                     for( const auto& header : kindProfile -> defaultHeaders )
@@ -919,8 +933,27 @@ namespace bl
                         {
                             placed.push_back( str::ascii::to_lower_copy( header.name ) );
                         }
+
+                        if( ProfileHeaderPlace::Body == header.place )
+                        {
+                            hasPlaceForLength = true;
+                        }
+                        else if( ProfileHeaderPlace::EmptyBody == header.place )
+                        {
+                            hasPlaceForZero = true;
+                        }
                     }
                 }
+
+                /*
+                 * A place for the zero of an empty body is no place for the length of one, nor the other way round.
+                 * Without one of its own, what the caller gave goes with the rest of the caller's fields. The drivers
+                 * write the length of a buffered body, and without a body they take out all but a zero
+                 */
+
+                const bool isLengthWithTheRest =
+                    ( ! hasPlaceForLength && ! computed.bodyLength.empty() ) ||
+                    ( ! hasPlaceForZero && computed.isEmptyBodyLengthDue );
 
                 http::HeaderList callerRemaining;
 
@@ -928,7 +961,11 @@ namespace bl
                 {
                     const auto& header = callerHeaders.at( i );
 
-                    if( isIgnoredCallerHeader( header.name() ) || contains( placed, header.name() ) )
+                    const bool isPlaced =
+                        contains( placed, header.name() ) &&
+                        ! ( isLengthWithTheRest && equalsIgnoreCase( header.name(), g_headerContentLength ) );
+
+                    if( isIgnoredCallerHeader( header.name() ) || isPlaced )
                     {
                         continue;
                     }
@@ -1103,14 +1140,15 @@ namespace bl
              * deviations (the L7-G note, 3.5) - facts read by the rules buildRequestHeaders( )
              * applied, and never the request's own fields
              *
-             * @param callerHeaders and @param kindProfile as buildRequestHeaders( ) was given them
+             * @param given this hop's request as the caller gave it, whose fields buildRequestHeaders( ) got, and
+             * @param kindProfile as that one was given it
              * @param sent the request which went out
              * @param headerProfile and @param languages the request's plan
              * @param fetchSite the chain's sec-fetch-site as it stood for this hop
              */
 
             static impersonation::FidelityRequestFacts fidelityFacts(
-                SAA_in          const http::HeaderList&                         callerHeaders,
+                SAA_in          const ClientRequest&                            given,
                 SAA_in          const HeaderProfileForKind*                     kindProfile,
                 SAA_in          const ClientRequest&                            sent,
                 SAA_in          const HeaderProfile&                            headerProfile,
@@ -1137,10 +1175,14 @@ namespace bl
                         if( ProfileHeaderPlace::None != header.place )
                         {
                             /*
-                             * A mark: what goes there is the request's own, and no default of the profile's
+                             * A mark: what goes there is the request's own, and no default of the profile's. Of the
+                             * two for content-length a request needs one
                              */
 
-                            if( ProfileHeaderPlace::Body == header.place )
+                            const auto needed =
+                                given.hasBody() ? ProfileHeaderPlace::Body : ProfileHeaderPlace::EmptyBody;
+
+                            if( needed == header.place )
                             {
                                 facts.isContentLengthPlaced = true;
                             }
@@ -1155,7 +1197,7 @@ namespace bl
                             continue;
                         }
 
-                        const auto callerValues = callerHeaders.getAll( header.name );
+                        const auto callerValues = given.headers().getAll( header.name );
 
                         if( ! callerValues.empty() )
                         {
@@ -1209,7 +1251,27 @@ namespace bl
                     facts.acceptEncoding = *value;
                 }
 
-                facts.hasBody = nullptr != sent.body().get();
+                /*
+                 * The length as the driver leaves it ( http::RequestFields::setContentFields( ) ). It writes that of
+                 * each buffered body, also of the empty one which a profile can send in place of none. For a streamed
+                 * one it is the caller's, where there is one. And without a body only a zero stays
+                 */
+
+                const auto* const length = sent.headers().tryGet( g_headerContentLength );
+
+                facts.isLengthSent =
+                    nullptr != sent.body().get() ||
+                    (
+                        length &&
+                        (
+                            sent.hasBody() ||
+                            ( "0" == *length && http::RequestFields::isContentExpected( sent.method() ) )
+                        )
+                    );
+
+                facts.isEmptyBodyLengthMissing =
+                    kindProfile && isEmptyBodyLengthDue( given ) && ! facts.isLengthSent.value();
+
                 facts.isHostPutByTheDriver = nullptr == sent.headers().tryGet( g_headerHost );
 
                 return facts;
@@ -1487,6 +1549,7 @@ namespace bl
             static const std::string                                            g_headerAcceptEncoding;
             static const std::string                                            g_headerProxyAuthorization;
             static const std::string                                            g_headerHost;
+            static const std::string                                            g_headerContentLength;
             static const std::string                                            g_headerAccept;
             static const std::string                                            g_headerAcceptLanguage;
             static const std::string                                            g_headerSecFetchSite;
@@ -1500,6 +1563,7 @@ namespace bl
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptEncoding )    = "accept-encoding";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerProxyAuthorization ) = "proxy-authorization";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerHost )              = "host";
+        BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerContentLength )     = "content-length";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAccept )            = "accept";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerAcceptLanguage )    = "accept-language";
         BL_DEFINE_STATIC_CONST_STRING( SessionHeadersT, g_headerSecFetchSite )      = "sec-fetch-site";
@@ -1805,8 +1869,7 @@ namespace bl
                     );
                 computed.secFetchSite = m_fetchSite;
                 computed.bodyLength = bodyLengthOf( next );
-                computed.isEmptyBodyLengthDue =
-                    ! next.hasBody() && ( "POST" == next.method() || "PUT" == next.method() );
+                computed.isEmptyBodyLengthDue = SessionHeaders::isEmptyBodyLengthDue( next );
 
                 auto headers = SessionHeaders::buildRequestHeaders(
                     next.headers(),
@@ -2090,7 +2153,8 @@ namespace bl
              * Built from the request's own snapshot of the profile, the record of what the hop's
              * connection sent at its opening, and what the hop's request was. Its parts are
              * computed when it is first read, except for the first report of each profile and
-             * backend, which is computed whole for the debug log
+             * backend, which is computed whole for the log, where its level is on
+             * ( impersonation::FidelityReports::logLevel( ) )
              */
 
             void attachFidelityReport()
@@ -2111,7 +2175,7 @@ namespace bl
                 inputs.protocol = m_response.protocol();
                 inputs.isHeaderLayerTheProfiles = m_plan.isBrowserHeaderLayer.value();
                 inputs.request = SessionHeaders::fidelityFacts(
-                    m_next.headers(),
+                    m_next,
                     kindProfile,
                     m_request,
                     m_plan.headerProfile,

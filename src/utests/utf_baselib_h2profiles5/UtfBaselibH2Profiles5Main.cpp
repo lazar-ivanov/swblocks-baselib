@@ -38,7 +38,7 @@
  * Sockets: loopback, ephemeral ports, so these cases do not take the machine global test lock.
  *
  * Logging: two cases push the global log level and a line logger of their own, to read the
- * report's debug line; each restores both before it ends
+ * report's line; each restores both before it ends
  *
  * OpenSSL: sixteen of the eighteen cases apply a browser profile, whose context needs 3.5, so on a
  * build below it those fail by design, as notes/plans/issues/openssl-1x-flavor-deferral.md records,

@@ -38,3 +38,6 @@
 
 # CS-48 of notes/plans/http2-branch-review-implementation-plan.md - a TRACE has no cookie
 --log_level=test_suite --run_test=ClientSession_ATraceHasNoCookieTests
+
+# CS-52 of notes/plans/http2-branch-review-implementation-plan.md - the length of a streamed body without a place
+--log_level=test_suite --run_test=SessionHeaders_ALengthWithoutAPlaceGoesWithTheRestTests

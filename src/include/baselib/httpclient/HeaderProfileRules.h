@@ -50,7 +50,8 @@ namespace bl
          *     written where the case map has nothing for it
          *   - 'host' with a value of its own: without isComputed the value goes out, and both drivers refuse one
          *     which does not name the URL's authority; with isComputed the authority goes out
-         *   - 'accept-encoding' with a value or without isComputed: the session computes it all the same
+         *   - 'accept-encoding' with a value or without isComputed: the session computes it all the same. But it has no
+         *     place in a headerMap, where the caller's own value, or the profile's, would go out past the session
          *   - 'user-agent', 'sec-ch-ua' or 'sec-ch-ua-platform' with a value: it goes out. A document has the parts
          *     of these in one place, which is all that a refresh changes
          *   - 'accept-language' or 'sec-fetch-site' without isComputed: the value goes out, whatever there is to
@@ -196,6 +197,14 @@ namespace bl
                     return "the placement ChromiumMap without a headerMap";
                 }
 
+                for( const auto& name : profile.headerMap )
+                {
+                    if( http::HeaderList::equalsIgnoreCase( name, "accept-encoding" ) )
+                    {
+                        return "a headerMap with accept-encoding, which the session computes";
+                    }
+                }
+
                 const auto names = impersonation::ChromiumHeaderOrder::order(
                     std::vector< std::string >() /* callerNames */,
                     profile.headerMap
@@ -212,7 +221,11 @@ namespace bl
 
                 std::size_t first = 0U;
 
-                while( isInOrder && first < headers.size() && ! is( headers[ first ].name, names[ 0 ].c_str() ) )
+                while(
+                    isInOrder &&
+                    first < headers.size() &&
+                    ! http::HeaderList::equalsIgnoreCase( headers[ first ].name, names[ 0 ] )
+                    )
                 {
                     ++first;
                 }
@@ -227,7 +240,8 @@ namespace bl
                      * A mark has no value
                      */
 
-                    isInOrder = is( header.name, names[ i ].c_str() ) && ! header.value.empty();
+                    isInOrder =
+                        http::HeaderList::equalsIgnoreCase( header.name, names[ i ] ) && ! header.value.empty();
                 }
 
                 return isInOrder ? "" :
