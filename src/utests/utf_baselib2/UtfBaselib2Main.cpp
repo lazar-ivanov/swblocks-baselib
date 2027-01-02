@@ -43,3 +43,4 @@ using namespace bl;
 #include "TestBoostAsioCompat.h"
 #include "TestBoostAsioErrorCallback.h"
 #include "TestUri.h"
+#include "TestGlobalLocale.h"

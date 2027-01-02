@@ -42,16 +42,14 @@ namespace bl
                 SAA_in      const std::size_t           patchVersion
                 )
             {
-                cpp::SafeOutputStringStream version;
+                /*
+                 * Not through a stream, which would group the digits as the global locale does
+                 */
 
-                version
-                    << majorVersion
-                    << "."
-                    << minorVersion
-                    << "."
-                    << patchVersion;
-
-                return version.str();
+                return
+                    std::to_string( majorVersion ) + "." +
+                    std::to_string( minorVersion ) + "." +
+                    std::to_string( patchVersion );
             }
 
             static void fromString(

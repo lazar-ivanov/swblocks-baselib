@@ -348,7 +348,7 @@ namespace bl
                             BL_MSG()
                                 << ( m_name.empty() ? "Command" : m_name )
                                 << " completed in "
-                                << time::to_simple_string( duration )
+                                << duration /* not to_simple_string( ), whose stream has the locale of the program */
                             );
                     }
                 }

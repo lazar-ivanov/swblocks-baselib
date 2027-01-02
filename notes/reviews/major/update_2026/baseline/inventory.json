@@ -1047,6 +1047,18 @@
    "namespaces": []
   },
   {
+   "body_sha": "bd73a17d5f2b148672be7195e2533a77",
+   "doc_sha": "b578947df74bcac41d70dd190849ee19",
+   "file": "utf_baselib2/TestGlobalLocale.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 249,
+   "module": "utf_baselib2",
+   "name": "BaseLib_JsonNumbersAreWrittenPlainlyTests",
+   "namespaces": []
+  },
+  {
    "body_sha": "3259740a18151f2c3b21947957879e51",
    "doc_sha": "88d7b405461602f805cfd665928db17f",
    "file": "utf_baselib/TestBaselibDefault.h",
@@ -1188,6 +1200,18 @@
    "line": 643,
    "module": "utf_baselib",
    "name": "BaseLib_MachineGlobalTestLockExcludesConcurrentAcquirerTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "53db5a729da707970c5f928ed9cdb207",
+   "doc_sha": null,
+   "file": "utf_baselib2/TestGlobalLocale.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 112,
+   "module": "utf_baselib2",
+   "name": "BaseLib_MessagesAreWrittenPlainlyTests",
    "namespaces": []
   },
   {
@@ -2656,6 +2680,30 @@
    "line": 8856,
    "module": "utf_baselib",
    "name": "BaseLib_TextFilesEncodingTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "0140c70f03adc64dc52de646c958ba35",
+   "doc_sha": "036e74f1c843e9d9c076238984035818",
+   "file": "utf_baselib2/TestGlobalLocale.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 141,
+   "module": "utf_baselib2",
+   "name": "BaseLib_TheLineOfATimerIsWrittenPlainlyTests",
+   "namespaces": []
+  },
+  {
+   "body_sha": "d8184295aab829646a4207b6163b03b0",
+   "doc_sha": "9e6b4bebc22315f73283ed623cee1e49",
+   "file": "utf_baselib2/TestGlobalLocale.h",
+   "fixture": null,
+   "guards": [],
+   "kind": "UTF_AUTO_TEST_CASE",
+   "line": 194,
+   "module": "utf_baselib2",
+   "name": "BaseLib_TheLocalTimeIsIsoUnderEveryLocaleTests",
    "namespaces": []
   },
   {
@@ -9677,7 +9725,7 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 80,
+   "line": 81,
    "module": "utf_baselib_h2core",
    "name": "Http2Globals_FrameTypesAndFlagsTests",
    "namespaces": []
@@ -9689,19 +9737,19 @@
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 201,
+   "line": 225,
    "module": "utf_baselib_h2core",
    "name": "Http2Globals_ProtocolConstantsAndLimitsTests",
    "namespaces": []
   },
   {
-   "body_sha": "20936ae26e41af1ff359e556db51dc91",
+   "body_sha": "72327a215257a5f71f79dcb2f20fe6c9",
    "doc_sha": null,
    "file": "utf_baselib_h2core/TestHttp2Globals.h",
    "fixture": null,
    "guards": [],
    "kind": "UTF_AUTO_TEST_CASE",
-   "line": 131,
+   "line": 132,
    "module": "utf_baselib_h2core",
    "name": "Http2Globals_SettingsAndErrorCodesTests",
    "namespaces": []
@@ -22758,6 +22806,16 @@
   },
   {
    "conditional_only": false,
+   "file": "utf_baselib2/TestGlobalLocale.h",
+   "guards": [],
+   "label": "namespace globallocale",
+   "line": 50,
+   "module": "utf_baselib2",
+   "ns": "utest",
+   "sha": "9cb0fe197930f65ff3bc5913481df1c1"
+  },
+  {
+   "conditional_only": false,
    "file": "utf_baselib2/TestUri.h",
    "guards": [],
    "label": "namespace uri",
@@ -24393,7 +24451,7 @@
    "file": "utf_baselib_h2core/TestHttp2Globals.h",
    "guards": [],
    "label": "namespace http2globals",
-   "line": 46,
+   "line": 47,
    "module": "utf_baselib_h2core",
    "ns": "utest",
    "sha": "a7d38ff90e7cd9291a015ee6ecede71b"
@@ -29150,12 +29208,15 @@
    "data_files": {},
    "data_literals": [
     "010.1.1.999",
+    "1.0.12345",
     "10.1.2.3",
     "10.4.5.6",
     "127.0.0.1",
+    "20020131T235807.979890",
     "20020131T235959.000000",
     "20020131T235959.000159",
     "20020131T235959.145",
+    "20020201T003807.000159",
     "3.2.0",
     "3.5.0",
     "example.com",
@@ -29192,6 +29253,26 @@
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib2/TestDateTimeValidationUtils.h"
+    },
+    {
+     "includes": [
+      "<baselib/loader/Version.h>",
+      "<baselib/core/JsonUtils.h>",
+      "<baselib/core/Logging.h>",
+      "<baselib/core/MessageBuffer.h>",
+      "<baselib/core/OS.h>",
+      "<baselib/core/StringUtils.h>",
+      "<baselib/core/TimeUtils.h>",
+      "<baselib/core/Utils.h>",
+      "<baselib/core/BaseIncludes.h>",
+      "<cstddef>",
+      "<locale>",
+      "<string>",
+      "<vector>",
+      "<utests/baselib/LocaleTestUtils.h>",
+      "<utests/baselib/Utf.h>"
+     ],
+     "path": "utf_baselib2/TestGlobalLocale.h"
     },
     {
      "includes": [
@@ -29246,12 +29327,17 @@
       "\"TestNetUtils.h\"",
       "\"TestBoostAsioCompat.h\"",
       "\"TestBoostAsioErrorCallback.h\"",
-      "\"TestUri.h\""
+      "\"TestUri.h\"",
+      "\"TestGlobalLocale.h\""
      ],
      "path": "utf_baselib2/UtfBaselib2Main.cpp"
     }
    ],
    "notes_cases": [
+    "BaseLib_JsonNumbersAreWrittenPlainlyTests",
+    "BaseLib_MessagesAreWrittenPlainlyTests",
+    "BaseLib_TheLineOfATimerIsWrittenPlainlyTests",
+    "BaseLib_TheLocalTimeIsIsoUnderEveryLocaleTests",
     "TestISOTimeFormat",
     "TestTimeZoneData",
     "TestTransaction1",
@@ -31118,6 +31204,7 @@
       "<cstdint>",
       "<limits>",
       "<string>",
+      "<utests/baselib/LocaleTestUtils.h>",
       "<utests/baselib/Utf.h>"
      ],
      "path": "utf_baselib_h2core/TestHttp2Globals.h"
@@ -36813,6 +36900,13 @@
    "sha": "29ca6a4577f2ff4906f25b01c63a7ac8"
   },
   {
+   "file": "utf_baselib2/TestGlobalLocale.h",
+   "line": 48,
+   "module": "utf_baselib2",
+   "name": "utest",
+   "sha": "12d3c06c8266730f5cee95676bdf212d"
+  },
+  {
    "file": "utf_baselib2/TestUri.h",
    "line": 947,
    "module": "utf_baselib2",
@@ -37255,7 +37349,7 @@
   },
   {
    "file": "utf_baselib_h2core/TestHttp2Globals.h",
-   "line": 44,
+   "line": 45,
    "module": "utf_baselib_h2core",
    "name": "utest",
    "sha": "1e3ae105cb8de116755f0e69d8493e5b"

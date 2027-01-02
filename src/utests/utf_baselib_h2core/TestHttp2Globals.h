@@ -25,6 +25,7 @@
 #include <limits>
 #include <string>
 
+#include <utests/baselib/LocaleTestUtils.h>
 #include <utests/baselib/Utf.h>
 
 /*
@@ -196,6 +197,29 @@ UTF_AUTO_TEST_CASE( Http2Globals_SettingsAndErrorCodesTests )
         Globals::errorCodeToString( std::numeric_limits< std::uint32_t >::max() ),
         "UNKNOWN_ERROR_CODE(0xffffffff)"
         );
+
+    /*
+     * The text goes into messages, which do not follow the locale of the program - CS-49 of
+     * notes/plans/http2-branch-review-implementation-plan.md
+     */
+
+    for( const auto& locale :
+        {
+            utest::responserules::groupingLocale(),
+            utest::responserules::groupingLocale( ' ' ),
+            utest::responserules::groupingLocale( '.', 2 ),
+        } )
+    {
+        std::string text;
+
+        {
+            const utest::ascii::GlobalLocaleGuard guard( locale );
+
+            text = Globals::errorCodeToString( 0xbeefU );
+        }
+
+        UTF_REQUIRE_EQUAL( text, std::string( "UNKNOWN_ERROR_CODE(0x0000beef)" ) );
+    }
 }
 
 UTF_AUTO_TEST_CASE( Http2Globals_ProtocolConstantsAndLimitsTests )

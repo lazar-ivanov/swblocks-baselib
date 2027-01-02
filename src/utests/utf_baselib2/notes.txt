@@ -6,3 +6,7 @@
 --log_level=message --run_test=TestTransaction5
 --log_level=message --run_test=TestTimeZoneData
 --log_level=test_suite --run_test=Uri_APathWhichLooksLikeAnAuthorityTests
+--log_level=test_suite --run_test=BaseLib_MessagesAreWrittenPlainlyTests
+--log_level=test_suite --run_test=BaseLib_TheLineOfATimerIsWrittenPlainlyTests
+--log_level=test_suite --run_test=BaseLib_TheLocalTimeIsIsoUnderEveryLocaleTests
+--log_level=test_suite --run_test=BaseLib_JsonNumbersAreWrittenPlainlyTests

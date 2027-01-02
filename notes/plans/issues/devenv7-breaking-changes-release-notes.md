@@ -980,3 +980,31 @@ Every other answer stays at debug level, such as a 4xx, a 503 and a 504. What co
 **Who is affected:** whoever watches the log of a server for errors. Each 500 adds about a page, and a client which can
 provoke one can repeat it. What an application puts into its exceptions stands in the ordinary log then. And a client
 which tells a 500 from a 503, for a busy backend.
+
+---
+
+## 23. The library's texts do not follow the locale of the program (2027-01-01)
+
+**Presents as:** other digits in messages and in the log, only in a program which installs a global locale of its own.
+
+`core/MessageBuffer.h`, `core/TimeUtils.h`, `core/Utils.h`, `core/detail/JsonSpiritImpl.h`, `http2/Globals.h`,
+`loader/Version.h`
+
+**Before:** under a global locale which groups digits, or has a comma in a fraction, so did what the library wrote:
+
+| Text | Before, for instance | Now |
+|---|---|---|
+| A number in a message of an exception or in a line of the log, and in any other text which is made with `BL_MSG( )` | `8,443` and `1.234,5` | `8443` and `1234.5` |
+| The time in both (`time::getLocalTimeISO( )`) | `2002-01-31T18:59:59.979,890-05:00` | `2002-01-31T18:59:59.979890-05:00`, which is ISO 8601 |
+| How long something took, as `utils::ExecutionTimer` logs it | `00:00:00.12,906`, where the zero ahead is lost too | `00:00:00.012906` |
+| The version of a plug-in in the log, where a part of it has more than three digits | `1.0.12,345` | `1.0.12345` |
+| A number in a JSON document, with json-spirit, the backend of the toolchains before devenv7 | `2,000,000`, which cannot be read back | `2000000` |
+
+**What still follows the locale:** the texts which Boost makes of the error infos of an exception, and with an older
+Boost the number of an error code, the texts of the operating system, and the functions which write sizes and
+percentages for people, `str::dataRateFormatter( )` and `str::formatPercent( )`, with `str::dataRateParser( )`, which
+reads them.
+
+**Who is affected:** a program with such a locale which reads the library's log or messages by a machine, or which makes
+texts for its own users with `BL_MSG( )`: the numbers in them are no longer written as its locale has them. Without such
+a locale nothing changes.

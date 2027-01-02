@@ -1682,3 +1682,11 @@ It does not change how a transport ends, so nothing is owed beyond the matrix, b
   239 checks, where the committed passes hold 245 and CS-40 had 247. That is expected until the baseline is captured
   again. Every other case which it covers counts as before, and `utf_baselib_rest2` and `utf_baselib_rest3` are not
   among its modules.
+
+### CS-49, 2027-01-01 — the library's texts do not follow the global locale
+
+- **AQ1. The cases on the global locale:** `BaseLib_MessagesAreWrittenPlainlyTests`,
+  `BaseLib_TheLineOfATimerIsWrittenPlainlyTests`, `BaseLib_TheLocalTimeIsIsoUnderEveryLocaleTests` and
+  `BaseLib_JsonNumbersAreWrittenPlainlyTests` in `utf_baselib2`, and `Http2Globals_SettingsAndErrorCodesTests` in
+  `utf_baselib_h2core`. The standard library is another one there.
+- **AQ2. Tier 3** reports the four cases of `utf_baselib2` as added.

@@ -20,6 +20,7 @@
 #include <baselib/core/BaseIncludes.h>
 
 #include <iomanip>
+#include <locale>
 #include <string>
 
 namespace bl
@@ -436,6 +437,13 @@ namespace bl
                 }
 
                 cpp::SafeOutputStringStream oss;
+
+                /*
+                 * The text goes into messages and into the log, which do not follow the locale of the program - see
+                 * MessageBufferT
+                 */
+
+                oss.imbue( std::locale::classic() );
 
                 oss
                     << "UNKNOWN_ERROR_CODE(0x"

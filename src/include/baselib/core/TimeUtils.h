@@ -21,6 +21,8 @@
 #include <baselib/core/Annotations.h>
 #include <baselib/core/BaseDefs.h>
 
+#include <locale>
+
 namespace bl
 {
     /**
@@ -43,7 +45,17 @@ namespace bl
 
         static std::string isoToSimpleString( SAA_in const std::string& isoString )
         {
-            return time::to_simple_string( time::from_iso_string( isoString ) );
+            /*
+             * What to_simple_string( ... ) gives, but for its stream, which has the locale of the program
+             */
+
+            cpp::SafeOutputStringStream out;
+
+            out.imbue( std::locale::classic() );
+
+            out << time::from_iso_string( isoString );
+
+            return out.str();
         }
 
         static auto epoch() NOEXCEPT -> const time::ptime&
@@ -105,25 +117,35 @@ namespace bl
 
             const auto localTime = c_local_adjustor< ptime >::utc_to_local( utcTime );
             const auto timeZoneOffset = localTime - utcTime;
+            const auto timeOfDay = localTime.time_of_day();
             const auto fillChar = '0';
 
             cpp::SafeOutputStringStream out;
 
             /*
-             * Note that to_iso_extended_string( ... ) omits the fractional part when it is
-             * zero (i.e. once in every 10^6 calls with microsecond resolution), which the
-             * validation regex of this format rejects - so it is emitted explicitly here
+             * The text does not follow the locale of the program - see MessageBufferT. Boost's
+             * to_iso_extended_string( ... ) of a whole time would: it writes the fraction through a
+             * stream of its own. It also leaves out a fraction of zero, which the validation regex of
+             * this format rejects. The one of a date does neither
              */
 
-            auto localTimeText = to_iso_extended_string( localTime );
-
-            if( std::string::npos == localTimeText.find( '.' ) )
-            {
-                localTimeText += ".000000";
-            }
+            out.imbue( std::locale::classic() );
 
             out
-                << localTimeText
+                << to_iso_extended_string( localTime.date() )
+                << 'T'
+                << std::setfill( fillChar )
+                << std::setw( 2 )
+                << timeOfDay.hours()
+                << ':'
+                << std::setw( 2 )
+                << timeOfDay.minutes()
+                << ':'
+                << std::setw( 2 )
+                << timeOfDay.seconds()
+                << '.'
+                << std::setw( time_duration::num_fractional_digits() )
+                << timeOfDay.fractional_seconds()
                 << ( timeZoneOffset.is_negative() ? '-' : '+' )
                 << std::setw( 2 )
                 << std::setfill( fillChar )

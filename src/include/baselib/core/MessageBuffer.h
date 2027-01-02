@@ -21,6 +21,7 @@
 #include <baselib/core/BaseDefs.h>
 #include <baselib/core/CPP.h>
 
+#include <locale>
 #include <sstream>
 #include <memory>
 #include <iostream>
@@ -81,6 +82,14 @@ namespace bl
             if( ! m_buffer )
             {
                 m_buffer.reset( new cpp::SafeOutputStringStream );
+
+                /*
+                 * What the library writes does not depend on the locale of the program, which could put a comma into
+                 * a port. Decided by the maintainer on 2026-12-31: D2 in section 4 of
+                 * notes/plans/issues/http2-branch-review-2026-12-31-record.md
+                 */
+
+                m_buffer -> imbue( std::locale::classic() );
             }
 
             ( * m_buffer ) << std::forward< T >( value );

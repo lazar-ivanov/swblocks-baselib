@@ -205,6 +205,10 @@ that, nor does correcting `BL_MSG( )` alone, since the time in the same document
 
 What is done is D2.
 
+*Done 2027-01-01, CS-49,* as D2 has it, for all messages, the time and the older JSON backend. So were the text for an
+HTTP/2 error code without a name, and two more which go into the log: how long something took, in the line of
+`utils::ExecutionTimer`, and the version of a plug-in.
+
 ### 6. Whether there was a connection error is read from its text
 
 It holds. It cannot go wrong today: the engine throws every such error with a text, and most of them through
@@ -627,6 +631,7 @@ whatever the global locale is: `BL_MSG( )`, `getLocalTimeISO( )` and the writer 
   as they are. It would cover one thing more, the error texts of the operating system in an 8-bit character set (not
   tried), and can be added when somebody needs it. To say only that a program must not set such a locale.
 - *Reverse:* a program which wants the numbers in its log written in its own way.
+- *Done 2027-01-01, CS-49.* The comment in `core/MessageBuffer.h` names this decision.
 
 ### D3. What a timer's handler does with a result which a timer never has (point 1)
 

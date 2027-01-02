@@ -62,6 +62,7 @@
 #endif
 
 #include <map>
+#include <locale>
 #include <vector>
 #include <string>
 #include <cstdint>
@@ -615,7 +616,6 @@ namespace bl
 
             using json_spirit::read_string_or_throw;
             using json_spirit::read_string;
-            using json_spirit::write_string;
 
             using json_spirit::read_stream_or_throw;
             using json_spirit::read_stream;
@@ -967,7 +967,18 @@ namespace bl
                         ( prettyPrint ? json_spirit::pretty_print : json_spirit::none ) |
                         json_spirit::raw_utf8;
 
-                    return escapeControlCharacters( write_string( val, options ) );
+                    /*
+                     * Not write_string( ), whose stream has the locale of the program: with one which groups digits
+                     * the numbers of the document could not be read back
+                     */
+
+                    cpp::SafeOutputStringStream os;
+
+                    os.imbue( std::locale::classic() );
+
+                    write_stream( val, os, options );
+
+                    return escapeControlCharacters( os.str() );
                 }
 
                 static std::string saveToString(

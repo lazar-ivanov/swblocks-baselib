@@ -272,7 +272,7 @@ All of it was done on 2027-01-01. The whole suite was built at clang debug on `0
 | CS-46 | A request leaves with the cookies of its start, and a limit is a limit | **26**, 21, 25, 15, a sentence for Astra's 22 | M | client (24 modules) | – | done 2027-01-01 |
 | CS-47 | The HTTP server, the gateway and the REST server | **17**, 7 (D1), 16, 32, 36, 37, 38, D4 | M | library | – | done 2027-01-01 |
 | CS-48 | What a request may say | 2, 27, 31 | M | library | – | done 2027-01-01 |
-| CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | |
+| CS-49 | The library's texts do not follow the global locale | 5 (D2) | S | library | – | done 2027-01-01 |
 | CS-50 | Why a connection ended | 1 (D3), 4, 6, 28, the three deadlines of the record's §3 | L | library | – | |
 | CS-51 | A cancel which fails, or which comes at the wrong moment | 3, 9, 10, failed cancels (§3, D5), a sentence for Astra's 19, row 2.2 | M | library | CS-50 | |
 | CS-52 | Profiles made by a program, and the fidelity report | 11 with Astra's 44, 14, 41, **ISSUE-2** | M | client (38) | – | |
@@ -341,7 +341,7 @@ on from the last plan's P19.
 | P33 | The failure of a fan-out's last flush is logged as a warning | so does every cleanup in the library on which nothing depends | – | CS-54b, step 3 |
 | P34 | `bl-tool http request` goes on ending its output with a line break | the maintainer decided on 2026-12-25 that the newer command writes a body exactly as it came, and the older one kept its routine (`issues/l8-s8-2-bl-tool-command-design.md`, §3.5) | somebody who saves binary content with the older command | CS-56 |
 | P35 | Java goes on getting only the message of a failed callback. The log has the whole, at debug level | the failure does not end there. Java gets it as an exception, and whoever handles that decides | a Java program whose operators cannot switch debug on | CS-54b, step 7 |
-| P36 | The text for an HTTP/2 error code without a name is written plainly as well. The two functions which write a size and a percentage for people still follow the locale | D2 is about messages and the log | – | CS-49 |
+| P36 | The text for an HTTP/2 error code without a name is written plainly as well, and so are the line of `utils::ExecutionTimer` and the version of a plug-in. The two functions which write a size and a percentage for people still follow the locale | D2 is about messages and the log | – | CS-49 |
 | P37 | Where several things fail together and one failure goes on, each of the others goes to the log, whole and at debug level. So does that of a task which a queue throws away before anybody has asked for it. No line is needed for a cancel with nothing behind it but cancels (`net::isBareCancel( )`, CS-54a), for a failure which the task itself calls expected, for one which another try follows, and for that of a task with a name, which writes it itself unless it calls it expected. A deadline which cancels a task writes a line of its own (CS-50), so nothing is lost there either. The text which a server has sent with its `GOAWAY` is left out of each such line | the rules on errors want each failure to stay diagnosable. A bare cancel is what the first failure brings about, but one with a reason behind it is the reason's only trace (CS-50). A failure which is tried again is handled, as the rules have it. And the design promises that the client never logs that text (`http2-design.md:1589`) | debug logs in which such lines get in the way | CS-54b, step 4 |
 | P38 | Where a failure has no code which a client can be told, the client of a messaging server hears `AuthorizationFailed`, and that of a storage hears only that the server has failed. *Changed while CS-58 was done:* no code was to be made up anywhere | in messaging one connection carries the messages of many, and a client ends it over a failure without a code. It is the reason of D10, and it holds just as well where the callback of a recipient fails. A storage's client has its connection for itself, and a code would say something which nobody knows | a proxy of chunks which cannot be updated and stands in front of a newer server. It takes a failure without a code for a success, as it does today | CS-58 |
 | P40 | The fidelity report counts as logged when its line was handed to the log, whether or not a line logger was there to take it. P39 was dropped, and its number is not used again | to take the mark back would need an answer of `BL_LOG( )`, or a second way into the log beside it, for a program which has taken its line logger away and puts it back later. All that such a program misses is one line for each profile, and `FidelityReport::render( )` gives it the report at any time | a program which swaps its loggers and needs that line | CS-52, step 6 |
@@ -1038,6 +1038,10 @@ which has no name, in hexadecimal digits, and these are grouped as well (`http2/
    `cpp::SafeOutputStringStream` with the classic locale, and `os.str( )` goes to `escapeControlCharacters( )`.
 4. **The HTTP/2 error without a name:** the stream in `http2::Globals::errorCodeToString( )` gets the classic locale
    (P36). Its text goes into messages and into the log.
+5. *Found by the review, 2027-01-01:* **three more texts,** which were written the same way. How long something took,
+   in the line of `utils::ExecutionTimer` (`core/Utils.h:351`), and the version of a plug-in (`loader/Version.h:45`) go
+   into the log, and a version whose digits are grouped cannot be read back either. `TimeUtils::isoToSimpleString( )`
+   stands beside `getLocalTimeISO( )`, and nobody calls it.
 
 **Traps**
 - Boost's `to_iso_extended_string( )` of a whole time writes the fraction through a stream of its own with the global
@@ -1068,8 +1072,9 @@ Boost.Test write numbers as well.
 
 | Case | Set-up | Red today because |
 |---|---|---|
-| `BaseLib_MessagesAreWrittenPlainlyTests` | `resolveMessage( BL_MSG( ) << 8443 << ' ' << 1234.5 << ' ' << std::size_t( 2000000U ) )`, under `groupingLocale( )`, `groupingLocale( ' ' )` and `groupingLocale( '.', 2 )` | `8,443 1,234.5 2,000,000`, and the like |
-| `BaseLib_TheLocalTimeIsIsoUnderEveryLocaleTests` | `getLocalTimeISO( )` of a time with the fraction `.000159`, of one with `.979890`, and of one with none. Each is the same text as without the locale, and matches `regexLocalTimeISO( )` | `…:59.000,159` |
+| `BaseLib_MessagesAreWrittenPlainlyTests` | `resolveMessage( BL_MSG( ) << 8443 << ' ' << 1234.5 << ' ' << std::size_t( 2000000U ) )`, under `groupingLocale( )`, `groupingLocale( ' ' )` and `groupingLocale( '.', 2 )`, and under one which has a comma in a fraction | `8,443 1,234.5 2,000,000`, and the like |
+| `BaseLib_TheLocalTimeIsIsoUnderEveryLocaleTests` | `getLocalTimeISO( )` of a time with the fraction `.000159`, of one with `.979890`, and of one with none. Each is the same text as without the locale, and matches `regexLocalTimeISO( )`. *Since the review* it is also compared with Boost's own text, at times whose minutes and seconds differ | `…:07.979,890`. The fraction `.000159` is grouped only by a locale which groups in twos |
+| `BaseLib_TheLineOfATimerIsWrittenPlainlyTests`, *added by the review* | the line of an `ExecutionTimer` which ran for 2 milliseconds | `00:00:00.02,343` |
 | `BaseLib_JsonNumbersAreWrittenPlainlyTests` | `json::saveToString( )` of an object with 2000000 and 1234.5, read back | with Boost.JSON a control. Red with the older backend: build the module once with that one (§1, "Rules which bite in this code"), show the case red and then green, and keep both outputs. The gate does not build that |
 | `Http2Globals_SettingsAndErrorCodesTests` (h2core), a row more | `errorCodeToString( 0xbeefU )` under the same three locales | `UNKNOWN_ERROR_CODE(0x000b,eef)` |
 
@@ -2618,7 +2623,7 @@ be run together.
 | Change-set | What has to be looked at there |
 |---|---|
 | CS-58 | that a failure with an error of the operating system reaches the client as one: `utf_baselib_messaging2`. Few of these errors have a generic code there. And that "no such file" in the system's own code is ignored where a client asks for that: `utf_baselib_io` |
-| CS-49 | the cases on the global locale: three in `utf_baselib2`, and a row in `utf_baselib_h2core` |
+| CS-49 | the cases on the global locale: four in `utf_baselib2`, and a row in `utf_baselib_h2core` |
 | CS-50 | that a deadline's reason stands behind the failure, whatever code the forced shutdown gives: `utf_baselib_http4`, `utf_baselib_http2`, `utf_baselib_h2client19` |
 | CS-51 | the one thing which Linux cannot show: a cancel which fails. Look for its line, at level `error`, in the logs of every module which has sockets. Where it is a server's acceptor, the server has to end all the same. Such a line in the log of a driver whose connection hangs reverses P27, and such lines at all decide whether D5 stays |
 | CS-53 | `OSImplWindows.h` compiles; `utf_baselib_setprio`; the case of `utf_baselib_utils` which runs itself as a child, where the child ends by itself and opens no dialog; and `FsUtils_TestSafeRemove` (`utf_baselib`), whose new row is red there without step 12, and `FsUtils_TestSafeRemoveAll` beside it, whose junctions are removed another way now |
